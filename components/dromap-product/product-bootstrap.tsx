@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { useDromapProductStore } from "@/stores/dromap-product";
 import { resolveDromapPreferences } from "@/lib/dromap/preferences";
 import { DromapPersonalLibrarySync } from "./personal-library-sync";
+import { DromapProjectSyncConflictDialog } from "./project-sync-conflict-dialog";
 import { DromapSingleDeviceGuard } from "./single-device-guard";
 
 import { DromapPageSkeleton } from "@/components/dromap-ui/page-skeleton";
@@ -125,6 +126,7 @@ export function DromapProductBootstrap({
     <>
       {children}
       <DromapPersonalLibrarySync />
+      {hydrated && userMode === "authenticated" && <DromapProjectSyncConflictDialog />}
       <DromapSingleDeviceGuard />
     </>
   );

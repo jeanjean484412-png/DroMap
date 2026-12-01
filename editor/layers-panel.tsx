@@ -11,7 +11,6 @@ import {
   convertGeoJsonLayerToDromapFeatures,
   countDromapFeaturesForGeoJsonLayer,
   getDromapFeatureCountForGeometry,
-  getGeoJsonFeatureName,
   GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD,
 } from "./geojson-layer-conversion";
 import { GeoJsonFeatureSettings } from "./geojson-feature-settings";
@@ -204,7 +203,7 @@ export function LayersPanel({
     getInitialFloatingPanelZIndex(),
   );
   const [dialog, setDialog] = useState<LayerDialogState | null>(null);
-  const [geoJsonEditRequest, setGeoJsonEditRequest] = useState<GeoJsonFeatureEditRequest | null>(null);
+  const [geoJsonEditRequest, setGeoJsonEditRequest] = useState<(GeoJsonFeatureEditRequest & { step: "confirm" | "choose" }) | null>(null);
   const [geoJsonFeatureSelection, setGeoJsonFeatureSelection] = useState<GeoJsonFeatureEditRequest | null>(null);
   const [createdLayerNotice, setCreatedLayerNotice] = useState<{ name: string } | null>(null);
   const [focusedGeoJsonLayer, setFocusedGeoJsonLayer] = useState<{ id: string } | null>(null);
@@ -314,7 +313,7 @@ export function LayersPanel({
 
   useEffect(() => {
     const handleObjectEdit = (event: Event) => {
-      setGeoJsonEditRequest((event as CustomEvent<GeoJsonFeatureEditRequest>).detail);
+      setGeoJsonEditRequest({ ...(event as CustomEvent<GeoJsonFeatureEditRequest>).detail, step: "confirm" });
     };
     window.addEventListener(EDIT_GEOJSON_FEATURE_EVENT, handleObjectEdit);
     return () => window.removeEventListener(EDIT_GEOJSON_FEATURE_EVENT, handleObjectEdit);
@@ -1188,35 +1187,87 @@ export function LayersPanel({
   }
 
   const requestedGeoJsonLayer = geoJsonLayers.find((layer) => layer.id === geoJsonEditRequest?.layerId);
-  const requestedGeoJsonFeature = requestedGeoJsonLayer?.data.features.find((feature) => feature.id === geoJsonEditRequest?.featureId);
-  const geoJsonSettingsDialog = requestedGeoJsonLayer && requestedGeoJsonFeature ? (
+  const requestedFeatureId = geoJsonEditRequest?.featureId;
+  const requestedGeoJsonFeature = requestedGeoJsonLayer?.data.features.find((feature) => feature.id === requestedFeatureId);
+  const chooseGeoJsonAction = geoJsonEditRequest?.step === "choose";
+  const geoJsonSettingsDialog = geoJsonEditRequest && requestedGeoJsonLayer && requestedGeoJsonFeature && requestedFeatureId !== undefined ? (
     <DromapDialog
+      key={geoJsonEditRequest.step}
       open
-      title="Modifier cet élément GeoJSON ?"
+      title={chooseGeoJsonAction ? "Que souhaitez-vous modifier ?" : `Cet élément fait partie du calque GeoJSON « ${requestedGeoJsonLayer.name} ».`}
       showCloseButton={false}
-      description={`« ${getGeoJsonFeatureName(requestedGeoJsonFeature)} » fait partie du calque GeoJSON « ${requestedGeoJsonLayer.name} ».`}
+      description={chooseGeoJsonAction ? `Calque « ${requestedGeoJsonLayer.name} »` : "Souhaitez-vous le modifier ?"}
+      scrollable={chooseGeoJsonAction}
       onClose={() => setGeoJsonEditRequest(null)}
       footer={
         <>
-        <button type="button" onClick={() => setGeoJsonEditRequest(null)} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100">
-          Annuler
-        </button>
-        <button
-          type="button"
-          autoFocus
-          className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 motion-safe:transition-transform motion-safe:hover:scale-[1.02]"
-          onClick={() => {
-            setGeoJsonFeatureSelection(geoJsonEditRequest);
-            setGeoJsonEditRequest(null);
-            setIsOpen(false);
-            setPanelZIndex(bringFloatingPanelToFront());
-          }}
-        >
-          Modifier cet élément
-        </button>
+          <button type="button" onClick={() => setGeoJsonEditRequest(null)} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100">
+            Annuler
+          </button>
+          {!chooseGeoJsonAction ? (
+            <button
+              type="button"
+              autoFocus
+              className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 motion-safe:transition-transform motion-safe:hover:scale-[1.02]"
+              onClick={() => setGeoJsonEditRequest({ ...geoJsonEditRequest, step: "choose" })}
+            >
+              Modifier
+            </button>
+          ) : null}
         </>
       }
-    />
+    >
+      {chooseGeoJsonAction ? (
+        <div className="grid gap-2">
+          {[
+            {
+              label: "Modifier cet élément GeoJSON",
+              description: "Changez son nom ou son apparence dans le calque actuel.",
+              run: () => {
+                setGeoJsonFeatureSelection({ layerId: requestedGeoJsonLayer.id, featureId: requestedFeatureId });
+                setIsOpen(false);
+                setPanelZIndex(bringFloatingPanelToFront());
+              },
+            },
+            {
+              label: "Modifier tout le calque GeoJSON",
+              description: "Ouvrez les réglages pour changer l’apparence de tous les éléments ensemble.",
+              run: () => openGeoJsonLayerSettings(requestedGeoJsonLayer.id),
+            },
+            {
+              label: "Transformer cet élément en objet DroMap",
+              description: "Déplacez cet élément vers un calque DroMap pour le modifier avec les outils de dessin.",
+              run: () => {
+                setGeoJsonFeatureSelection(null);
+                handleConvertGeoJsonLayer(requestedGeoJsonLayer, requestedFeatureId);
+              },
+            },
+            {
+              label: "Transformer tout le calque en objets DroMap",
+              description: "Convertissez tous les éléments du calque pour pouvoir les modifier séparément avec les outils de dessin.",
+              run: () => {
+                setGeoJsonFeatureSelection(null);
+                handleConvertGeoJsonLayer(requestedGeoJsonLayer);
+              },
+            },
+          ].map(({ label, description, run }, index) => (
+            <button
+              key={label}
+              type="button"
+              autoFocus={index === 0}
+              onClick={() => {
+                setGeoJsonEditRequest(null);
+                run();
+              }}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-left hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 motion-safe:transition-transform motion-safe:hover:scale-[1.01]"
+            >
+              <span className="block text-sm font-semibold text-slate-950">{label}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-slate-600">{description}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </DromapDialog>
   ) : null;
 
   const editedLayer = geoJsonLayers.find((layer) => layer.id === geoJsonFeatureSelection?.layerId);

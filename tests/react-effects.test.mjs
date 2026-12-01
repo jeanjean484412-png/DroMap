@@ -24,7 +24,7 @@ function loadComponent(relativePath, mocks) {
 function setupDom(t) {
   const dom = new JSDOM('<div id="root"></div><div id="map"></div>', { url: "http://localhost" });
   const saved = new Map();
-  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true })) {
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, CustomEvent: dom.window.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true })) {
     saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
@@ -42,6 +42,53 @@ function setupDom(t) {
   });
   return { root, document: dom.window.document, window: dom.window };
 }
+
+test("synchronisation : un conflit ouvre la fenêtre avec les deux versions", async t => {
+  const { root, document } = setupDom(t);
+  const { create } = nativeRequire("zustand");
+  const noop = () => {};
+  const choices = [];
+  const useDromapProductStore = create(set => ({
+    hydrated: true,
+    userMode: "authenticated",
+    projects: [{ id: "carte", name: "Carte de test" }],
+    projectConflicts: {},
+    bootstrap: noop,
+    purgeExpiredTrash: noop,
+    resolveProjectConflict: async (projectId, choice) => {
+      choices.push([projectId, choice]);
+      set({ projectConflicts: {} });
+      return true;
+    },
+  }));
+  const storeModule = { useDromapProductStore };
+  const { DromapProductBootstrap } = loadComponent("components/dromap-product/product-bootstrap.tsx", {
+    "@/stores/dromap-product": storeModule,
+    "@/lib/dromap/preferences": { resolveDromapPreferences: () => ({ reduceMotion: false }) },
+    "@/components/dromap-ui/page-skeleton": { DromapPageSkeleton: () => null },
+    "./personal-library-sync": { DromapPersonalLibrarySync: () => null },
+    "./single-device-guard": { DromapSingleDeviceGuard: () => null },
+    "./project-sync-conflict-dialog": loadComponent("components/dromap-product/project-sync-conflict-dialog.tsx", {
+      "@/stores/dromap-product": storeModule,
+      "@/components/dromap-ui/button": loadComponent("components/dromap-ui/button.tsx", {}),
+      "@/components/dromap-ui/dialog": loadComponent("components/dromap-ui/dialog.tsx", {}),
+    }),
+  });
+  await act(() => root.render(createElement(DromapProductBootstrap)));
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+
+  await act(() => useDromapProductStore.setState({
+    projectConflicts: { carte: { localUpdatedAt: "2026-12-01T09:00:00Z", remote: { updatedAt: "2026-11-20T09:00:00Z" } } },
+  }));
+  const dialog = document.querySelector('[role="dialog"]');
+  assert.equal(dialog?.querySelector("h2").textContent, "Deux versions de ce projet existent");
+  assert.match(dialog.textContent, /Carte de test/);
+  const buttons = [...dialog.querySelectorAll("footer button")];
+  assert.deepEqual(buttons.map(button => button.textContent), ["Utiliser la version en ligne", "Conserver ma version"]);
+  await act(async () => buttons[1].click());
+  assert.deepEqual(choices, [["carte", "local"]]);
+  assert.equal(document.querySelector('[role="dialog"]'), null);
+});
 
 test("inspecteur : le changement mobile appelle le dernier callback et une sélection rouvre le panneau", async t => {
   const { root, document, window } = setupDom(t);
