@@ -26,7 +26,7 @@ import { useEditorSelectionStore } from "@/stores/editor-selection";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorMapLabelsStore } from "@/stores/editor-map-labels";
-import { useEditorCustomMarkersStore } from "@/stores/editor-custom-markers";
+import { useEditorCustomMarkersStore, type DroMapCustomMarkerDefinition } from "@/stores/editor-custom-markers";
 import {
   createCanvasExportPreviewDataUrl,
   HIGH_QUALITY_PREVIEW_EXPORT_PIXEL_RATIO,
@@ -312,8 +312,12 @@ function createImportName(name: string, usedNames: Set<string>) {
   return candidate;
 }
 
-function customMarkerDefinitionsMatch(a: { kind: string; dataUrl: string; elements?: unknown }, b: { kind: string; dataUrl: string; elements?: unknown }) {
-  return a.kind === b.kind && a.dataUrl === b.dataUrl && JSON.stringify(a.elements ?? null) === JSON.stringify(b.elements ?? null);
+function customMarkerDefinitionsMatch(a: DroMapCustomMarkerDefinition, b: DroMapCustomMarkerDefinition) {
+  return a.kind === b.kind && a.dataUrl === b.dataUrl &&
+    (a.preserveObjectProperties === true) === (b.preserveObjectProperties === true) && a.legendLabel === b.legendLabel &&
+    a.legendDataUrl === b.legendDataUrl &&
+    JSON.stringify(a.legendElements ?? null) === JSON.stringify(b.legendElements ?? null) &&
+    JSON.stringify(a.elements ?? null) === JSON.stringify(b.elements ?? null);
 }
 
 export function ExportSetupPanel() {
@@ -1305,10 +1309,15 @@ export function ExportSetupPanel() {
 
     const usedFeatureIds = new Set(features.map((feature) => feature.id));
     const featureIdMap = new Map<string, string>();
+    const compositionPlacementIdMap = new Map<string, string>();
     const importedFeatures = importedProject.features.map((feature) => {
       const id = createImportId("feature-import", feature.id, usedFeatureIds);
       featureIdMap.set(feature.id, id);
       const symbol = feature.properties.symbol;
+      const composition = feature.properties.compositionLegend;
+      if (composition && !compositionPlacementIdMap.has(composition.placementId)) {
+        compositionPlacementIdMap.set(composition.placementId, crypto.randomUUID());
+      }
       const mappedSymbol = symbol && symbol.type !== "builtin" && markerIdMap.has(symbol.id)
         ? { ...symbol, id: markerIdMap.get(symbol.id)! }
         : symbol;
@@ -1321,6 +1330,12 @@ export function ExportSetupPanel() {
             ? layerIdMap.get(feature.properties.layerId) ?? feature.properties.layerId
             : undefined,
           symbol: mappedSymbol,
+          ...(composition ? {
+            compositionLegend: {
+              markerId: markerIdMap.get(composition.markerId) ?? composition.markerId,
+              placementId: compositionPlacementIdMap.get(composition.placementId)!,
+            },
+          } : {}),
         },
       };
     });

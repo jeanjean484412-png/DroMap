@@ -17,6 +17,7 @@ import {
   getBuiltinMarkerCompositionSvg,
 } from "./marker-symbol";
 import { DROMAP_BUILTIN_MARKER_SYMBOLS } from "./marker-symbol-catalog";
+import { getLibraryMarkerColor } from "@/lib/dromap/nato-marker-style";
 import {
   alignMarkerElements,
   markerElementLabel,
@@ -38,38 +39,49 @@ type Props = {
     name: string;
     elements: Element[];
     dataUrl: string;
+    preserveObjectProperties: boolean;
+    legendLabel?: string;
+    legendElements?: Element[];
+    legendDataUrl?: string;
   }) => void;
 };
+type Drawing = {
+  elements: Element[];
+  history: Element[][];
+  historyIndex: number;
+};
+
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const id = () => `marker-element-${crypto.randomUUID()}`;
+const DEFAULT_COLOR = "#000000";
 const ZONE = {
   strokeEnabled: true,
-  color: "#194858",
+  color: DEFAULT_COLOR,
   opacity: 1,
   weight: 2,
   dashStyle: "solid" as const,
   fillEnabled: true,
-  fillColor: "#2bada3",
+  fillColor: DEFAULT_COLOR,
   fillOpacity: 1,
   hatchingStyle: "none" as const,
-  hatchingColor: "#194858",
+  hatchingColor: DEFAULT_COLOR,
   hatchingWeight: 2,
   hatchingSpacing: 14,
   dotsEnabled: false,
-  dotsColor: "#194858",
+  dotsColor: DEFAULT_COLOR,
   dotsRadius: 2,
   dotsSpacing: 14,
   smoothing: 45,
 };
 const TEXT = {
-  color: "#194858",
+  color: DEFAULT_COLOR,
   opacity: 1,
   fontSize: 42,
   backgroundEnabled: false,
   backgroundColor: "#ffffff",
   backgroundOpacity: 1,
   borderEnabled: false,
-  borderColor: "#194858",
+  borderColor: DEFAULT_COLOR,
   borderWidth: 0,
 };
 const SHAPES: [DroMapDrawnMarkerShapeKind, string, string, number?][] = [
@@ -104,13 +116,22 @@ export function CustomMarkerDesignerModal({
   const elementsRef = useRef(elements);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [tool, setTool] = useState<DesignerTool>("select");
-  const [drawer, setDrawer] = useState<"shapes" | "symbols" | null>(null);
+  const [drawer, setDrawer] = useState<"shapes" | "symbols" | "zones" | null>(null);
   const [search, setSearch] = useState("");
   const [name, setName] = useState(initialMarker?.name ?? "");
+  const [preserveObjectProperties, setPreserveObjectProperties] = useState(!initialMarker || initialMarker.preserveObjectProperties === true);
+  const [legendLabel, setLegendLabel] = useState(initialMarker?.legendLabel ?? "");
+  const [editingLegend, setEditingLegend] = useState(false);
+  const [legendElements, setLegendElements] = useState(() =>
+    initialMarker?.legendElements ? clone(initialMarker.legendElements) : undefined,
+  );
+  const mapDrawing = useRef<Drawing | null>(null);
+  const legendDrawing = useRef<Drawing | null>(null);
   const [error, setError] = useState("");
   const [fontCss, setFontCss] = useState("");
   const [saving, setSaving] = useState(false);
   const [recent, setRecent] = useState([
+    DEFAULT_COLOR,
     "#194858",
     "#2bada3",
     "#a7f3d0",
@@ -121,7 +142,7 @@ export function CustomMarkerDesignerModal({
     "#111827",
   ]);
   const [linePreset, setLinePreset] = useState({
-    color: "#194858",
+    color: DEFAULT_COLOR,
     opacity: 1,
     weight: 4,
     dashStyle: "solid" as "solid" | "dashed" | "dotted",
@@ -141,6 +162,7 @@ export function CustomMarkerDesignerModal({
     () => createDrawnMarkerDataUrl(elements, fontCss),
     [elements, fontCss],
   );
+  const hasCustomLegend = Boolean(legendElements) || (editingLegend && index.current > 0);
   const results = useMemo(() => {
     const query = normalizeSearch(search.trim());
     return DROMAP_BUILTIN_MARKER_SYMBOLS.filter((s) =>
@@ -184,6 +206,45 @@ export function CustomMarkerDesignerModal({
     );
     refreshHistory((v) => v + 1);
   }
+  function loadDrawing(drawing: Drawing | null, fallback: Element[]) {
+    const nextElements = drawing?.elements ?? clone(fallback);
+    elementsRef.current = nextElements;
+    history.current = drawing?.history ?? [nextElements];
+    index.current = drawing?.historyIndex ?? 0;
+    coalesced.current = null;
+    setElements(nextElements);
+    setTool("select");
+    setDrawer(null);
+    setSelectedIds([]);
+    setError("");
+  }
+
+  function switchDrawing(nextIsLegend: boolean) {
+    if (nextIsLegend === editingLegend) return;
+    const current = {
+      elements: elementsRef.current,
+      history: history.current,
+      historyIndex: index.current,
+    };
+    if (editingLegend) {
+      legendDrawing.current = hasCustomLegend ? current : null;
+      setLegendElements(hasCustomLegend ? current.elements : undefined);
+    } else {
+      mapDrawing.current = current;
+    }
+
+    loadDrawing(
+      nextIsLegend ? legendDrawing.current : mapDrawing.current,
+      nextIsLegend ? legendElements ?? current.elements : [],
+    );
+    setEditingLegend(nextIsLegend);
+  }
+
+  function reuseMapDrawing() {
+    legendDrawing.current = null;
+    setLegendElements(undefined);
+    loadDrawing(null, mapDrawing.current?.elements ?? []);
+  }
   function patch(fn: (e: Element) => Element, key: string) {
     commit(
       elementsRef.current.map((e) => (selectedIds.includes(e.id) ? fn(e) : e)),
@@ -214,7 +275,7 @@ export function CustomMarkerDesignerModal({
       height: kind === "ellipse" ? 120 : 180,
       rotation: 0,
       fillEnabled: true,
-      fillColor: symbolId ? "#194858" : ZONE.fillColor,
+      fillColor: symbolId ? getLibraryMarkerColor(symbolId) : ZONE.fillColor,
       fillOpacity: 1,
       strokeEnabled: !symbolId,
       strokeColor: ZONE.color,
@@ -354,8 +415,14 @@ export function CustomMarkerDesignerModal({
     return () => node?.removeEventListener("keydown", keydown);
   });
   async function save() {
-    if (!elements.length) {
+    const markerElements = editingLegend ? mapDrawing.current?.elements ?? [] : elements;
+    const customLegendElements = editingLegend && hasCustomLegend ? elements : legendElements;
+    if (!markerElements.length) {
       setError("Ajoutez au moins un élément avant d’enregistrer.");
+      return;
+    }
+    if (customLegendElements?.length === 0) {
+      setError("Ajoutez un élément au symbole de légende ou utilisez le dessin de la carte.");
       return;
     }
     if (!name.trim()) {
@@ -367,13 +434,18 @@ export function CustomMarkerDesignerModal({
     }
     setSaving(true);
     try {
-      const css = elements.some((e) => e.type === "text")
+      const css = (markerElements.some((e) => e.type === "text") ||
+        customLegendElements?.some((e) => e.type === "text"))
         ? fontCss || (await loadMarkerFontCss())
         : "";
       onSave({
         name: name.trim(),
-        elements,
-        dataUrl: createDrawnMarkerDataUrl(elements, css),
+        elements: markerElements,
+        dataUrl: createDrawnMarkerDataUrl(markerElements, css),
+        preserveObjectProperties,
+        legendLabel: legendLabel.trim() || undefined,
+        legendElements: customLegendElements,
+        legendDataUrl: customLegendElements ? createDrawnMarkerDataUrl(customLegendElements, css) : undefined,
       });
     } catch (error) {
       setError(
@@ -418,7 +490,6 @@ export function CustomMarkerDesignerModal({
                 <h2 id="marker-designer-title">
                   {initialMarker ? "Modifier le marqueur" : "Créer un marqueur"}
                 </h2>
-                <p>Composez votre symbole, directement dans le dessin.</p>
               </div>
               <div className={styles.actions}>
                 <button
@@ -446,6 +517,26 @@ export function CustomMarkerDesignerModal({
                 </button>
               </div>
             </header>
+            <div className={styles.representationBar}>
+              <div className={styles.representationSwitch} role="group" aria-label="Représentation à modifier">
+                <button type="button" aria-pressed={!editingLegend} onClick={() => switchDrawing(false)}>
+                  Dessin sur la carte
+                </button>
+                <button type="button" aria-pressed={editingLegend} onClick={() => switchDrawing(true)}>
+                  Symbole de légende
+                </button>
+              </div>
+              <p className={styles.representationHint} role="status">
+                {editingLegend
+                  ? hasCustomLegend
+                    ? "Ce symbole personnalisé apparaît dans la légende."
+                    : "La légende reprend le dessin de la carte. Modifiez-le ici pour créer un symbole distinct."
+                  : "Ce dessin apparaît sur la carte."}
+              </p>
+              {editingLegend && hasCustomLegend && (
+                <button type="button" onClick={reuseMapDrawing}>Reprendre le dessin de la carte</button>
+              )}
+            </div>
             <div className={styles.workspace}>
               <aside className={styles.tools} aria-label="Ajouter au marqueur">
                 {button(
@@ -496,10 +587,23 @@ export function CustomMarkerDesignerModal({
                 )}
                 {button("Flèche", "→", () => choose("arrow"), tool === "arrow")}
                 {button(
-                  "Polygone",
+                  "Zones",
                   "⬠",
-                  () => choose("polygon"),
-                  tool === "polygon",
+                  () => {
+                    choose("select");
+                    setDrawer(drawer === "zones" ? null : "zones");
+                  },
+                  drawer === "zones" || tool === "polygon" || tool === "freehand-zone" ||
+                    tool === "rectangle" || tool === "circle" || tool === "ellipse",
+                )}
+                {drawer === "zones" && (
+                  <div className={styles.shapeChoices}>
+                    {button("Zone classique", "⬠", () => choose("polygon"))}
+                    {button("Zone libre", "◍", () => choose("freehand-zone"))}
+                    {button("Zone rectangulaire", "▭", () => choose("rectangle"))}
+                    {button("Zone circulaire", "○", () => choose("circle"))}
+                    {button("Zone elliptique", "⬭", () => choose("ellipse"))}
+                  </div>
                 )}
                 {button("Texte", "T", () => {
                   setDrawer(null);
@@ -515,7 +619,7 @@ export function CustomMarkerDesignerModal({
                     fontSize: 42,
                     fontWeight: 700,
                     textAlign: "center",
-                    color: "#194858",
+                    color: TEXT.color,
                     opacity: 1,
                   });
                 })}
@@ -561,7 +665,7 @@ export function CustomMarkerDesignerModal({
                           }}
                         >
                           <img
-                            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(getBuiltinMarkerCompositionSvg(s.id, "#194858"))}`}
+                            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(getBuiltinMarkerCompositionSvg(s.id, getLibraryMarkerColor(s.id)))}`}
                             alt=""
                           />
                           <span>{s.label}</span>
@@ -573,6 +677,7 @@ export function CustomMarkerDesignerModal({
                 )}
                 <div className={styles.canvas}>
                   <CustomMarkerFabricCanvas
+                    key={editingLegend ? "legend" : "map"}
                     elements={elements}
                     activeTool={tool}
                     selectedElementIds={selectedIds}
@@ -597,15 +702,39 @@ export function CustomMarkerDesignerModal({
                       ? tool === "curved-line"
                         ? "Cliquez au départ, puis à l’arrivée. Déplacez ensuite la poignée centrale ; double-cliquez sur le trait pour en ajouter une."
                         : "Cliquez au départ, puis à l’arrivée. Les directions parallèles et à 90° s’aimantent. Échap pour annuler."
-                      : tool === "freehand-line"
-                        ? "Cliquez et glissez pour dessiner. Relâchez pour terminer."
-                        : "Déplacez, redimensionnez et tournez avec les poignées. Fond transparent."}
+                      : tool === "freehand-zone"
+                        ? "Dessinez le contour en glissant. Relâchez pour fermer la zone."
+                        : tool === "freehand-line"
+                          ? "Cliquez et glissez pour dessiner. Relâchez pour terminer."
+                          : tool === "rectangle" || tool === "circle" || tool === "ellipse"
+                            ? "Cliquez et glissez pour tracer la forme aux dimensions souhaitées."
+                            : "Déplacez, redimensionnez et tournez avec les poignées. Fond transparent."}
                 </p>
               </main>
               <aside
                 className={styles.properties}
-                aria-label="Propriétés de la sélection"
+                aria-label="Réglages du marqueur"
               >
+                {editingLegend ? (
+                  <div className={styles.section}>
+                    <label className={`${styles.field} ${styles.legendLabel}`}>
+                      Libellé de légende
+                      <input value={legendLabel} onChange={(event) => setLegendLabel(event.target.value)} placeholder={name.trim() || "Nom du marqueur"} maxLength={100} />
+                    </label>
+                    <div className={styles.legendPreview}>
+                      <img src={svgUrl} width={44} height={44} alt="" />
+                      <span>{legendLabel.trim() || name.trim() || "Nom du marqueur"}</span>
+                    </div>
+                  </div>
+                ) : (
+                <label className={styles.editablePlacement}>
+                  <input type="checkbox" checked={preserveObjectProperties} onChange={(event) => setPreserveObjectProperties(event.target.checked)} />
+                  <span>
+                    <strong>Conserver les propriétés de l’objet</strong>
+                    <small>Accrochez des éléments au bord d’une forme ou à un trait. Sur la carte, ils suivent le contour. Les séries régulières s’ajustent quand vous agrandissez le support.</small>
+                  </span>
+                </label>
+                )}
                 <h3>
                   {current
                     ? markerElementLabel(current)
@@ -765,7 +894,7 @@ export function CustomMarkerDesignerModal({
                     </div>
                   </details>
                 )}
-                <div className={styles.preview}>
+                {!editingLegend && <div className={styles.preview}>
                   <h4>Aperçu sur la carte</h4>
                   <div>
                     {([24, 40, 64] as const).map((size, i) => (
@@ -782,7 +911,7 @@ export function CustomMarkerDesignerModal({
                       </figure>
                     ))}
                   </div>
-                </div>
+                </div>}
               </aside>
             </div>
             <footer className={styles.footer}>

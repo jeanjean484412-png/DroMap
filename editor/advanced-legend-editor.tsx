@@ -32,6 +32,7 @@ import {
   getMarkerSymbolHtml,
 } from "./marker-symbol";
 import { DROMAP_BUILTIN_MARKER_SYMBOLS } from "./marker-symbol-catalog";
+import { getLibraryMarkerColor, getNatoMarkerDefaultColor } from "@/lib/dromap/nato-marker-style";
 
 const SYMBOL_KINDS: Array<{
   value: ExportLegendCustomSymbol;
@@ -239,6 +240,7 @@ function LegendEditorSymbolPreview({
         dangerouslySetInnerHTML={{
           __html: getMarkerSymbolHtml(previewFeature, {
             size,
+            legendArtwork: true,
           }),
         }}
       />
@@ -1009,7 +1011,7 @@ function MarkerPicker({
               label: option.label,
               symbol: { type: "builtin", id: option.id },
               style: {
-                color: "#111827",
+                color: getLibraryMarkerColor(option.id),
                 opacity: 1,
                 weight: 5,
                 markerSize: 22,
@@ -1034,7 +1036,7 @@ function MarkerPicker({
               <span
                 className="mb-1 flex h-8 items-center justify-center"
                 dangerouslySetInnerHTML={{
-                  __html: getMarkerSymbolHtml(previewFeature, { size: 28 }),
+                  __html: getMarkerSymbolHtml(previewFeature, { size: 28, legendArtwork: true }),
                 }}
               />
               <span className="line-clamp-2">{option.label}</span>
@@ -1825,9 +1827,10 @@ export function AdvancedLegendEditor({
                     <>
                       <MarkerPicker
                         value={selectedStyle.markerSymbolId ?? "circle"}
-                        onChange={(value) =>
-                          patchSelected({ markerSymbolId: value })
-                        }
+                        onChange={(value) => {
+                          const color = getNatoMarkerDefaultColor(value);
+                          patchSelected({ markerSymbolId: value, ...(color ? { color } : {}) });
+                        }}
                       />
                       <label className="mt-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
                         <input

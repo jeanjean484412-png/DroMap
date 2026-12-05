@@ -1,27 +1,30 @@
-import type L from "leaflet";
+import L from "leaflet";
 
 export const DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT =
   "dromap:feature-body-drag-preview";
 
-export type FeatureBodyDragPreviewDetail = {
+export type FeatureBodyDragOffset =
+  | { xDelta: number; yDelta: number }
+  | { latDelta: number; lngDelta: number };
+
+export type FeatureBodyDragPreviewDetail = FeatureBodyDragOffset & {
   featureId: string;
   sourceLayer: L.Layer;
-  latDelta: number;
-  lngDelta: number;
-  /** Déplacement écran cumulé depuis le dernier frame de preview. */
-  containerDeltaX?: number;
-  containerDeltaY?: number;
   refreshEditHandles?: boolean;
 };
+
+export function translateFeatureDragLatLng(map: L.Map, point: L.LatLng, offset: FeatureBodyDragOffset): L.LatLng {
+  if ("xDelta" in offset) {
+    return map.unproject(map.project(point).add([offset.xDelta, offset.yDelta]));
+  }
+  return L.latLng(point.lat + offset.latDelta, point.lng + offset.lngDelta);
+}
 
 export function dispatchFeatureBodyDragPreview(
   detail: FeatureBodyDragPreviewDetail,
 ): void {
-  if (
-    typeof window === "undefined" ||
-    !Number.isFinite(detail.latDelta) ||
-    !Number.isFinite(detail.lngDelta)
-  ) {
+  const [x, y] = "xDelta" in detail ? [detail.xDelta, detail.yDelta] : [detail.lngDelta, detail.latDelta];
+  if (typeof window === "undefined" || !Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) {
     return;
   }
 

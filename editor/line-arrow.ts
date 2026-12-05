@@ -1,4 +1,5 @@
 import type { DroMapFeature } from "@/lib/dromap/feature";
+import { trimMarkerLineForArrowheads } from "./custom-marker-line-geometry";
 
 type LeafletModule = typeof import("leaflet");
 type LeafletMap = import("leaflet").Map;
@@ -212,14 +213,13 @@ function getArrowCanvasPoints(
   tipPoint: CanvasPoint,
   adjacentPoint: CanvasPoint,
   size: number,
+  halfWidth = size * ARROW_HALF_WIDTH_RATIO,
 ): CanvasPoint[] | null {
   const vectors = getUnitVectors(tipPoint, adjacentPoint);
 
   if (!vectors) {
     return null;
   }
-
-  const halfWidth = size * ARROW_HALF_WIDTH_RATIO;
 
   return [
     tipPoint,
@@ -341,9 +341,10 @@ export function getLineArrowStartSegment(feature: DroMapFeature): {
 export function getLineArrowStyle(feature: DroMapFeature): LineArrowStyle {
   const style = feature.properties?.style ?? {};
   const rawOpacity = style.opacity ?? 1;
+  const drawsOriginalHead = getDrawnArrowHead(feature) !== null;
 
   const safeOpacity =
-    featureHasLineArrow(feature) && rawOpacity <= 0.05 ? 1 : rawOpacity;
+    featureHasLineArrow(feature) && !drawsOriginalHead && rawOpacity <= 0.05 ? 1 : rawOpacity;
 
   const renderScale = Number(style.renderScale);
   const isRenderedCopy = Number.isFinite(renderScale);
@@ -353,8 +354,8 @@ export function getLineArrowStyle(feature: DroMapFeature): LineArrowStyle {
     opacity: clamp(safeOpacity, 0, 1),
     weight: clamp(
       style.weight ?? 3,
-      isRenderedCopy ? 0.1 : 1,
-      isRenderedCopy ? 512 : 20,
+      isRenderedCopy || drawsOriginalHead ? 0.1 : 1,
+      isRenderedCopy || drawsOriginalHead ? 512 : 20,
     ),
   };
 }
@@ -367,6 +368,8 @@ function getFeatureRenderScale(feature: DroMapFeature) {
 
 export function getLineArrowSize(feature: DroMapFeature, graphicScale = 1) {
   const style = getLineArrowStyle(feature);
+  const drawn = getDrawnArrowHead(feature);
+  if (drawn) return style.weight * drawn.lengthToWeight * graphicScale;
   const renderScale = getFeatureRenderScale(feature);
   const totalScale = graphicScale * renderScale;
   const baseWeight = style.weight / renderScale;
@@ -375,11 +378,24 @@ export function getLineArrowSize(feature: DroMapFeature, graphicScale = 1) {
   return clamp(baseSize * totalScale, 18 * totalScale, 72 * totalScale);
 }
 
+function getDrawnArrowHead(feature: DroMapFeature) {
+  const head = feature.properties?.style?.drawnArrowHead;
+  if (head && head.lengthToWeight > 0 && head.lengthToWeight <= 64 &&
+      head.halfWidthToWeight > 0 && head.halfWidthToWeight <= 48) return head;
+  return feature.properties?.compositionLegend ? { lengthToWeight: 3.2, halfWidthToWeight: 1.8 } : null;
+}
+
+function getArrowHalfWidth(feature: DroMapFeature, headLength: number) {
+  const drawn = getDrawnArrowHead(feature);
+  return drawn ? headLength * drawn.halfWidthToWeight / drawn.lengthToWeight : headLength * ARROW_HALF_WIDTH_RATIO;
+}
+
 function getLineArrowDashStyle(feature: DroMapFeature) {
   return feature.properties?.style?.dashStyle ?? "solid";
 }
 
 export function getLineArrowBodyLineCap(feature: DroMapFeature): "butt" | "round" {
+  if (getDrawnArrowHead(feature)) return "round";
   // Pour les lignes droites pleines avec flèche, la coupe nette évite
   // que le trait reste visible sous la tête quand l'opacité baisse.
   // Pour le dessin libre, on garde un cap rond : une coupe butt sur une
@@ -482,7 +498,7 @@ export function getLineArrowCanvasReferencePoints(
   // Les lignes classiques doivent garder l'orientation du segment final réel.
   // Les dessins libres, eux, ont souvent un dernier micro-segment tremblant :
   // on utilise donc une distance moyenne le long de la courbe.
-  if (!isFreehandLikeLineFeature(feature)) {
+  if (getDrawnArrowHead(feature) || !isFreehandLikeLineFeature(feature)) {
     const tipPoint = placement === "start" ? points[0] : points[points.length - 1];
     const adjacentPoint =
       placement === "start" ? points[1] : points[points.length - 2];
@@ -546,6 +562,13 @@ export function getLineVisibleCanvasPoints(
 ): CanvasPoint[] {
   if (!featureHasLineArrow(feature) || points.length < 2) {
     return [...points];
+  }
+  if (getDrawnArrowHead(feature)) {
+    const weight = getLineArrowStyle(feature).weight * graphicScale;
+    return trimMarkerLineForArrowheads(
+      points, weight, featureHasArrowStart(feature), featureHasArrowEnd(feature),
+      getLineArrowSize(feature, graphicScale),
+    );
   }
 
   let visiblePoints = [...points];
@@ -725,6 +748,7 @@ function createSingleLineArrowHeadLeafletLayer(
     referencePoints.tipPoint,
     referencePoints.adjacentPoint,
     size,
+    getArrowHalfWidth(feature, size),
   );
 
   if (!arrowPoints) {
@@ -804,7 +828,7 @@ function drawSingleLineArrowOnCanvas(
 ) {
   const style = getLineArrowStyle(feature);
   const size = options.size ?? getLineArrowSize(feature, graphicScale);
-  const arrowPoints = getArrowCanvasPoints(tipPoint, adjacentPoint, size);
+  const arrowPoints = getArrowCanvasPoints(tipPoint, adjacentPoint, size, getArrowHalfWidth(feature, size));
 
   if (!arrowPoints) {
     return;

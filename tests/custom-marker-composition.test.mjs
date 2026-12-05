@@ -6,13 +6,62 @@ import sharp from "sharp";
 import { loadSource } from "./security/load-source.mjs";
 
 const mocks = { dompurify: createDOMPurify(new JSDOM("").window) };
+test("APP-6E markers are native built-ins with vector artwork and editable fill", () => {
+  const { NATO_MARKER_SYMBOLS } = loadSource("editor/nato-marker-symbols.ts");
+  const { getFeatureMarkerSymbol, getMarkerSymbolHtml, getBuiltinMarkerCompositionSvg, markerSymbolSupportsFill } =
+    loadSource("editor/marker-symbol.ts");
+  assert.equal(new Set(NATO_MARKER_SYMBOLS.map(({ id }) => id)).size, NATO_MARKER_SYMBOLS.length);
+  for (const { id, nodes } of NATO_MARKER_SYMBOLS) {
+    const symbol = { type: "builtin", id };
+    const feature = { properties: { type: "marker", symbol, style: { color: "#128060", markerFilled: true } } };
+    assert.equal(getFeatureMarkerSymbol(feature).id, id);
+    assert.equal(markerSymbolSupportsFill(id), true);
+    assert.ok(nodes.some(node => node.frame));
+    assert.match(getMarkerSymbolHtml(feature), /fill="#128060" fill-opacity="0\.22"/);
+    assert.match(getBuiltinMarkerCompositionSvg(id, "#128060"), /<path d="[Mm]/);
+  }
+});
+test("APP-6E affiliations have defaults and unit amplifiers carry through the legend key", () => {
+  const { NATO_MARKER_SYMBOLS } = loadSource("editor/nato-marker-symbols.ts");
+  const { getNatoAmplifier } = loadSource("lib/dromap/nato-marker-style.ts");
+  const { getMarkerSymbolHtml } = loadSource("editor/marker-symbol.ts");
+  const { getLegendDedupeKey } = loadSource("editor/legend-entry.ts");
+  const [friend, neutral, hostile] = ["Infanterie", "Infanterie · neutre", "Infanterie · hostile"]
+    .map(label => NATO_MARKER_SYMBOLS.find(symbol => symbol.label === label));
+  const feature = (id, style = {}) => ({ geometry: { type: "Point" }, properties: { type: "marker", symbol: { type: "builtin", id }, style } });
+  for (const [symbol, color] of [[friend, "#2563eb"], [neutral, "#15803d"], [hostile, "#dc2626"]]) {
+    assert.ok(getMarkerSymbolHtml(feature(symbol.id)).includes(`stroke="${color}"`));
+  }
+  assert.equal(getNatoAmplifier(friend.id, { natoEchelon: "platoon" }).markPaths.filter(node => node.solid).length, 3);
+  assert.equal(getNatoAmplifier(friend.id, { natoEchelon: "company", natoTaskForce: true }).markPaths.length, 2);
+  assert.equal(getNatoAmplifier(friend.id, { natoEchelon: "division" }).markPaths.length, 2);
+  assert.ok(NATO_MARKER_SYMBOLS.every(({ id }) => getNatoAmplifier(id, undefined)?.markPaths.length === 2));
+  assert.notEqual(getLegendDedupeKey(feature(friend.id)), getLegendDedupeKey(feature(friend.id, { natoEchelon: "none" })));
+  assert.equal(getLegendDedupeKey(feature(friend.id)), getLegendDedupeKey(feature(friend.id, { natoEchelon: "division", natoTaskForce: false })));
+});
 const { createDrawnMarkerSvg, createDrawnMarkerDataUrl } = loadSource(
   "editor/custom-marker-rendering.ts",
   mocks,
 );
-const { normalizeCustomMarkerDefinitions } = loadSource(
+const { normalizeCustomMarkerDefinitions, useEditorCustomMarkersStore } = loadSource(
   "stores/editor-custom-markers.ts",
 );
+
+test("a saved project cannot put a removed marker back in the library", () => {
+  const store = useEditorCustomMarkersStore.getState();
+  const marker = store.addCustomMarker({ id: "removed-marker", name: "Repère", kind: "image",
+    dataUrl: "data:image/png;base64,AA==", updatedAt: "2025-01-01T00:00:00.000Z" });
+  try {
+    store.removeCustomMarker(marker.id);
+    store.mergeCustomMarkers([marker]);
+    const restored = useEditorCustomMarkersStore.getState().customMarkers.find(({ id }) => id === marker.id);
+    assert.equal(restored.hiddenFromLibrary, true);
+    assert.equal(restored.dataUrl, marker.dataUrl);
+    assert.ok(restored.updatedAt > marker.updatedAt);
+  } finally {
+    store.replaceCustomMarkers([]);
+  }
+});
 const { alignMarkerElements, translateMarkerElement } = loadSource(
   "editor/custom-marker-composition.ts",
 );
@@ -68,6 +117,21 @@ const marker = (elements) => ({
   dataUrl: createDrawnMarkerDataUrl(elements),
   createdAt: "2026-09-20",
   updatedAt: "2026-09-20",
+});
+
+test("custom legend artwork survives project serialization independently of the map drawing", () => {
+  const drawing = marker([shape("map-shape")]);
+  const legendElements = [{ ...shape("legend-shape"), fillColor: "#2bada3", groupId: "legend-group" }];
+  const legendDataUrl = createDrawnMarkerDataUrl(legendElements);
+  const [restored] = normalizeCustomMarkerDefinitions(JSON.parse(JSON.stringify([
+    { ...drawing, legendElements, legendDataUrl },
+  ])));
+
+  assert.equal(restored.dataUrl, drawing.dataUrl);
+  assert.equal(restored.elements[0].id, "map-shape");
+  assert.equal(restored.legendDataUrl, legendDataUrl);
+  assert.equal(restored.legendElements[0].groupId, "legend-group");
+  assert.equal(restored.legendElements[0].fillColor, "#2bada3");
 });
 
 test("drawn and imported custom markers use the extended size range", () => {
@@ -233,7 +297,7 @@ test("curved marker lines keep editable handles and a smooth vector trace", () =
   assert.deepEqual(saved.rawPoints, changed.rawPoints);
 });
 
-test("arrow shafts stop behind their heads at every stroke width", () => {
+test("rounded arrow shafts overlap their heads at every stroke width", () => {
   for (const strokeWidth of [1, 4, 12, 40]) {
     const shaft = trimMarkerLineForArrowheads(
       [
@@ -244,7 +308,8 @@ test("arrow shafts stop behind their heads at every stroke width", () => {
       false,
       true,
     );
-    assert.ok(shaft.at(-1).x < 340 - Math.max(12, strokeWidth * 3.2));
+    const base = 340 - Math.max(12, strokeWidth * 3.2);
+    assert.ok(shaft.at(-1).x < base && shaft.at(-1).x + strokeWidth / 2 > base);
     const svg = createDrawnMarkerSvg([
       {
         id: `arrow-${strokeWidth}`,
@@ -258,7 +323,7 @@ test("arrow shafts stop behind their heads at every stroke width", () => {
       },
     ]);
     const [, x2] = svg.match(/<line [^>]*x2="([^"]+)"/);
-    assert.ok(Number(x2) < 340 - Math.max(12, strokeWidth * 3.2));
+    assert.ok(Number(x2) < base && Number(x2) + strokeWidth / 2 > base);
   }
 });
 

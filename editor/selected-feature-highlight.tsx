@@ -7,6 +7,7 @@ import { useMap } from "react-leaflet";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import { useEditorSelectionStore } from "@/stores/editor-selection";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
+import { getFeatureMarkerSymbol } from "./marker-symbol";
 
 type DroMapLeafletLayer = L.Layer & {
   dromapFeatureId?: string;
@@ -120,11 +121,17 @@ function getPreciseMarkerHighlightTarget(
   return preciseTarget ?? element;
 }
 
-function applyMarkerHighlight(layer: L.Marker): () => void {
+function applyMarkerHighlight(layer: L.Marker, showOutline: boolean): () => void {
   const element = getLayerElement(layer);
 
   if (!element) {
     return () => {};
+  }
+
+  const previousRootZIndex = element.style.zIndex;
+  element.style.zIndex = "1000";
+  if (!showOutline) {
+    return () => { element.style.zIndex = previousRootZIndex; };
   }
 
   const targetElement = getPreciseMarkerHighlightTarget(element);
@@ -132,7 +139,6 @@ function applyMarkerHighlight(layer: L.Marker): () => void {
   const previousTargetOutlineOffset = targetElement.style.outlineOffset;
   const previousTargetBorderRadius = targetElement.style.borderRadius;
   const previousTargetBoxShadow = targetElement.style.boxShadow;
-  const previousRootZIndex = element.style.zIndex;
 
   targetElement.style.outline = "3px solid #2563eb";
   targetElement.style.outlineOffset = "2px";
@@ -142,8 +148,6 @@ function applyMarkerHighlight(layer: L.Marker): () => void {
   if (targetElement === element && !targetElement.style.borderRadius) {
     targetElement.style.borderRadius = "9999px";
   }
-
-  element.style.zIndex = "1000";
 
   return () => {
     targetElement.style.outline = previousTargetOutline;
@@ -276,6 +280,8 @@ export function SelectedFeatureHighlight() {
     });
 
     const cleanupHighlights: Array<() => void> = [];
+    const importedMarkerIds = new Set(features.filter((feature) => feature.properties.type === "marker" &&
+      getFeatureMarkerSymbol(feature).type === "custom-image").map((feature) => feature.id));
 
     for (const featureId of selectedFeatureIds) {
       const selectedDisplayLayer =
@@ -291,7 +297,7 @@ export function SelectedFeatureHighlight() {
       }
 
       if (selectedLeafletLayer instanceof L.Marker) {
-        cleanupHighlights.push(applyMarkerHighlight(selectedLeafletLayer));
+        cleanupHighlights.push(applyMarkerHighlight(selectedLeafletLayer, !importedMarkerIds.has(featureId)));
       } else if (
         selectedLeafletLayer instanceof L.Polygon ||
         selectedLeafletLayer instanceof L.Polyline

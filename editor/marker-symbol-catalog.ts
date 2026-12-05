@@ -1,4 +1,5 @@
 import type { MarkerDefinition } from "./marker-symbol-data";
+import { NATO_MARKER_SYMBOLS } from "./nato-marker-symbols";
 
 /*
  * DroMap marker pictograms are based on Tabler Icons.
@@ -1699,6 +1700,7 @@ const DEFINITIONS: MarkerDefinition[] = [
   {"id":"tabler-axis-x","label":"Axe X","categoryId":"data","sourceIcon":"axis-x","nodes":[{"tag":"path","d":"M4 13v.01"},{"tag":"path","d":"M4 9v.01"},{"tag":"path","d":"M4 5v.01"},{"tag":"path","d":"M17 20l3 -3l-3 -3"},{"tag":"path","d":"M4 17h16"}],"keywords":["axis-x","axis","x","axe","données","graphique","statistiques","mathématiques","analyse"]},
   {"id":"tabler-axis-y","label":"Axe Y","categoryId":"data","sourceIcon":"axis-y","nodes":[{"tag":"path","d":"M11 20h-.01"},{"tag":"path","d":"M15 20h-.01"},{"tag":"path","d":"M19 20h-.01"},{"tag":"path","d":"M4 7l3 -3l3 3"},{"tag":"path","d":"M7 20v-16"}],"keywords":["axis-y","axis","y","axe","données","graphique","statistiques","mathématiques","analyse"]},
   {"id":"tabler-baby-bottle","label":"Biberon","categoryId":"society","sourceIcon":"baby-bottle","nodes":[{"tag":"path","d":"M5 10h14"},{"tag":"path","d":"M12 2v2"},{"tag":"path","d":"M12 4a5 5 0 0 1 5 5v11a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-11a5 5 0 0 1 5 -5"}],"keywords":["baby-bottle","baby","bottle","biberon","société","personne","santé","éducation","vie quotidienne"]},
+  ...NATO_MARKER_SYMBOLS,
 ];
 
 export const DROMAP_BUILTIN_MARKER_SYMBOLS = DEFINITIONS.map(({ nodes: _nodes, ...option }) => option);

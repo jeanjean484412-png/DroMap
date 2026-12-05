@@ -3,6 +3,7 @@ import type { DroMapFeature } from "@/lib/dromap/feature";
 import { getBuiltinMarkerCompositionSvg } from "./marker-symbol";
 import {
   markerArrowHeadLength,
+  markerArrowHeadHalfWidth,
   trimMarkerLineForArrowheads,
 } from "./custom-marker-line-geometry";
 import {
@@ -68,6 +69,14 @@ function getShapeTransform(element: DroMapDrawnMarkerShapeElement) {
   return ` transform="rotate(${element.rotation} ${element.x + element.width / 2} ${element.y + element.height / 2})"`;
 }
 
+export function getDrawnMarkerRectangleRadius(element: DroMapDrawnMarkerShapeElement) {
+  return Math.max(0, Math.min(
+    element.cornerRadius ?? 18,
+    element.cornerRadius === undefined ? element.width / 8 : element.width / 2,
+    element.cornerRadius === undefined ? element.height / 8 : element.height / 2,
+  ));
+}
+
 function getDashArray(
   style: "solid" | "dashed" | "dotted" | undefined,
   width: number,
@@ -104,7 +113,7 @@ function renderShapePrimitive(
       element.height / 2,
     )}" ${attributes}${transform} />`;
   }
-  return `<rect x="${element.x}" y="${element.y}" width="${element.width}" height="${element.height}" rx="${element.cornerRadius ?? Math.min(18, element.width / 8, element.height / 8)}" ${attributes}${transform} />`;
+  return `<rect x="${element.x}" y="${element.y}" width="${element.width}" height="${element.height}" rx="${element.cornerRadius ?? getDrawnMarkerRectangleRadius(element)}" ${attributes}${transform} />`;
 }
 
 function renderShapeElement(element: DroMapDrawnMarkerShapeElement) {
@@ -283,7 +292,7 @@ function renderArrowHead(
   const normalX = -unitY;
   const normalY = unitX;
   const headLength = markerArrowHeadLength(strokeWidth);
-  const headHalfWidth = Math.max(7, strokeWidth * 1.8);
+  const headHalfWidth = markerArrowHeadHalfWidth(strokeWidth);
   const baseX = tipX - unitX * headLength;
   const baseY = tipY - unitY * headLength;
   return {
@@ -437,9 +446,9 @@ function getElementBounds(element: DroMapDrawnMarkerElement): Bounds {
   };
 }
 
-function getContentViewBox(elements: DroMapDrawnMarkerElement[]) {
+export function getDrawnMarkerFrame(elements: DroMapDrawnMarkerElement[]) {
   if (elements.length === 0) {
-    return `0 0 ${CUSTOM_MARKER_CANVAS_SIZE} ${CUSTOM_MARKER_CANVAS_SIZE}`;
+    return { centerX: CUSTOM_MARKER_CANVAS_SIZE / 2, centerY: CUSTOM_MARKER_CANVAS_SIZE / 2, size: CUSTOM_MARKER_CANVAS_SIZE };
   }
 
   const bounds = elements.map(getElementBounds).reduce((result, current) => ({
@@ -456,11 +465,12 @@ function getContentViewBox(elements: DroMapDrawnMarkerElement[]) {
   const finalSize = size + padding * 2;
   const centerX = (bounds.minX + bounds.maxX) / 2;
   const centerY = (bounds.minY + bounds.maxY) / 2;
-  return `${centerX - finalSize / 2} ${centerY - finalSize / 2} ${finalSize} ${finalSize}`;
+  return { centerX, centerY, size: finalSize };
 }
 
 export function createDrawnMarkerSvg(elements: DroMapDrawnMarkerElement[], fontCss = "") {
-  const viewBox = getContentViewBox(elements);
+  const { centerX, centerY, size } = getDrawnMarkerFrame(elements);
+  const viewBox = `${centerX - size / 2} ${centerY - size / 2} ${size} ${size}`;
   const content = elements.map(element => {
     const svg = renderElement(element);
     // Preserve legacy markers; new compositions scale their contours with the symbol.
@@ -594,24 +604,30 @@ const canvasImageCache = new Map<string, HTMLImageElement>();
 
 export function getCustomMarkerCanvasImage(
   marker: DroMapCustomMarkerDefinition,
+  legendArtwork = false,
 ) {
-  const cached = canvasImageCache.get(marker.id);
-  if (cached?.src === marker.dataUrl) return cached;
+  const dataUrl = legendArtwork ? marker.legendDataUrl ?? marker.dataUrl : marker.dataUrl;
+  const key = legendArtwork && marker.legendDataUrl ? `legend:${marker.id}` : `map:${marker.id}`;
+  const cached = canvasImageCache.get(key);
+  if (cached?.src === dataUrl) return cached;
   if (typeof Image === "undefined") return null;
 
   const image = new Image();
   image.decoding = "async";
-  image.src = marker.dataUrl;
-  canvasImageCache.set(marker.id, image);
+  image.src = dataUrl;
+  canvasImageCache.set(key, image);
   return image;
 }
 
 export async function preloadCustomMarkerImagesForFeatures(
   features: DroMapFeature[],
+  legendArtwork = false,
 ) {
   const markerIds = new Set(
     features.flatMap((feature) => {
       const symbol = feature.properties.symbol;
+      const compositionId = feature.properties.compositionLegend?.markerId;
+      if (compositionId) return symbol && symbol.type !== "builtin" ? [compositionId, symbol.id] : [compositionId];
       return feature.properties.type === "marker" &&
         symbol &&
         symbol.type !== "builtin"
@@ -624,16 +640,8 @@ export async function preloadCustomMarkerImagesForFeatures(
     Array.from(markerIds).flatMap((markerId) => {
       const marker = getCustomMarkerById(markerId);
       if (!marker) return [];
-      const image = getCustomMarkerCanvasImage(marker);
-      if (!image || (image.complete && image.naturalWidth > 0)) return [];
-
-      return [
-        new Promise<void>((resolve) => {
-          const finish = () => resolve();
-          image.addEventListener("load", finish, { once: true });
-          image.addEventListener("error", finish, { once: true });
-        }),
-      ];
+      const image = getCustomMarkerCanvasImage(marker, legendArtwork);
+      return image ? [image.decode().catch(() => undefined)] : [];
     }),
   );
 }

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-import { type Ref, useEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import type { DroMapMarkerSymbol } from "@/lib/dromap/feature";
 import {
@@ -16,7 +16,7 @@ import { loadMarkerSymbolCatalog, getMarkerSymbolHtml } from "./marker-symbol";
 import motionStyles from "./tool-button-motion.module.css";
 import { useDromapProductRuntime } from "@/components/dromap-product/product-runtime";
 
-const CustomMarkerDesignerModal = dynamic(async () => {
+export const CustomMarkerDesignerModal = dynamic(async () => {
   const [module] = await Promise.all([import("./custom-marker-designer-modal"), loadMarkerSymbolCatalog()]);
   return module.CustomMarkerDesignerModal;
 }, { ssr: false });
@@ -118,10 +118,29 @@ export function CustomMarkerLibrary({
     useState<DroMapCustomMarkerDefinition | null | undefined>(undefined);
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [isImporting, setIsImporting] = useState(false);
+  const [markerToRemove, setMarkerToRemove] = useState<DroMapCustomMarkerDefinition | null>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const deleteTitleId = useId();
+  const deleteDescriptionId = useId();
 
   useEffect(() => {
     loadFromStorage();
   }, [loadFromStorage]);
+
+  useEffect(() => {
+    if (markerToRemove && !deleteDialog.current?.open) deleteDialog.current?.showModal();
+  }, [markerToRemove]);
+
+  function confirmRemoval() {
+    if (!markerToRemove) return;
+    const { id, name } = markerToRemove;
+    deleteDialog.current?.close();
+    removeCustomMarker(id);
+    setImportStatus(`« ${name} » a été supprimé de Mes marqueurs.`);
+    if (selectedSymbol?.type !== "builtin" && selectedSymbol?.id === id) {
+      onSelect({ type: "builtin", id: "circle" });
+    }
+  }
 
   function requestCustomMarkerAccess() {
     runtime.requestRestriction({
@@ -278,19 +297,15 @@ export function CustomMarkerLibrary({
                           requestCustomMarkerAccess();
                           return;
                         }
-                        removeCustomMarker(marker.id);
-                        if (selected) {
-                          onSelect({ type: "builtin", id: "circle" });
-                        }
-                        setImportStatus(
-                          `« ${marker.name} » a été supprimé de Mes marqueurs.`,
-                        );
+                        setMarkerToRemove(marker);
                       }}
-                      className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-md border border-red-200 bg-white text-[12px] font-black text-red-600 shadow-sm hover:border-red-400 hover:bg-red-50"
+                      className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-md border border-red-200 bg-white text-red-600 shadow-sm hover:border-red-400 hover:bg-red-50"
                       title="Supprimer de Mes marqueurs"
                       aria-label={`Supprimer ${marker.name} de Mes marqueurs`}
                     >
-                      ×
+                      <svg aria-hidden="true" viewBox="0 0 16 16" className="block h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                        <path d="M4 4l8 8M12 4l-8 8" />
+                      </svg>
                     </button>
                   ) : null}
 
@@ -321,16 +336,6 @@ export function CustomMarkerLibrary({
 
       {!selectionOnly ? (
         <section className="mt-3 rounded-2xl border border-teal-200 bg-teal-50 p-3">
-          <div className="mb-2">
-            <strong className="block text-xs text-slate-900">
-              Créer un marqueur personnalisé
-            </strong>
-            <span className="text-[10px] leading-relaxed text-slate-500">
-              Fonction annexe : utilise-la si les marqueurs enregistrés et la
-              bibliothèque DroMap ne correspondent pas à ton besoin.
-            </span>
-          </div>
-  
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -395,25 +400,42 @@ export function CustomMarkerLibrary({
         </section>
       ) : null}
 
+      {!selectionOnly && (
+        <dialog
+          ref={deleteDialog}
+          aria-labelledby={deleteTitleId}
+          aria-describedby={deleteDescriptionId}
+          onClose={() => setMarkerToRemove(null)}
+          className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/45"
+        >
+          <h2 id={deleteTitleId} className="text-base font-bold">Supprimer le marqueur ?</h2>
+          <p id={deleteDescriptionId} className="mt-2 break-words text-sm text-slate-600">
+            « {markerToRemove?.name} » sera retiré de ta bibliothèque. Les exemplaires déjà placés restent sur tes cartes.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" autoFocus onClick={() => deleteDialog.current?.close()} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50">
+              Annuler
+            </button>
+            <button type="button" onClick={confirmRemoval} className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800">
+              Supprimer
+            </button>
+          </div>
+        </dialog>
+      )}
+
       {!selectionOnly && designerMarker !== undefined ? (
         <CustomMarkerDesignerModal
           initialMarker={designerMarker}
           onCancel={() => setDesignerMarker(undefined)}
-          onSave={({ name, elements, dataUrl }) => {
+          onSave={(artwork) => {
             if (designerMarker) {
-              updateCustomMarker(designerMarker.id, {
-                name,
-                elements,
-                dataUrl,
-              });
+              updateCustomMarker(designerMarker.id, artwork);
               onSelect({ type: "drawn", id: designerMarker.id });
             } else {
               const marker = addCustomMarker({
                 id: createCustomMarkerId("drawn"),
-                name,
                 kind: "drawn",
-                dataUrl,
-                elements,
+                ...artwork,
               });
               onSelect({ type: "drawn", id: marker.id });
             }

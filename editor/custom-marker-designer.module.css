@@ -60,14 +60,34 @@
   font-weight: 650;
   margin: 0;
 }
-.header p {
-  font-size: 12px;
-  margin: 3px 0 0;
-  color: #647b81;
-}
 .actions {
   display: flex;
   gap: 6px;
+}
+.representationBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 18px;
+  border-bottom: 1px solid #d8e4e4;
+  background: #f5f9f8;
+}
+.representationSwitch {
+  display: flex;
+  gap: 6px;
+}
+.representationSwitch button[aria-pressed="true"] {
+  border-color: #21616b;
+  background: #21616b;
+  color: #fff;
+}
+.representationHint {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #47656a;
 }
 .workspace {
   display: grid;
@@ -412,6 +432,49 @@
   color: #6a7e82;
   margin: 0;
 }
+.editablePlacement {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 9px;
+  border: 1px solid #bee3de;
+  border-radius: 9px;
+  background: #f0faf8;
+  font-size: 12px;
+}
+.legendLabel input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d6e5e5;
+  border-radius: 6px;
+  background: #fff;
+  padding: 6px 8px;
+}
+.editablePlacement input {
+  margin-top: 2px;
+  accent-color: #21616b;
+}
+.editablePlacement small {
+  display: block;
+  margin-top: 4px;
+  color: #47656a;
+  line-height: 1.4;
+}
+.legendPreview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 7px;
+  border: 1px solid #d6e5e5;
+  border-radius: 8px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.legendPreview img {
+  flex: none;
+}
 .error {
   color: #b42318;
   font-size: 12px;
@@ -453,7 +516,8 @@
     height: calc(100dvh - 12px);
   }
   .workspace {
-    grid-template-columns: 86px minmax(0, 1fr) 190px;
+    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) min(30%, 190px);
   }
   .tools > button {
     flex-direction: column;
@@ -462,9 +526,6 @@
   .header {
     padding: 9px;
   }
-  .header p {
-    display: none;
-  }
   .header h2 {
     font-size: 15px;
   }
@@ -472,8 +533,26 @@
     font-size: 10px;
     padding: 6px;
   }
+  .representationBar {
+    padding: 8px 9px;
+  }
+  .representationSwitch {
+    flex-basis: 100%;
+  }
+  .representationSwitch button {
+    flex: 1;
+  }
+  .representationHint {
+    flex-basis: 100%;
+  }
   .properties {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid #d8e4e4;
     padding: 9px;
+  }
+  .stage {
+    padding: 8px;
   }
   .footer .shortcuts {
     display: none;
@@ -495,6 +574,6 @@
     gap: 3px;
   }
   .canvas {
-    width: 100%;
+    width: min(100%, max(0px, calc(100cqh - 48px)));
   }
 }

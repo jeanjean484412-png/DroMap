@@ -204,7 +204,12 @@ test("geoBoundaries : téléchargement et filtrage conservés ; redirection hors
   globalThis.fetch = async (url, options) => {
     assert.equal(options.redirect, "manual");
     assert.ok(options.signal instanceof AbortSignal);
-    if (url.endsWith("/FRA/")) return new Response("ADM0");
+    if (url.endsWith("/FRA/ALL/")) return Response.json([
+      { boundaryISO: "FRA", boundaryType: "ADM0" },
+      { boundaryISO: "FRA", boundaryType: "ADM1", boundaryName: "France", admUnitCount: "13",
+        gjDownloadURL: "https://www.geoboundaries.org/regions.geojson",
+        simplifiedGeometryGeoJSON: "https://www.geoboundaries.org/regions-simplified.geojson" },
+    ]);
     if (url.endsWith("/FRA/ADM0/")) return Response.json({ boundaryName: "France", boundaryType: "ADM0", gjDownloadURL: "https://github.com/wmgeolab/geoBoundaries/raw/revision/map.geojson" });
     if (url.startsWith("https://github.com/")) {
       return new Response(null, {
@@ -216,6 +221,13 @@ test("geoBoundaries : téléchargement et filtrage conservés ; redirection hors
     return Response.json({ type: "FeatureCollection", features: [] });
   };
   const route = loadSource("app/api/dromap/geojson-library/geoboundaries/route.ts");
+  const metadata = await route.GET(new Request("https://dromap.fr/api/dromap/geojson-library/geoboundaries?iso=FRA&adm=ADM1"));
+  const result = await metadata.json();
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.availableLevels, ["ADM0", "ADM1"]);
+  assert.equal(result.metadata.admUnitCount, 13);
+  const missing = await route.GET(new Request("https://dromap.fr/api/dromap/geojson-library/geoboundaries?iso=FRA&adm=ADM5"));
+  assert.equal((await missing.json()).code, "LEVEL_UNAVAILABLE");
   for (const bbox of ["", "&bbox=-1,-1,1,1"]) {
     const response = await route.GET(new Request(`https://dromap.fr/api/dromap/geojson-library/geoboundaries?action=download&iso=FRA&adm=ADM0&geometry=original${bbox}`));
     assert.equal(response.status, 200);

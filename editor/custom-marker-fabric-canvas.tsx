@@ -1,11 +1,17 @@
 "use client";
 
+import { getAttachmentPath } from "@/lib/dromap/line-attachments";
 import { getMarkerTextFontFamily as getDromapRuntimeFontFamily } from "./custom-marker-font";
 import { getBuiltinMarkerCompositionSvg } from "./marker-symbol";
+import {
+  findMarkerContourSnap, getEqualGapSnap, getMarkerAttachmentFeet, getMarkerArrowFoot, getMarkerDimensionSnap, getMarkerSnapSegments, MARKER_SNAP_DISTANCE, snapMarkerLineAngle,
+  snapMarkerLineIntersection,
+} from "./custom-marker-snapping";
 import {
   createCurvedMarkerPoints,
   getMarkerPathHandles,
   markerArrowHeadLength,
+  markerArrowHeadHalfWidth,
   trimMarkerLineForArrowheads,
   updateMarkerPathHandle,
 } from "./custom-marker-line-geometry";
@@ -139,7 +145,7 @@ type Draft =
     };
 
 const MIN_ELEMENT_SIZE = 8;
-const SNAP_DISTANCE = 4;
+const SNAP_DISTANCE = MARKER_SNAP_DISTANCE;
 const DROMAP_BLUE = "#168c88";
 
 function cloneElement<T extends DroMapDrawnMarkerElement>(element: T): T {
@@ -250,13 +256,13 @@ function snapPoint(
   point: DroMapDrawnMarkerPoint,
   elements: DroMapDrawnMarkerElement[],
   ignoredElementIds: string[] = [],
+  repeatSpacing = false,
 ) {
   const ignored = new Set(ignoredElementIds);
+  const referenceElements = elements.filter((element) => !ignored.has(element.id));
   const targets = [
     { x: CUSTOM_MARKER_CANVAS_SIZE / 2, y: CUSTOM_MARKER_CANVAS_SIZE / 2 },
-    ...elements
-      .filter((element) => !ignored.has(element.id))
-      .flatMap(getElementAnchors),
+    ...referenceElements.flatMap(getElementAnchors),
   ];
 
   let best = point;
@@ -268,20 +274,32 @@ function snapPoint(
       bestDistance = distance;
     }
   }
+  const contour = findMarkerContourSnap(point, referenceElements, SNAP_DISTANCE, repeatSpacing);
+  if (contour && (contour.spacingPoints || contour.distance < bestDistance)) return clampPoint(contour.point);
   return clampPoint(best);
+}
+
+function getStrokeTool(element: DroMapDrawnMarkerElement) {
+  if (element.type === "shape" || element.type === "text" || (element.type === "path" && element.closed)) return;
+  if (getMarkerArrowFoot(element)) return "arrow";
+  return element.type === "path" && element.lineVariant === "curved" ? "curved-line" : "line";
 }
 
 function getLineAngles(elements: DroMapDrawnMarkerElement[]) {
   const angles: number[] = [0, Math.PI / 2];
   for (const element of elements) {
+    if (element.type === "text" || (element.type === "shape" && (element.shape === "rectangle" || element.symbolId))) {
+      angles.push(element.rotation * Math.PI / 180);
+      continue;
+    }
     const points =
       element.type === "line" || element.type === "arrow"
         ? [
             { x: element.x1, y: element.y1 },
             { x: element.x2, y: element.y2 },
           ]
-        : element.type === "path" && !element.closed
-          ? element.lineVariant === "curved"
+        : element.type === "path" && (!element.closed || element.points.length <= 16)
+          ? element.lineVariant === "curved" || element.lineVariant === "freehand"
             ? []
             : element.points
           : [];
@@ -300,34 +318,14 @@ function snapLinePoint(
   elements: DroMapDrawnMarkerElement[],
   ignoredElementIds: string[] = [],
 ) {
-  const anchorSnapped = snapPoint(point, elements, ignoredElementIds);
-  if (distance(anchorSnapped, point) > 0.01) return anchorSnapped;
-  const length = distance(start, point);
-  if (length < 2) return anchorSnapped;
-  const pointerAngle = Math.atan2(point.y - start.y, point.x - start.x);
-  let best = point;
-  let bestAngularDistance = (8 * Math.PI) / 180;
-  for (const baseAngle of getLineAngles(
-    elements.filter((element) => !ignoredElementIds.includes(element.id)),
-  )) {
-    for (const offset of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      const candidateAngle = baseAngle + offset;
-      const angularDistance = Math.abs(
-        Math.atan2(
-          Math.sin(pointerAngle - candidateAngle),
-          Math.cos(pointerAngle - candidateAngle),
-        ),
-      );
-      if (angularDistance < bestAngularDistance) {
-        bestAngularDistance = angularDistance;
-        best = {
-          x: start.x + Math.cos(candidateAngle) * length,
-          y: start.y + Math.sin(candidateAngle) * length,
-        };
-      }
-    }
-  }
-  return snapPoint(clampPoint(best), elements, ignoredElementIds);
+  const references = elements.filter((element) => !ignoredElementIds.includes(element.id));
+  const tangent = findMarkerContourSnap(start, references, SNAP_DISTANCE)?.tangent;
+  const locked = snapMarkerLineAngle(start, point, getLineAngles(references), tangent);
+  const anchored = snapPoint(point, references);
+  if (locked === point) return anchored;
+  const intersection = snapMarkerLineIntersection(start, locked, references, SNAP_DISTANCE);
+  if (intersection !== locked) return clampPoint(intersection);
+  return distance(anchored, point) > 0.01 ? anchored : clampPoint(locked);
 }
 
 function smoothPath(
@@ -724,7 +722,7 @@ function arrowHeadPoints(
   const normalX = -unitY;
   const normalY = unitX;
   const headLength = markerArrowHeadLength(strokeWidth);
-  const halfWidth = Math.max(7, strokeWidth * 1.8);
+  const halfWidth = markerArrowHeadHalfWidth(strokeWidth);
   const baseX = tip.x - unitX * headLength;
   const baseY = tip.y - unitY * headLength;
   return [
@@ -1038,6 +1036,7 @@ function createShapeElement(
     id: createElementId(),
     type: "shape",
     shape: tool as DroMapDrawnMarkerShapeKind,
+    ...(tool === "rectangle" ? { cornerRadius: 0 } : {}),
     ...normalizeShapeBounds(start, end, tool === "circle"),
     rotation: 0,
     fillEnabled: preset.fillEnabled,
@@ -1394,13 +1393,17 @@ export function CustomMarkerFabricCanvas({
     if (!current) return;
     const controlPoints = lineHandlePoints(current);
     const raw = clampPoint({ x: handle.left ?? 0, y: handle.top ?? 0 });
+    clearGuides(canvas);
     const opposite =
       pointIndex === 0
         ? controlPoints[controlPoints.length - 1]
         : controlPoints[0];
-    const point =
-      current.type === "path" && current.lineVariant === "curved" &&
-      pointIndex > 0 && pointIndex < controlPoints.length - 1
+    const isIntermediateBend = current.type === "path" && current.lineVariant === "curved" &&
+      pointIndex > 0 && pointIndex < controlPoints.length - 1;
+    const spacing = isIntermediateBend ? undefined : findMarkerContourSnap(raw,
+      elementsRef.current.filter((element) => element.id !== parentId), SNAP_DISTANCE, true);
+    if (spacing?.spacingPoints) showContourGuide(canvas, spacing);
+    const point = spacing?.spacingPoints ? clampPoint(spacing.point) : isIntermediateBend
         ? snapPoint(raw, elementsRef.current, [parentId])
         : snapLinePoint(raw, opposite, elementsRef.current, [parentId]);
     handle.set({ left: point.x, top: point.y });
@@ -1453,6 +1456,7 @@ export function CustomMarkerFabricCanvas({
   }
 
   function commitLineHandle(handle: any) {
+    if (fabricCanvasRef.current) clearGuides(fabricCanvasRef.current);
     const meta = handle as FabricObjectWithDroMapMeta;
     const nextElement = meta.__dromapPendingElement;
     if (!nextElement) return;
@@ -1465,13 +1469,11 @@ export function CustomMarkerFabricCanvas({
     meta.__dromapPendingElement = undefined;
   }
 
-  function addGuide(canvas: any, vertical: boolean, value: number) {
+  function addGuideSegment(canvas: any, from: DroMapDrawnMarkerPoint, to: DroMapDrawnMarkerPoint) {
     const fabric = fabricModuleRef.current;
     if (!fabric) return;
     const guide = new fabric.Line(
-      vertical
-        ? [value, 0, value, CUSTOM_MARKER_CANVAS_SIZE]
-        : [0, value, CUSTOM_MARKER_CANVAS_SIZE, value],
+      [from.x, from.y, to.x, to.y],
       {
         stroke: DROMAP_BLUE,
         strokeWidth: 1,
@@ -1488,15 +1490,113 @@ export function CustomMarkerFabricCanvas({
     canvas.bringObjectToFront?.(guide);
   }
 
+  function addGuide(canvas: any, vertical: boolean, value: number) {
+    addGuideSegment(canvas, vertical ? { x: value, y: 0 } : { x: 0, y: value },
+      vertical ? { x: value, y: CUSTOM_MARKER_CANVAS_SIZE } : { x: CUSTOM_MARKER_CANVAS_SIZE, y: value });
+  }
+
+  function showContourGuide(canvas: any, snap: NonNullable<ReturnType<typeof findMarkerContourSnap>>) {
+    const { point, tangent, spacingPoints } = snap;
+    if (spacingPoints) {
+      const [first, middle, last] = spacingPoints;
+      addGuideSegment(canvas, first, middle);
+      addGuideSegment(canvas, middle, last);
+      for (const at of spacingPoints) {
+        addGuideSegment(canvas, { x: at.x - tangent.y * 6, y: at.y + tangent.x * 6 },
+          { x: at.x + tangent.y * 6, y: at.y - tangent.x * 6 });
+      }
+    } else {
+      addGuideSegment(canvas, { x: point.x - 12 * tangent.x, y: point.y - 12 * tangent.y },
+        { x: point.x + 12 * tangent.x, y: point.y + 12 * tangent.y });
+    }
+  }
+
+  function snapDrawnStroke(canvas: any, raw: DroMapDrawnMarkerPoint, start: DroMapDrawnMarkerPoint, tool: DesignerTool) {
+    const elements = elementsRef.current;
+    const spacing = findMarkerContourSnap(raw, elements, SNAP_DISTANCE, true);
+    if (spacing?.spacingPoints) {
+      showContourGuide(canvas, spacing);
+      return clampPoint(spacing.point);
+    }
+    const point = snapLinePoint(raw, start, elements);
+    const length = distance(start, point);
+    if (length < 2) return point;
+    const matching = elements.flatMap((element) => {
+      if (getStrokeTool(element) !== tool) return [];
+      const points = getMarkerSnapSegments(element);
+      return points.length > 1 ? [distance(points[0], points[points.length - 1])] : [];
+    });
+    const matched = getMarkerDimensionSnap(length, matching);
+    if (matched === undefined) return point;
+    if (Math.abs(length - matched) > 0.01 && findMarkerContourSnap(point, elements, 0.01)) return point;
+    const end = clampPoint({
+      x: start.x + (point.x - start.x) * matched / length,
+      y: start.y + (point.y - start.y) * matched / length,
+    });
+    const dx = (point.x - start.x) / length, dy = (point.y - start.y) / length;
+    const tick = (at: DroMapDrawnMarkerPoint) => addGuideSegment(canvas,
+      { x: at.x - dy * 8, y: at.y + dx * 8 }, { x: at.x + dy * 8, y: at.y - dx * 8 });
+    tick(start);
+    tick(end);
+    return end;
+  }
+
+  function snapDrawnZone(canvas: any, point: DroMapDrawnMarkerPoint, draft: Extract<Draft, { kind: "drag" }>) {
+    const peers = elementsRef.current.filter((item): item is DroMapDrawnMarkerShapeElement =>
+      item.type === "shape" && item.shape === draft.tool && !item.symbolId);
+    const dx = point.x - draft.start.x, dy = point.y - draft.start.y;
+    const width = getMarkerDimensionSnap(draft.tool === "circle" ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.abs(dx),
+      peers.map((peer) => peer.width));
+    const height = draft.tool === "circle" ? width : getMarkerDimensionSnap(Math.abs(dy), peers.map((peer) => peer.height));
+    const end = clampPoint({
+      x: width === undefined ? point.x : draft.start.x + Math.sign(dx || 1) * width,
+      y: height === undefined ? point.y : draft.start.y + Math.sign(dy || 1) * height,
+    });
+    if (width !== undefined) addGuide(canvas, true, end.x);
+    if (height !== undefined) addGuide(canvas, false, end.y);
+    return end;
+  }
+
   function snapMovingObject(canvas: any, object: any) {
     clearGuides(canvas);
     const movingIds = collectTransformObjects(object).map((o: any) => getObjectId(o));
     if (!movingIds.length) return;
+    if (movingIds.length === 1) {
+      const meta = collectTransformObjects(object)[0] as FabricObjectWithDroMapMeta;
+      const base = meta.__dromapBaseElement;
+      const initial = meta.__dromapInitialMatrix as Matrix | undefined;
+      if (base && initial) {
+        const moved = applyFabricTransform(base, initial, object.calcTransformMatrix() as Matrix);
+        const length = getAttachmentPath(getMarkerSnapSegments(moved)).length;
+        const isArrow = Boolean(getMarkerArrowFoot(moved));
+        const others = elementsRef.current.filter((element) => !movingIds.includes(element.id));
+        const references = others.filter((element) => isArrow || getAttachmentPath(getMarkerSnapSegments(element)).length >= length * 1.15);
+        let closest: { foot: DroMapDrawnMarkerPoint; snap: NonNullable<ReturnType<typeof findMarkerContourSnap>> } | undefined;
+        for (const foot of getMarkerAttachmentFeet(moved)) {
+          const spacing = findMarkerContourSnap(foot, others, SNAP_DISTANCE, true);
+          const snap = spacing?.spacingPoints ? spacing : findMarkerContourSnap(foot, references, SNAP_DISTANCE);
+          if (!snap || (closest?.snap.spacingPoints && !snap.spacingPoints)) continue;
+          if (!closest || (snap.spacingPoints && !closest.snap.spacingPoints) || snap.distance < closest.snap.distance) {
+            closest = { foot, snap };
+          }
+        }
+        if (closest) {
+          const { snap } = closest;
+          object.left += snap.point.x - closest.foot.x;
+          object.top += snap.point.y - closest.foot.y;
+          showContourGuide(canvas, snap);
+          object.setCoords?.();
+          return;
+        }
+      }
+    }
     const bounds = object.getBoundingRect();
     const xValues = [bounds.left, bounds.left + bounds.width / 2, bounds.left + bounds.width];
     const yValues = [bounds.top, bounds.top + bounds.height / 2, bounds.top + bounds.height];
     const targetsX = [0, CUSTOM_MARKER_CANVAS_SIZE / 2, CUSTOM_MARKER_CANVAS_SIZE];
     const targetsY = [0, CUSTOM_MARKER_CANVAS_SIZE / 2, CUSTOM_MARKER_CANVAS_SIZE];
+    const row: { start: number; end: number }[] = [];
+    const column: { start: number; end: number }[] = [];
 
     canvas.getObjects().forEach((candidate: any) => {
       const candidateId = getObjectId(candidate);
@@ -1505,6 +1605,12 @@ export function CustomMarkerFabricCanvas({
       const box = candidate.getBoundingRect();
       targetsX.push(box.left, box.left + box.width / 2, box.left + box.width);
       targetsY.push(box.top, box.top + box.height / 2, box.top + box.height);
+      if (Math.min(box.top + box.height, bounds.top + bounds.height) > Math.max(box.top, bounds.top)) {
+        row.push({ start: box.left, end: box.left + box.width });
+      }
+      if (Math.min(box.left + box.width, bounds.left + bounds.width) > Math.max(box.left, bounds.left)) {
+        column.push({ start: box.top, end: box.top + box.height });
+      }
     });
 
     let bestX: { delta: number; target: number } | null = null;
@@ -1526,6 +1632,10 @@ export function CustomMarkerFabricCanvas({
       }
     }
 
+    const gapX = getEqualGapSnap({ start: bounds.left, end: bounds.left + bounds.width }, row, SNAP_DISTANCE);
+    const gapY = getEqualGapSnap({ start: bounds.top, end: bounds.top + bounds.height }, column, SNAP_DISTANCE);
+    if (gapX && (!bestX || Math.abs(gapX.delta) < Math.abs(bestX.delta))) bestX = gapX;
+    if (gapY && (!bestY || Math.abs(gapY.delta) < Math.abs(bestY.delta))) bestY = gapY;
     if (bestX) {
       object.left += bestX.delta;
       addGuide(canvas, true, bestX.target);
@@ -1848,6 +1958,25 @@ export function CustomMarkerFabricCanvas({
           target.scaleX = Math.sign(target.scaleX || 1) * scale;
           target.scaleY = Math.sign(target.scaleY || 1) * scale;
         }
+        clearGuides(canvas);
+        if (target !== object || element?.type !== "shape") return;
+        const peers = elementsRef.current.filter((item): item is DroMapDrawnMarkerShapeElement =>
+          item.type === "shape" && item.id !== element.id && item.shape === element.shape &&
+          item.symbolId === element.symbolId);
+        const scale = target.scaleX || 1;
+        const original = object.__dromapInitialMatrix as Matrix | undefined;
+        if (!original) return;
+        const proposed = applyFabricTransform(element, original, target.calcTransformMatrix() as Matrix);
+        if (proposed.type !== "shape") return;
+        const width = getMarkerDimensionSnap(proposed.width, peers.map((peer) => peer.width));
+        const height = getMarkerDimensionSnap(proposed.height, peers.map((peer) => peer.height));
+        if (width !== undefined && proposed.width > 0) target.scaleX = scale * width / proposed.width;
+        if (element.shape === "circle") target.scaleY = Math.sign(target.scaleY || 1) * Math.abs(target.scaleX);
+        else if (height !== undefined && proposed.height > 0) target.scaleY *= height / proposed.height;
+        target.setCoords();
+        const box = target.getBoundingRect();
+        if (width !== undefined) addGuide(canvas, true, box.left + box.width);
+        if (height !== undefined || (element.shape === "circle" && width !== undefined)) addGuide(canvas, false, box.top + box.height);
       });
       canvas.on("object:modified", (event: any) => {
         if ((event.target as FabricObjectWithDroMapMeta)?.__dromapLineHandle) {
@@ -1862,7 +1991,8 @@ export function CustomMarkerFabricCanvas({
         if (tool === "select") return;
         if (event.target) return;
         const raw = getCanvasPoint(canvas, event);
-        let point = snapPoint(raw, elementsRef.current);
+        clearGuides(canvas);
+        let point = snapPoint(raw, elementsRef.current, [], true);
 
         if (tool === "text") {
           const element = createTextElement(point, textPresetRef.current);
@@ -1876,11 +2006,7 @@ export function CustomMarkerFabricCanvas({
           const current = draftRef.current;
           if (current?.kind === "polyline" && current.tool === tool) {
             if (tool !== "polygon") {
-              point = snapLinePoint(
-                raw,
-                current.points[current.points.length - 1],
-                elementsRef.current,
-              );
+              point = snapDrawnStroke(canvas, raw, current.points[current.points.length - 1], tool);
             }
             if (
               tool === "polygon" &&
@@ -1929,12 +2055,22 @@ export function CustomMarkerFabricCanvas({
 
       canvas.on("mouse:move", (event: any) => {
         const draft = draftRef.current;
-        if (!draft || activeToolRef.current === "select") return;
+        const tool = activeToolRef.current;
+        if (tool === "select") return;
         const raw = getCanvasPoint(canvas, event);
-        const point =
-          draft.kind === "polyline" && draft.points.length > 0 && draft.tool !== "polygon"
-            ? snapLinePoint(raw, draft.points[draft.points.length - 1], elementsRef.current)
-            : snapPoint(raw, elementsRef.current);
+        clearGuides(canvas);
+        if (!draft) {
+          const snap = findMarkerContourSnap(raw, elementsRef.current, SNAP_DISTANCE, true);
+          if (snap) showContourGuide(canvas, snap);
+          canvas.requestRenderAll();
+          return;
+        }
+        const isStroke = draft.kind === "polyline" && draft.tool !== "polygon";
+        const spacing = isStroke ? undefined : findMarkerContourSnap(raw, elementsRef.current, SNAP_DISTANCE, true);
+        if (spacing?.spacingPoints) showContourGuide(canvas, spacing);
+        const point = isStroke
+          ? snapDrawnStroke(canvas, raw, draft.points[draft.points.length - 1], draft.tool)
+          : spacing?.spacingPoints ? clampPoint(spacing.point) : snapPoint(raw, elementsRef.current);
 
         if (draft.kind === "polyline") {
           draft.pointer = point;
@@ -1944,7 +2080,8 @@ export function CustomMarkerFabricCanvas({
 
         if (draft.kind === "drag") {
           if (draft.preview) canvas.remove(draft.preview);
-          draft.preview = makeSimplePreview(canvas, draft.start, point, draft.tool);
+          const end = spacing?.spacingPoints ? point : snapDrawnZone(canvas, point, draft);
+          draft.preview = makeSimplePreview(canvas, draft.start, end, draft.tool);
           canvas.requestRenderAll();
           return;
         }
@@ -1992,7 +2129,11 @@ export function CustomMarkerFabricCanvas({
         const draft = draftRef.current;
         if (!draft || draft.kind === "polyline") return;
         const raw = getCanvasPoint(canvas, event);
-        const point = snapPoint(raw, elementsRef.current);
+        const spacing = findMarkerContourSnap(raw, elementsRef.current, SNAP_DISTANCE, true);
+        clearGuides(canvas);
+        const point = spacing?.spacingPoints ? clampPoint(spacing.point) :
+          draft.kind === "drag" ? snapDrawnZone(canvas, snapPoint(raw, elementsRef.current), draft) : raw;
+        clearGuides(canvas);
         removeDraftPreview(canvas);
 
         if (draft.kind === "drag") {

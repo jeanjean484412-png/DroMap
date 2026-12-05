@@ -125,6 +125,10 @@ export type DroMapCustomMarkerDefinition = {
   kind: "drawn" | "image";
   dataUrl: string;
   elements?: DroMapDrawnMarkerElement[];
+  preserveObjectProperties?: boolean;
+  legendLabel?: string;
+  legendElements?: DroMapDrawnMarkerElement[];
+  legendDataUrl?: string;
   /** Masqué de Mes marqueurs, mais conservé pour les objets déjà placés. */
   hiddenFromLibrary?: boolean;
   createdAt: string;
@@ -148,7 +152,8 @@ type EditorCustomMarkersState = {
     patch: Partial<
       Pick<
         DroMapCustomMarkerDefinition,
-        "name" | "dataUrl" | "elements" | "hiddenFromLibrary"
+        "name" | "dataUrl" | "elements" | "hiddenFromLibrary" | "preserveObjectProperties" |
+        "legendLabel" | "legendElements" | "legendDataUrl"
       >
     >,
   ) => void;
@@ -364,6 +369,18 @@ function normalizeDrawnElement(
   return null;
 }
 
+function normalizeDrawnElements(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((element, index) => {
+    const normalized = normalizeDrawnElement(element, index);
+    if (!normalized) return [];
+    if (isRecord(element) && typeof element.groupId === "string") {
+      normalized.groupId = element.groupId.slice(0, 120);
+    }
+    return [normalized];
+  });
+}
+
 export function normalizeCustomMarkerDefinitions(
   value: unknown,
 ): DroMapCustomMarkerDefinition[] {
@@ -377,18 +394,10 @@ export function normalizeCustomMarkerDefinitions(
     if (!dataUrl.startsWith("data:image/")) return [];
 
     const now = new Date().toISOString();
-    const elements = Array.isArray(item.elements)
-      ? item.elements
-          .map((element, elementIndex) =>
-            (() => {
-              const normalized = normalizeDrawnElement(element, elementIndex);
-              if (normalized && isRecord(element) && typeof element.groupId === "string") normalized.groupId = element.groupId.slice(0, 120);
-              return normalized;
-            })(),
-          )
-          .filter((element): element is DroMapDrawnMarkerElement =>
-            Boolean(element),
-          )
+    const elements = kind === "drawn" ? normalizeDrawnElements(item.elements) : undefined;
+    const legendElements = kind === "drawn" ? normalizeDrawnElements(item.legendElements) : undefined;
+    const legendDataUrl = typeof item.legendDataUrl === "string" && item.legendDataUrl.startsWith("data:image/")
+      ? item.legendDataUrl
       : undefined;
 
     return [
@@ -405,7 +414,14 @@ export function normalizeCustomMarkerDefinitions(
               : "Marqueur dessiné",
         kind,
         dataUrl,
-        elements: kind === "drawn" ? elements : undefined,
+        elements,
+        ...(legendElements?.length && legendDataUrl ? { legendElements, legendDataUrl } : {}),
+        ...(kind === "drawn" && elements?.length && item.preserveObjectProperties === true
+          ? { preserveObjectProperties: true }
+          : {}),
+        ...(kind === "drawn" && typeof item.legendLabel === "string" && item.legendLabel.trim()
+          ? { legendLabel: item.legendLabel.trim().slice(0, 100) }
+          : {}),
         hiddenFromLibrary: item.hiddenFromLibrary === true,
         createdAt: typeof item.createdAt === "string" ? item.createdAt : now,
         updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : now,
@@ -425,6 +441,18 @@ function persist(markers: DroMapCustomMarkerDefinition[]) {
   } catch (error) {
     console.warn("Bibliothèque de marqueurs non sauvegardée :", error);
   }
+}
+
+export function preserveCustomMarkerRemoval(
+  marker: DroMapCustomMarkerDefinition,
+  previous: DroMapCustomMarkerDefinition | undefined,
+) {
+  if (!previous?.hiddenFromLibrary) return marker;
+  return {
+    ...marker,
+    hiddenFromLibrary: true,
+    updatedAt: previous.updatedAt > marker.updatedAt ? previous.updatedAt : marker.updatedAt,
+  };
 }
 
 export const useEditorCustomMarkersStore =
@@ -468,7 +496,7 @@ export const useEditorCustomMarkersStore =
         markers.map((marker) => [marker.id, marker] as const),
       );
       for (const marker of get().customMarkers) {
-        merged.set(marker.id, marker);
+        merged.set(marker.id, preserveCustomMarkerRemoval(marker, merged.get(marker.id)));
       }
       const customMarkers = Array.from(merged.values()).sort((a, b) =>
         b.updatedAt.localeCompare(a.updatedAt),
@@ -541,7 +569,9 @@ export const useEditorCustomMarkersStore =
       const merged = new Map(
         get().customMarkers.map((marker) => [marker.id, marker]),
       );
-      for (const marker of normalized) merged.set(marker.id, marker);
+      for (const marker of normalized) {
+        merged.set(marker.id, preserveCustomMarkerRemoval(marker, merged.get(marker.id)));
+      }
       const customMarkers = Array.from(merged.values()).sort((a, b) =>
         b.updatedAt.localeCompare(a.updatedAt),
       );

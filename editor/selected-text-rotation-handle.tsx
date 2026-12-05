@@ -16,10 +16,7 @@ import { useEditorModeStore } from "@/stores/editor-mode";
 import { useEditorSelectionStore } from "@/stores/editor-selection";
 import { useEditorToolStore } from "@/stores/editor-tool";
 import { useEditorTextEditStore } from "@/stores/editor-text-edit";
-import {
-  DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT,
-  type FeatureBodyDragPreviewDetail,
-} from "@/lib/dromap/drag-preview";
+import { usePointFeatureHandlePosition } from "./use-point-feature-handle-position";
 import {
   getTextFeatureContent,
   getTextFeatureFontSize,
@@ -62,19 +59,6 @@ function normalizeRotation(value: number) {
   while (nextValue < -180) nextValue += 360;
 
   return Math.round(nextValue);
-}
-
-function getTextCenterContainerPoint(
-  map: ReturnType<typeof useMap>,
-  feature: TextPointFeature,
-  previewOffset: { lat: number; lng: number } = { lat: 0, lng: 0 },
-) {
-  const [lng, lat] = feature.geometry.coordinates;
-
-  return map.latLngToContainerPoint([
-    lat + previewOffset.lat,
-    lng + previewOffset.lng,
-  ]);
 }
 
 function getPointerContainerPoint(
@@ -121,15 +105,8 @@ export function SelectedTextRotationHandle({
   featureId?: string;
 } = {}) {
   const map = useMap();
-  const [, setViewportVersion] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [bodyDragPreviewOffset, setBodyDragPreviewOffset] = useState({
-    lat: 0,
-    lng: 0,
-  });
   const cleanupDragRef = useRef<(() => void) | null>(null);
-  const overlayRef = useRef<HTMLDivElement | null>(null);
-  const bodyDragPreviewOffsetRef = useRef({ lat: 0, lng: 0 });
   const wasMapDraggingEnabledRef = useRef(false);
 
   const isExportPanelOpen = useEditorExportStore(
@@ -154,129 +131,6 @@ export function SelectedTextRotationHandle({
   );
 
   useEffect(() => {
-    const forceRefresh = () => {
-      setViewportVersion((value) => value + 1);
-    };
-
-    map.on("zoomend moveend resize", forceRefresh);
-
-    return () => {
-      map.off("zoomend moveend resize", forceRefresh);
-    };
-  }, [map]);
-
-  useEffect(() => {
-    bodyDragPreviewOffsetRef.current = { lat: 0, lng: 0 };
-    setBodyDragPreviewOffset({ lat: 0, lng: 0 });
-
-    const handleBodyDragPreview = (event: Event) => {
-      const detail = (event as CustomEvent<FeatureBodyDragPreviewDetail>).detail;
-
-      if (
-        !effectiveFeatureId ||
-        detail?.featureId !== effectiveFeatureId ||
-        !Number.isFinite(detail.latDelta) ||
-        !Number.isFinite(detail.lngDelta)
-      ) {
-        return;
-      }
-
-      const nextOffset = {
-        lat: bodyDragPreviewOffsetRef.current.lat + detail.latDelta,
-        lng: bodyDragPreviewOffsetRef.current.lng + detail.lngDelta,
-      };
-      bodyDragPreviewOffsetRef.current = nextOffset;
-
-      // Mettre la poignée à jour directement dans le DOM sur CHAQUE événement
-      // de drag. Un setState React seul peut être regroupé pendant un drag
-      // Leaflet rapide et donnait l'impression que la poignée ne suivait
-      // qu'au relâchement.
-      const overlay = overlayRef.current;
-      if (overlay) {
-        const containerDeltaX = detail.containerDeltaX;
-        const containerDeltaY = detail.containerDeltaY;
-        if (
-          typeof containerDeltaX === "number" &&
-          Number.isFinite(containerDeltaX) &&
-          typeof containerDeltaY === "number" &&
-          Number.isFinite(containerDeltaY)
-        ) {
-          const currentLeft = Number.parseFloat(overlay.style.left);
-          const currentTop = Number.parseFloat(overlay.style.top);
-          if (Number.isFinite(currentLeft) && Number.isFinite(currentTop)) {
-            overlay.style.left = `${currentLeft + containerDeltaX}px`;
-            overlay.style.top = `${currentTop + containerDeltaY}px`;
-          }
-        }
-
-        let point: { x: number; y: number } | null = null;
-        const hasScreenDelta =
-          typeof containerDeltaX === "number" &&
-          Number.isFinite(containerDeltaX) &&
-          typeof containerDeltaY === "number" &&
-          Number.isFinite(containerDeltaY);
-        const sourceLayer = detail.sourceLayer as {
-          getLatLng?: () => { lat?: number; lng?: number };
-        };
-        const sourceLatLng = sourceLayer?.getLatLng?.();
-        if (
-          !hasScreenDelta &&
-          typeof sourceLatLng?.lat === "number" &&
-          Number.isFinite(sourceLatLng.lat) &&
-          typeof sourceLatLng?.lng === "number" &&
-          Number.isFinite(sourceLatLng.lng)
-        ) {
-          point = map.latLngToContainerPoint([sourceLatLng.lat, sourceLatLng.lng]);
-        } else if (!hasScreenDelta) {
-          const latestFeature = useEditorFeaturesStore
-            .getState()
-            .features.find((feature) => feature.id === effectiveFeatureId);
-          if (isSelectedTextPointFeature(latestFeature)) {
-            point = getTextCenterContainerPoint(map, latestFeature, nextOffset);
-          }
-        }
-
-        if (point) {
-          overlay.style.left = `${point.x}px`;
-          overlay.style.top = `${point.y}px`;
-        }
-      }
-
-      setBodyDragPreviewOffset(nextOffset);
-    };
-
-    const resetBodyDragPreview = (event: Event) => {
-      const detail = (event as CustomEvent<{ featureId?: string | null }>).detail;
-      if (detail?.featureId !== effectiveFeatureId) return;
-      bodyDragPreviewOffsetRef.current = { lat: 0, lng: 0 };
-      setBodyDragPreviewOffset({ lat: 0, lng: 0 });
-      setViewportVersion((value) => value + 1);
-    };
-
-    window.addEventListener(
-      DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT,
-      handleBodyDragPreview,
-    );
-    window.addEventListener("dromap:feature-drag-start", resetBodyDragPreview);
-    window.addEventListener("dromap:feature-drag-end", resetBodyDragPreview);
-
-    return () => {
-      window.removeEventListener(
-        DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT,
-        handleBodyDragPreview,
-      );
-      window.removeEventListener(
-        "dromap:feature-drag-start",
-        resetBodyDragPreview,
-      );
-      window.removeEventListener(
-        "dromap:feature-drag-end",
-        resetBodyDragPreview,
-      );
-    };
-  }, [effectiveFeatureId, map]);
-
-  useEffect(() => {
     return () => {
       cleanupDragRef.current?.();
       cleanupDragRef.current = null;
@@ -296,6 +150,8 @@ export function SelectedTextRotationHandle({
     isFeatureLayerVisible(selectedFeature, layers) &&
     !isFeatureEffectivelyLocked(selectedFeature, layers);
 
+  const overlayRef = usePointFeatureHandlePosition(map, shouldShowHandle ? effectiveFeatureId : null);
+
   if (!shouldShowHandle || !isSelectedTextPointFeature(selectedFeature)) {
     return null;
   }
@@ -307,11 +163,6 @@ export function SelectedTextRotationHandle({
     minWidth: 56,
     maxWidth: 520,
   });
-  const centerPoint = getTextCenterContainerPoint(
-    map,
-    selectedFeature,
-    bodyDragPreviewOffset,
-  );
   const overlaySize = Math.ceil(
     Math.max(metrics.width, metrics.height) +
       (HANDLE_SAFE_PADDING + HANDLE_STEM_LENGTH + HANDLE_SIZE) * 2,
@@ -336,11 +187,8 @@ export function SelectedTextRotationHandle({
       return;
     }
 
-    const latestCenterPoint = getTextCenterContainerPoint(
-      map,
-      latestFeature,
-      bodyDragPreviewOffset,
-    );
+    const [lng, lat] = latestFeature.geometry.coordinates;
+    const latestCenterPoint = map.latLngToContainerPoint([lat, lng]);
     const pointerPoint = getPointerContainerPoint(map, pointerEvent);
     const textRotation = getRotationFromPointerPoint(
       getTextFeatureRotation(latestFeature),
@@ -422,8 +270,6 @@ export function SelectedTextRotationHandle({
       aria-hidden="false"
       style={{
         position: "absolute",
-        left: `${centerPoint.x}px`,
-        top: `${centerPoint.y}px`,
         width: `${overlaySize}px`,
         height: `${overlaySize}px`,
         zIndex: 10000,

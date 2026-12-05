@@ -52,7 +52,8 @@ import {
   createLineArrowLeafletLayer,
   featureHasLineArrow,
 } from "./line-arrow";
-import { createMarkerLeafletIcon, getFeatureMarkerSymbol, markerSymbolNeedsCatalog } from "./marker-symbol";
+import { createAttachedFeatureLeafletLayers } from "./attached-feature-layers";
+import { createMarkerLeafletIcon, featureNeedsMarkerSymbolCatalog } from "./marker-symbol";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
 import {
   createTextDivIconRender,
@@ -535,9 +536,7 @@ function ExportFeatureLayers({
 }) {
   const map = useMap();
 
-  const markerCatalog = useMarkerSymbolCatalog(features.some((feature) =>
-    feature.geometry.type === "Point" && markerSymbolNeedsCatalog(getFeatureMarkerSymbol(feature)),
-  ));
+  const markerCatalog = useMarkerSymbolCatalog(features.some(featureNeedsMarkerSymbolCatalog));
 
   useEffect(() => {
     const group = L.layerGroup().addTo(map);
@@ -751,6 +750,11 @@ function ExportFeatureLayers({
 
         if (arrowLayer) {
           group.addLayer(arrowLayer);
+        }
+        for (const branch of createAttachedFeatureLeafletLayers(previewFeature, map, paneName,
+          (attached) => createLeafletLayerFromFeature(attached, map, paneName, featureVisualScale),
+        )) {
+          group.addLayer(branch);
         }
       }
     };

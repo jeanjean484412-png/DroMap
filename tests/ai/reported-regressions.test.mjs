@@ -123,6 +123,46 @@ test("une réponse IA incomplète est reprise une seule fois, avec le modèle r�
   assert.deepEqual(result.parsed.commands, []);
 });
 
+test("les plans complexes commencent sur terra avec le schéma complet de DroMap", async () => {
+  class Provider {
+    responses = { create: async options => {
+      assert.equal(options.model, "gpt-5.6-terra");
+      assert.equal(options.reasoning.effort, "medium");
+      assert.equal(options.max_output_tokens, 16_000);
+      assert.equal(options.text.format.schema, AI_INTERACTION_SCHEMA);
+      return { status: "completed", model: options.model, output_text: '{"commands":[]}', output: [] };
+    } };
+  }
+  const { callStructuredOpenAi } = loadSource("lib/dromap/server/openai-provider.ts", { openai: Provider });
+  for (const schemaName of ["dromap_interaction", "dromap_plan_repair"]) {
+    const result = await callStructuredOpenAi({
+      apiKey: "test", choice: { model: "gpt-5.6-sol", reasoning: "high", level: "complex" },
+      schema: AI_INTERACTION_SCHEMA, schemaName, input: "test", instructions: "test",
+    });
+    assert.equal(result.model, "gpt-5.6-terra");
+  }
+});
+
+test("une erreur serveur de sol déclenche un appel terra avec la même recherche web", async () => {
+  const calls = [];
+  class Provider {
+    responses = { create: async options => {
+      calls.push(options);
+      if (options.model === "gpt-5.6-sol") throw { status: 500, code: "server_error" };
+      return { status: "completed", model: options.model, output_text: '{"sources":[]}', output: [{ type: "web_search_call" }] };
+    } };
+  }
+  const { callStructuredOpenAi } = loadSource("lib/dromap/server/openai-provider.ts", { openai: Provider });
+  const result = await callStructuredOpenAi({
+    apiKey: "test", choice: { model: "gpt-5.6-sol", reasoning: "high", level: "complex" },
+    schema: {}, schemaName: "dromap_research", input: "test", instructions: "test", webSearch: true,
+  });
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], { ...calls[0], model: "gpt-5.6-terra", reasoning: { effort: "medium" } });
+  assert.equal(result.model, "gpt-5.6-terra");
+  assert.equal(result.webSearched, true);
+});
+
 test("Overpass : reprise après panne, refus des résultats partiels", async t => {
   let calls = 0;
   const original = process.env.DROMAP_OVERPASS_API_URLS;

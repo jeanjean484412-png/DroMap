@@ -22,7 +22,7 @@ import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorDrawingOptionsStore } from "@/stores/editor-drawing-options";
 import { useEditorToolShortcutsStore, type EditorToolShortcut as ToolShortcut } from "@/stores/editor-tool-shortcuts";
-import { useEditorCustomMarkersStore } from "@/stores/editor-custom-markers";
+import { type DroMapCustomMarkerDefinition, useEditorCustomMarkersStore } from "@/stores/editor-custom-markers";
 import {
   getGeoJsonLayerLoadedDisplayData,
   useEditorGeoJsonLayersStore,
@@ -48,6 +48,8 @@ import {
   markerSymbolSupportsStrokeWeight,
 } from "./marker-symbol";
 import { MAX_TEXT_BORDER_WIDTH, MIN_TEXT_BORDER_WIDTH } from "./text-rendering";
+import { DEFAULT_NATO_ECHELON, getLibraryMarkerColor, supportsNatoEchelon, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
+import { NatoMarkerOptions } from "./nato-marker-options";
 import { UndoRedoControls } from "./undo-redo-controls";
 import { SaveLoadControls } from "./save-load-controls";
 import {
@@ -69,7 +71,8 @@ import {
 import { getEffectiveGeoJsonFeatureStyle } from "./geojson-layer-style";
 import { ColorPicker } from "./color-picker";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
-import { CustomMarkerLibrary } from "./custom-marker-library";
+import { CustomMarkerDesignerModal, CustomMarkerLibrary } from "./custom-marker-library";
+import { DEFAULT_EDITABLE_MARKER_SIZE } from "./custom-marker-placement";
 import motionStyles from "./tool-button-motion.module.css";
 import controlStyles from "./settings-controls.module.css";
 import {
@@ -174,7 +177,7 @@ type ZoneToolChoice = Extract<
   EditorActiveTool,
   "zone" | "freehand-zone" | "fill-zone" | "shape"
 >;
-type MarkerSettingsStep = "symbols" | "style";
+type MarkerSettingsStep = "symbols" | "custom" | "style";
 type PickerCategory = "marker" | "line" | "zone";
 
 function shortcutKey(
@@ -205,7 +208,7 @@ type ToolButtonRowProps = {
   displayLabel?: string;
   active?: boolean;
   icon: ReactNode;
-  picker: PickerCategory | "text" | "imports";
+  picker: PickerCategory | "text" | "imports" | "custom-marker";
   onClick: () => void;
 };
 
@@ -261,6 +264,15 @@ function ImportsGlyph() {
     >
       <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" />
       <path className={motionStyles.importArrow} d="m21 21-7-7m0 5v-5h5" />
+    </svg>
+  );
+}
+
+function CustomMarkerGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path className={motionStyles.outline} pathLength={1} d="M4 20h13" />
+      <path className={motionStyles.markerPencil} d="m5 17 4-1L19 6a2.1 2.1 0 0 0-3-3L6 13l-1 4Zm9-12 3 3" />
     </svg>
   );
 }
@@ -1266,7 +1278,7 @@ function ToolButtonRow({
   picker,
   onClick,
 }: ToolButtonRowProps) {
-  const tracksSelection = picker === "text" || picker === "imports";
+  const tracksSelection = picker === "text" || picker === "imports" || picker === "custom-marker";
 
   return (
     <div className="flex w-full justify-center">
@@ -1294,13 +1306,14 @@ function ToolButtonRow({
   );
 }
 
-type MarkerSymbolPreviewProps = {
+type MarkerSymbolPreviewProps = NatoUnitStyle & {
   symbol: DroMapMarkerSymbol;
   color: string;
   opacity?: number;
   size: number;
   weight?: number;
   markerFilled?: boolean;
+  legendArtwork?: boolean;
 };
 
 function MarkerSymbolPreview({
@@ -1310,8 +1323,14 @@ function MarkerSymbolPreview({
   size,
   weight,
   markerFilled = false,
+  legendArtwork = false,
+  natoEchelon,
+  natoTaskForce,
 }: MarkerSymbolPreviewProps) {
   const markerCatalog = useMarkerSymbolCatalog(markerSymbolNeedsCatalog(symbol));
+  const customMarker = useEditorCustomMarkersStore((state) =>
+    symbol.type === "builtin" ? undefined : state.customMarkers.find((marker) => marker.id === symbol.id),
+  );
   const html = useMemo(
     () =>
       getMarkerSymbolHtml(
@@ -1323,13 +1342,15 @@ function MarkerSymbolPreview({
               markerSize: size,
               weight,
               markerFilled,
+              natoEchelon,
+              natoTaskForce,
             },
             symbol,
           },
         },
-        { size },
+        { size, legendArtwork },
       ),
-    [color, markerFilled, opacity, size, symbol, weight, markerCatalog],
+    [color, markerFilled, opacity, size, symbol, weight, markerCatalog, customMarker, legendArtwork, natoEchelon, natoTaskForce],
   );
 
   return (
@@ -1417,15 +1438,18 @@ export default function ModeToolbar({
   const shortcuts = useEditorToolShortcutsStore((state) => state.shortcuts);
   const setShortcuts = useEditorToolShortcutsStore((state) => state.setShortcuts);
   const [activeShortcutKey, setActiveShortcutKey] = useState<string | null>(null);
+  const [settingsShortcutKey, setSettingsShortcutKey] = useState<string | null>(null);
+  const [editingShortcutMarker, setEditingShortcutMarker] = useState<DroMapCustomMarkerDefinition | null>(null);
   const [importsOpen, setImportsOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [importsPanelTop, setImportsPanelTop] = useState(8);
   const toolbarRootRef = useRef<HTMLDivElement | null>(null);
   const importsLauncherRef = useRef<HTMLDivElement | null>(null);
+  const importsPanelRef = useRef<HTMLDivElement | null>(null);
   const settingsPanelRef = useRef<HTMLDivElement | null>(null);
   const markerLibraryScrollRef = useRef<HTMLDivElement | null>(null);
   const customMarkerListRef = useRef<HTMLDivElement | null>(null);
-  const markerLibraryScroll = useRef({ panel: 0, symbols: 0, custom: 0 });
+  const markerLibraryScroll = useRef({ panel: 0, symbols: 0, custom: 0, customPanel: 0 });
 
   const currentMode = useEditorModeStore((state) => state.currentMode);
   const pathname = usePathname();
@@ -1441,17 +1465,17 @@ export default function ModeToolbar({
     (state) => state.resetActiveTool,
   );
 
-  const markerStyle = useEditorDrawingOptionsStore(
+  const drawingMarkerStyle = useEditorDrawingOptionsStore(
     (state) => state.markerStyle,
   );
-  const markerSymbol = useEditorDrawingOptionsStore(
+  const drawingMarkerSymbol = useEditorDrawingOptionsStore(
     (state) => state.markerSymbol,
   );
   useEditorCustomMarkersStore((state) => state.customMarkers);
-  const lineStyle = useEditorDrawingOptionsStore(
+  const drawingLineStyle = useEditorDrawingOptionsStore(
     (state) => state.lineStyle,
   );
-  const zoneStyle = useEditorDrawingOptionsStore(
+  const drawingZoneStyle = useEditorDrawingOptionsStore(
     (state) => state.zoneStyle,
   );
   const basemapId = useEditorBasemapStore((state) => state.basemapId);
@@ -1495,7 +1519,23 @@ export default function ModeToolbar({
     (state) => state.updateTextStyle,
   );
 
+  const settingsShortcut = shortcuts.find((shortcut) =>
+    shortcut.key === settingsShortcutKey && shortcut.tool === openSettingsTool && pickerCategory === null,
+  );
+  const inactiveSettingsShortcut = settingsShortcut &&
+    (settingsShortcut.key !== activeShortcutKey || settingsShortcut.tool !== activeTool) ? settingsShortcut : undefined;
+  const markerStyle = inactiveSettingsShortcut?.markerStyle ?? drawingMarkerStyle;
+  const markerSymbol = inactiveSettingsShortcut?.symbol ?? drawingMarkerSymbol;
+  const lineStyle = inactiveSettingsShortcut?.lineStyle ?? drawingLineStyle;
+  const zoneStyle = inactiveSettingsShortcut?.zoneStyle ?? drawingZoneStyle;
   const selectedMarkerIsBuiltin = markerSymbol.type === "builtin";
+  const settingsShortcutSymbol = settingsShortcut?.symbol;
+  const editableShortcutMarker = useEditorCustomMarkersStore((state) =>
+    settingsShortcutSymbol && settingsShortcutSymbol.type !== "builtin" && settingsShortcutSymbol.id === markerSymbol.id
+      ? state.customMarkers.find((marker) => marker.id === settingsShortcutSymbol.id && marker.kind === "drawn")
+      : undefined,
+  );
+  const canEditCustomMarkers = !productRuntimeEnabled || capabilities.canCreateCustomMarkers;
   const markerSizeLimits = getMarkerSizeLimitsForSymbol(markerSymbol);
   const displayedMarkerSize = clampMarkerSizeForSymbol(
     markerStyle.markerSize,
@@ -1515,6 +1555,7 @@ export default function ModeToolbar({
   const zoneFillEnabled = zoneStyle.zoneFillEnabled === true;
 
   const markerLibraryOpen = openSettingsTool === "marker" && markerSettingsStep === "symbols";
+  const customMarkerLibraryOpen = openSettingsTool === "marker" && markerSettingsStep === "custom";
   const drawingLibraryOpen = pickerCategory === "line" || pickerCategory === "zone";
   const markerCatalog = useMarkerSymbolCatalog(markerLibraryOpen);
   const markerSearchResult = useMemo(
@@ -1528,18 +1569,18 @@ export default function ModeToolbar({
   const markerSymbolCount = markerSearchResult.count;
 
   useLayoutEffect(() => {
-    if (!markerLibraryOpen) {
+    if (!markerLibraryOpen && !customMarkerLibraryOpen) {
       if (pickerCategory === "line" || pickerCategory === "zone") {
         settingsPanelRef.current?.scrollTo({ top: 0, behavior: "instant" });
       }
       return;
     }
 
-    const { panel, symbols, custom } = markerLibraryScroll.current;
-    if (settingsPanelRef.current) settingsPanelRef.current.scrollTop = panel;
+    const { panel, symbols, custom, customPanel } = markerLibraryScroll.current;
+    if (settingsPanelRef.current) settingsPanelRef.current.scrollTop = customMarkerLibraryOpen ? customPanel : panel;
     if (markerLibraryScrollRef.current) markerLibraryScrollRef.current.scrollTop = symbols;
     if (customMarkerListRef.current) customMarkerListRef.current.scrollTop = custom;
-  }, [markerLibraryOpen, pickerCategory]);
+  }, [markerLibraryOpen, customMarkerLibraryOpen, pickerCategory]);
 
   const lineSettingsOpen =
     pickerCategory === null && (
@@ -1557,7 +1598,7 @@ export default function ModeToolbar({
     );
 
   const settingsPanelWidth =
-    markerLibraryOpen
+    markerLibraryOpen || customMarkerLibraryOpen
       ? "w-[calc(100vw-5rem)] sm:w-[30rem]"
       : drawingLibraryOpen
         ? "w-[calc(100vw-5rem)] sm:w-[26rem]"
@@ -1577,12 +1618,12 @@ export default function ModeToolbar({
     if (!activeShortcutKey) return;
     setShortcuts((current) => current.map((shortcut) => {
       if (shortcut.key !== activeShortcutKey || shortcut.tool !== activeTool) return shortcut;
-      if (shortcut.tool === "marker" && shortcut.markerStyle !== markerStyle) return { ...shortcut, markerStyle };
-      if (["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool) && shortcut.lineStyle !== lineStyle) return { ...shortcut, lineStyle };
-      if (["zone", "freehand-zone", "fill-zone", "shape"].includes(shortcut.tool) && shortcut.zoneStyle !== zoneStyle) return { ...shortcut, zoneStyle };
+      if (shortcut.tool === "marker" && shortcut.markerStyle !== drawingMarkerStyle) return { ...shortcut, markerStyle: drawingMarkerStyle };
+      if (["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool) && shortcut.lineStyle !== drawingLineStyle) return { ...shortcut, lineStyle: drawingLineStyle };
+      if (["zone", "freehand-zone", "fill-zone", "shape"].includes(shortcut.tool) && shortcut.zoneStyle !== drawingZoneStyle) return { ...shortcut, zoneStyle: drawingZoneStyle };
       return shortcut;
     }));
-  }, [activeShortcutKey, activeTool, lineStyle, markerStyle, setShortcuts, zoneStyle]);
+  }, [activeShortcutKey, activeTool, drawingLineStyle, drawingMarkerStyle, setShortcuts, drawingZoneStyle]);
 
   useEffect(() => {
     if (activeShortcutKey && shortcuts.find((shortcut) => shortcut.key === activeShortcutKey)?.tool !== activeTool) {
@@ -1598,6 +1639,7 @@ export default function ModeToolbar({
       setMarkerSettingsStep("symbols");
       setPickerCategory(null);
       setActiveShortcutKey(null);
+      setSettingsShortcutKey(null);
     }
   }, [currentMode, resetActiveTool]);
 
@@ -1659,7 +1701,7 @@ export default function ModeToolbar({
       return;
     }
 
-    if (!zoneStrokeEnabled && !zoneFillEnabled) {
+    if (drawingZoneStyle.zoneStrokeEnabled === false && !drawingZoneStyle.zoneFillEnabled) {
       updateZoneStyle({ zoneFillEnabled: true, zoneStrokeEnabled: false });
     }
   }, [
@@ -1668,10 +1710,34 @@ export default function ModeToolbar({
     openSettingsTool,
     resetActiveTool,
     updateZoneStyle,
-    zoneFillEnabled,
-    zoneStrokeEnabled,
+    drawingZoneStyle.zoneFillEnabled,
+    drawingZoneStyle.zoneStrokeEnabled,
     zoneToolChoice,
   ]);
+
+  useLayoutEffect(() => {
+    const root = toolbarRootRef.current;
+    const launcher = importsLauncherRef.current;
+    const panel = importsPanelRef.current;
+    if (!importsOpen || !root || !launcher || !panel) return;
+
+    const positionPanel = () => {
+      const gap = 8;
+      const preferredTop = launcher.getBoundingClientRect().top - root.getBoundingClientRect().top;
+      const maxTop = root.clientHeight - panel.offsetHeight - gap;
+      setImportsPanelTop(Math.max(gap, Math.min(preferredTop, maxTop)));
+    };
+
+    positionPanel();
+    const observer = new ResizeObserver(positionPanel);
+    observer.observe(root);
+    observer.observe(panel);
+    root.addEventListener("scroll", positionPanel, true);
+    return () => {
+      observer.disconnect();
+      root.removeEventListener("scroll", positionPanel, true);
+    };
+  }, [importsOpen, shortcuts.length]);
 
   useEffect(() => {
     if (!importsOpen) {
@@ -1714,20 +1780,35 @@ export default function ModeToolbar({
     });
   }
 
-  function updateZoneStrokeEnabled(nextValue: boolean) {
-    if (zoneToolChoice === "fill-zone" && !nextValue && !zoneFillEnabled) {
+  function updateShortcutStyle<K extends "markerStyle" | "lineStyle" | "zoneStyle">(
+    key: K,
+    patch: Partial<NonNullable<ToolShortcut[K]>>,
+  ) {
+    if (!inactiveSettingsShortcut) {
+      useEditorDrawingOptionsStore.setState((options) => ({ [key]: { ...options[key], ...patch } }));
       return;
     }
 
-    updateZoneStyle({ zoneStrokeEnabled: nextValue });
+    const options = useEditorDrawingOptionsStore.getState();
+    setShortcuts((current) => current.map((shortcut) => shortcut.key === inactiveSettingsShortcut.key
+      ? { ...shortcut, [key]: { ...options[key], ...shortcut[key], ...patch } }
+      : shortcut));
+  }
+
+  function updateZoneStrokeEnabled(nextValue: boolean) {
+    if (openSettingsTool === "fill-zone" && !nextValue && !zoneFillEnabled) {
+      return;
+    }
+
+    updateShortcutStyle("zoneStyle", { zoneStrokeEnabled: nextValue });
   }
 
   function updateZoneFillEnabled(nextValue: boolean) {
-    if (zoneToolChoice === "fill-zone" && !nextValue && !zoneStrokeEnabled) {
+    if (openSettingsTool === "fill-zone" && !nextValue && !zoneStrokeEnabled) {
       return;
     }
 
-    updateZoneStyle({ zoneFillEnabled: nextValue });
+    updateShortcutStyle("zoneStyle", { zoneFillEnabled: nextValue });
   }
 
   function rememberShortcut(
@@ -1737,7 +1818,7 @@ export default function ModeToolbar({
   ) {
     const key = shortcutKey(tool, symbol, shapeKind);
     const existing = shortcuts.find((item) => item.key === key);
-    if (existing?.markerStyle) updateMarkerStyle(existing.markerStyle);
+    if (existing?.markerStyle) updateMarkerStyle({ natoEchelon: DEFAULT_NATO_ECHELON, natoTaskForce: false, ...existing.markerStyle });
     if (existing?.lineStyle) updateLineStyle(existing.lineStyle);
     if (existing?.zoneStyle) updateZoneStyle(existing.zoneStyle);
     const options = useEditorDrawingOptionsStore.getState();
@@ -1766,18 +1847,20 @@ export default function ModeToolbar({
       return current.map((item, index) => index === oldestIndex ? shortcut : item);
     });
     setActiveShortcutKey(key);
+    setSettingsShortcutKey(key);
     setPickerCategory(null);
   }
 
-  function openPicker(category: PickerCategory) {
+  function openPicker(category: PickerCategory, markerLibrary: "symbols" | "custom" = "symbols") {
     resetActiveTool();
     setActiveShortcutKey(null);
+    setSettingsShortcutKey(null);
     setPickerCategory(category);
     bringSettingsPanelToFront();
     setOpenSettingsTool(category);
     if (category === "marker") {
-      void loadMarkerSymbolCatalog().catch(() => undefined);
-      setMarkerSettingsStep("symbols");
+      if (markerLibrary === "symbols") void loadMarkerSymbolCatalog().catch(() => undefined);
+      setMarkerSettingsStep(markerLibrary);
     }
   }
 
@@ -1798,7 +1881,7 @@ export default function ModeToolbar({
     }
     if (shortcut.tool === "marker" && shortcut.symbol) {
       setMarkerSymbol(shortcut.symbol);
-      if (shortcut.markerStyle) updateMarkerStyle(shortcut.markerStyle);
+      if (shortcut.markerStyle) updateMarkerStyle({ natoEchelon: DEFAULT_NATO_ECHELON, natoTaskForce: false, ...shortcut.markerStyle });
       setMarkerSettingsStep("style");
     } else if (["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool)) {
       setLineToolChoice(shortcut.tool as LineToolChoice);
@@ -1810,6 +1893,7 @@ export default function ModeToolbar({
     }
     setActiveTool(shortcut.tool);
     setActiveShortcutKey(shortcut.key);
+    setSettingsShortcutKey(shortcut.key);
     setShortcuts((current) => current.map((item) =>
       item.key === shortcut.key
         ? { ...item, lastUsed: Math.max(0, ...current.map((entry) => entry.lastUsed)) + 1 }
@@ -1821,18 +1905,14 @@ export default function ModeToolbar({
   }
 
   function openShortcutSettings(shortcut: ToolShortcut) {
-    if (activeShortcutKey !== shortcut.key || activeTool !== shortcut.tool) {
-      activateShortcut(shortcut);
-      return;
-    }
-    const isOpen = openSettingsTool === shortcut.tool &&
-      pickerCategory === null &&
+    const isOpen = settingsShortcut?.key === shortcut.key &&
       (shortcut.tool !== "marker" || markerSettingsStep === "style");
     if (isOpen) {
       setOpenSettingsTool(null);
       return;
     }
     if (shortcut.tool === "marker") setMarkerSettingsStep("style");
+    setSettingsShortcutKey(shortcut.key);
     setPickerCategory(null);
     bringSettingsPanelToFront();
     setOpenSettingsTool(shortcut.tool);
@@ -1841,6 +1921,7 @@ export default function ModeToolbar({
   function activateTextTool() {
     setActiveTool("text");
     setActiveShortcutKey(null);
+    setSettingsShortcutKey(null);
     setPickerCategory(null);
     bringSettingsPanelToFront();
     setOpenSettingsTool("text");
@@ -1890,13 +1971,6 @@ export default function ModeToolbar({
       return;
     }
 
-    const rootRect = toolbarRootRef.current?.getBoundingClientRect();
-    const launcherRect = importsLauncherRef.current?.getBoundingClientRect();
-
-    if (rootRect && launcherRect) {
-      setImportsPanelTop(Math.max(8, launcherRect.top - rootRect.top));
-    }
-
     setOpenSettingsTool(null);
     setPickerCategory(null);
     setImportsOpen(true);
@@ -1914,7 +1988,12 @@ export default function ModeToolbar({
 
   function resetCurrentSettings() {
     if (openSettingsTool === "marker") {
-      updateMarkerStyle(DEFAULT_MARKER_STYLE);
+      updateShortcutStyle("markerStyle", {
+        ...DEFAULT_MARKER_STYLE,
+        color: markerSymbol.type === "builtin" ? getLibraryMarkerColor(markerSymbol.id) : DEFAULT_MARKER_STYLE.color,
+        natoEchelon: DEFAULT_NATO_ECHELON,
+        natoTaskForce: false,
+      });
       return;
     }
 
@@ -1924,7 +2003,7 @@ export default function ModeToolbar({
     openSettingsTool === "freehand" ||
     openSettingsTool === "trace-line"
   ) {
-      updateLineStyle(DEFAULT_LINE_STYLE);
+      updateShortcutStyle("lineStyle", DEFAULT_LINE_STYLE);
       return;
     }
 
@@ -1934,7 +2013,7 @@ export default function ModeToolbar({
       openSettingsTool === "fill-zone" ||
       openSettingsTool === "shape"
     ) {
-      updateZoneStyle({
+      updateShortcutStyle("zoneStyle", {
         ...DEFAULT_ZONE_STYLE,
         zoneShapeKind: zoneStyle.zoneShapeKind,
       });
@@ -1998,15 +2077,18 @@ export default function ModeToolbar({
                 return <span key={index} aria-hidden="true" className="mx-auto h-12 w-16 rounded-xl border border-dashed border-neutral-200 bg-neutral-50" />;
               }
               const active = activeShortcutKey === shortcut.key && activeTool === shortcut.tool;
-              const settingsOpen = active && openSettingsTool === shortcut.tool &&
-                pickerCategory === null && (shortcut.tool !== "marker" || markerSettingsStep === "style");
+              const settingsOpen = settingsShortcut?.key === shortcut.key &&
+                (shortcut.tool !== "marker" || markerSettingsStep === "style");
               const icon = shortcut.tool === "marker" && shortcut.symbol
                 ? <MarkerSymbolPreview
                     symbol={shortcut.symbol}
-                    color={shortcut.markerStyle?.color ?? markerStyle.color}
+                    color={shortcut.markerStyle?.color ?? drawingMarkerStyle.color}
                     size={21}
-                    weight={shortcut.markerStyle?.weight ?? markerStrokeWeight}
+                    weight={shortcut.markerStyle?.weight ?? drawingMarkerStyle.weight}
                     markerFilled={shortcut.markerStyle?.markerFilled ?? false}
+                    natoEchelon={shortcut.markerStyle?.natoEchelon}
+                    natoTaskForce={shortcut.markerStyle?.natoTaskForce}
+                    legendArtwork={shortcut.symbol.type !== "builtin"}
                   />
                 : ["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool)
                   ? getLineToolIcon(shortcut.tool as LineToolChoice)
@@ -2094,6 +2176,20 @@ export default function ModeToolbar({
               onClick={activateTextTool}
             />
 
+            <ToolButtonRow
+              label="Personnalisé"
+              picker="custom-marker"
+              active={customMarkerLibraryOpen}
+              icon={<CustomMarkerGlyph />}
+              onClick={() => {
+                if (customMarkerLibraryOpen) {
+                  setOpenSettingsTool(null);
+                } else {
+                  openPicker("marker", "custom");
+                }
+              }}
+            />
+
             {embedded ? (
               <div ref={importsLauncherRef} data-dromap-tour="imports-launcher">
                 <ToolButtonRow
@@ -2120,7 +2216,7 @@ export default function ModeToolbar({
                 {currentMode === "edit"
                   ? activeTool === "select"
                     ? "Sélection / modification"
-                    : getActiveToolLabel(activeTool, zoneStyle.zoneShapeKind)
+                    : getActiveToolLabel(activeTool, drawingZoneStyle.zoneShapeKind)
                   : "Zone"}
               </div>
 
@@ -2139,13 +2235,14 @@ export default function ModeToolbar({
 
       {embedded && importsOpen ? (
         <div
+          ref={importsPanelRef}
           data-dromap-imports-panel="true"
           data-dromap-tour="imports-panel"
           data-dromap-tool-settings-panel="true"
-          className="pointer-events-auto absolute left-20 w-[calc(100vw-5rem)] overflow-hidden rounded-r-2xl border border-l-0 border-slate-200 bg-white text-xs text-slate-700 shadow-lg sm:left-24 sm:w-72"
+          className="pointer-events-auto absolute left-20 flex max-h-[calc(100%-1rem)] w-[calc(100vw-5rem)] flex-col overflow-hidden rounded-r-2xl border border-l-0 border-slate-200 bg-white text-xs text-slate-700 shadow-lg sm:left-24 sm:w-72"
           style={{ top: importsPanelTop }}
         >
-          <div className="flex items-start justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-3">
+          <div className="flex shrink-0 items-start justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-3">
             <div className="min-w-0">
               <strong className="block text-sm text-slate-950">
                 Imports cartographiques
@@ -2177,7 +2274,7 @@ export default function ModeToolbar({
             </button>
           </div>
 
-          <div className="space-y-2 p-3">
+          <div className="min-h-0 space-y-2 overflow-y-auto overscroll-contain p-3">
             <button
               type="button"
               data-dromap-tour="imports-buildings"
@@ -2263,9 +2360,12 @@ export default function ModeToolbar({
           ref={settingsPanelRef}
           data-dromap-tool-settings-panel="true"
           onScrollCapture={(event) => {
-            if (!markerLibraryOpen || !(event.target instanceof HTMLElement)) return;
+            if ((!markerLibraryOpen && !customMarkerLibraryOpen) || !(event.target instanceof HTMLElement)) return;
             const { target } = event;
-            if (target === settingsPanelRef.current) markerLibraryScroll.current.panel = target.scrollTop;
+            if (target === settingsPanelRef.current) {
+              const key = customMarkerLibraryOpen ? "customPanel" : "panel";
+              markerLibraryScroll.current[key] = target.scrollTop;
+            }
             if (target === markerLibraryScrollRef.current) markerLibraryScroll.current.symbols = target.scrollTop;
             if (target === customMarkerListRef.current) markerLibraryScroll.current.custom = target.scrollTop;
           }}
@@ -2278,15 +2378,15 @@ export default function ModeToolbar({
           <div className={`sticky top-0 z-30 -mx-3 -mt-3 mb-3 flex items-center justify-between gap-2 border-b px-3 py-3 ${drawingLibraryOpen ? "border-neutral-300 bg-neutral-50" : "border-neutral-200 bg-white/95 shadow-sm backdrop-blur"}`}>
             <div>
               <strong className="block text-sm text-neutral-900">
-                {getSettingsTitle(openSettingsTool)}
+                {customMarkerLibraryOpen ? "Marqueurs perso" : getSettingsTitle(openSettingsTool)}
               </strong>
-              <span className="text-[11px] text-neutral-500">
-                {drawingLibraryOpen
-                  ? "Choisis un type dans la bibliothèque"
-                  : markerLibraryOpen
-                    ? "Choisis un pictogramme"
-                    : "Paramètres avant la pose"}
-              </span>
+              {!customMarkerLibraryOpen && (
+                <span className="text-[11px] text-neutral-500">
+                  {drawingLibraryOpen
+                    ? "Choisis un type dans la bibliothèque"
+                    : markerLibraryOpen ? "Choisis un pictogramme" : "Paramètres avant la pose"}
+                </span>
+              )}
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
@@ -2401,6 +2501,9 @@ export default function ModeToolbar({
                                 onClick={() => {
                                   setMarkerBuiltinSymbol(option.id);
                                   updateMarkerStyle({
+                                    color: getLibraryMarkerColor(option.id),
+                                    natoEchelon: DEFAULT_NATO_ECHELON,
+                                    natoTaskForce: false,
                                     markerSize: clampMarkerSizeForSymbol(
                                       markerStyle.markerSize,
                                       { type: "builtin", id: option.id },
@@ -2426,14 +2529,11 @@ export default function ModeToolbar({
                                 <span className={motionStyles.libraryIcon}>
                                   <MarkerSymbolPreview
                                     symbol={{ type: "builtin", id: option.id }}
-                                    color={markerStyle.color}
+                                    color={getLibraryMarkerColor(option.id)}
                                     opacity={1}
                                     size={30}
-                                    weight={markerStrokeWeight}
-                                    markerFilled={
-                                      markerStyle.markerFilled === true &&
-                                      markerSymbolSupportsFill(option.id)
-                                    }
+                                    weight={DEFAULT_MARKER_STROKE_WIDTH}
+                                    markerFilled={markerSymbolSupportsFill(option.id)}
                                   />
                                 </span>
                                 <span className="line-clamp-2 text-[10px] leading-tight">
@@ -2448,26 +2548,30 @@ export default function ModeToolbar({
                   })}
                 </div>
 
-                <div className="border-t border-neutral-200 pt-3">
+              </div>
+            ) : markerSettingsStep === "custom" ? (
+                <div>
                   <CustomMarkerLibrary
                     selectedSymbol={markerSymbol}
                     listRef={customMarkerListRef}
                     onSelect={(symbol) => {
+                      const definition = useEditorCustomMarkersStore.getState().customMarkers.find((marker) => marker.id === symbol.id);
                       setMarkerSymbol(symbol);
                       updateMarkerStyle({
                         markerSize: clampMarkerSizeForSymbol(
-                          markerStyle.markerSize,
+                          definition?.preserveObjectProperties && markerStyle.markerSize < 48
+                            ? DEFAULT_EDITABLE_MARKER_SIZE : markerStyle.markerSize,
                           symbol,
                         ),
                       });
                       setActiveTool("marker");
                       rememberShortcut("marker", symbol);
+                      setOpenSettingsTool("marker");
                       setMarkerSettingsStep("style");
                       scrollMarkerSettingsToTop();
                     }}
                   />
                 </div>
-              </div>
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center gap-3 rounded-xl bg-neutral-50 px-3 py-2">
@@ -2478,6 +2582,8 @@ export default function ModeToolbar({
                     size={38}
                     weight={markerStrokeWeight}
                     markerFilled={markerFilledEnabled}
+                    natoEchelon={markerStyle.natoEchelon}
+                    natoTaskForce={markerStyle.natoTaskForce}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-neutral-900">
@@ -2489,14 +2595,28 @@ export default function ModeToolbar({
                       })}
                     </div>
                   </div>
+                  {editableShortcutMarker && canEditCustomMarkers ? (
+                    <button
+                      type="button"
+                      aria-label="Éditer le marqueur"
+                      onClick={() => setEditingShortcutMarker(editableShortcutMarker)}
+                      className="shrink-0 rounded-lg border border-teal-200 bg-white px-2.5 py-1.5 text-xs font-bold text-teal-800 hover:border-teal-400 hover:bg-teal-50"
+                    >
+                      Éditer
+                    </button>
+                  ) : null}
                 </div>
+
+                {markerSymbol.type === "builtin" && supportsNatoEchelon(markerSymbol.id) && (
+                  <NatoMarkerOptions style={markerStyle} onChange={(patch) => updateShortcutStyle("markerStyle", patch)} />
+                )}
 
                 {selectedMarkerIsBuiltin ? (
                   <div className="flex items-center justify-between gap-3">
                     <span>Couleur</span>
                     <ColorPicker
                       value={markerStyle.color}
-                      onChange={(color) => updateMarkerStyle({ color })}
+                      onChange={(color) => updateShortcutStyle("markerStyle", { color })}
                       ariaLabel="Couleur du marqueur"
                     />
                   </div>
@@ -2513,7 +2633,7 @@ export default function ModeToolbar({
                       type="checkbox"
                       checked={markerStyle.markerFilled === true}
                       onChange={(event) =>
-                        updateMarkerStyle({ markerFilled: event.target.checked })
+                        updateShortcutStyle("markerStyle", { markerFilled: event.target.checked })
                       }
                       className="h-4 w-4 cursor-pointer accent-blue-600"
                     />
@@ -2533,14 +2653,14 @@ export default function ModeToolbar({
                     step="0.05"
                     value={markerStyle.opacity}
                     onChange={(event) =>
-                      updateMarkerStyle({
+                      updateShortcutStyle("markerStyle", {
                         opacity: Number(event.target.value),
                       })
                     }
                   />
                 </label>
 
-                <label className="block">
+                {markerSymbol.type !== "custom-image" ? <label className="block">
                   <div className="mb-1 flex justify-between">
                     <span>Taille</span>
                     <span>{displayedMarkerSize}px</span>
@@ -2554,7 +2674,7 @@ export default function ModeToolbar({
                       step="0.5"
                       value={displayedMarkerSize}
                       onChange={(event) =>
-                        updateMarkerStyle({
+                        updateShortcutStyle("markerStyle", {
                           markerSize: Number(event.target.value),
                         })
                       }
@@ -2569,7 +2689,7 @@ export default function ModeToolbar({
                       onChange={(event) => {
                         const markerSize = Number(event.target.value);
                         if (!Number.isFinite(markerSize)) return;
-                        updateMarkerStyle({
+                        updateShortcutStyle("markerStyle", {
                           markerSize: clampMarkerSizeForSymbol(
                             markerSize,
                             markerSymbol,
@@ -2580,7 +2700,7 @@ export default function ModeToolbar({
                       aria-label="Taille exacte du marqueur"
                     />
                   </div>
-                </label>
+                </label> : null}
 
                 {selectedMarkerHasStroke ? (
                   <label className="block">
@@ -2596,7 +2716,7 @@ export default function ModeToolbar({
                       step="0.5"
                       value={markerStrokeWeight}
                       onChange={(event) =>
-                        updateMarkerStyle({
+                        updateShortcutStyle("markerStyle", {
                           weight: Number(event.target.value),
                         })
                       }
@@ -2637,7 +2757,7 @@ export default function ModeToolbar({
                 <span>Couleur</span>
                 <ColorPicker
                   value={lineStyle.color}
-                  onChange={(color) => updateLineStyle({ color })}
+                  onChange={(color) => updateShortcutStyle("lineStyle", { color })}
                   ariaLabel="Couleur du trait"
                 />
               </div>
@@ -2648,7 +2768,7 @@ export default function ModeToolbar({
                   className="w-44 rounded-md border border-neutral-200 bg-white px-2 py-1"
                   value={lineStyle.dashStyle}
                   onChange={(event) =>
-                    updateLineStyle({
+                    updateShortcutStyle("lineStyle", {
                       dashStyle: event.target.value as DroMapFeatureDashStyle,
                     })
                   }
@@ -2675,7 +2795,7 @@ export default function ModeToolbar({
                     step="1"
                     value={lineStyle.dashLength}
                     onChange={(event) =>
-                      updateLineStyle({ dashLength: Number(event.target.value) })
+                      updateShortcutStyle("lineStyle", { dashLength: Number(event.target.value) })
                     }
                   />
                 </label>
@@ -2695,7 +2815,7 @@ export default function ModeToolbar({
                     step="1"
                     value={lineStyle.dashGap}
                     onChange={(event) =>
-                      updateLineStyle({ dashGap: Number(event.target.value) })
+                      updateShortcutStyle("lineStyle", { dashGap: Number(event.target.value) })
                     }
                   />
                 </label>
@@ -2708,7 +2828,7 @@ export default function ModeToolbar({
                     type="checkbox"
                     checked={lineStyle.arrowStart}
                     onChange={(event) =>
-                      updateLineStyle({ arrowStart: event.target.checked })
+                      updateShortcutStyle("lineStyle", { arrowStart: event.target.checked })
                     }
                     className="h-4 w-4 cursor-pointer rounded border-neutral-300"
                   />
@@ -2720,7 +2840,7 @@ export default function ModeToolbar({
                     type="checkbox"
                     checked={lineStyle.arrowEnd}
                     onChange={(event) =>
-                      updateLineStyle({ arrowEnd: event.target.checked })
+                      updateShortcutStyle("lineStyle", { arrowEnd: event.target.checked })
                     }
                     className="h-4 w-4 cursor-pointer rounded border-neutral-300"
                   />
@@ -2740,7 +2860,7 @@ export default function ModeToolbar({
                   step="0.5"
                   value={lineStyle.weight}
                   onChange={(event) =>
-                    updateLineStyle({ weight: Number(event.target.value) })
+                    updateShortcutStyle("lineStyle", { weight: Number(event.target.value) })
                   }
                 />
               </label>
@@ -2759,7 +2879,7 @@ export default function ModeToolbar({
                     step="0.5"
                     value={lineStyle.freehandSmoothing ?? 0}
                     onChange={(event) =>
-                      updateLineStyle({
+                      updateShortcutStyle("lineStyle", {
                         freehandSmoothing: Number(event.target.value),
                       })
                     }
@@ -2780,7 +2900,7 @@ export default function ModeToolbar({
                   step="0.05"
                   value={lineStyle.opacity}
                   onChange={(event) =>
-                    updateLineStyle({
+                    updateShortcutStyle("lineStyle", {
                       opacity: Number(event.target.value),
                     })
                   }
@@ -2841,7 +2961,7 @@ export default function ModeToolbar({
                     step="0.5"
                     value={zoneStyle.freehandSmoothing ?? 0}
                     onChange={(event) =>
-                      updateZoneStyle({
+                      updateShortcutStyle("zoneStyle", {
                         freehandSmoothing: Number(event.target.value),
                       })
                     }
@@ -2880,7 +3000,7 @@ export default function ModeToolbar({
                   <span>Couleur contour</span>
                   <ColorPicker
                     value={zoneStyle.color}
-                    onChange={(color) => updateZoneStyle({ color })}
+                    onChange={(color) => updateShortcutStyle("zoneStyle", { color })}
                     ariaLabel="Couleur du contour"
                   />
                 </div>
@@ -2891,7 +3011,7 @@ export default function ModeToolbar({
                   <span>Couleur fond</span>
                   <ColorPicker
                     value={zoneStyle.fillColor}
-                    onChange={(fillColor) => updateZoneStyle({ fillColor })}
+                    onChange={(fillColor) => updateShortcutStyle("zoneStyle", { fillColor })}
                     ariaLabel="Couleur du fond"
                   />
                 </div>
@@ -2905,7 +3025,7 @@ export default function ModeToolbar({
                       className="w-44 rounded-md border border-neutral-200 bg-white px-2 py-1"
                       value={zoneStyle.dashStyle}
                       onChange={(event) =>
-                        updateZoneStyle({
+                        updateShortcutStyle("zoneStyle", {
                           dashStyle: event.target.value as DroMapFeatureDashStyle,
                         })
                       }
@@ -2932,7 +3052,7 @@ export default function ModeToolbar({
                         step="1"
                         value={zoneStyle.dashLength}
                         onChange={(event) =>
-                          updateZoneStyle({ dashLength: Number(event.target.value) })
+                          updateShortcutStyle("zoneStyle", { dashLength: Number(event.target.value) })
                         }
                       />
                     </label>
@@ -2952,7 +3072,7 @@ export default function ModeToolbar({
                         step="1"
                         value={zoneStyle.dashGap}
                         onChange={(event) =>
-                          updateZoneStyle({ dashGap: Number(event.target.value) })
+                          updateShortcutStyle("zoneStyle", { dashGap: Number(event.target.value) })
                         }
                       />
                     </label>
@@ -2971,7 +3091,7 @@ export default function ModeToolbar({
                       step="0.25"
                       value={zoneStyle.weight}
                       onChange={(event) =>
-                        updateZoneStyle({ weight: Number(event.target.value) })
+                        updateShortcutStyle("zoneStyle", { weight: Number(event.target.value) })
                       }
                     />
                   </label>
@@ -2989,7 +3109,7 @@ export default function ModeToolbar({
                       step="0.05"
                       value={zoneStyle.opacity}
                       onChange={(event) =>
-                        updateZoneStyle({
+                        updateShortcutStyle("zoneStyle", {
                           opacity: Number(event.target.value),
                         })
                       }
@@ -3012,7 +3132,7 @@ export default function ModeToolbar({
                     step="0.05"
                     value={zoneStyle.fillOpacity}
                     onChange={(event) =>
-                      updateZoneStyle({
+                      updateShortcutStyle("zoneStyle", {
                         fillOpacity: Number(event.target.value),
                       })
                     }
@@ -3026,7 +3146,7 @@ export default function ModeToolbar({
                   className="w-44 rounded-md border border-neutral-200 bg-white px-2 py-1"
                   value={zoneStyle.zoneHatchingStyle}
                   onChange={(event) =>
-                    updateZoneStyle({
+                    updateShortcutStyle("zoneStyle", {
                       zoneHatchingStyle: event.target
                         .value as DroMapZoneHatchingStyle,
                     })
@@ -3046,7 +3166,7 @@ export default function ModeToolbar({
                     <span>Couleur hachures</span>
                     <ColorPicker
                       value={zoneStyle.zoneHatchingColor}
-                      onChange={(zoneHatchingColor) => updateZoneStyle({ zoneHatchingColor })}
+                      onChange={(zoneHatchingColor) => updateShortcutStyle("zoneStyle", { zoneHatchingColor })}
                       ariaLabel="Couleur des hachures"
                     />
                   </div>
@@ -3064,7 +3184,7 @@ export default function ModeToolbar({
                       step="0.5"
                       value={zoneStyle.zoneHatchingWeight}
                       onChange={(event) =>
-                        updateZoneStyle({
+                        updateShortcutStyle("zoneStyle", {
                           zoneHatchingWeight: Number(event.target.value),
                         })
                       }
@@ -3084,7 +3204,7 @@ export default function ModeToolbar({
                       step="0.5"
                       value={zoneStyle.zoneHatchingSpacing}
                       onChange={(event) =>
-                        updateZoneStyle({
+                        updateShortcutStyle("zoneStyle", {
                           zoneHatchingSpacing: Number(event.target.value),
                         })
                       }
@@ -3099,7 +3219,7 @@ export default function ModeToolbar({
                   type="checkbox"
                   checked={zoneStyle.zoneDotsEnabled}
                   onChange={(event) =>
-                    updateZoneStyle({
+                    updateShortcutStyle("zoneStyle", {
                       zoneDotsEnabled: event.target.checked,
                     })
                   }
@@ -3112,7 +3232,7 @@ export default function ModeToolbar({
                     <span>Couleur points</span>
                     <ColorPicker
                       value={zoneStyle.zoneDotsColor}
-                      onChange={(zoneDotsColor) => updateZoneStyle({ zoneDotsColor })}
+                      onChange={(zoneDotsColor) => updateShortcutStyle("zoneStyle", { zoneDotsColor })}
                       ariaLabel="Couleur des points"
                     />
                   </div>
@@ -3130,7 +3250,7 @@ export default function ModeToolbar({
                       step="0.5"
                       value={zoneStyle.zoneDotsRadius}
                       onChange={(event) =>
-                        updateZoneStyle({
+                        updateShortcutStyle("zoneStyle", {
                           zoneDotsRadius: Number(event.target.value),
                         })
                       }
@@ -3150,7 +3270,7 @@ export default function ModeToolbar({
                       step="0.5"
                       value={zoneStyle.zoneDotsSpacing}
                       onChange={(event) =>
-                        updateZoneStyle({
+                        updateShortcutStyle("zoneStyle", {
                           zoneDotsSpacing: Number(event.target.value),
                         })
                       }
@@ -3414,6 +3534,26 @@ export default function ModeToolbar({
             </div>
           ) : null}
         </div>
+      ) : null}
+
+      {editingShortcutMarker && canEditCustomMarkers ? (
+        <CustomMarkerDesignerModal
+          initialMarker={editingShortcutMarker}
+          onCancel={() => setEditingShortcutMarker(null)}
+          onSave={(artwork) => {
+            useEditorCustomMarkersStore.getState().updateCustomMarker(editingShortcutMarker.id, artwork);
+            if (artwork.name !== editingShortcutMarker.name) {
+              setShortcuts((current) => current.map((shortcut) =>
+                shortcut.tool === "marker" &&
+                shortcut.symbol?.type !== "builtin" &&
+                shortcut.symbol?.id === editingShortcutMarker.id
+                  ? { ...shortcut, label: artwork.name }
+                  : shortcut,
+              ));
+            }
+            setEditingShortcutMarker(null);
+          }}
+        />
       ) : null}
 
       <DromapContactDialog

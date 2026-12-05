@@ -99,7 +99,7 @@ function applyFeatureStyleToLayer(
 
   if (isMarker && layer instanceof L.Marker) {
     layer.setOpacity(1);
-    layer.setIcon(createMarkerLeafletIcon(feature, L));
+    layer.setIcon(createMarkerLeafletIcon(feature, L, { interactiveShape: true }));
     return;
   }
 
@@ -143,15 +143,15 @@ export function FeaturesStyleSync() {
   const customMarkers = useEditorCustomMarkersStore(
     (state) => state.customMarkers,
   );
-  const workspaceBasemapZoom = useEditorWorkspaceStore(
-    (state) => state.workspaceBasemapZoom,
+  const workspaceBasemapBaseZoom = useEditorWorkspaceStore(
+    (state) => state.workspaceBasemapBaseZoom,
   );
 
   useEffect(() => {
     const currentZoom = map.getZoom();
     const fallbackReferenceZoom =
-      typeof workspaceBasemapZoom === "number" && Number.isFinite(workspaceBasemapZoom)
-        ? workspaceBasemapZoom
+      typeof workspaceBasemapBaseZoom === "number" && Number.isFinite(workspaceBasemapBaseZoom)
+        ? workspaceBasemapBaseZoom
         : currentZoom;
     const styleContext = [currentZoom, fallbackReferenceZoom, markerCatalog, customMarkers];
     const styleContextChanged = styleContext.some((value, index) => value !== previousStyleContextRef.current[index]);
@@ -181,7 +181,7 @@ export function FeaturesStyleSync() {
       appliedStyles.set(layer, feature);
       layersWithSyncedStyle.add(layer);
     });
-  }, [map, features, customMarkers, workspaceBasemapZoom, markerCatalog]);
+  }, [map, features, customMarkers, workspaceBasemapBaseZoom, markerCatalog]);
 
   return null;
 }

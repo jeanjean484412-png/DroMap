@@ -1,4 +1,5 @@
 import { readCurveHandleIndices } from "@/lib/dromap/curved-line";
+import { readCompositionLegend, readLineAttachmentFrame, readLineAttachments } from "@/lib/dromap/line-attachments";
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import type { ExportFormat, ExportLegendMapPosition, ExportLegendPosition, ExportLegendCustomEntry, ExportLegendSymbolStyle, ExportMapElementPosition, ExportNorthArrowStyle, ExportScaleBarStyle } from "@/stores/editor-export";
@@ -474,6 +475,9 @@ function parseDromapFeature(value: unknown): DroMapFeature | null {
   const safeSymbol = parseDromapMarkerSymbol(rawSymbol);
   const safeSource = parseDromapFeatureSource(rawSource);
   const belowBasemapLabels = getRecordValue(properties, "belowBasemapLabels");
+  const compositionLegend = readCompositionLegend(getRecordValue(properties, "compositionLegend"));
+  const lineAttachments = readLineAttachments(getRecordValue(properties, "lineAttachments"));
+  const lineAttachmentFrame = readLineAttachmentFrame(getRecordValue(properties, "lineAttachmentFrame"));
 
   return {
     type: "Feature",
@@ -483,6 +487,11 @@ function parseDromapFeature(value: unknown): DroMapFeature | null {
       type: featureType,
       style: safeStyle,
       label: parseString(getRecordValue(properties, "label"), featureType),
+      ...(compositionLegend ? { compositionLegend } : {}),
+      ...(lineAttachments ? { lineAttachments } : {}),
+      ...(lineAttachmentFrame ? { lineAttachmentFrame } : {}),
+      ...(featureType === "line" && getRecordValue(properties, "curveInterpolation") === "spline"
+        ? { curveInterpolation: "spline" } : {}),
       ...(typeof getRecordValue(properties, "legendLabel") === "string"
         ? { legendLabel: getRecordValue(properties, "legendLabel") as string }
         : {}),

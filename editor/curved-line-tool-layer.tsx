@@ -15,6 +15,7 @@ import { applyDrawingPresetToFeature } from "@/stores/editor-drawing-options";
 import {
   DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT,
   type FeatureBodyDragPreviewDetail,
+  translateFeatureDragLatLng,
 } from "@/lib/dromap/drag-preview";
 
 const coordinate = (point: L.LatLng): [number, number] => [point.lng, point.lat];
@@ -242,7 +243,7 @@ export function SelectedCurvedLineHandles({ featureId }: { featureId: string }) 
         if (!latest || latest.geometry.type !== "LineString" || latest.properties.geometryLocked
           || isFeatureEffectivelyLocked(latest, useEditorLayersStore.getState().layers)) return;
         const points = markers.map((handle) => coordinate(handle.getLatLng()));
-        const curve = createMultiCurvedLine(points);
+        const curve = createMultiCurvedLine(points, latest.properties.curveInterpolation);
         useEditorFeaturesStore.getState().updateFeature(featureId, { ...latest,
           geometry: { type: "LineString", coordinates: curve.coordinates },
           properties: { ...latest.properties, curveHandleIndices: curve.indices } });
@@ -266,10 +267,7 @@ export function SelectedCurvedLineHandles({ featureId }: { featureId: string }) 
       if (detail.featureId !== featureId || draggingRef.current) return;
       markers.forEach((marker) => {
         const currentPoint = marker.getLatLng();
-        marker.setLatLng([
-          currentPoint.lat + detail.latDelta,
-          currentPoint.lng + detail.lngDelta,
-        ]);
+        marker.setLatLng(translateFeatureDragLatLng(map, currentPoint, detail));
       });
     };
     window.addEventListener(

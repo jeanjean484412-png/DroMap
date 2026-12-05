@@ -2,12 +2,15 @@
 
 import type { DivIcon, Icon, IconOptions } from "leaflet";
 import type {
+  DroMapFeature,
   DroMapMarkerBuiltinSymbol,
   DroMapMarkerSymbol,
 } from "@/lib/dromap/feature";
 import { getFeatureMarkerSize } from "./feature-style";
 import { getCustomMarkerById } from "@/stores/editor-custom-markers";
+import { getNatoAmplifier, getNatoMarkerDefaultColor, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
 import { getCustomMarkerCanvasImage } from "./custom-marker-rendering";
+import { getCachedMarkerHitArea, loadMarkerHitArea, MARKER_HIT_AREA_SIZE } from "./custom-marker-hit-area";
 import { sanitizeMarkerSvg } from "@/lib/dromap/safe-marker-svg";
 
 import { BUILTIN_MARKER_METADATA, COMMON_MARKER_NODES, DROMAP_MARKER_SYMBOL_CATEGORIES, type DroMapMarkerSymbolOption, type TablerNode } from "./marker-symbol-data";
@@ -16,7 +19,7 @@ export type { DroMapMarkerSymbolCategoryId, DroMapMarkerSymbolOption } from "./m
 
 type FeatureWithMarkerSymbol = {
   properties?: {
-    style?: {
+    style?: NatoUnitStyle & {
       color?: string;
       opacity?: number;
       markerSize?: number;
@@ -26,16 +29,20 @@ type FeatureWithMarkerSymbol = {
       renderScale?: number;
     };
     symbol?: unknown;
+    compositionLegend?: unknown;
   };
 };
 
 type MarkerSymbolHtmlOptions = {
   size?: number;
+  legendArtwork?: boolean;
+  interactiveShape?: boolean;
 };
 
 type DrawMarkerSymbolOptions = {
   strokeColor?: string;
   shadow?: boolean;
+  legendArtwork?: boolean;
 };
 
 type LeafletMarkerIcon = DivIcon | Icon<IconOptions>;
@@ -101,6 +108,12 @@ export function markerSymbolNeedsCatalog(symbol: DroMapMarkerSymbol) {
   return symbol.type === "builtin" && BUILTIN_MARKER_METADATA.has(symbol.id) && !COMMON_MARKER_NODES.has(symbol.id);
 }
 
+export function featureNeedsMarkerSymbolCatalog(feature: DroMapFeature) {
+  return (feature.properties.type === "marker" && markerSymbolNeedsCatalog(getFeatureMarkerSymbol(feature))) ||
+    (feature.properties.lineAttachments?.some(({ decoration }) => decoration?.type === "marker" &&
+      !!decoration.symbolId && markerSymbolNeedsCatalog({ type: "builtin", id: decoration.symbolId })) ?? false);
+}
+
 function getBuiltinMarkerNodes(id: string) {
   return COMMON_MARKER_NODES.get(id) ?? catalog?.BUILTIN_MARKER_NODES.get(id) ?? COMMON_MARKER_NODES.get("circle");
 }
@@ -126,7 +139,7 @@ export function markerSymbolSupportsStrokeWeight(
 }
 
 export function markerSymbolSupportsFill(symbolId: DroMapMarkerBuiltinSymbol) {
-  return FILLABLE_MARKER_SYMBOL_IDS.has(symbolId);
+  return FILLABLE_MARKER_SYMBOL_IDS.has(symbolId) || getBuiltinMarkerCategoryId(symbolId) === "nato";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -208,7 +221,8 @@ export function isRotatableCustomMarkerFeature(
   feature: FeatureWithMarkerSymbol,
 ) {
   const symbol = getFeatureMarkerSymbol(feature);
-  return symbol.type === "drawn" || symbol.type === "custom-image";
+  return symbol.type === "drawn" || symbol.type === "custom-image" ||
+    (symbol.type === "builtin" && !!feature.properties?.compositionLegend);
 }
 
 export function getFeatureMarkerRotation(feature: FeatureWithMarkerSymbol) {
@@ -243,7 +257,8 @@ export function getMarkerSymbolLabel(feature: FeatureWithMarkerSymbol) {
 }
 
 function getMarkerColor(feature: FeatureWithMarkerSymbol) {
-  return safeColor(feature.properties?.style?.color);
+  const symbol = getFeatureMarkerSymbol(feature);
+  return safeColor(feature.properties?.style?.color, symbol.type === "builtin" ? getNatoMarkerDefaultColor(symbol.id) : undefined);
 }
 
 function getMarkerOpacity(feature: FeatureWithMarkerSymbol) {
@@ -316,9 +331,13 @@ function escapeSvgAttribute(value: string) {
     .replace(/>/g, "&gt;");
 }
 
-function nodeToSvg(node: TablerNode) {
+function nodeToSvg(node: TablerNode, color: string) {
   if (node.tag === "path") {
-    return `<path d="${escapeSvgAttribute(node.d)}" />`;
+    return `<path d="${escapeSvgAttribute(node.d)}"${node.solid ? ` fill="${escapeSvgAttribute(color)}" stroke="none"` : ""} />`;
+  }
+
+  if (node.tag === "text") {
+    return `<text x="${node.x}" y="${node.y}" font-family="Arial,sans-serif" font-size="${node.size}" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="${escapeSvgAttribute(color)}" stroke="none">${escapeSvgAttribute(node.value)}</text>`;
   }
 
   if (node.tag === "line") {
@@ -439,6 +458,7 @@ function getBuiltinSvgShape(
   symbolId: DroMapMarkerBuiltinSymbol,
   filled = false,
   color = "#000000",
+  style?: NatoUnitStyle,
 ) {
   const nodes = getBuiltinMarkerNodes(symbolId);
 
@@ -446,25 +466,22 @@ function getBuiltinSvgShape(
     return "";
   }
 
-  const outlineShape = `<g fill="none">${nodes.map(nodeToSvg).join("")}</g>`;
-
-  if (!filled) {
-    return outlineShape;
-  }
-
-  const filledShape = getFilledBuiltinSvgShape(symbolId, color);
-
-  if (filledShape.length === 0) {
-    return outlineShape;
-  }
-
-  return `${filledShape}${outlineShape}`;
+  const outlineShape = `<g fill="none">${nodes.map((node) => nodeToSvg(node, color)).join("")}</g>`;
+  const frame = nodes.find((node) => node.tag === "path" && node.frame);
+  const filledShape = !filled ? "" : frame?.tag === "path"
+    ? `<path d="${escapeSvgAttribute(frame.d)}" fill="${escapeSvgAttribute(color)}" fill-opacity="0.22" stroke="none" />`
+    : getFilledBuiltinSvgShape(symbolId, color);
+  const body = `${filledShape}${outlineShape}`;
+  const amplifier = getNatoAmplifier(symbolId, style, frame?.tag === "path" ? frame.frameTop : undefined);
+  return amplifier
+    ? `<g transform="translate(${amplifier.left} ${amplifier.top}) scale(${amplifier.scale})">${body}</g><g stroke-width="0.9">${amplifier.markPaths.map((node) => nodeToSvg({ tag: "path", ...node }, color)).join("")}</g>`
+    : body;
 }
 
 /** Same catalog geometry as the map, embedded as vector paths in compositions. */
 export function getBuiltinMarkerCompositionSvg(symbolId: string, color: string) {
   const safeColor = /^#[0-9a-f]{6}$/i.test(color) ? color : "#194858";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${safeColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${getBuiltinSvgShape(symbolId)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${safeColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${getBuiltinSvgShape(symbolId, false, safeColor)}</svg>`;
 }
 
 function escapeHtmlAttribute(value: string) {
@@ -508,20 +525,27 @@ export function getMarkerSymbolHtml(
   const size = getMarkerSymbolSize(feature, options);
   const strokeWidth = getTablerStrokeWidth(feature);
   const filled = getMarkerFilled(feature);
+  const rotation = getFeatureMarkerRotation(feature);
 
   if (symbol.type !== "builtin") {
     const customMarker = getCustomMarkerById(symbol.id);
 
     if (customMarker) {
-      const rotation = getFeatureMarkerRotation(feature);
+      const legendDataUrl = options?.legendArtwork ? customMarker.legendDataUrl : undefined;
+      const dataUrl = legendDataUrl ?? customMarker.dataUrl;
       const inlineSvg =
         customMarker.kind === "drawn"
-          ? getInlineDrawnMarkerSvg(customMarker.dataUrl, size)
+          ? getInlineDrawnMarkerSvg(dataUrl, size)
           : null;
+      const hitAreaSize = MARKER_HIT_AREA_SIZE;
+      const hitPath = options?.interactiveShape
+        ? getCachedMarkerHitArea(customMarker)?.path ?? `M0 0H${hitAreaSize}V${hitAreaSize}H0Z`
+        : "";
       return `
         <span
           aria-hidden="true"
           style="
+            position:relative;
             display:flex;
             align-items:center;
             justify-content:center;
@@ -529,20 +553,23 @@ export function getMarkerSymbolHtml(
             height:${size}px;
             line-height:0;
             opacity:${opacity};
-            transform:rotate(${rotation}deg);
+            transform:rotate(${legendDataUrl ? 0 : rotation}deg);
             transform-origin:center center;
           "
         >
           ${
             inlineSvg ??
             `<img
-              src="${escapeHtmlAttribute(customMarker.dataUrl)}"
+              src="${escapeHtmlAttribute(dataUrl)}"
               alt=""
               draggable="false"
               decoding="async"
               style="display:block;width:${size}px;height:${size}px;object-fit:contain;image-rendering:auto;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.30));pointer-events:none;user-select:none;"
             />`
           }
+          ${hitPath ? `<svg viewBox="0 0 ${hitAreaSize} ${hitAreaSize}" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none">
+            <path class="dromap-custom-marker-hit-target" d="${hitPath}" fill="transparent" stroke="transparent" stroke-width="6" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+          </svg>` : ""}
         </span>
       `;
     }
@@ -567,6 +594,7 @@ export function getMarkerSymbolHtml(
         height:${size}px;
         line-height:0;
         opacity:${opacity};
+        ${rotation ? `transform:rotate(${rotation}deg);` : ""}
       "
     >
       <svg
@@ -580,7 +608,7 @@ export function getMarkerSymbolHtml(
         stroke-linejoin="round"
         style="display:block;overflow:visible;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.30));"
       >
-        ${getBuiltinSvgShape(symbol.id, filled, color)}
+        ${getBuiltinSvgShape(symbol.id, filled, color, feature.properties?.style)}
       </svg>
     </span>
   `;
@@ -589,15 +617,31 @@ export function getMarkerSymbolHtml(
 export function createMarkerLeafletIcon(
   feature: FeatureWithMarkerSymbol,
   leaflet: LeafletLike,
+  options?: { interactiveShape?: boolean },
 ) {
   const markerSize = getFeatureMarkerSize(feature);
-
-  return leaflet.divIcon({
-    className: "dromap-marker-icon",
+  const symbol = getFeatureMarkerSymbol(feature);
+  const customMarker = options?.interactiveShape && symbol.type !== "builtin"
+    ? getCustomMarkerById(symbol.id)
+    : undefined;
+  const icon = leaflet.divIcon({
+    className: customMarker ? "dromap-marker-icon dromap-marker-outline-hitbox" : "dromap-marker-icon",
     iconSize: [markerSize, markerSize],
     iconAnchor: [markerSize / 2, markerSize / 2],
-    html: getMarkerSymbolHtml(feature, { size: markerSize }),
+    html: getMarkerSymbolHtml(feature, { size: markerSize, interactiveShape: Boolean(customMarker) }),
   });
+  if (customMarker && getCachedMarkerHitArea(customMarker) === undefined) {
+    const createIcon = icon.createIcon.bind(icon);
+    icon.createIcon = (oldIcon) => {
+      const element = createIcon(oldIcon);
+      const hitTarget = element.querySelector(".dromap-custom-marker-hit-target");
+      void loadMarkerHitArea(customMarker).then((area) => {
+        if (area) hitTarget?.setAttribute("d", area.path);
+      });
+      return element;
+    };
+  }
+  return icon;
 }
 
 function parsePoints(points: string) {
@@ -617,7 +661,17 @@ function drawNode(ctx: CanvasRenderingContext2D, node: TablerNode) {
   ctx.beginPath();
 
   if (node.tag === "path") {
-    ctx.stroke(new Path2D(node.d));
+    const path = new Path2D(node.d);
+    if (node.solid) ctx.fill(path);
+    else ctx.stroke(path);
+    return;
+  }
+
+  if (node.tag === "text") {
+    ctx.font = `bold ${node.size}px Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(node.value, node.x, node.y);
     return;
   }
 
@@ -756,14 +810,16 @@ export function drawMarkerSymbolOnCanvas(
   if (symbol.type !== "builtin") {
     const customMarker = getCustomMarkerById(symbol.id);
     const image = customMarker
-      ? getCustomMarkerCanvasImage(customMarker)
+      ? getCustomMarkerCanvasImage(customMarker, options?.legendArtwork)
       : null;
 
     if (image?.complete && image.naturalWidth > 0) {
       ctx.save();
       ctx.globalAlpha = opacity;
       ctx.translate(centerX, centerY);
-      ctx.rotate((getFeatureMarkerRotation(feature) * Math.PI) / 180);
+      if (!options?.legendArtwork || !customMarker?.legendDataUrl) {
+        ctx.rotate((getFeatureMarkerRotation(feature) * Math.PI) / 180);
+      }
       if (options?.shadow !== false) {
         ctx.shadowColor = "rgba(0, 0, 0, 0.30)";
         ctx.shadowBlur = Math.max(2, safeSize * 0.08);
@@ -797,7 +853,14 @@ export function drawMarkerSymbolOnCanvas(
   }
 
   ctx.save();
-  ctx.translate(centerX - safeSize / 2, centerY - safeSize / 2);
+  const rotation = getFeatureMarkerRotation(feature);
+  if (rotation) {
+    ctx.translate(centerX, centerY);
+    ctx.rotate(rotation * Math.PI / 180);
+    ctx.translate(-safeSize / 2, -safeSize / 2);
+  } else {
+    ctx.translate(centerX - safeSize / 2, centerY - safeSize / 2);
+  }
   ctx.scale(scale, scale);
 
   ctx.globalAlpha = opacity;
@@ -813,16 +876,31 @@ export function drawMarkerSymbolOnCanvas(
     ctx.shadowOffsetY = 3 / scale;
   }
 
+  const frame = nodes.find((node) => node.tag === "path" && node.frame);
+  const amplifier = getNatoAmplifier(symbol.id, feature.properties?.style, frame?.tag === "path" ? frame.frameTop : undefined);
+  if (amplifier) {
+    ctx.save();
+    ctx.translate(amplifier.left, amplifier.top);
+    ctx.scale(amplifier.scale, amplifier.scale);
+  }
   if (filled) {
-    const filledPath = createFilledMarkerPath(symbol.id);
+    const filledPath = frame?.tag === "path" ? new Path2D(frame.d) : createFilledMarkerPath(symbol.id);
 
     if (filledPath) {
+      if (frame) ctx.globalAlpha = opacity * 0.22;
       ctx.fill(filledPath);
+      ctx.globalAlpha = opacity;
     }
   }
 
   for (const node of nodes) {
     drawNode(ctx, node);
+  }
+
+  if (amplifier) {
+    ctx.restore();
+    ctx.lineWidth = 0.9;
+    for (const node of amplifier.markPaths) drawNode(ctx, { tag: "path", ...node });
   }
 
   ctx.restore();

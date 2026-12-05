@@ -1,4 +1,5 @@
 import type { ExportLegendSymbolStyle } from "@/stores/editor-export";
+import { DEFAULT_NATO_ECHELON, getNatoEchelon, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
 
 import {
   isFreehandLineFeature,
@@ -178,6 +179,7 @@ function getStyleKey(feature: DroMapFeature) {
 
   if (type === "marker") {
     const symbol = getFeatureMarkerSymbol(feature);
+    const natoEchelon = getNatoEchelon(style.natoEchelon).value;
 
     return {
       color,
@@ -193,6 +195,9 @@ function getStyleKey(feature: DroMapFeature) {
         : {}),
       ...(symbol.type === "builtin" && markerSymbolSupportsFill(symbol.id)
         ? { markerFilled: normalizeBoolean(style.markerFilled) }
+        : {}),
+      ...(symbol.type === "builtin" && supportsNatoEchelon(symbol.id) && (natoEchelon !== DEFAULT_NATO_ECHELON || style.natoTaskForce)
+        ? { natoEchelon, natoTaskForce: style.natoTaskForce === true }
         : {}),
     };
   }
@@ -298,6 +303,9 @@ function getStyleKey(feature: DroMapFeature) {
 }
 
 export function getLegendDedupeKey(feature: DroMapFeature) {
+  if (feature.properties.compositionLegend) {
+    return stableStringify({ compositionMarker: feature.properties.compositionLegend.markerId });
+  }
   return stableStringify({
     type: feature.properties?.type ?? "object",
     geometryType: feature.geometry?.type ?? "unknown",
@@ -1177,6 +1185,7 @@ export function getLegendEntries(
     const customGroupLabel = options.legendGroupLabels?.[dedupeKey];
     const customSection = options.legendGroupSections?.[dedupeKey];
 
+    const composition = feature.properties.compositionLegend;
     const entry: LegendEntry = {
       id: feature.id,
       dedupeKey,
@@ -1186,7 +1195,16 @@ export function getLegendEntries(
           : getLegendFeatureLabel(feature),
       section: normalizeSectionLabel(customSection),
       typeLabel: getLegendFeatureTypeLabel(feature),
-      representativeFeature: feature,
+      representativeFeature: composition ? {
+        ...feature,
+        geometry: { type: "Point", coordinates: [0, 0] },
+        properties: {
+          ...feature.properties,
+          type: "marker",
+          symbol: { type: "drawn", id: composition.markerId },
+          style: { markerSize: 44, opacity: 1 },
+        },
+      } : feature,
       features: [feature],
       featureIds: [feature.id],
       count: 1,
@@ -1196,8 +1214,14 @@ export function getLegendEntries(
     entries.push(entry);
   }
 
+  for (const entry of entries) {
+    if (entry.representativeFeature.properties.compositionLegend) {
+      entry.count = new Set(entry.features.map((feature) => feature.properties.compositionLegend?.placementId)).size;
+    }
+  }
+
   addAutomaticZoneOverlapEntries({
-    features,
+    features: features.filter((feature) => !feature.properties.compositionLegend),
     entries,
     entryByKey,
     legendGroupLabels: options.legendGroupLabels,

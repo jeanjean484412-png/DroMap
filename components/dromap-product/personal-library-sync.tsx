@@ -12,6 +12,7 @@ import {
 } from "@/lib/dromap/remote-library";
 import { useDromapProductStore } from "@/stores/dromap-product";
 import {
+  preserveCustomMarkerRemoval,
   useEditorCustomMarkersStore,
   type DroMapCustomMarkerDefinition,
 } from "@/stores/editor-custom-markers";
@@ -184,6 +185,12 @@ function mergePayloads(
     local.tombstones.customMarkers,
     remote.tombstones?.customMarkers ?? {},
   );
+  const removedMarkers = new Map<string, DroMapCustomMarkerDefinition>();
+  for (const marker of [...local.customMarkers, ...(remote.customMarkers ?? [])]) {
+    if (!marker.hiddenFromLibrary) continue;
+    const previous = removedMarkers.get(marker.id);
+    if (!previous || marker.updatedAt > previous.updatedAt) removedMarkers.set(marker.id, marker);
+  }
   const savedLayers = mergeCollection(
     local.savedLayers,
     remote.savedLayers ?? [],
@@ -199,7 +206,7 @@ function mergePayloads(
   return {
     schemaVersion: 1,
     updatedAt: newestTimestamp(local.updatedAt, remote.updatedAt) || nowIso(),
-    customMarkers: customMarkers.items,
+    customMarkers: customMarkers.items.map((marker) => preserveCustomMarkerRemoval(marker, removedMarkers.get(marker.id))),
     savedLayers: savedLayers.items,
     savedGeoJsonLayers: savedGeoJsonLayers.items,
     tombstones: {
@@ -346,7 +353,7 @@ export function DromapPersonalLibrarySync() {
 
             const remote = await fetchRemotePersonalLibrary(manifest);
             if (!remote || cancelled) return;
-            const merged = mergePayloads(localPayload, remote.payload);
+            const merged = mergePayloads(buildLocalPayload(readMeta(accountUserId)), remote.payload);
             suppressRef.current = true;
             applyPayload(merged);
             queueMicrotask(() => { suppressRef.current = false; });
@@ -363,8 +370,8 @@ export function DromapPersonalLibrarySync() {
             if (error instanceof RemoteLibraryConflictError && error.current) {
               try {
                 const latest = await fetchRemotePersonalLibrary(error.current);
-                if (latest) {
-                  localPayload = mergePayloads(localPayload, latest.payload);
+                if (latest && !cancelled) {
+                  localPayload = mergePayloads(buildLocalPayload(readMeta(accountUserId)), latest.payload);
                   suppressRef.current = true;
                   applyPayload(localPayload);
                   queueMicrotask(() => { suppressRef.current = false; });
@@ -394,7 +401,11 @@ export function DromapPersonalLibrarySync() {
     };
 
     const scheduleSync = () => {
-      if (!initializedRef.current || suppressRef.current || cancelled) return;
+      if (suppressRef.current || cancelled) return;
+      if (!initializedRef.current) {
+        if (syncInFlightRef.current) rerunRef.current = true;
+        return;
+      }
       const before = previousRef.current;
       const current = {
         customMarkers: useEditorCustomMarkersStore.getState().customMarkers,

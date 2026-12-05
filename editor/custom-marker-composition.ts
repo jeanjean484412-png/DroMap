@@ -59,6 +59,17 @@ export function translateMarkerElement(
   };
 }
 
+function getMarkerUnitBounds(items: Element[]) {
+  const boxes = items.map(markerElementBounds);
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  return {
+    x, y,
+    width: Math.max(...boxes.map((box) => box.x + box.width)) - x,
+    height: Math.max(...boxes.map((box) => box.y + box.height)) - y,
+  };
+}
+
 export type MarkerAlignment =
   | "left"
   | "right"
@@ -81,18 +92,7 @@ export function alignMarkerElements(
   }
   const unitBounds = new Map(
     Array.from(units, ([key, items]) => {
-      const boxes = items.map(markerElementBounds);
-      const x = Math.min(...boxes.map((b) => b.x)),
-        y = Math.min(...boxes.map((b) => b.y));
-      return [
-        key,
-        {
-          x,
-          y,
-          width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
-          height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
-        },
-      ];
+      return [key, getMarkerUnitBounds(items)];
     }),
   );
   const bounds = [...unitBounds.values()];

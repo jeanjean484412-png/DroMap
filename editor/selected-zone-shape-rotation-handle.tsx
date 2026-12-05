@@ -2,8 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import L from "leaflet";
 import { useMap } from "react-leaflet";
 
+import {
+  DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT,
+  type FeatureBodyDragPreviewDetail,
+} from "@/lib/dromap/drag-preview";
 import {
   isQuickShapeZoneFeature,
   type DroMapFeature,
@@ -70,6 +75,15 @@ function rotatePoint(point: PointLike, rotation: number): PointLike {
   };
 }
 
+function getProjectedCenter(points: PointLike[]): PointLike {
+  const center = { x: 0, y: 0 };
+  for (const point of points) {
+    center.x += point.x;
+    center.y += point.y;
+  }
+  return { x: center.x / points.length, y: center.y / points.length };
+}
+
 function getShapeMetrics(
   map: ReturnType<typeof useMap>,
   feature: DroMapFeature,
@@ -88,16 +102,7 @@ function getShapeMetrics(
   const projectedPoints = openRing.map(([lng, lat]) =>
     map.latLngToContainerPoint([lat, lng]),
   );
-  const center = projectedPoints.reduce(
-    (accumulator, point) => ({
-      x: accumulator.x + point.x,
-      y: accumulator.y + point.y,
-    }),
-    { x: 0, y: 0 },
-  );
-
-  center.x /= projectedPoints.length;
-  center.y /= projectedPoints.length;
+  const center = getProjectedCenter(projectedPoints);
 
   const kind = getQuickShapeKind(feature);
   const rotation = kind === "circle" ? 0 : getQuickShapeRotation(feature);
@@ -251,6 +256,7 @@ export function SelectedZoneShapeRotationHandle({
   const map = useMap();
   const [, setViewportVersion] = useState(0);
   const [dragMode, setDragMode] = useState<DragMode>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const cleanupDragRef = useRef<(() => void) | null>(null);
   const wasMapDraggingEnabledRef = useRef(false);
   const rotationDragSpecRef = useRef<{
@@ -312,6 +318,25 @@ export function SelectedZoneShapeRotationHandle({
     isFeatureLayerVisible(selectedFeature, layers) &&
     !isFeatureEffectivelyLocked(selectedFeature, layers) &&
     isQuickShapeZoneFeature(selectedFeature);
+
+  useEffect(() => {
+    if (!shouldShowHandle) return;
+
+    const onBodyDragPreview = (event: Event) => {
+      const { featureId, sourceLayer } = (event as CustomEvent<FeatureBodyDragPreviewDetail>).detail;
+      const overlay = overlayRef.current;
+      if (!overlay || featureId !== effectiveFeatureId || !(sourceLayer instanceof L.Polygon)) return;
+
+      const [ring] = sourceLayer.getLatLngs();
+      if (!Array.isArray(ring) || !ring.length || !ring.every((point) => point instanceof L.LatLng)) return;
+      const { x, y } = getProjectedCenter(ring.map((point) => map.latLngToContainerPoint(point)));
+      overlay.style.left = `${x}px`;
+      overlay.style.top = `${y}px`;
+    };
+
+    window.addEventListener(DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT, onBodyDragPreview);
+    return () => window.removeEventListener(DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT, onBodyDragPreview);
+  }, [effectiveFeatureId, map, shouldShowHandle]);
 
   if (!shouldShowHandle || !selectedFeature || !isQuickShapeZoneFeature(selectedFeature)) {
     return null;
@@ -557,6 +582,7 @@ export function SelectedZoneShapeRotationHandle({
 
   return createPortal(
     <div
+      ref={overlayRef}
       aria-hidden="false"
       style={{
         position: "absolute",

@@ -83,6 +83,10 @@ export function markerArrowHeadLength(strokeWidth: number) {
   return Math.max(12, strokeWidth * 3.2);
 }
 
+export function markerArrowHeadHalfWidth(strokeWidth: number) {
+  return Math.max(7, strokeWidth * 1.8);
+}
+
 function polylineLength(points: DroMapDrawnMarkerPoint[]) {
   let total = 0;
   for (let index = 0; index < points.length - 1; index += 1)
@@ -119,21 +123,21 @@ function trimPolylineStart(
 }
 
 /**
- * Stops the visible shaft at the inner side of each arrow head.  This avoids
- * the rounded line cap showing through the filled triangle at any thickness.
+ * Places the center of the rounded cap just behind the arrow head, so the
+ * cap overlaps the triangle across the join.
  */
 export function trimMarkerLineForArrowheads(
   points: DroMapDrawnMarkerPoint[],
   strokeWidth: number,
   arrowStart: boolean,
   arrowEnd: boolean,
+  headLength = markerArrowHeadLength(strokeWidth),
 ): DroMapDrawnMarkerPoint[] {
   if (points.length < 2 || (!arrowStart && !arrowEnd))
     return points.map((point) => ({ ...point }));
   const totalLength = polylineLength(points);
-  const requestedInset = markerArrowHeadLength(strokeWidth) + strokeWidth * 0.55;
   const inset = Math.min(
-    requestedInset,
+    headLength + strokeWidth * 0.25,
     totalLength * (arrowStart && arrowEnd ? 0.44 : 0.82),
   );
   let next = points.map((point) => ({ ...point }));

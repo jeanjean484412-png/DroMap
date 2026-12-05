@@ -5,9 +5,9 @@ import { createPortal } from "react-dom";
 import { useMap } from "react-leaflet";
 
 import type { DroMapFeature } from "@/lib/dromap/feature";
-import { getFeatureVisualScale } from "@/lib/dromap/feature-visual-scale";
-import { DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT, type FeatureBodyDragPreviewDetail } from "@/lib/dromap/drag-preview";
+import { scaleFeatureForVisualZoom } from "@/lib/dromap/feature-visual-scale";
 import { useEditorExportStore } from "@/stores/editor-export";
+import { useEditorCustomMarkersStore } from "@/stores/editor-custom-markers";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import {
   isFeatureEffectivelyLocked,
@@ -18,9 +18,12 @@ import { useEditorModeStore } from "@/stores/editor-mode";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorSelectionStore } from "@/stores/editor-selection";
 import { useEditorToolStore } from "@/stores/editor-tool";
-import { getFeatureMarkerSize } from "./feature-style";
+import { clampMarkerSizeForSymbol, getFeatureMarkerSize } from "./feature-style";
+import { getCachedMarkerHitArea, loadMarkerHitArea } from "./custom-marker-hit-area";
+import { usePointFeatureHandlePosition } from "./use-point-feature-handle-position";
 import {
   getFeatureMarkerRotation,
+  getFeatureMarkerSymbol,
   isRotatableCustomMarkerFeature,
 } from "./marker-symbol";
 
@@ -28,6 +31,8 @@ const HANDLE_SIZE = 20;
 const HANDLE_STEM = 24;
 const HANDLE_GAP = 5;
 const SAFE_PADDING = 32;
+const RESIZE_CORNERS = [["left", "top"], ["right", "top"], ["right", "bottom"], ["left", "bottom"]] as const;
+const FULL_BOUNDS = { left: 0, top: 0, right: 1, bottom: 1 };
 
 type MarkerPointFeature = DroMapFeature & {
   geometry: { type: "Point"; coordinates: [number, number] };
@@ -66,9 +71,11 @@ export function SelectedMarkerRotationHandle({
   const map = useMap();
   const [, setViewportVersion] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [previewOffset, setPreviewOffset] = useState({ lat: 0, lng: 0 });
+  const [markerBounds, setMarkerBounds] = useState<{
+    dataUrl: string;
+    area: NonNullable<ReturnType<typeof getCachedMarkerHitArea>>;
+  } | null>(null);
   const cleanupDragRef = useRef<(() => void) | null>(null);
-  const overlayRef = useRef<HTMLDivElement | null>(null);
   const wasMapDraggingEnabledRef = useRef(false);
 
   const isExportPanelOpen = useEditorExportStore(
@@ -76,8 +83,8 @@ export function SelectedMarkerRotationHandle({
   );
   const currentMode = useEditorModeStore((state) => state.currentMode);
   const activeTool = useEditorToolStore((state) => state.activeTool);
-  const workspaceBasemapZoom = useEditorWorkspaceStore(
-    (state) => state.workspaceBasemapZoom,
+  const workspaceBasemapBaseZoom = useEditorWorkspaceStore(
+    (state) => state.workspaceBasemapBaseZoom,
   );
   const storeSelectedFeatureId = useEditorSelectionStore(
     (state) => state.selectedFeatureId,
@@ -85,6 +92,12 @@ export function SelectedMarkerRotationHandle({
   const effectiveFeatureId = featureId ?? storeSelectedFeatureId;
   const selectedFeature = useEditorFeaturesStore((state) =>
     state.features.find((feature) => feature.id === effectiveFeatureId),
+  );
+  const symbol = selectedFeature ? getFeatureMarkerSymbol(selectedFeature) : null;
+  const customMarker = useEditorCustomMarkersStore((state) =>
+    symbol && symbol.type !== "builtin"
+      ? state.customMarkers.find((marker) => marker.id === symbol.id)
+      : undefined,
   );
   const updateFeature = useEditorFeaturesStore(
     (state) => state.updateFeature,
@@ -95,57 +108,21 @@ export function SelectedMarkerRotationHandle({
   const layers = useEditorLayersStore((state) => state.layers);
 
   useEffect(() => {
+    if (!customMarker) return;
+    let active = true;
+    void loadMarkerHitArea(customMarker).then((area) => {
+      if (active && area) setMarkerBounds({ dataUrl: customMarker.dataUrl, area });
+    });
+    return () => { active = false; };
+  }, [customMarker]);
+
+  useEffect(() => {
     const refresh = () => setViewportVersion((value) => value + 1);
     map.on("zoom move zoomend moveend resize", refresh);
     return () => {
       map.off("zoom move zoomend moveend resize", refresh);
     };
   }, [map]);
-
-  useEffect(() => {
-    const handlePreview = (event: Event) => {
-      const detail = (event as CustomEvent<FeatureBodyDragPreviewDetail>).detail;
-      if (detail?.featureId !== effectiveFeatureId) return;
-
-      setPreviewOffset((offset) => ({
-        lat: offset.lat + detail.latDelta,
-        lng: offset.lng + detail.lngDelta,
-      }));
-
-      const overlay = overlayRef.current;
-      if (!overlay) return;
-      const { containerDeltaX, containerDeltaY } = detail;
-      if (Number.isFinite(containerDeltaX) && Number.isFinite(containerDeltaY)) {
-        overlay.style.left = `${Number.parseFloat(overlay.style.left) + containerDeltaX!}px`;
-        overlay.style.top = `${Number.parseFloat(overlay.style.top) + containerDeltaY!}px`;
-        return;
-      }
-
-      const sourceLayer = detail.sourceLayer as { getLatLng?: () => L.LatLng };
-      const sourceLatLng = sourceLayer?.getLatLng?.();
-      if (sourceLatLng) {
-        const point = map.latLngToContainerPoint(sourceLatLng);
-        overlay.style.left = `${point.x}px`;
-        overlay.style.top = `${point.y}px`;
-      }
-    };
-
-    const finishPreview = (event: Event) => {
-      const detail = (event as CustomEvent<{ featureId?: string | null }>).detail;
-      if (detail?.featureId !== effectiveFeatureId) return;
-      setPreviewOffset({ lat: 0, lng: 0 });
-      setViewportVersion((value) => value + 1);
-    };
-
-    window.addEventListener(DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT, handlePreview);
-    window.addEventListener("dromap:feature-drag-start", finishPreview);
-    window.addEventListener("dromap:feature-drag-end", finishPreview);
-    return () => {
-      window.removeEventListener(DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT, handlePreview);
-      window.removeEventListener("dromap:feature-drag-start", finishPreview);
-      window.removeEventListener("dromap:feature-drag-end", finishPreview);
-    };
-  }, [effectiveFeatureId, map]);
 
   useEffect(() => {
     return () => {
@@ -163,33 +140,27 @@ export function SelectedMarkerRotationHandle({
     isRotatableMarkerPointFeature(selectedFeature) &&
     isFeatureLayerVisible(selectedFeature, layers) &&
     !isFeatureEffectivelyLocked(selectedFeature, layers);
+  const overlayRef = usePointFeatureHandlePosition(map, shouldShow ? effectiveFeatureId : null);
 
   if (!shouldShow || !isRotatableMarkerPointFeature(selectedFeature)) {
     return null;
   }
 
-  const [lng, lat] = selectedFeature.geometry.coordinates;
-  const center = map.latLngToContainerPoint([
-    lat + previewOffset.lat,
-    lng + previewOffset.lng,
-  ]);
   const fallbackReferenceZoom =
-    typeof workspaceBasemapZoom === "number" &&
-    Number.isFinite(workspaceBasemapZoom)
-      ? workspaceBasemapZoom
+    typeof workspaceBasemapBaseZoom === "number" &&
+    Number.isFinite(workspaceBasemapBaseZoom)
+      ? workspaceBasemapBaseZoom
       : map.getZoom();
-  const markerSize =
-    getFeatureMarkerSize(selectedFeature) *
-    getFeatureVisualScale(
-      selectedFeature,
-      map.getZoom(),
-      fallbackReferenceZoom,
-    );
+  const markerSize = getFeatureMarkerSize(scaleFeatureForVisualZoom(
+    selectedFeature, map.getZoom(), fallbackReferenceZoom, { scaleText: false },
+  ));
   const rotation = getFeatureMarkerRotation(selectedFeature);
   const overlaySize =
     markerSize + (SAFE_PADDING + HANDLE_STEM + HANDLE_SIZE) * 2;
   const overlayCenter = overlaySize / 2;
-  const markerTop = overlayCenter - markerSize / 2;
+  const area = (customMarker && (getCachedMarkerHitArea(customMarker) ??
+    (markerBounds?.dataUrl === customMarker.dataUrl ? markerBounds.area : null))) ?? FULL_BOUNDS;
+  const markerTop = overlayCenter + markerSize * (area.top - 0.5);
   const stemBottom = markerTop - HANDLE_GAP;
   const handleY = stemBottom - HANDLE_STEM;
 
@@ -233,24 +204,32 @@ export function SelectedMarkerRotationHandle({
     });
   };
 
-  const startDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
+  const startDrag = (
+    event: React.PointerEvent<HTMLButtonElement>,
+    update: (pointer: PointerEvent) => void,
+    dragKind: "rotation" | "resize",
+  ) => {
+    if (event.button !== 0 || !event.isPrimary) return;
     event.preventDefault();
     event.stopPropagation();
     suppressNextMapClick();
     cleanupDragRef.current?.();
     commitFeaturesHistory();
-    setIsDragging(true);
+    setIsDragging(dragKind === "rotation");
     wasMapDraggingEnabledRef.current = map.dragging.enabled();
     if (wasMapDraggingEnabledRef.current) map.dragging.disable();
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    updateRotation(event);
+    if (dragKind === "rotation") update(event.nativeEvent);
 
+    const pointerId = event.pointerId;
     const onMove = (pointerEvent: PointerEvent) => {
+      if (pointerEvent.pointerId !== pointerId) return;
       pointerEvent.preventDefault();
       pointerEvent.stopPropagation();
-      updateRotation(pointerEvent);
+      update(pointerEvent);
     };
     const stop = (pointerEvent?: PointerEvent) => {
+      if (pointerEvent && pointerEvent.pointerId !== pointerId) return;
       pointerEvent?.preventDefault();
       pointerEvent?.stopPropagation();
       suppressNextMapClick();
@@ -274,13 +253,43 @@ export function SelectedMarkerRotationHandle({
     document.addEventListener("pointercancel", stop, { passive: false });
   };
 
+  function startResize(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!selectedFeature || !isRotatableMarkerPointFeature(selectedFeature)) return;
+    const [lng, lat] = selectedFeature.geometry.coordinates;
+    const center = map.latLngToContainerPoint([lat, lng]);
+    const container = map.getContainer().getBoundingClientRect();
+    const handle = event.currentTarget.getBoundingClientRect();
+    const dx = handle.left + handle.width / 2 - container.left - center.x;
+    const dy = handle.top + handle.height / 2 - container.top - center.y;
+    const squaredDistance = dx * dx + dy * dy;
+    if (squaredDistance < 1) return;
+    const { clientX, clientY } = event;
+    const initialSize = getFeatureMarkerSize(selectedFeature);
+
+    startDrag(event, (pointer) => {
+      const change = ((pointer.clientX - clientX) * dx + (pointer.clientY - clientY) * dy) / squaredDistance;
+      resizeMarker(initialSize * (1 + change));
+    }, "resize");
+  }
+
+  function resizeMarker(size: number, recordHistory = false) {
+    const latest = useEditorFeaturesStore.getState().features.find((feature) => feature.id === effectiveFeatureId);
+    if (!latest || getFeatureMarkerSymbol(latest).type !== "custom-image" ||
+        isFeatureEffectivelyLocked(latest, useEditorLayersStore.getState().layers)) return;
+    const markerSize = clampMarkerSizeForSymbol(size, latest.properties.symbol);
+    if (markerSize === getFeatureMarkerSize(latest)) return;
+    if (recordHistory) commitFeaturesHistory();
+    updateFeature(latest.id, {
+      ...latest,
+      properties: { ...latest.properties, style: { ...latest.properties.style, markerSize } },
+    });
+  }
+
   return createPortal(
     <div
       ref={overlayRef}
       style={{
         position: "absolute",
-        left: `${center.x}px`,
-        top: `${center.y}px`,
         width: `${overlaySize}px`,
         height: `${overlaySize}px`,
         zIndex: 10000,
@@ -307,7 +316,7 @@ export function SelectedMarkerRotationHandle({
         type="button"
         title="Tourner le marqueur"
         aria-label="Tourner le marqueur"
-        onPointerDown={startDrag}
+        onPointerDown={(event) => startDrag(event, updateRotation, "rotation")}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -356,6 +365,32 @@ export function SelectedMarkerRotationHandle({
           />
         </svg>
       </button>
+      {symbol?.type === "custom-image" && RESIZE_CORNERS.map(([horizontal, vertical], index) => {
+        const x = markerSize * (area[horizontal] - 0.5) + (horizontal === "left" ? -3 : 3);
+        const y = markerSize * (area[vertical] - 0.5) + (vertical === "top" ? -3 : 3);
+        const angle = Math.atan2(y, x) * 180 / Math.PI + rotation;
+        const cursor = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][((Math.round(angle / 45) % 4) + 4) % 4];
+        return (
+          <button
+            key={index}
+            type="button"
+            title="Redimensionner le marqueur"
+            aria-label="Redimensionner le marqueur"
+            onPointerDown={startResize}
+            onClick={(event) => { event.stopPropagation(); suppressNextMapClick(); }}
+            onKeyDown={(event) => {
+              const direction = event.key === "ArrowUp" || event.key === "ArrowRight" ? 1
+                : event.key === "ArrowDown" || event.key === "ArrowLeft" ? -1 : 0;
+              if (!direction) return;
+              event.preventDefault();
+              event.stopPropagation();
+              resizeMarker(getFeatureMarkerSize(selectedFeature) + direction * (event.shiftKey ? 5 : 1), true);
+            }}
+            className="pointer-events-auto absolute h-3.5 w-3.5 touch-none rounded-sm border-2 border-blue-600 bg-white shadow"
+            style={{ left: overlayCenter + x, top: overlayCenter + y, transform: "translate(-50%, -50%)", cursor }}
+          />
+        );
+      })}
     </div>,
     map.getContainer(),
   );

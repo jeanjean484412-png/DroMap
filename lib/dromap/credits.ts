@@ -140,6 +140,14 @@ export const DROMAP_THIRD_PARTY_CREDITS: DromapThirdPartyCredit[] = [
     href: "https://tabler.io/icons",
   },
   {
+    id: "milsymbol",
+    title: "Milsymbol et milstandard-e",
+    category: "icones",
+    license: "MIT",
+    usage: "Symboles OTAN APP-6E et données de catalogue utilisées pour les marqueurs DroMap.",
+    href: "https://github.com/spatialillusions/milsymbol",
+  },
+  {
     id: "fabric-js",
     title: "Fabric.js",
     category: "bibliotheques",

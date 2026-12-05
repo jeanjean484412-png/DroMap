@@ -7,6 +7,7 @@ import type {
   DroMapZoneShapeKind,
 } from "@/lib/dromap/feature";
 import { isQuickShapeZoneFeature } from "@/lib/dromap/feature";
+import { projectAttachmentPoint } from "@/lib/dromap/line-attachments";
 
 export const DROMAP_QUICK_SHAPES: {
   value: DroMapZoneShapeKind;
@@ -25,6 +26,7 @@ const MIN_ELLIPSE_SEGMENTS = 144;
 const MAX_ELLIPSE_SEGMENTS = 512;
 const ELLIPSE_SEGMENT_TARGET_LENGTH = 5;
 const OPPOSITE_ELLIPSE_POINT_RATIO = Math.SQRT2;
+const ROUNDED_CORNER_SEGMENTS = 6;
 
 export type QuickShapeRectangleResizeHandle = "nw" | "ne" | "se" | "sw";
 export type QuickShapeResizeHandle = QuickShapeRectangleResizeHandle | "ellipse" | "circle";
@@ -165,6 +167,7 @@ export function buildLocalShapePoints(
   kind: DroMapZoneShapeKind,
   width: number,
   height: number,
+  cornerRadius = 0,
 ): Point[] {
   const normalizedWidth = Math.max(width, Number.EPSILON);
   const normalizedHeight = kind === "circle"
@@ -186,12 +189,62 @@ export function buildLocalShapePoints(
     });
   }
 
+  const radius = clamp(cornerRadius, 0, Math.min(halfWidth, halfHeight));
+  if (radius > 0) {
+    const corners = [
+      { x: halfWidth - radius, y: halfHeight - radius },
+      { x: -halfWidth + radius, y: halfHeight - radius },
+      { x: -halfWidth + radius, y: -halfHeight + radius },
+      { x: halfWidth - radius, y: -halfHeight + radius },
+    ];
+    return corners.flatMap((center, index) => Array.from({ length: ROUNDED_CORNER_SEGMENTS + 1 }, (_, step) => {
+      const angle = (index + step / ROUNDED_CORNER_SEGMENTS) * Math.PI / 2;
+      return { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius };
+    }));
+  }
+
   return [
     { x: -halfWidth, y: -halfHeight },
     { x: halfWidth, y: -halfHeight },
     { x: halfWidth, y: halfHeight },
     { x: -halfWidth, y: halfHeight },
   ];
+}
+
+/** Recover rounded rectangles placed by versions that stored them as polygons. */
+export function normalizePlacedRoundedRectangle(feature: DroMapFeature): DroMapFeature {
+  const { geometry, properties } = feature;
+  const { style } = properties;
+  if (geometry.type !== "Polygon" || geometry.coordinates.length !== 1 ||
+      properties.type !== "zone" || properties.zoneVariant !== "polygon" ||
+      properties.zoneShapeKind || !properties.compositionLegend || !style ||
+      !(Number(style.zoneShapeWidth) > 0) || !(Number(style.zoneShapeHeight) > 0)) return feature;
+
+  const ring = getOpenRing(feature);
+  if (ring.length !== 4 * (ROUNDED_CORNER_SEGMENTS + 1)) return feature;
+  const points = ring.map(projectAttachmentPoint);
+  const center = getCoordinateCenter(points.map(({ x, y }) => [x, y]));
+  const rotation = Number(style.zoneShapeRotation ?? 0);
+  if (!Number.isFinite(rotation)) return feature;
+  const local = points.map(({ x, y }) => rotatePoint({ x: x - center[0], y: y - center[1] }, -rotation));
+  const halfWidth = Math.max(...local.map(({ x }) => Math.abs(x)));
+  const halfHeight = Math.max(...local.map(({ y }) => Math.abs(y)));
+  const smallerHalf = Math.min(halfWidth, halfHeight);
+  if (smallerHalf <= 0) return feature;
+  const radius = clamp(
+    (halfHeight - local[0].y + halfWidth - local[ROUNDED_CORNER_SEGMENTS].x) / 2,
+    0, smallerHalf,
+  );
+  if (radius <= 0) return feature;
+  const outline = buildLocalShapePoints("rectangle", halfWidth * 2, halfHeight * 2, radius);
+  const tolerance = smallerHalf * 0.005;
+  if (local.some(({ x, y }, index) => Math.hypot(x - outline[index].x, y - outline[index].y) > tolerance)) return feature;
+
+  return { ...feature, properties: {
+    ...properties,
+    zoneVariant: "shape", zoneShapeKind: "rectangle",
+    style: { ...style, zoneShapeCornerRadiusRatio: radius / (smallerHalf * 2) },
+  } };
 }
 
 function buildGeometryFromGeoLocalExtents(options: {
@@ -309,13 +362,15 @@ function buildPolygonFromScreenSpec(map: LeafletMap, options: {
   width: number;
   height: number;
   rotation: number;
+  cornerRadiusRatio?: number;
 }): DroMapPolygon {
   const width = clamp(options.width, MIN_QUICK_SHAPE_SIZE, MAX_QUICK_SHAPE_SIZE);
   const height = options.kind === "circle"
     ? width
     : clamp(options.height, MIN_QUICK_SHAPE_SIZE, MAX_QUICK_SHAPE_SIZE);
   const rotation = options.kind === "circle" ? 0 : normalizeRotation(options.rotation);
-  const localPoints = buildLocalShapePoints(options.kind, width, height);
+  const radius = Math.min(width, height) * clamp(options.cornerRadiusRatio ?? 0, 0, 0.5);
+  const localPoints = buildLocalShapePoints(options.kind, width, height, radius);
   const coordinates = localPoints.map((point): Coordinate => {
     const rotatedPoint = rotatePoint(point, rotation);
     const latLng = map.containerPointToLatLng([
@@ -428,6 +483,13 @@ export function getQuickShapeRotation(featureOrStyle: DroMapFeature | DroMapFeat
   return normalizeRotation(Number(style?.zoneShapeRotation ?? 0));
 }
 
+function getQuickShapeCornerRadiusRatio(featureOrStyle: DroMapFeature | DroMapFeatureStyle) {
+  const style = "properties" in featureOrStyle ? featureOrStyle.properties.style : featureOrStyle;
+  return getQuickShapeKind(featureOrStyle) === "rectangle"
+    ? clamp(Number(style.zoneShapeCornerRadiusRatio ?? 0), 0, 0.5)
+    : 0;
+}
+
 export function createQuickShapePolygonFromMap(options: {
   map: LeafletMap;
   centerLatLng: LatLng;
@@ -435,6 +497,7 @@ export function createQuickShapePolygonFromMap(options: {
   width: number;
   height: number;
   rotation: number;
+  cornerRadiusRatio?: number;
 }): DroMapPolygon {
   const centerPoint = options.map.latLngToContainerPoint(options.centerLatLng);
 
@@ -444,6 +507,7 @@ export function createQuickShapePolygonFromMap(options: {
     width: options.width,
     height: options.height,
     rotation: options.rotation,
+    cornerRadiusRatio: options.cornerRadiusRatio,
   });
 }
 
@@ -465,6 +529,7 @@ export function createQuickShapeFeature(options: {
       width,
       height,
       rotation,
+      cornerRadiusRatio: getQuickShapeCornerRadiusRatio(options.style),
     }),
     kind,
     width,
@@ -492,6 +557,7 @@ export function createQuickShapeFeatureFromPlacement(options: {
     geometry: buildPolygonFromScreenSpec(options.map, {
       kind,
       ...spec,
+      cornerRadiusRatio: getQuickShapeCornerRadiusRatio(options.style),
     }),
     kind,
     width: spec.width,
@@ -673,6 +739,7 @@ export function resizeQuickShapeFeatureFromMapPointer(options: {
       width,
       height,
       rotation,
+      cornerRadiusRatio: getQuickShapeCornerRadiusRatio(feature),
     }),
     properties: {
       ...feature.properties,
@@ -752,6 +819,7 @@ export function rotateQuickShapeFeature(options: {
       width,
       height,
       rotation: nextRotation,
+      cornerRadiusRatio: getQuickShapeCornerRadiusRatio(feature),
     }),
     properties: {
       ...feature.properties,
@@ -774,6 +842,7 @@ export function changeQuickShapeKind(
   }
 
   const currentKind = getQuickShapeKind(feature);
+  if (currentKind === kind) return feature;
   const rotation = kind === "circle" ? 0 : getQuickShapeRotation(feature);
   const bounds = getLocalGeoBounds(feature, currentKind === "circle" ? 0 : getQuickShapeRotation(feature));
   const maxHalfSize = Math.max(bounds.halfWidth, bounds.halfHeight);
@@ -781,6 +850,7 @@ export function changeQuickShapeKind(
   const halfHeight = kind === "circle" ? maxHalfSize : bounds.halfHeight;
   const width = clamp(halfWidth * 2, MIN_QUICK_SHAPE_SIZE, MAX_QUICK_SHAPE_SIZE);
   const height = kind === "circle" ? width : clamp(halfHeight * 2, MIN_QUICK_SHAPE_SIZE, MAX_QUICK_SHAPE_SIZE);
+  const { zoneShapeCornerRadiusRatio: _radius, ...style } = feature.properties.style;
 
   return {
     ...feature,
@@ -796,7 +866,7 @@ export function changeQuickShapeKind(
       label: getShapeLabel(kind),
       zoneShapeKind: kind,
       style: {
-        ...(feature.properties.style ?? {}),
+        ...style,
         zoneShapeWidth: width,
         zoneShapeHeight: height,
         zoneShapeRotation: rotation,

@@ -23,6 +23,11 @@ export const MAX_TEXT_OUTLINE_WIDTH = 6;
 export const MIN_TEXT_MAP_SCALE = 0.125;
 export const MAX_TEXT_MAP_SCALE = 8;
 
+export function getTextFeatureAlignment(feature: DroMapFeature) {
+  const align = feature.properties.style.textAlign;
+  return align === "left" || align === "right" ? align : "center";
+}
+
 /**
  * Convertit un ecart de zoom Leaflet en facteur graphique.
  * Un niveau de zoom en plus double la taille geographique du texte,
@@ -418,7 +423,7 @@ export function createTextDivIconRender(
             font-style:${isItalic ? "italic" : "normal"};
             line-height:${metrics.lineHeight}px;
             white-space:normal;
-            text-align:center;
+            text-align:${getTextFeatureAlignment(feature)};
             -webkit-text-stroke:${textStroke};
             paint-order:stroke fill;
             text-shadow:${textShadow};

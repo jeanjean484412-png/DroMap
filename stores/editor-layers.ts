@@ -334,6 +334,22 @@ export function applyLayerOpacityToFeature(
     properties: {
       ...feature.properties,
       layerRenderOrder: layer.order,
+      ...(layerOpacity < 0.999 && feature.properties.lineAttachments?.length ? {
+        lineAttachments: feature.properties.lineAttachments.map((branch) => {
+          if (branch.decoration) {
+            const { style } = branch.decoration;
+            return { ...branch, decoration: { ...branch.decoration, style: {
+              ...style,
+              opacity: multiplyOptionalOpacity(style.opacity, layerOpacity),
+              fillOpacity: multiplyOptionalOpacity(style.fillOpacity, layerOpacity),
+              textBackgroundOpacity: multiplyOptionalOpacity(style.textBackgroundOpacity, layerOpacity),
+            } } };
+          }
+          return branch.style.opacity === undefined
+            ? branch
+            : { ...branch, style: { ...branch.style, opacity: branch.style.opacity * layerOpacity } };
+        }),
+      } : {}),
       style:
         layerOpacity >= 0.999
           ? style

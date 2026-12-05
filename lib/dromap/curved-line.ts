@@ -61,9 +61,9 @@ export function getCurveHandleIndices(coordinates: Coordinate[], indices?: unkno
 }
 
 /** Interpolating cubic spline: shared tangents avoid corners between successive bends. */
-export function createMultiCurvedLine(handles: Coordinate[]) {
+export function createMultiCurvedLine(handles: Coordinate[], interpolation?: "spline") {
   if (handles.length < 3 || handles.length > 64) throw new Error("Un trait courbe exige entre 3 et 64 poignées.");
-  if (handles.length === 3) return { coordinates: createCurvedLineCoordinates(handles[0], handles[2], handles[1]), indices: [0, 64, 128] };
+  if (handles.length === 3 && interpolation !== "spline") return { coordinates: createCurvedLineCoordinates(handles[0], handles[2], handles[1]), indices: [0, 64, 128] };
   const projected = handles.map(project);
   const coordinates: Coordinate[] = [];
   const indices: number[] = [];

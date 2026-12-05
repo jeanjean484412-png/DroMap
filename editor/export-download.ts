@@ -56,10 +56,12 @@ import {
   getLineArrowBodyLineCap,
   getLineVisibleCanvasPoints,
 } from "./line-arrow";
-import { drawMarkerSymbolOnCanvas, getFeatureMarkerSymbol, loadMarkerSymbolCatalog, markerSymbolNeedsCatalog } from "./marker-symbol";
+import { getAttachedFeatures, readLineAttachmentFrame, readLineAttachments } from "@/lib/dromap/line-attachments";
+import { drawMarkerSymbolOnCanvas, featureNeedsMarkerSymbolCatalog, loadMarkerSymbolCatalog } from "./marker-symbol";
 import { preloadCustomMarkerImagesForFeatures } from "./custom-marker-rendering";
 import {
   DEFAULT_TEXT_CONTENT,
+  getTextFeatureAlignment,
   getTextBackgroundColor,
   getTextBackgroundEnabled,
   getTextBackgroundOpacity,
@@ -360,7 +362,7 @@ function drawMarkerSymbolOnCanvasWithGroupOpacity(
   centerX: number,
   centerY: number,
   size: number,
-  options?: { strokeColor?: string; shadow?: boolean },
+  options?: { strokeColor?: string; shadow?: boolean; legendArtwork?: boolean },
 ) {
   const opacity = clamp(
     Number(feature.properties?.style?.opacity ?? 1),
@@ -2102,7 +2104,10 @@ function drawTextFeature(
   }
 
   ctx.fillStyle = hexToRgba(style.color, clamp(style.opacity, 0, 1));
-  ctx.textAlign = "center";
+  const textAlign = getTextFeatureAlignment(feature);
+  const textHalfWidth = Math.max(0, ...measuredLineWidths) / 2;
+  const lineX = textAlign === "left" ? -textHalfWidth : textAlign === "right" ? textHalfWidth : 0;
+  ctx.textAlign = textAlign;
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
 
@@ -2117,9 +2122,9 @@ function drawTextFeature(
       ctx.lineWidth = outlineWidth;
       ctx.lineJoin = "round";
       ctx.miterLimit = 2;
-      ctx.strokeText(line, 0, lineY);
+      ctx.strokeText(line, lineX, lineY);
     }
-    ctx.fillText(line, 0, lineY);
+    ctx.fillText(line, lineX, lineY);
   });
 
   ctx.restore();
@@ -2747,6 +2752,7 @@ async function drawLegendSymbol(
       centerX,
       centerY,
       markerSize,
+      { legendArtwork: true },
     );
     return;
   }
@@ -3701,6 +3707,9 @@ function createGeoJsonFeatureProperties(feature: DroMapFeature) {
         : null,
       lineVariant: feature.properties.lineVariant ?? null,
       curveHandleIndices: feature.properties.curveHandleIndices ?? null,
+      ...(feature.properties.curveInterpolation && { curveInterpolation: feature.properties.curveInterpolation }),
+      ...(feature.properties.lineAttachments && { lineAttachments: feature.properties.lineAttachments }),
+      ...(feature.properties.lineAttachmentFrame && { lineAttachmentFrame: feature.properties.lineAttachmentFrame }),
       zoneVariant: feature.properties.zoneVariant ?? null,
       zoneShapeKind: feature.properties.zoneShapeKind ?? null,
       locked: feature.properties.locked ?? false,
@@ -4372,10 +4381,18 @@ function createImportedFeatureProperties(
   const mapLabelVisibility = getImportedMapLabelVisibility(properties);
   const mapLabelOffset = getImportedMapLabelOffset(properties);
   const mapLabelScale = getImportedMapLabelScale(properties);
+  const metadata = getDromapGeoJsonProperties(properties);
+  const lineAttachments = readLineAttachments(metadata?.lineAttachments);
+  const lineAttachmentFrame = readLineAttachmentFrame(metadata?.lineAttachmentFrame);
+  const attachmentProperties = {
+    ...(lineAttachments ? { lineAttachments } : {}),
+    ...(lineAttachmentFrame ? { lineAttachmentFrame } : {}),
+  };
 
   if (featureType === "marker") {
     return {
       type: "marker",
+      ...attachmentProperties,
       style: getImportedMarkerStyle(properties),
       label,
       ...(legendLabel ? { legendLabel } : {}),
@@ -4390,6 +4407,7 @@ function createImportedFeatureProperties(
   if (featureType === "text") {
     return {
       type: "text",
+      ...attachmentProperties,
       style: getImportedTextStyle(properties),
       label,
       ...(legendLabel ? { legendLabel } : {}),
@@ -4403,6 +4421,7 @@ function createImportedFeatureProperties(
   if (featureType === "line") {
     return {
       type: "line",
+      ...attachmentProperties,
       style: getImportedLineStyle(properties),
       label,
       ...(legendLabel ? { legendLabel } : {}),
@@ -4410,7 +4429,8 @@ function createImportedFeatureProperties(
       ...(mapLabelOffset ? { mapLabelOffset } : {}),
       ...(mapLabelScale ? { mapLabelScale } : {}),
       lineVariant: getImportedLineVariant(properties),
-      curveHandleIndices: readCurveHandleIndices(getDromapGeoJsonProperties(properties)?.curveHandleIndices),
+      curveHandleIndices: readCurveHandleIndices(metadata?.curveHandleIndices),
+      ...(metadata?.curveInterpolation === "spline" ? { curveInterpolation: "spline" } : {}),
       meta: { version: 1 },
     };
   }
@@ -4419,6 +4439,7 @@ function createImportedFeatureProperties(
 
   return {
     type: "zone",
+    ...attachmentProperties,
     style: getImportedZoneStyle(properties),
     label,
     ...(legendLabel ? { legendLabel } : {}),
@@ -4867,8 +4888,6 @@ async function renderCanvasExportToCanvas(
     throw new Error("Zone de travail invalide.");
   }
 
-  await preloadCustomMarkerImagesForFeatures(input.features);
-
   const basemap = getDromapBasemapConfig(
     input.basemapId ?? DEFAULT_DROMAP_BASEMAP_ID,
   );
@@ -4938,12 +4957,14 @@ async function renderCanvasExportToCanvas(
       )
     );
   });
-  if (
-    input.features.some((feature) => feature.geometry.type === "Point" && markerSymbolNeedsCatalog(getFeatureMarkerSymbol(feature))) ||
-    visibleLegendEntries.some(({ representativeFeature }) => markerSymbolNeedsCatalog(getFeatureMarkerSymbol(representativeFeature)))
-  ) {
-    await loadMarkerSymbolCatalog();
-  }
+  const legendFeatures = visibleLegendEntries.map(({ representativeFeature }) => representativeFeature);
+  const needsMarkerCatalog = input.features.some(featureNeedsMarkerSymbolCatalog) ||
+    legendFeatures.some(featureNeedsMarkerSymbolCatalog);
+  await Promise.all([
+    preloadCustomMarkerImagesForFeatures(input.features),
+    preloadCustomMarkerImagesForFeatures(legendFeatures, true),
+    needsMarkerCatalog ? loadMarkerSymbolCatalog() : undefined,
+  ]);
 
   const visibleLegendDisplayItems = createExportLegendDisplayItems(
     visibleLegendEntries,
@@ -5116,18 +5137,19 @@ async function renderCanvasExportToCanvas(
       : projectionVisualZoom;
 
   const drawMapFeature = (feature: DroMapFeature) => {
+    const graphicScale = getCanvasFeatureVisualScale(input, feature, projectionVisualZoom, fallbackReferenceZoom);
     drawFeature(
       ctx,
       feature,
       layout.mapRect,
       projection,
-      getCanvasFeatureVisualScale(
-        input,
-        feature,
-        projectionVisualZoom,
-        fallbackReferenceZoom,
-      ),
+      graphicScale,
     );
+    for (const branch of getAttachedFeatures(feature)) {
+      if (branch.properties.type === "zone" || branch.properties.style.opacity !== 0) {
+        drawFeature(ctx, branch, layout.mapRect, projection, graphicScale);
+      }
+    }
   };
 
   featuresBelowBasemapLabels.forEach(drawMapFeature);

@@ -750,7 +750,7 @@ function LegendSymbol({
         className="inline-flex items-center justify-center leading-none"
         style={{ width: displaySize, height: displaySize }}
         dangerouslySetInnerHTML={{
-          __html: getMarkerSymbolHtml(feature, { size: displaySize }),
+          __html: getMarkerSymbolHtml(feature, { size: displaySize, legendArtwork: true }),
         }}
       />
     );

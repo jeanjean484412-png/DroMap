@@ -46,6 +46,8 @@ import {
   type DroMapMarkerSymbolCategoryId,
 } from "./marker-symbol";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
+import { DEFAULT_NATO_ECHELON, getLibraryMarkerColor, getNatoMarkerDefaultColor, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
+import { NatoMarkerOptions } from "./nato-marker-options";
 import { featureHasArrowEnd, featureHasArrowStart } from "./line-arrow";
 import {
   getTextBackgroundColor,
@@ -65,12 +67,6 @@ import {
 } from "./text-rendering";
 import { getLegendDedupeKey } from "./legend-entry";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
-import {
-  applyFeatureSettingsDraft,
-  stageFeatureSettings,
-  useEditorFeatureSettingsPreview,
-  useFeaturesWithSettingsPreview,
-} from "@/stores/editor-feature-settings-preview";
 import { useEditorLayerCommandsStore } from "@/stores/editor-layer-commands";
 import {
   getRenderableFeaturesForLayers,
@@ -168,18 +164,22 @@ type MarkerVisualPreviewProps = {
   feature: LegendFeature;
   symbol: DroMapMarkerSymbol;
   size?: number;
+  library?: boolean;
 };
 
 function MarkerVisualPreview({
   feature,
   symbol,
   size = 32,
+  library = false,
 }: MarkerVisualPreviewProps) {
   const featureStyle = feature.properties?.style;
   const markerCatalog = useMarkerSymbolCatalog(markerSymbolNeedsCatalog(symbol));
   const html = useMemo(
     () => {
-      const style = featureStyle ?? {};
+      const style = library && symbol.type === "builtin"
+        ? { color: getLibraryMarkerColor(symbol.id), markerFilled: true }
+        : featureStyle ?? {};
       return getMarkerSymbolHtml(
         {
           properties: {
@@ -197,7 +197,7 @@ function MarkerVisualPreview({
         { size },
       );
     },
-    [size, featureStyle, symbol, markerCatalog],
+    [size, featureStyle, symbol, markerCatalog, library],
   );
 
   return (
@@ -335,6 +335,10 @@ function markerFeatureSupportsFill(feature: LegendFeature) {
   const symbol = getFeatureMarkerSymbol(feature);
 
   return symbol.type === "builtin" && markerSymbolSupportsFill(symbol.id);
+}
+
+function isImportedMarker(feature: LegendFeature) {
+  return isMarker(feature) && getFeatureMarkerSymbol(feature).type === "custom-image";
 }
 
 function getMarkerFilled(feature: LegendFeature) {
@@ -674,9 +678,12 @@ export function LegendPanel({
     useState<DroMapMarkerSymbolCategoryId>("basic");
   const effectivePanelMode = mode ?? panelMode;
 
-  const legendLabelDrafts = useRef(new Map<string, string>());
-  const nativeDrafts = useEditorFeatureSettingsPreview((state) => state.features);
-  const rawFeatures = useFeaturesWithSettingsPreview() as LegendFeature[];
+  const settingsHistory = useRef<{
+    control: Element;
+    features: DroMapFeature[];
+    past: ReturnType<typeof useEditorFeaturesStore.getState>["past"];
+  } | null>(null);
+  const rawFeatures = useEditorFeaturesStore((state) => state.features) as LegendFeature[];
   useEditorCustomMarkersStore((state) => state.customMarkers);
   const layers = useEditorLayersStore((state) => state.layers);
   const workspaceBounds = useEditorWorkspaceStore(
@@ -834,7 +841,7 @@ export function LegendPanel({
   const modifiableSelectedFeatures = selectedFeatures.filter(
     (feature) => !isFeatureEffectivelyLocked(feature, layers),
   );
-  const selectedMarkers = modifiableSelectedFeatures.filter(isMarker);
+  const selectedMarkers = modifiableSelectedFeatures.filter((feature) => isMarker(feature) && !isImportedMarker(feature));
   const selectedMarkerSizeLimits = selectedMarkers.reduce(
     (limits, marker) => {
       const markerLimits = getFeatureMarkerSizeLimits(marker);
@@ -848,16 +855,16 @@ export function LegendPanel({
   const selectedLines = modifiableSelectedFeatures.filter(isLine);
   const selectedZones = modifiableSelectedFeatures.filter(isZone);
   const selectedTexts = modifiableSelectedFeatures.filter(isText);
-  const selectedColorFeatures = modifiableSelectedFeatures;
+  const selectedColorFeatures = modifiableSelectedFeatures.filter((feature) => !isImportedMarker(feature));
   const selectedNonTextFeatures = modifiableSelectedFeatures.filter(
-    (feature) => !isText(feature),
+    (feature) => !isText(feature) && !isImportedMarker(feature),
   );
 
   function previewSelectedFeatures(
     selected: LegendFeature[],
     updater: (currentFeature: DroMapFeature) => DroMapFeature,
   ) {
-    previewFeatures(selected.map((feature) => feature.id), updater);
+    updateSelectedFeatures(selected.map((feature) => feature.id), updater);
   }
 
   function getMarkerTypeKey(feature: LegendFeature) {
@@ -925,7 +932,7 @@ export function LegendPanel({
         type="button"
         aria-pressed={isMixed ? "mixed" : allBelow}
         disabled={featureIds.length === 0}
-        onClick={() => stageSettingsForFeatures(featureIds, (currentFeature) => {
+        onClick={() => useEditorFeaturesStore.getState().updateFeaturesWithHistory(featureIds, (currentFeature) => {
           if ((currentFeature.properties.belowBasemapLabels === true) === nextPlacement) {
             return currentFeature;
           }
@@ -1017,14 +1024,43 @@ export function LegendPanel({
     };
   }
 
-  function stageSettingsForFeatures(
+  function updateSettingsForFeatures(
     featureIds: string[],
     updater: (currentFeature: DroMapFeature) => DroMapFeature,
+    legendGroupLabel?: { key: string; label: string },
   ) {
-    stageFeatureSettings(useEditorFeaturesStore.getState().features, featureIds, updater);
+    const store = useEditorFeaturesStore.getState();
+    const targets = new Set(featureIds);
+    const updates = new Map<string, DroMapFeature>();
+    for (const feature of store.features) {
+      if (!targets.has(feature.id)) continue;
+      const next = updater(feature);
+      if (next === feature) continue;
+      const { layerRenderOrder: _layerRenderOrder, ...properties } = next.properties;
+      updates.set(feature.id, { ...next, properties });
+    }
+    if (updates.size === 0) return;
+
+    const control = document.activeElement;
+    const previous = settingsHistory.current;
+    const groupInput = control instanceof HTMLInputElement &&
+      (control.type === "text" || control.type === "number" || control.type === "range");
+    const sameEdit = groupInput && previous?.control === control &&
+      previous.features === store.features && previous.past === store.past;
+    if (!sameEdit) store.commitFeaturesHistory({ includeParticipants: Boolean(legendGroupLabel) });
+    store.updateFeatures([...updates.keys()], (feature) => updates.get(feature.id) ?? feature);
+    if (legendGroupLabel) {
+      useEditorExportStore.getState().setLegendGroupLabel(legendGroupLabel.key, legendGroupLabel.label);
+    }
+    const latest = useEditorFeaturesStore.getState();
+    settingsHistory.current = groupInput ? {
+      control,
+      features: latest.features,
+      past: latest.past,
+    } : null;
   }
 
-  function previewFeatureSettings(
+  function updateFeatureSettings(
     featureId: string,
     updater: (currentFeature: DroMapFeature) => DroMapFeature,
   ) {
@@ -1034,55 +1070,37 @@ export function LegendPanel({
       const scopedIds = getScopedFeatureIds(sourceFeature);
       if (scopedIds.length > 1 && isStyleOnlyChange(sourceFeature, nextSourceFeature)) {
         const patch = getStylePatch(sourceFeature, nextSourceFeature);
-        stageSettingsForFeatures(scopedIds, (feature) => applyStylePatch(feature, patch));
+        updateSettingsForFeatures(scopedIds, (feature) => applyStylePatch(feature, patch));
         return;
       }
     }
-    stageSettingsForFeatures([featureId], updater);
+    updateSettingsForFeatures([featureId], updater);
   }
 
-  function previewFeature(featureId: string, feature: DroMapFeature) {
-    previewFeatureSettings(featureId, () => feature);
+  function updateFeatureFromControl(featureId: string, feature: DroMapFeature) {
+    updateFeatureSettings(featureId, () => feature);
   }
 
-  function previewFeatures(
+  function updateSelectedFeatures(
     featureIds: string[],
     updater: (currentFeature: DroMapFeature) => DroMapFeature,
   ) {
-    if (featureIds.length === 1) previewFeatureSettings(featureIds[0], updater);
-    else stageSettingsForFeatures(featureIds, updater);
+    if (featureIds.length === 1) updateFeatureSettings(featureIds[0], updater);
+    else updateSettingsForFeatures(featureIds, updater);
   }
 
-  function previewScopedStyle(
+  function updateScopedStyle(
     feature: LegendFeature,
     updater: (currentFeature: DroMapFeature) => DroMapFeature,
   ) {
-    stageSettingsForFeatures(getScopedFeatureIds(feature), updater);
-  }
-
-  function cancelSettingsPreview() {
-    legendLabelDrafts.current.clear();
-    useEditorFeatureSettingsPreview.setState({ features: new Map() });
-  }
-
-  function applySettingsPreview() {
-    const drafts = useEditorFeatureSettingsPreview.getState().features;
-    const featureStore = useEditorFeaturesStore.getState();
-    const featureIds = featureStore.features.filter((feature) => drafts.has(feature.id)).map((feature) => feature.id);
-    if (featureIds.length > 0) {
-      featureStore.commitFeaturesHistory({ includeParticipants: legendLabelDrafts.current.size > 0 });
-      featureStore.updateFeatures(featureIds, (feature) => applyFeatureSettingsDraft(feature, drafts.get(feature.id)));
-      const { setLegendGroupLabel } = useEditorExportStore.getState();
-      for (const [key, label] of legendLabelDrafts.current) setLegendGroupLabel(key, label);
-    }
-    cancelSettingsPreview();
+    updateSettingsForFeatures(getScopedFeatureIds(feature), updater);
   }
 
   function updateFeatureLabelDuringEdit(
     feature: LegendFeature,
     nextLabel: string,
   ) {
-    previewFeature(feature.id, {
+    updateFeatureFromControl(feature.id, {
       ...feature,
       properties: {
         ...feature.properties,
@@ -1100,12 +1118,10 @@ export function LegendPanel({
       (candidate) => getLegendDedupeKey(candidate) === sourceGroupKey,
     );
 
-    legendLabelDrafts.current.set(sourceGroupKey, nextLegendLabel);
-
-    stageSettingsForFeatures(groupFeatures.map((feature) => feature.id), (feature) => ({
+    updateSettingsForFeatures(groupFeatures.map((feature) => feature.id), (feature) => ({
       ...feature,
       properties: { ...feature.properties, legendLabel: nextLegendLabel },
-    }));
+    }), { key: sourceGroupKey, label: nextLegendLabel });
   }
 
   function updateLegendLabelDuringEdit(
@@ -1209,10 +1225,6 @@ export function LegendPanel({
     setPageIndex(0);
   }, [searchQuery]);
 
-  useEffect(() => () => {
-    useEditorFeatureSettingsPreview.setState((state) => state.features.size > 0 ? { features: new Map() } : state);
-  }, []);
-
   if (!embedded && !isOpen) {
     return (
       <button
@@ -1240,6 +1252,8 @@ export function LegendPanel({
           : "absolute bottom-4 right-4 top-[8.75rem] flex w-96 flex-col overflow-hidden rounded-xl border border-black/10 bg-white/95 text-sm shadow-lg backdrop-blur"
       }
       style={embedded ? undefined : { zIndex: panelZIndex }}
+      onPointerDownCapture={() => { settingsHistory.current = null; }}
+      onBlurCapture={() => { settingsHistory.current = null; }}
       onMouseDown={(event) => {
         event.stopPropagation();
         if (!embedded) {
@@ -1266,10 +1280,7 @@ export function LegendPanel({
 
             <button
               type="button"
-              onClick={() => {
-                cancelSettingsPreview();
-                setIsOpen(false);
-              }}
+              onClick={() => setIsOpen(false)}
               className="rounded-md px-2 py-1 text-xs text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
             >
               Replier
@@ -1616,12 +1627,12 @@ export function LegendPanel({
                     </label>
                   ) : null}
 
-                  {selectedColorFeatures.length > 0 ? (
+                  {modifiableSelectedFeatures.length > 0 ? (
                     <label className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="font-semibold text-slate-700">Opacité</span>
                         <span className="tabular-nums text-slate-500">
-                          {Math.round(getFeatureOpacity(selectedColorFeatures[0]) * 100)}%
+                          {Math.round(getFeatureOpacity(modifiableSelectedFeatures[0]) * 100)}%
                         </span>
                       </div>
                       <input
@@ -1629,11 +1640,11 @@ export function LegendPanel({
                         min="0.05"
                         max="1"
                         step="0.05"
-                        value={getFeatureOpacity(selectedColorFeatures[0])}
+                        value={getFeatureOpacity(modifiableSelectedFeatures[0])}
                         onChange={(event) => {
                           const opacity = Number(event.target.value);
                           previewSelectedFeatures(
-                            selectedColorFeatures,
+                            modifiableSelectedFeatures,
                             (currentFeature) => ({
                               ...currentFeature,
                               properties: {
@@ -2092,6 +2103,13 @@ export function LegendPanel({
                   disabled={isFeatureEffectivelyLocked(feature, layers)}
                   className="grid grid-cols-2 gap-3 text-xs disabled:opacity-60"
                 >
+                  {isMarker(feature) && supportsNatoEchelon(getFeatureMarkerSymbol(feature).id) && (
+                    <NatoMarkerOptions style={feature.properties.style} onChange={(patch) => updateScopedStyle(feature, (currentFeature) => ({
+                      ...currentFeature,
+                      properties: { ...currentFeature.properties, style: { ...currentFeature.properties.style, ...patch } },
+                    }))} />
+                  )}
+
                   {isZone(feature) && isQuickShapeZoneFeature(feature) && (
                     <>
                       <label className="col-span-2 rounded-md bg-white px-2 py-2">
@@ -2103,7 +2121,7 @@ export function LegendPanel({
                             const zoneShapeKind = event.target
                               .value as DroMapZoneShapeKind;
 
-                            previewFeatureSettings(
+                            updateFeatureSettings(
                               feature.id,
                               (currentFeature) =>
                                 changeQuickShapeKind(
@@ -2185,7 +2203,7 @@ export function LegendPanel({
                           onChange={(event) => {
                             const zoneFillEnabled = event.target.checked;
 
-                            previewFeatureSettings(
+                            updateFeatureSettings(
                               feature.id,
                               (currentFeature) => ({
                                 ...currentFeature,
@@ -2211,7 +2229,7 @@ export function LegendPanel({
                           onChange={(event) => {
                             const zoneStrokeEnabled = event.target.checked;
 
-                            previewFeatureSettings(
+                            updateFeatureSettings(
                               feature.id,
                               (currentFeature) => ({
                                 ...currentFeature,
@@ -2236,7 +2254,7 @@ export function LegendPanel({
                       <ColorPicker
                         value={getFeatureFillColor(feature)}
                         onChange={(nextFillColor) => {
-                          previewFeatures(
+                          updateSelectedFeatures(
                             [feature.id],
                             (currentFeature) => ({
                               ...currentFeature,
@@ -2254,7 +2272,7 @@ export function LegendPanel({
                       />
                     </div>
                   )}
-                  {(!isZone(feature) || getZoneStrokeEnabled(feature)) && (
+                  {!isImportedMarker(feature) && (!isZone(feature) || getZoneStrokeEnabled(feature)) && (
                     <div className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-2">
                       <span className="text-slate-600">
                         {isZone(feature) ? "Contour" : "Couleur"}
@@ -2262,7 +2280,7 @@ export function LegendPanel({
                       <ColorPicker
                         value={getFeatureColor(feature)}
                         onChange={(nextColor) => {
-                          previewScopedStyle(
+                          updateScopedStyle(
                             feature,
                             (currentFeature) => ({
                               ...currentFeature,
@@ -2297,7 +2315,7 @@ export function LegendPanel({
                         onChange={(event) => {
                           const nextFillOpacity = Number(event.target.value);
 
-                          previewFeature(feature.id, {
+                          updateFeatureFromControl(feature.id, {
                             ...feature,
                             properties: {
                               ...feature.properties,
@@ -2331,7 +2349,7 @@ export function LegendPanel({
                         onChange={(event) => {
                           const nextOpacity = Number(event.target.value);
 
-                          previewScopedStyle(
+                          updateScopedStyle(
                             feature,
                             (currentFeature) => ({
                               ...currentFeature,
@@ -2367,7 +2385,7 @@ export function LegendPanel({
                                 MIN_TEXT_FONT_SIZE,
                                 MAX_TEXT_FONT_SIZE,
                               );
-                              previewFeatureSettings(
+                              updateFeatureSettings(
                                 feature.id,
                                 (currentFeature) => ({
                                   ...currentFeature,
@@ -2405,7 +2423,7 @@ export function LegendPanel({
                               const raw = Number(event.target.value);
                               if (!Number.isFinite(raw)) return;
                               const fontSize = clamp(raw, MIN_TEXT_FONT_SIZE, MAX_TEXT_FONT_SIZE);
-                              previewFeatureSettings(
+                              updateFeatureSettings(
                                 feature.id,
                                 (currentFeature) => ({
                                   ...currentFeature,
@@ -2427,7 +2445,7 @@ export function LegendPanel({
                           <button
                             type="button"
                             onClick={() =>
-                              previewFeatureSettings(
+                              updateFeatureSettings(
                                 feature.id,
                                 (currentFeature) => ({
                                   ...currentFeature,
@@ -2453,7 +2471,7 @@ export function LegendPanel({
                           <button
                             type="button"
                             onClick={() =>
-                              previewFeatureSettings(
+                              updateFeatureSettings(
                                 feature.id,
                                 (currentFeature) => ({
                                   ...currentFeature,
@@ -2492,7 +2510,7 @@ export function LegendPanel({
                               const textBackgroundEnabled =
                                 event.target.checked;
 
-                              previewFeatureSettings(
+                              updateFeatureSettings(
                                 feature.id,
                                 (currentFeature) => ({
                                   ...currentFeature,
@@ -2519,7 +2537,7 @@ export function LegendPanel({
                             onChange={(event) => {
                               const textBorderEnabled = event.target.checked;
 
-                              previewFeatureSettings(
+                              updateFeatureSettings(
                                 feature.id,
                                 (currentFeature) => ({
                                   ...currentFeature,
@@ -2546,7 +2564,7 @@ export function LegendPanel({
                             onChange={(event) => {
                               const textOutlineEnabled = event.target.checked;
 
-                              previewFeatureSettings(
+                              updateFeatureSettings(
                                 feature.id,
                                 (currentFeature) => ({
                                   ...currentFeature,
@@ -2583,7 +2601,7 @@ export function LegendPanel({
                             onChange={(event) => {
                               const textOutlineWidth = Number(event.target.value);
 
-                              previewFeature(feature.id, {
+                              updateFeatureFromControl(feature.id, {
                                 ...feature,
                                 properties: {
                                   ...feature.properties,
@@ -2608,7 +2626,7 @@ export function LegendPanel({
                             <ColorPicker
                               value={getTextBackgroundColor(feature)}
                               onChange={(textBackgroundColor) => {
-                                previewFeatures(
+                                updateSelectedFeatures(
                                   [feature.id],
                                   (currentFeature) => ({
                                     ...currentFeature,
@@ -2649,7 +2667,7 @@ export function LegendPanel({
                                   event.target.value,
                                 );
 
-                                previewFeature(feature.id, {
+                                updateFeatureFromControl(feature.id, {
                                   ...feature,
                                   properties: {
                                     ...feature.properties,
@@ -2673,7 +2691,7 @@ export function LegendPanel({
                             <ColorPicker
                               value={getTextBorderColor(feature)}
                               onChange={(textBorderColor) => {
-                                previewFeatures(
+                                updateSelectedFeatures(
                                   [feature.id],
                                   (currentFeature) => ({
                                     ...currentFeature,
@@ -2711,7 +2729,7 @@ export function LegendPanel({
                                   event.target.value,
                                 );
 
-                                previewFeature(feature.id, {
+                                updateFeatureFromControl(feature.id, {
                                   ...feature,
                                   properties: {
                                     ...feature.properties,
@@ -2730,7 +2748,7 @@ export function LegendPanel({
                     </>
                   )}
 
-                  {isMarker(feature) && (
+                  {isMarker(feature) && !isImportedMarker(feature) && (
                     <div className="col-span-2 rounded-lg bg-white px-2 py-2">
                       <div className="mb-2 text-slate-600">
                         Pictogramme du marqueur
@@ -2890,8 +2908,9 @@ export function LegendPanel({
                                           type: "builtin",
                                           id: option.id,
                                         };
+                                        const natoColor = getNatoMarkerDefaultColor(option.id);
 
-                                        previewScopedStyle(
+                                        updateScopedStyle(
                                           feature,
                                           (currentFeature) => ({
                                             ...currentFeature,
@@ -2901,6 +2920,9 @@ export function LegendPanel({
                                               style: {
                                                 ...(currentFeature.properties
                                                   ?.style ?? {}),
+                                                ...(getFeatureMarkerSymbol(currentFeature).id !== option.id && natoColor
+                                                  ? { color: natoColor, natoEchelon: DEFAULT_NATO_ECHELON, natoTaskForce: false }
+                                                  : {}),
                                                 ...(markerSymbolSupportsFill(
                                                   option.id,
                                                 )
@@ -2924,6 +2946,7 @@ export function LegendPanel({
                                         feature={feature}
                                         symbol={{ type: "builtin", id: option.id }}
                                         size={30}
+                                        library
                                       />
                                       <span className="line-clamp-2 text-[9px] font-medium leading-tight">
                                         {option.label}
@@ -2944,7 +2967,7 @@ export function LegendPanel({
                               selectionOnly
                               selectedSymbol={getFeatureMarkerSymbol(feature)}
                               onSelect={(symbol) => {
-                                previewScopedStyle(
+                                updateScopedStyle(
                                   feature,
                                   (currentFeature) => ({
                                     ...currentFeature,
@@ -2962,7 +2985,7 @@ export function LegendPanel({
                     </div>
                   )}
 
-                  {isMarker(feature) && (
+                  {isMarker(feature) && !isImportedMarker(feature) && (
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">
@@ -2982,7 +3005,7 @@ export function LegendPanel({
                           onChange={(event) => {
                             const markerSize = Number(event.target.value);
 
-                            previewScopedStyle(
+                            updateScopedStyle(
                               feature,
                               (currentFeature) => ({
                                 ...currentFeature,
@@ -3015,7 +3038,7 @@ export function LegendPanel({
                               limits.max,
                             );
 
-                            previewFeatureSettings(
+                            updateFeatureSettings(
                               feature.id,
                               (currentFeature) => ({
                                 ...currentFeature,
@@ -3043,7 +3066,7 @@ export function LegendPanel({
                         type="checkbox"
                         checked={getMarkerFilled(feature)}
                         onChange={(event) => {
-                          previewScopedStyle(
+                          updateScopedStyle(
                             feature,
                             (currentFeature) => ({
                               ...currentFeature,
@@ -3083,7 +3106,7 @@ export function LegendPanel({
                         onChange={(event) => {
                           const weight = Number(event.target.value);
 
-                          previewScopedStyle(
+                          updateScopedStyle(
                             feature,
                             (currentFeature) => ({
                               ...currentFeature,
@@ -3113,7 +3136,7 @@ export function LegendPanel({
                         onChange={(event) => {
                           const enabled = event.target.checked;
 
-                          previewFeatureSettings(
+                          updateFeatureSettings(
                             feature.id,
                             (currentFeature) => {
                               const currentStyle = getZoneHatchingStyle(currentFeature);
@@ -3148,7 +3171,7 @@ export function LegendPanel({
                           const zoneHatchingStyle = event.target
                             .value as DroMapZoneHatchingStyle;
 
-                          previewFeatureSettings(
+                          updateFeatureSettings(
                             feature.id,
                             (currentFeature) => ({
                               ...currentFeature,
@@ -3181,7 +3204,7 @@ export function LegendPanel({
                         <ColorPicker
                           value={getZoneHatchingColor(feature)}
                           onChange={(zoneHatchingColor) => {
-                            previewFeatures(
+                            updateSelectedFeatures(
                               [feature.id],
                               (currentFeature) => ({
                                 ...currentFeature,
@@ -3219,7 +3242,7 @@ export function LegendPanel({
                               event.target.value,
                             );
 
-                            previewFeature(feature.id, {
+                            updateFeatureFromControl(feature.id, {
                               ...feature,
                               properties: {
                                 ...feature.properties,
@@ -3252,7 +3275,7 @@ export function LegendPanel({
                               event.target.value,
                             );
 
-                            previewFeature(feature.id, {
+                            updateFeatureFromControl(feature.id, {
                               ...feature,
                               properties: {
                                 ...feature.properties,
@@ -3278,7 +3301,7 @@ export function LegendPanel({
                           onChange={(event) => {
                             const zoneDotsEnabled = event.target.checked;
 
-                            previewFeatureSettings(
+                            updateFeatureSettings(
                               feature.id,
                               (currentFeature) => ({
                                 ...currentFeature,
@@ -3304,7 +3327,7 @@ export function LegendPanel({
                         <ColorPicker
                           value={getZoneDotsColor(feature)}
                           onChange={(zoneDotsColor) => {
-                            previewFeatures(
+                            updateSelectedFeatures(
                               [feature.id],
                               (currentFeature) => ({
                                 ...currentFeature,
@@ -3338,7 +3361,7 @@ export function LegendPanel({
                           onChange={(event) => {
                             const zoneDotsRadius = Number(event.target.value);
 
-                            previewFeature(feature.id, {
+                            updateFeatureFromControl(feature.id, {
                               ...feature,
                               properties: {
                                 ...feature.properties,
@@ -3369,7 +3392,7 @@ export function LegendPanel({
                           onChange={(event) => {
                             const zoneDotsSpacing = Number(event.target.value);
 
-                            previewFeature(feature.id, {
+                            updateFeatureFromControl(feature.id, {
                               ...feature,
                               properties: {
                                 ...feature.properties,
@@ -3396,7 +3419,7 @@ export function LegendPanel({
                           const dashStyle = event.target
                             .value as DroMapDashStyle;
 
-                          previewFeatureSettings(
+                          updateFeatureSettings(
                             feature.id,
                             (currentFeature) => ({
                               ...currentFeature,
@@ -3437,7 +3460,7 @@ export function LegendPanel({
                           value={getFeatureDashLength(feature)}
                           onChange={(event) => {
                             const dashLength = Number(event.target.value);
-                            previewFeature(feature.id, {
+                            updateFeatureFromControl(feature.id, {
                               ...feature,
                               properties: {
                                 ...feature.properties,
@@ -3475,7 +3498,7 @@ export function LegendPanel({
                           value={getFeatureDashGap(feature)}
                           onChange={(event) => {
                             const dashGap = Number(event.target.value);
-                            previewFeature(feature.id, {
+                            updateFeatureFromControl(feature.id, {
                               ...feature,
                               properties: {
                                 ...feature.properties,
@@ -3510,7 +3533,7 @@ export function LegendPanel({
                         onChange={(event) => {
                           const nextWeight = Number(event.target.value);
 
-                          previewFeature(feature.id, {
+                          updateFeatureFromControl(feature.id, {
                             ...feature,
                             properties: {
                               ...feature.properties,
@@ -3545,7 +3568,7 @@ export function LegendPanel({
                         onChange={(event) => {
                           const nextOpacity = Number(event.target.value);
 
-                          previewScopedStyle(
+                          updateScopedStyle(
                             feature,
                             (currentFeature) => ({
                               ...currentFeature,
@@ -3575,7 +3598,7 @@ export function LegendPanel({
                           onChange={(event) => {
                             const arrowStart = event.target.checked;
 
-                            previewFeatureSettings(
+                            updateFeatureSettings(
                               feature.id,
                               (currentFeature) => ({
                                 ...currentFeature,
@@ -3601,7 +3624,7 @@ export function LegendPanel({
                           onChange={(event) => {
                             const arrowEnd = event.target.checked;
 
-                            previewFeatureSettings(
+                            updateFeatureSettings(
                               feature.id,
                               (currentFeature) => ({
                                 ...currentFeature,
@@ -3621,7 +3644,7 @@ export function LegendPanel({
                     </div>
                   )}
 
-                  {!isText(feature) ? (
+                  {!isText(feature) && !isImportedMarker(feature) ? (
                     <label className="col-span-2 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="font-semibold text-emerald-900">Étiquette du nom sur la carte</span>
@@ -3641,7 +3664,7 @@ export function LegendPanel({
                           const mapLabelVisibility = event.target
                             .value as DroMapFeatureMapLabelVisibility;
 
-                          previewFeatureSettings(
+                          updateFeatureSettings(
                             feature.id,
                             (currentFeature) => ({
                               ...currentFeature,
@@ -3661,7 +3684,7 @@ export function LegendPanel({
                     </label>
                   ) : null}
 
-                  {!isText(feature) ? (
+                  {!isText(feature) && !isImportedMarker(feature) ? (
                     <label className="col-span-2 rounded-md border border-sky-200 bg-white px-2 py-2 text-[11px] text-sky-900">
                       <span className="mb-1 flex items-center justify-between gap-2">
                         <span className="font-semibold">Taille de cette étiquette</span>
@@ -3675,7 +3698,7 @@ export function LegendPanel({
                         value={getFeatureMapLabelScale(feature)}
                         onChange={(event) => {
                           const mapLabelScale = Number(event.currentTarget.value);
-                          previewFeature(feature.id, {
+                          updateFeatureFromControl(feature.id, {
                             ...feature,
                             properties: { ...feature.properties, mapLabelScale },
                           });
@@ -3686,7 +3709,7 @@ export function LegendPanel({
                     </label>
                   ) : null}
 
-                  {!isText(feature) ? (
+                  {!isText(feature) && !isImportedMarker(feature) ? (
                     <div className="col-span-2 rounded-md border border-sky-200 bg-sky-50 px-2 py-2 text-[11px] text-sky-900">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold">Placement de l’étiquette</span>
@@ -3705,7 +3728,7 @@ export function LegendPanel({
                           onClick={(event) => {
                             event.preventDefault();
                             event.stopPropagation();
-                            previewFeatureSettings(
+                            updateFeatureSettings(
                               feature.id,
                               (currentFeature) => {
                                 const nextProperties = {
@@ -3812,12 +3835,6 @@ export function LegendPanel({
           </>
         )}
       </div>
-      {nativeDrafts.size > 0 ? (
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-teal-100 bg-teal-50 px-4 py-2.5" data-dromap-feature-settings-actions="true">
-          <button type="button" onClick={cancelSettingsPreview} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Annuler</button>
-          <button type="button" onClick={applySettingsPreview} className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800">Appliquer</button>
-        </div>
-      ) : null}
     </aside>
   );
 }

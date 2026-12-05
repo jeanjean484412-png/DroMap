@@ -16,14 +16,16 @@ import {
   layerToDroMapFeature,
 } from "@/lib/dromap/feature";
 import { deactivateGeomanModes } from "@/lib/dromap/geoman-toolbar";
-import { dispatchFeatureBodyDragPreview } from "@/lib/dromap/drag-preview";
+import { dispatchFeatureBodyDragPreview, translateFeatureDragLatLng, type FeatureBodyDragOffset } from "@/lib/dromap/drag-preview";
 import { createQuickShapeFeatureFromPlacement } from "./quick-shape";
+import { createEditableMarkerFeatures, DEFAULT_EDITABLE_MARKER_SIZE } from "./custom-marker-placement";
 import { getLayerFeatureId as getStoredLayerFeatureId } from "@/lib/dromap/layer-id";
 import {
   applyDrawingPresetToFeature,
   useEditorDrawingOptionsStore,
 } from "@/stores/editor-drawing-options";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
+import { getCustomMarkerById } from "@/stores/editor-custom-markers";
 import {
   isFeatureEffectivelyLocked,
   useEditorLayersStore,
@@ -389,26 +391,26 @@ function enableDrawForCurrentTool(map: L.Map, tool: EditorActiveTool) {
 
 function translateLatLngs(
   value: unknown,
-  latDelta: number,
-  lngDelta: number,
+  map: L.Map,
+  offset: FeatureBodyDragOffset,
 ): unknown {
   if (value instanceof L.LatLng) {
-    return L.latLng(value.lat + latDelta, value.lng + lngDelta);
+    return translateFeatureDragLatLng(map, value, offset);
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => translateLatLngs(item, latDelta, lngDelta));
+    return value.map((item) => translateLatLngs(item, map, offset));
   }
 
   return value;
 }
 
-function translateLayer(layer: L.Layer, latDelta: number, lngDelta: number) {
+function translateLayer(map: L.Map, layer: L.Layer, offset: FeatureBodyDragOffset) {
   if (layer instanceof L.Marker) {
     const currentLatLng = layer.getLatLng();
 
     layer.setLatLng(
-      L.latLng(currentLatLng.lat + latDelta, currentLatLng.lng + lngDelta),
+      translateFeatureDragLatLng(map, currentLatLng, offset),
     );
 
     return;
@@ -418,11 +420,7 @@ function translateLayer(layer: L.Layer, latDelta: number, lngDelta: number) {
     const currentLatLngs = layer.getLatLngs();
 
     layer.setLatLngs(
-      translateLatLngs(
-        currentLatLngs,
-        latDelta,
-        lngDelta,
-      ) as L.LatLngExpression[],
+      translateLatLngs(currentLatLngs, map, offset) as L.LatLngExpression[],
     );
   }
 }
@@ -525,16 +523,13 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
   }
 
   let isDragging = false;
-  let previousLatLng: L.LatLng | null = null;
-  let startPoint: L.Point | null = null;
   let previousPoint: L.Point | null = null;
+  let startPoint: L.Point | null = null;
   let hasMovedEnough = false;
   let wasMapDraggingEnabled = false;
   let previewFrameId: number | null = null;
-  let pendingPreviewLatDelta = 0;
-  let pendingPreviewLngDelta = 0;
-  let pendingPreviewContainerDeltaX = 0;
-  let pendingPreviewContainerDeltaY = 0;
+  let pendingPreviewYDelta = 0;
+  let pendingPreviewXDelta = 0;
 
   const container = map.getContainer();
 
@@ -550,41 +545,28 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
     }
 
     const featureId = getEditableFeatureId(layer);
-    const latDelta = pendingPreviewLatDelta;
-    const lngDelta = pendingPreviewLngDelta;
-    const containerDeltaX = pendingPreviewContainerDeltaX;
-    const containerDeltaY = pendingPreviewContainerDeltaY;
+    const yDelta = pendingPreviewYDelta;
+    const xDelta = pendingPreviewXDelta;
 
-    pendingPreviewLatDelta = 0;
-    pendingPreviewLngDelta = 0;
-    pendingPreviewContainerDeltaX = 0;
-    pendingPreviewContainerDeltaY = 0;
+    pendingPreviewYDelta = 0;
+    pendingPreviewXDelta = 0;
 
-    if (!featureId || (latDelta === 0 && lngDelta === 0)) {
+    if (!featureId || (yDelta === 0 && xDelta === 0)) {
       return;
     }
 
     dispatchFeatureBodyDragPreview({
       featureId,
       sourceLayer: layer,
-      latDelta,
-      lngDelta,
-      containerDeltaX,
-      containerDeltaY,
+      yDelta,
+      xDelta,
       refreshEditHandles: true,
     });
   };
 
-  const scheduleBodyDragPreview = (
-    latDelta: number,
-    lngDelta: number,
-    containerDeltaX: number,
-    containerDeltaY: number,
-  ) => {
-    pendingPreviewLatDelta += latDelta;
-    pendingPreviewLngDelta += lngDelta;
-    pendingPreviewContainerDeltaX += containerDeltaX;
-    pendingPreviewContainerDeltaY += containerDeltaY;
+  const scheduleBodyDragPreview = (yDelta: number, xDelta: number) => {
+    pendingPreviewYDelta += yDelta;
+    pendingPreviewXDelta += xDelta;
 
     if (previewFrameId !== null) return;
 
@@ -621,9 +603,8 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
       toggleLayerSelection(layer);
     }
 
-    previousLatLng = null;
-    startPoint = null;
     previousPoint = null;
+    startPoint = null;
     hasMovedEnough = false;
 
     container.style.cursor = "default";
@@ -636,7 +617,7 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
   };
 
   const handleDocumentMouseMove = (event: MouseEvent) => {
-    if (!isDragging || !previousLatLng || !startPoint || !previousPoint) {
+    if (!isDragging || !previousPoint || !startPoint) {
       return;
     }
 
@@ -648,9 +629,6 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
     ) {
       return;
     }
-
-    const currentLatLng = map.mouseEventToLatLng(event);
-
     if (!hasMovedEnough) {
       hasMovedEnough = true;
       window.dispatchEvent(
@@ -660,21 +638,20 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
       );
     }
 
-    const latDelta = currentLatLng.lat - previousLatLng.lat;
-    const lngDelta = currentLatLng.lng - previousLatLng.lng;
-    const containerDeltaX = currentPoint.x - previousPoint.x;
-    const containerDeltaY = currentPoint.y - previousPoint.y;
-
-    previousLatLng = currentLatLng;
+    let yDelta = currentPoint.y - previousPoint.y;
+    const xDelta = currentPoint.x - previousPoint.x;
     previousPoint = currentPoint;
 
-    translateLayer(layer, latDelta, lngDelta);
-    scheduleBodyDragPreview(
-      latDelta,
-      lngDelta,
-      containerDeltaX,
-      containerDeltaY,
-    );
+    // Keep every vertex inside the projection's latitude range at the poles.
+    const world = map.getPixelWorldBounds();
+    if (world?.min && world.max && layer instanceof L.Polyline) {
+      const bounds = layer.getBounds();
+      const north = map.project(bounds.getNorthWest()).y;
+      const south = map.project(bounds.getSouthEast()).y;
+      yDelta = Math.max(world.min.y - north, Math.min(world.max.y - south, yDelta));
+    }
+    translateLayer(map, layer, { xDelta, yDelta });
+    scheduleBodyDragPreview(yDelta, xDelta);
   };
 
   const handleDocumentMouseUp = () => {
@@ -718,9 +695,8 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
 
     isDragging = true;
     hasMovedEnough = false;
-    previousLatLng = event.latlng;
-    startPoint = map.latLngToContainerPoint(event.latlng);
-    previousPoint = startPoint;
+    previousPoint = map.mouseEventToContainerPoint(event.originalEvent);
+    startPoint = previousPoint;
     wasMapDraggingEnabled = map.dragging.enabled();
 
     map.dragging.disable();
@@ -752,12 +728,11 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
     container.style.cursor = "default";
 
     isDragging = false;
-    previousLatLng = null;
-    startPoint = null;
     previousPoint = null;
+    startPoint = null;
     hasMovedEnough = false;
-    pendingPreviewLatDelta = 0;
-    pendingPreviewLngDelta = 0;
+    pendingPreviewYDelta = 0;
+    pendingPreviewXDelta = 0;
   };
 }
 
@@ -1145,8 +1120,21 @@ export function DrawingToolController() {
         }
 
         const feature = createMarkerFeature(event.latlng);
-
-        useEditorFeaturesStore.getState().addFeatureWithHistory(feature);
+        const definition = feature.properties.symbol?.type === "drawn" ? getCustomMarkerById(feature.properties.symbol.id) : undefined;
+        const store = useEditorFeaturesStore.getState();
+        if (definition?.preserveObjectProperties) {
+          const features = createEditableMarkerFeatures(definition, map, event.latlng, feature.properties.style.markerSize ?? DEFAULT_EDITABLE_MARKER_SIZE);
+          if (features.length) {
+            store.addFeaturesWithHistory(features);
+            const primary = features.find((part) => part.properties.lineAttachments?.length) ??
+              features.find((part) => part.properties.lineVariant === "curved") ?? features[0];
+            useEditorToolStore.getState().setActiveTool("select");
+            useEditorSelectionStore.getState().setSelectedFeatureId(primary.id);
+            return;
+          }
+        }
+        if (definition?.legendLabel) feature.properties.legendLabel = definition.legendLabel;
+        store.addFeatureWithHistory(feature);
       };
 
       map.on("click", handleMapClick);

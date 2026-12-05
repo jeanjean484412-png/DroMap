@@ -13,10 +13,14 @@ type StructuredRequest = {
 };
 
 export async function callStructuredOpenAi(request: StructuredRequest) {
-  const client = new OpenAI({ apiKey: request.apiKey, timeout: 60_000, maxRetries: request.webSearch ? 0 : 1 });
+  // OpenAI returns a server error for sol with DroMap's full interaction schema.
+  const useTerraForPlan = request.choice.model === "gpt-5.6-sol" &&
+    (request.schemaName === "dromap_interaction" || request.schemaName === "dromap_plan_repair");
+  const model = useTerraForPlan ? "gpt-5.6-terra" : request.choice.model;
+  const client = new OpenAI({ apiKey: request.apiKey, timeout: 60_000, maxRetries: request.webSearch || model === "gpt-5.6-sol" ? 0 : 1 });
   const parameters = {
-    model: request.choice.model,
-    reasoning: { effort: request.choice.reasoning },
+    model,
+    reasoning: { effort: useTerraForPlan ? "medium" as const : request.choice.reasoning },
     instructions: request.instructions,
     input: request.input,
     store: false,
@@ -35,16 +39,21 @@ export async function callStructuredOpenAi(request: StructuredRequest) {
       include: ["web_search_call.action.sources" as const],
     } : {}),
   };
-  let response = await client.responses.create(parameters).catch((error: unknown) => { throw normalizeAiProviderError(error); });
+  const create = (options: typeof parameters) => client.responses.create(options)
+    .catch((error: unknown) => { throw normalizeAiProviderError(error); });
+  let response = await create(parameters).catch((error: ReturnType<typeof normalizeAiProviderError>) => {
+    if (model !== "gpt-5.6-sol" || error.code !== "AI_PROVIDER_UNAVAILABLE") throw error;
+    return create({ ...parameters, model: "gpt-5.6-terra", reasoning: { effort: "medium" } });
+  });
   // An incomplete response is never an executable plan. Retry once with a
   // bounded reasoning budget; a blank sol response can be recovered by terra.
   if (response.status === "incomplete" && response.incomplete_details?.reason === "max_output_tokens") {
-    response = await client.responses.create({
+    response = await create({
       ...parameters,
-      model: request.choice.model === "gpt-5.6-sol" ? "gpt-5.6-terra" : request.choice.model,
+      model: model === "gpt-5.6-sol" ? "gpt-5.6-terra" : model,
       reasoning: { effort: "low" },
       max_output_tokens: 16_000,
-    }).catch((error: unknown) => { throw normalizeAiProviderError(error); });
+    });
   }
   if (response.status !== "completed" || !response.output_text) {
     const tokenLimit = response.incomplete_details?.reason === "max_output_tokens";
@@ -87,6 +96,6 @@ export function normalizeAiProviderError(error: unknown) {
     : code === "AI_PROVIDER_ACCESS" ? "Le fournisseur IA refuse l’accès au modèle configuré. Vérifie la clé et les droits du compte API."
     : code === "AI_PROVIDER_REQUEST" ? "Le fournisseur IA a refusé les paramètres du plan. Cette erreur doit être corrigée dans la configuration de l’assistant."
     : code === "AI_PROVIDER_RATE_LIMIT" ? "La limite de requêtes du fournisseur IA est atteinte. Réessaie plus tard."
-    : "Le fournisseur IA est temporairement indisponible.";
+    : "L’assistant n’a pas pu générer de réponse à cette demande. Réessaie dans un instant.";
   return Object.assign(new Error(publicMessage), { code, status, publicMessage, requestId: value?.request_id ?? null });
 }

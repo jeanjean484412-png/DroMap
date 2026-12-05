@@ -118,16 +118,18 @@ function dispatchFeatureGeometryPreviewEvent(layer: L.Layer): void {
   const existing = useEditorFeaturesStore
     .getState()
     .features.find((feature) => feature.id === id);
-  if (!existing || existing.geometry.type !== "LineString") return;
+  if (!existing || (existing.geometry.type !== "LineString" && !existing.properties.lineAttachments?.length)) return;
 
-  const feature = layerToDroMapFeature(layer, "Line", existing);
-  if (!feature || feature.geometry.type !== "LineString") return;
+  const shape = existing.geometry.type === "LineString" ? "Line"
+    : existing.geometry.type === "Polygon" ? "Polygon" : "Marker";
+  const feature = layerToDroMapFeature(layer, shape, existing);
+  if (!feature) return;
 
   window.dispatchEvent(
     new CustomEvent("dromap:feature-geometry-preview", {
       detail: {
         featureId: id,
-        coordinates: feature.geometry.coordinates,
+        geometry: feature.geometry,
       },
     }),
   );

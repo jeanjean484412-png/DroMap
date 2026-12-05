@@ -89,8 +89,11 @@ export type DroMapFeatureStyle = {
   zoneShapeWidth?: number;
   zoneShapeHeight?: number;
   zoneShapeRotation?: number;
+  zoneShapeCornerRadiusRatio?: number;
   markerSize?: number;
   markerFilled?: boolean;
+  natoEchelon?: import("./nato-marker-style").NatoEchelon;
+  natoTaskForce?: boolean;
   /** Rotation en degrés des marqueurs dessinés ou importés. */
   markerRotation?: number;
   fontSize?: number;
@@ -98,6 +101,7 @@ export type DroMapFeatureStyle = {
   textBold?: boolean;
   /** Italique du texte DroMap. */
   textItalic?: boolean;
+  textAlign?: "left" | "center" | "right";
   /** Niveau de zoom Leaflet auquel la taille visuelle de cet objet correspond exactement. */
   visualReferenceZoom?: number;
   /** Facteur temporaire de rendu, jamais enregistré dans les données du projet. */
@@ -117,6 +121,7 @@ export type DroMapFeatureStyle = {
   textOutlineWidth?: number;
   arrowStart?: boolean;
   arrowEnd?: boolean;
+  drawnArrowHead?: { lengthToWeight: number; halfWidthToWeight: number };
   /**
    * Niveau de lissage appliqué au moment de la création d’un dessin libre
    * ou d’une zone libre. 0 = tracé brut, 100 = tracé fortement nettoyé.
@@ -127,6 +132,32 @@ export type DroMapFeatureStyle = {
 export type DroMapFeatureLockOverride = "locked" | "unlocked";
 
 export type DroMapFeatureMapLabelVisibility = "inherit" | "show" | "hide";
+
+export type DroMapContourAnchor = {
+  position: number;
+  edge?: { index: number; fraction: number; pointCount: number };
+};
+
+export type DroMapLineAttachment = DroMapContourAnchor & {
+  distance?: number;
+  repeat?: { step: number; endMargin: number; contour?: "ring" | "arc"; arcEnd?: DroMapContourAnchor };
+  /** Périmètre au moment de la pose, pour redimensionner les figurés du contour. */
+  referenceLength?: number;
+  offsets: [number, number][];
+  style: Pick<DroMapFeatureStyle, "color" | "weight" | "opacity" | "dashStyle" | "arrowStart" | "arrowEnd" | "drawnArrowHead">;
+  decoration?: {
+    type: "zone" | "marker" | "text";
+    label: string;
+    symbolId?: DroMapMarkerBuiltinSymbol;
+    style: DroMapFeatureStyle;
+    rotationOffset?: number;
+  };
+};
+
+export type DroMapCompositionLegend = {
+  markerId: string;
+  placementId: string;
+};
 
 export type DroMapFeatureMapLabelOffset = {
   /** Décalage horizontal en pixels au zoom de référence. */
@@ -142,6 +173,9 @@ export type DroMapFeatureProperties = {
   style: DroMapFeatureStyle;
   label: string;
   legendLabel?: string;
+  compositionLegend?: DroMapCompositionLegend;
+  lineAttachments?: DroMapLineAttachment[];
+  lineAttachmentFrame?: { width: number; height: number; referenceSize: number };
   /** Affichage de l’étiquette du nom sur la carte. */
   mapLabelVisibility?: DroMapFeatureMapLabelVisibility;
   /** Place le figuré sous les noms et pictogrammes du fond vectoriel. */
@@ -154,6 +188,7 @@ export type DroMapFeatureProperties = {
   lineVariant?: DroMapLineVariant;
   /** Indices of editable curve anchors in the sampled geometry (survive translations). */
   curveHandleIndices?: number[];
+  curveInterpolation?: "spline";
   zoneVariant?: DroMapZoneVariant;
   zoneShapeKind?: DroMapZoneShapeKind;
   order?: number;

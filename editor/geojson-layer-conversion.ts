@@ -9,6 +9,7 @@ import type {
   DroMapZoneVariant,
 } from "@/lib/dromap/feature";
 import { readCurveHandleIndices } from "@/lib/dromap/curved-line";
+import { readLineAttachmentFrame, readLineAttachments } from "@/lib/dromap/line-attachments";
 import { setFeatureLayerId } from "@/stores/editor-layers";
 import type {
   DromapGeoJsonFeature,
@@ -394,6 +395,8 @@ function createExactDromapFeatureFromMetadata(input: {
   }
 
   const belowBasemapLabels = getBooleanValue(dromap, "belowBasemapLabels");
+  baseProperties.lineAttachments = readLineAttachments(dromap.lineAttachments);
+  baseProperties.lineAttachmentFrame = readLineAttachmentFrame(dromap.lineAttachmentFrame);
   if (belowBasemapLabels !== null) baseProperties.belowBasemapLabels = belowBasemapLabels;
 
   const sourceFromMetadata = getDromapSource(dromap);
@@ -419,6 +422,7 @@ function createExactDromapFeatureFromMetadata(input: {
   if (featureType === "line") {
     baseProperties.lineVariant = getDromapLineVariant(dromap) ?? "straight";
     baseProperties.curveHandleIndices = readCurveHandleIndices(dromap.curveHandleIndices);
+    if (dromap.curveInterpolation === "spline") baseProperties.curveInterpolation = "spline";
   }
 
   if (featureType === "zone") {

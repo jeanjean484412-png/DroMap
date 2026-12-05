@@ -277,12 +277,12 @@ function sortAdmLevels(levels: Iterable<AdmLevel>) {
   return ADM_LEVELS.filter((level) => unique.has(level));
 }
 
-async function getAvailableLevels(iso: string) {
-  const countryIndexUrl = `${GEOBOUNDARIES_API_BASE}/${iso}/`;
-  const response = await fetchWithTimeout(countryIndexUrl, METADATA_TIMEOUT_MS);
+async function getCountryMetadata(iso: string) {
+  const response = await fetchWithTimeout(`${GEOBOUNDARIES_API_BASE}/${iso}/ALL/`, METADATA_TIMEOUT_MS);
+  const byLevel = new Map<AdmLevel, Record<string, unknown>>();
 
   if (response.status === 404) {
-    return [] as AdmLevel[];
+    return byLevel;
   }
 
   if (!response.ok) {
@@ -291,9 +291,20 @@ async function getAvailableLevels(iso: string) {
     );
   }
 
-  const html = await response.text();
-  const matches = html.match(/\bADM[0-5]\b/g) ?? [];
-  return sortAdmLevels(matches as AdmLevel[]);
+  const records: unknown = await response.json();
+  if (!Array.isArray(records)) {
+    throw new Error("geoBoundaries a renvoyé une liste de niveaux invalide.");
+  }
+  for (const candidate of records) {
+    if (!candidate || typeof candidate !== "object") continue;
+    const record = candidate as Record<string, unknown>;
+    const level = validateAdm(getString(record, "boundaryType"));
+    if (level && getString(record, "boundaryISO") === iso) byLevel.set(level, record);
+  }
+  if (records.length > 0 && byLevel.size === 0) {
+    throw new Error("geoBoundaries a renvoyé une liste de niveaux inexploitable.");
+  }
+  return byLevel;
 }
 
 async function getMetadata(iso: string, adm: AdmLevel) {
@@ -377,9 +388,11 @@ async function handleGET(request: Request) {
   }
 
   try {
-    const availableLevels = await getAvailableLevels(iso);
+    const countryMetadata = await getCountryMetadata(iso);
+    const availableLevels = sortAdmLevels(countryMetadata.keys());
+    const listedMetadata = countryMetadata.get(adm);
 
-    if (!availableLevels.includes(adm)) {
+    if (!listedMetadata) {
       return jsonResponse({
         ok: false,
         code: "LEVEL_UNAVAILABLE",
@@ -388,7 +401,10 @@ async function handleGET(request: Request) {
       });
     }
 
-    const { metadata, sourceUrl } = await getMetadata(iso, adm);
+    const { metadata, sourceUrl } = getString(listedMetadata, "gjDownloadURL") &&
+      getString(listedMetadata, "simplifiedGeometryGeoJSON")
+      ? { metadata: normalizeMetadata(listedMetadata), sourceUrl: `${GEOBOUNDARIES_API_BASE}/${iso}/${adm}/` }
+      : await getMetadata(iso, adm);
 
     if (action === "metadata") {
       return jsonResponse({

@@ -1,6 +1,8 @@
 import { create } from "zustand";
 
 import type { DroMapFeature } from "@/lib/dromap/feature";
+import { normalizeFeatureAttachments } from "@/lib/dromap/line-attachments";
+import { normalizePlacedRoundedRectangle } from "@/editor/quick-shape";
 import {
   ensureFeatureVisualReferenceZoom,
   getCurrentEditorMapZoom,
@@ -107,7 +109,7 @@ function normalizeFeaturesForStore(features: DroMapFeature[]) {
     features,
   ).map((feature) =>
     ensureFeatureHasLayerId(
-      ensureFeatureVisualReferenceZoom(feature, getFeatureCreationReferenceZoom()),
+      ensureFeatureVisualReferenceZoom(normalizeFeatureAttachments(normalizePlacedRoundedRectangle(feature)), getFeatureCreationReferenceZoom()),
     ),
   );
 
@@ -118,7 +120,7 @@ function normalizeFeaturesForStore(features: DroMapFeature[]) {
 
 function normalizeNewFeatureForStore(feature: DroMapFeature) {
   const referencedFeature = ensureFeatureVisualReferenceZoom(
-    feature,
+    normalizeFeatureAttachments(normalizePlacedRoundedRectangle(feature)),
     getFeatureCreationReferenceZoom(),
   );
   const nextFeature =

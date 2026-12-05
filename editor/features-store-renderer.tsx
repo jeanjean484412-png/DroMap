@@ -17,7 +17,8 @@ import {
   featureHasLineArrow,
   getLineArrowStyle,
 } from "./line-arrow";
-import { createMarkerLeafletIcon, getFeatureMarkerSymbol, markerSymbolNeedsCatalog } from "./marker-symbol";
+import { createAttachedFeatureLeafletLayers } from "./attached-feature-layers";
+import { createMarkerLeafletIcon, featureNeedsMarkerSymbolCatalog } from "./marker-symbol";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
 import { consumeSyncedFeatureStyle } from "./features-style-sync";
 import {
@@ -46,6 +47,7 @@ import {
 import {
   DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT,
   type FeatureBodyDragPreviewDetail,
+  translateFeatureDragLatLng,
 } from "@/lib/dromap/drag-preview";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import { useFeaturesWithSettingsPreview } from "@/stores/editor-feature-settings-preview";
@@ -422,6 +424,14 @@ function addLineArrowLayersForFeature(
   feature: DroMapFeature,
   paneName?: string,
 ) {
+  for (const layer of createAttachedFeatureLeafletLayers(feature, map, paneName,
+    (attached) => createLayerFromFeature(attached, paneName, map.getZoom(), false),
+  )) {
+    const branch = layer as DromapArrowLayer;
+    branch.dromapArrowOwnerId = feature.id;
+    branch.dromapArrowKind = "line-end";
+    branch.addTo(map);
+  }
   const bodyLayer = createLineArrowBodyLeafletLayer(
     feature,
     map,
@@ -463,7 +473,7 @@ function syncLineArrowLayers(
   removeLineArrowLayers(map);
 
   for (const feature of features) {
-    if (!featureHasLineArrow(feature)) continue;
+    if (!featureHasLineArrow(feature) && !feature.properties.lineAttachments?.length) continue;
     addLineArrowLayersForFeature(
       map,
       feature,
@@ -573,7 +583,7 @@ function getPathOptions(
   };
 }
 
-function createTextIcon(feature: DroMapFeature, currentZoom: number) {
+function createTextIcon(feature: DroMapFeature, currentZoom: number, interactive: boolean) {
   const referenceZoom = getTextFeatureReferenceZoom(feature, currentZoom);
   const renderedText = createTextDivIconRender(feature, {
     scale: getTextMapZoomScale(currentZoom, referenceZoom),
@@ -582,19 +592,19 @@ function createTextIcon(feature: DroMapFeature, currentZoom: number) {
   });
 
   return L.divIcon({
-    className: "dromap-text-icon",
+    className: interactive ? "dromap-text-icon" : "",
     iconSize: [renderedText.width, renderedText.height],
     iconAnchor: [renderedText.anchorX, renderedText.anchorY],
     html: renderedText.html,
   });
 }
 
-function createPointIcon(feature: DroMapFeature, currentZoom: number) {
+function createPointIcon(feature: DroMapFeature, currentZoom: number, interactive = true) {
   if (feature.properties.type === "text") {
-    return createTextIcon(feature, currentZoom);
+    return createTextIcon(feature, currentZoom, interactive);
   }
 
-  return createMarkerLeafletIcon(feature, L);
+  return createMarkerLeafletIcon(feature, L, { interactiveShape: interactive });
 }
 
 type DromapFeatureMapLabelLayer = L.Marker & {
@@ -611,58 +621,19 @@ function getLayerDragPreviewOwnerId(layer: L.Layer) {
   );
 }
 
-function translatePreviewLatLngs(
-  value: L.LatLng | L.LatLng[] | L.LatLng[][] | L.LatLng[][][],
-  latDelta: number,
-  lngDelta: number,
-): L.LatLng | L.LatLng[] | L.LatLng[][] | L.LatLng[][][] {
-  if (value instanceof L.LatLng) {
-    return L.latLng(value.lat + latDelta, value.lng + lngDelta);
-  }
+function translateDragPreviewLayer(map: L.Map, layer: L.Layer, offset: FeatureBodyDragPreviewDetail) {
+  const translate = (point: L.LatLng) => translateFeatureDragLatLng(map, point, offset);
+  type LatLngs = L.LatLng | LatLngs[];
+  const translatePath = (value: LatLngs): LatLngs =>
+    Array.isArray(value) ? value.map(translatePath) : translate(value);
 
-  return value.map((item) =>
-    translatePreviewLatLngs(item, latDelta, lngDelta),
-  ) as L.LatLng[] | L.LatLng[][] | L.LatLng[][][];
-}
-
-function translateDragPreviewLayer(
-  layer: L.Layer,
-  latDelta: number,
-  lngDelta: number,
-) {
   if (layer instanceof L.Marker) {
-    const currentLatLng = layer.getLatLng();
-    layer.setLatLng(
-      L.latLng(currentLatLng.lat + latDelta, currentLatLng.lng + lngDelta),
-    );
-    return;
-  }
-
-  if (layer instanceof L.Polygon || layer instanceof L.Polyline) {
-    layer.setLatLngs(
-      translatePreviewLatLngs(
-        layer.getLatLngs(),
-        latDelta,
-        lngDelta,
-      ) as L.LatLngExpression[],
-    );
-    return;
-  }
-
-  if (layer instanceof L.ImageOverlay) {
+    layer.setLatLng(translate(layer.getLatLng()));
+  } else if (layer instanceof L.Polyline) {
+    layer.setLatLngs(translatePath(layer.getLatLngs()) as L.LatLngExpression[]);
+  } else if (layer instanceof L.ImageOverlay) {
     const bounds = layer.getBounds();
-    layer.setBounds(
-      L.latLngBounds(
-        L.latLng(
-          bounds.getSouthWest().lat + latDelta,
-          bounds.getSouthWest().lng + lngDelta,
-        ),
-        L.latLng(
-          bounds.getNorthEast().lat + latDelta,
-          bounds.getNorthEast().lng + lngDelta,
-        ),
-      ),
-    );
+    layer.setBounds(L.latLngBounds(translate(bounds.getSouthWest()), translate(bounds.getNorthEast())));
   }
 }
 
@@ -960,12 +931,13 @@ function createLayerFromFeature(
   feature: DroMapFeature,
   paneName: string | undefined,
   currentZoom: number,
+  interactive = true,
 ): L.Layer | null {
   const geometry = feature.geometry;
 
   if (geometry.type === "Point") {
     return L.marker(lngLatToLatLng(geometry.coordinates), {
-      icon: createPointIcon(feature, currentZoom),
+      icon: createPointIcon(feature, currentZoom, interactive),
       ...(paneName ? { pane: paneName } : {}),
     });
   }
@@ -1052,9 +1024,7 @@ export function FeaturesStoreRenderer() {
   );
 
   const features = useFeaturesWithSettingsPreview();
-  const markerCatalog = useMarkerSymbolCatalog(features.some((feature) =>
-    feature.geometry.type === "Point" && markerSymbolNeedsCatalog(getFeatureMarkerSymbol(feature)),
-  ));
+  const markerCatalog = useMarkerSymbolCatalog(features.some(featureNeedsMarkerSymbolCatalog));
   const layers = useEditorLayersStore((state) => state.layers);
   const customMarkers = useEditorCustomMarkersStore((state) => state.customMarkers);
   const activeTool = useEditorToolStore((state) => state.activeTool);
@@ -1085,6 +1055,13 @@ export function FeaturesStoreRenderer() {
   const sourceFeaturesById = useMemo(() => new Map(
     features.map((feature) => [feature.id, feature]),
   ), [features]);
+
+  useEffect(() => {
+    const container = map.getContainer();
+    const enabledClass = "dromap-feature-hitboxes-enabled";
+    container.classList.toggle(enabledClass, shouldUseInteractiveFeatureHitboxes(activeTool));
+    return () => container.classList.remove(enabledClass);
+  }, [activeTool, map]);
 
   useEffect(() => {
     const featureLayersById = featureLayersByIdRef.current;
@@ -1230,7 +1207,7 @@ export function FeaturesStoreRenderer() {
       );
       const pixelOrigin = map.getPixelOrigin();
       const hitboxesEnabled = shouldUseInteractiveFeatureHitboxes(activeTool);
-      const derivedContext = [sourceFeaturesByDrawOrder, currentZoom, fallbackReferenceZoom, pixelOrigin.x, pixelOrigin.y, hitboxesEnabled];
+      const derivedContext = [sourceFeaturesByDrawOrder, currentZoom, fallbackReferenceZoom, pixelOrigin.x, pixelOrigin.y, hitboxesEnabled, markerCatalog];
       const updateDerivedLayers = derivedContext.some((value, index) => value !== derivedContextRef.current[index]);
       derivedContextRef.current = derivedContext;
 
@@ -1335,12 +1312,12 @@ export function FeaturesStoreRenderer() {
     const handleFeatureGeometryPreview = (event: Event) => {
       const detail = (event as CustomEvent<{
         featureId?: string;
-        coordinates?: Array<[number, number]>;
+        geometry?: DroMapFeature["geometry"];
       }>).detail;
       const featureId = detail?.featureId;
-      const coordinates = detail?.coordinates;
+      const geometry = detail?.geometry;
 
-      if (!featureId || !Array.isArray(coordinates) || coordinates.length < 2) {
+      if (!featureId || !geometry) {
         return;
       }
 
@@ -1349,8 +1326,8 @@ export function FeaturesStoreRenderer() {
       );
       if (
         !sourceFeature ||
-        sourceFeature.geometry.type !== "LineString" ||
-        !featureHasLineArrow(sourceFeature)
+        sourceFeature.geometry.type !== geometry.type ||
+        (!featureHasLineArrow(sourceFeature) && !sourceFeature.properties.lineAttachments?.length)
       ) {
         return;
       }
@@ -1358,10 +1335,7 @@ export function FeaturesStoreRenderer() {
       const previewFeature = scaleFeatureForVisualZoom(
         {
           ...sourceFeature,
-          geometry: {
-            type: "LineString",
-            coordinates,
-          },
+          geometry,
         },
         map.getZoom(),
         fallbackReferenceZoom,
@@ -1384,17 +1358,7 @@ export function FeaturesStoreRenderer() {
       const detail = (event as CustomEvent<FeatureBodyDragPreviewDetail>)
         .detail;
       const featureId = detail?.featureId;
-      const latDelta = detail?.latDelta;
-      const lngDelta = detail?.lngDelta;
-
-      if (
-        !featureId ||
-        !Number.isFinite(latDelta) ||
-        !Number.isFinite(lngDelta) ||
-        (latDelta === 0 && lngDelta === 0)
-      ) {
-        return;
-      }
+      if (!featureId) return;
 
       const primaryLayer = featureLayersById.get(featureId);
 
@@ -1404,7 +1368,7 @@ export function FeaturesStoreRenderer() {
         map.hasLayer(primaryLayer)
       ) {
         appliedFeatures.delete(primaryLayer);
-        translateDragPreviewLayer(primaryLayer, latDelta, lngDelta);
+        translateDragPreviewLayer(map, primaryLayer, detail);
       }
 
       const derivedLayers = derivedLayersByFeatureId.get(featureId);
@@ -1415,7 +1379,7 @@ export function FeaturesStoreRenderer() {
             derivedLayer !== detail.sourceLayer &&
             map.hasLayer(derivedLayer)
           ) {
-            translateDragPreviewLayer(derivedLayer, latDelta, lngDelta);
+            translateDragPreviewLayer(map, derivedLayer, detail);
           }
         }
       }
@@ -1475,6 +1439,15 @@ export function FeaturesStoreRenderer() {
 
   return (
     <style>{`
+      .dromap-editor-map .dromap-marker-outline-hitbox {
+        pointer-events: none !important;
+      }
+
+      .dromap-editor-map.dromap-feature-hitboxes-enabled:not(.dromap-placement-mode-active)
+        .dromap-marker-outline-hitbox.leaflet-interactive .dromap-custom-marker-hit-target {
+        pointer-events: visiblePainted;
+      }
+
       .dromap-feature-map-label-icon {
         border: 0 !important;
         background: transparent !important;
