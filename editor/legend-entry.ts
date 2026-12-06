@@ -1,5 +1,5 @@
 import type { ExportLegendSymbolStyle } from "@/stores/editor-export";
-import { DEFAULT_NATO_ECHELON, getNatoEchelon, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
+import { DEFAULT_NATO_ECHELON, DEFAULT_NATO_LABEL, getNatoEchelon, getNatoLabel, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
 
 import {
   isFreehandLineFeature,
@@ -180,6 +180,9 @@ function getStyleKey(feature: DroMapFeature) {
   if (type === "marker") {
     const symbol = getFeatureMarkerSymbol(feature);
     const natoEchelon = getNatoEchelon(style.natoEchelon).value;
+    const natoDesignation = getNatoLabel(style.natoDesignation);
+    const natoHigherFormation = getNatoLabel(style.natoHigherFormation);
+    const isNato = symbol.type === "builtin" && supportsNatoEchelon(symbol.id);
 
     return {
       color,
@@ -196,9 +199,11 @@ function getStyleKey(feature: DroMapFeature) {
       ...(symbol.type === "builtin" && markerSymbolSupportsFill(symbol.id)
         ? { markerFilled: normalizeBoolean(style.markerFilled) }
         : {}),
-      ...(symbol.type === "builtin" && supportsNatoEchelon(symbol.id) && (natoEchelon !== DEFAULT_NATO_ECHELON || style.natoTaskForce)
+      ...(isNato && (natoEchelon !== DEFAULT_NATO_ECHELON || style.natoTaskForce)
         ? { natoEchelon, natoTaskForce: style.natoTaskForce === true }
         : {}),
+      ...(isNato && natoDesignation !== DEFAULT_NATO_LABEL ? { natoDesignation } : {}),
+      ...(isNato && natoHigherFormation !== DEFAULT_NATO_LABEL ? { natoHigherFormation } : {}),
     };
   }
 

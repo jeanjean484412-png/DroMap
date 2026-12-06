@@ -48,7 +48,7 @@ import {
   markerSymbolSupportsStrokeWeight,
 } from "./marker-symbol";
 import { MAX_TEXT_BORDER_WIDTH, MIN_TEXT_BORDER_WIDTH } from "./text-rendering";
-import { DEFAULT_NATO_ECHELON, getLibraryMarkerColor, supportsNatoEchelon, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
+import { DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, supportsNatoEchelon, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
 import { NatoMarkerOptions } from "./nato-marker-options";
 import { UndoRedoControls } from "./undo-redo-controls";
 import { SaveLoadControls } from "./save-load-controls";
@@ -1326,6 +1326,8 @@ function MarkerSymbolPreview({
   legendArtwork = false,
   natoEchelon,
   natoTaskForce,
+  natoDesignation,
+  natoHigherFormation,
 }: MarkerSymbolPreviewProps) {
   const markerCatalog = useMarkerSymbolCatalog(markerSymbolNeedsCatalog(symbol));
   const customMarker = useEditorCustomMarkersStore((state) =>
@@ -1344,13 +1346,15 @@ function MarkerSymbolPreview({
               markerFilled,
               natoEchelon,
               natoTaskForce,
+              natoDesignation,
+              natoHigherFormation,
             },
             symbol,
           },
         },
         { size, legendArtwork },
       ),
-    [color, markerFilled, opacity, size, symbol, weight, markerCatalog, customMarker, legendArtwork, natoEchelon, natoTaskForce],
+    [color, markerFilled, opacity, size, symbol, weight, markerCatalog, customMarker, legendArtwork, natoEchelon, natoTaskForce, natoDesignation, natoHigherFormation],
   );
 
   return (
@@ -1818,7 +1822,7 @@ export default function ModeToolbar({
   ) {
     const key = shortcutKey(tool, symbol, shapeKind);
     const existing = shortcuts.find((item) => item.key === key);
-    if (existing?.markerStyle) updateMarkerStyle({ natoEchelon: DEFAULT_NATO_ECHELON, natoTaskForce: false, ...existing.markerStyle });
+    if (existing?.markerStyle) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, ...existing.markerStyle });
     if (existing?.lineStyle) updateLineStyle(existing.lineStyle);
     if (existing?.zoneStyle) updateZoneStyle(existing.zoneStyle);
     const options = useEditorDrawingOptionsStore.getState();
@@ -1881,7 +1885,7 @@ export default function ModeToolbar({
     }
     if (shortcut.tool === "marker" && shortcut.symbol) {
       setMarkerSymbol(shortcut.symbol);
-      if (shortcut.markerStyle) updateMarkerStyle({ natoEchelon: DEFAULT_NATO_ECHELON, natoTaskForce: false, ...shortcut.markerStyle });
+      if (shortcut.markerStyle) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, ...shortcut.markerStyle });
       setMarkerSettingsStep("style");
     } else if (["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool)) {
       setLineToolChoice(shortcut.tool as LineToolChoice);
@@ -1991,8 +1995,7 @@ export default function ModeToolbar({
       updateShortcutStyle("markerStyle", {
         ...DEFAULT_MARKER_STYLE,
         color: markerSymbol.type === "builtin" ? getLibraryMarkerColor(markerSymbol.id) : DEFAULT_MARKER_STYLE.color,
-        natoEchelon: DEFAULT_NATO_ECHELON,
-        natoTaskForce: false,
+        ...DEFAULT_NATO_UNIT_STYLE,
       });
       return;
     }
@@ -2088,6 +2091,8 @@ export default function ModeToolbar({
                     markerFilled={shortcut.markerStyle?.markerFilled ?? false}
                     natoEchelon={shortcut.markerStyle?.natoEchelon}
                     natoTaskForce={shortcut.markerStyle?.natoTaskForce}
+                    natoDesignation={shortcut.markerStyle?.natoDesignation}
+                    natoHigherFormation={shortcut.markerStyle?.natoHigherFormation}
                     legendArtwork={shortcut.symbol.type !== "builtin"}
                   />
                 : ["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool)
@@ -2502,8 +2507,7 @@ export default function ModeToolbar({
                                   setMarkerBuiltinSymbol(option.id);
                                   updateMarkerStyle({
                                     color: getLibraryMarkerColor(option.id),
-                                    natoEchelon: DEFAULT_NATO_ECHELON,
-                                    natoTaskForce: false,
+                                    ...DEFAULT_NATO_UNIT_STYLE,
                                     markerSize: clampMarkerSizeForSymbol(
                                       markerStyle.markerSize,
                                       { type: "builtin", id: option.id },
@@ -2584,6 +2588,8 @@ export default function ModeToolbar({
                     markerFilled={markerFilledEnabled}
                     natoEchelon={markerStyle.natoEchelon}
                     natoTaskForce={markerStyle.natoTaskForce}
+                    natoDesignation={markerStyle.natoDesignation}
+                    natoHigherFormation={markerStyle.natoHigherFormation}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-neutral-900">

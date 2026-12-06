@@ -17,6 +17,8 @@ type MarkerStylePreset = {
   markerFilled: boolean;
   natoEchelon?: DroMapFeatureStyle["natoEchelon"];
   natoTaskForce?: boolean;
+  natoDesignation?: string;
+  natoHigherFormation?: string;
 };
 
 type LineStylePreset = {

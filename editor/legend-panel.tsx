@@ -46,7 +46,7 @@ import {
   type DroMapMarkerSymbolCategoryId,
 } from "./marker-symbol";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
-import { DEFAULT_NATO_ECHELON, getLibraryMarkerColor, getNatoMarkerDefaultColor, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
+import { DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, getNatoMarkerDefaultColor, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
 import { NatoMarkerOptions } from "./nato-marker-options";
 import { featureHasArrowEnd, featureHasArrowStart } from "./line-arrow";
 import {
@@ -2921,7 +2921,7 @@ export function LegendPanel({
                                                 ...(currentFeature.properties
                                                   ?.style ?? {}),
                                                 ...(getFeatureMarkerSymbol(currentFeature).id !== option.id && natoColor
-                                                  ? { color: natoColor, natoEchelon: DEFAULT_NATO_ECHELON, natoTaskForce: false }
+                                                  ? { color: natoColor, ...DEFAULT_NATO_UNIT_STYLE }
                                                   : {}),
                                                 ...(markerSymbolSupportsFill(
                                                   option.id,

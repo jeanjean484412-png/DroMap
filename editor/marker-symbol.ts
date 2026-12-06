@@ -473,9 +473,11 @@ function getBuiltinSvgShape(
     : getFilledBuiltinSvgShape(symbolId, color);
   const body = `${filledShape}${outlineShape}`;
   const amplifier = getNatoAmplifier(symbolId, style, frame?.tag === "path" ? frame.frameTop : undefined);
-  return amplifier
-    ? `<g transform="translate(${amplifier.left} ${amplifier.top}) scale(${amplifier.scale})">${body}</g><g stroke-width="0.9">${amplifier.markPaths.map((node) => nodeToSvg({ tag: "path", ...node }, color)).join("")}</g>`
-    : body;
+  if (!amplifier) return body;
+  const marks = amplifier.markPaths.map((node) => nodeToSvg({ tag: "path", ...node }, color)).join("");
+  const labels = amplifier.labels.map(({ field, value, x, y, size, align }) =>
+    `<text data-nato-field="${field}" x="${x}" y="${y}" font-family="Arial,sans-serif" font-size="${size}" font-weight="bold" text-anchor="${align === "left" ? "start" : "end"}" dominant-baseline="central" fill="${escapeSvgAttribute(color)}" stroke="none">${escapeSvgAttribute(value)}</text>`).join("");
+  return `<g transform="translate(${amplifier.left} ${amplifier.top}) scale(${amplifier.scale})">${body}</g><g stroke-width="0.9">${marks}</g>${labels}`;
 }
 
 /** Same catalog geometry as the map, embedded as vector paths in compositions. */
@@ -901,6 +903,12 @@ export function drawMarkerSymbolOnCanvas(
     ctx.restore();
     ctx.lineWidth = 0.9;
     for (const node of amplifier.markPaths) drawNode(ctx, { tag: "path", ...node });
+    for (const { value, x, y, size, align } of amplifier.labels) {
+      ctx.font = `bold ${size}px Arial, sans-serif`;
+      ctx.textAlign = align;
+      ctx.textBaseline = "middle";
+      ctx.fillText(value, x, y, 10);
+    }
   }
 
   ctx.restore();

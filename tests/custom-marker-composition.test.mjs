@@ -38,6 +38,12 @@ test("APP-6E affiliations have defaults and unit amplifiers carry through the le
   assert.ok(NATO_MARKER_SYMBOLS.every(({ id }) => getNatoAmplifier(id, undefined)?.markPaths.length === 2));
   assert.notEqual(getLegendDedupeKey(feature(friend.id)), getLegendDedupeKey(feature(friend.id, { natoEchelon: "none" })));
   assert.equal(getLegendDedupeKey(feature(friend.id)), getLegendDedupeKey(feature(friend.id, { natoEchelon: "division", natoTaskForce: false })));
+  assert.deepEqual(getNatoAmplifier(friend.id, undefined).labels.map(({ field, value }) => [field, value]), [["T", "1"], ["M", "1"]]);
+  const labeled = feature(friend.id, { natoDesignation: "2e Cie", natoHigherFormation: "42 < RI" });
+  assert.match(getMarkerSymbolHtml(labeled), /data-nato-field="T"[^>]+>2e Cie<\/text>/);
+  assert.match(getMarkerSymbolHtml(labeled), /data-nato-field="M"[^>]+>42 &lt; RI<\/text>/);
+  assert.notEqual(getLegendDedupeKey(labeled), getLegendDedupeKey(feature(friend.id)));
+  assert.equal(getNatoAmplifier(friend.id, { natoDesignation: "", natoHigherFormation: "" }).labels.length, 0);
 });
 const { createDrawnMarkerSvg, createDrawnMarkerDataUrl } = loadSource(
   "editor/custom-marker-rendering.ts",

@@ -24,8 +24,16 @@ export const NATO_ECHELONS = [
 ] as const;
 
 export type NatoEchelon = (typeof NATO_ECHELONS)[number]["value"];
-export type NatoUnitStyle = { natoEchelon?: NatoEchelon; natoTaskForce?: boolean };
+export type NatoUnitStyle = { natoEchelon?: NatoEchelon; natoTaskForce?: boolean; natoDesignation?: string; natoHigherFormation?: string };
 export const DEFAULT_NATO_ECHELON: NatoEchelon = "division";
+export const DEFAULT_NATO_LABEL = "1";
+export const MAX_NATO_LABEL_LENGTH = 16;
+export const DEFAULT_NATO_UNIT_STYLE = {
+  natoEchelon: DEFAULT_NATO_ECHELON,
+  natoTaskForce: false,
+  natoDesignation: DEFAULT_NATO_LABEL,
+  natoHigherFormation: DEFAULT_NATO_LABEL,
+} as const;
 
 export function getNatoMarkerDefaultColor(id: string) {
   return /^nato-\d{30}$/.test(id) ? NATO_COLORS[id[8]] : undefined;
@@ -44,14 +52,22 @@ export function getNatoEchelon(value: unknown) {
   return NATO_ECHELONS.find((option) => option.value === key) ?? NATO_ECHELONS[0];
 }
 
+export function getNatoLabel(value: unknown) {
+  return typeof value === "string" ? value.slice(0, MAX_NATO_LABEL_LENGTH).trim() : DEFAULT_NATO_LABEL;
+}
+
 export function getNatoAmplifier(id: string, style: NatoUnitStyle | undefined, frameTop = 3) {
   if (!supportsNatoEchelon(id)) return null;
   const { mark } = getNatoEchelon(style?.natoEchelon);
   const taskForce = style?.natoTaskForce === true;
-  if (!mark && !taskForce) return null;
-  const scale = 0.79;
+  const designation = getNatoLabel(style?.natoDesignation);
+  const higherFormation = getNatoLabel(style?.natoHigherFormation);
+  const hasLabels = !!(designation || higherFormation);
+  if (!mark && !taskForce && !hasLabels) return null;
+  const hasTopMarks = !!(mark || taskForce);
+  const scale = hasLabels ? hasTopMarks ? 0.65 : 0.76 : 0.79;
   const left = (24 - 24 * scale) / 2;
-  const top = 5;
+  const top = hasTopMarks ? 5 : 1.1;
   const frameY = frameTop * scale + top;
   const y = taskForce ? frameY - 2.5 : frameY - 2;
   const spacing = mark.startsWith("X") ? 3.2 : 2.4;
@@ -66,5 +82,13 @@ export function getNatoAmplifier(id: string, style: NatoUnitStyle | undefined, f
     const halfWidth = Math.max(3, (mark.length - 1) * spacing / 2 + 2.1);
     markPaths.push({ d: `M${12 - halfWidth} ${frameY}v-4.1h${2 * halfWidth}v4.1` });
   }
-  return { left, top, scale, markPaths };
+  const labels = [
+    { field: "T", value: designation, x: 2, align: "left" as const },
+    { field: "M", value: higherFormation, x: 22, align: "right" as const },
+  ].filter(({ value }) => value).map((label) => ({
+    ...label,
+    y: 22,
+    size: Math.min(3.5, 10 / (0.72 * label.value.length)),
+  }));
+  return { left, top, scale, markPaths, labels };
 }
