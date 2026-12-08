@@ -3,7 +3,8 @@
 import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-line";
 
 import dynamic from "next/dynamic";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useViewportPopover } from "./use-viewport-popover";
 import type {
   CSSProperties,
   ChangeEvent as ReactChangeEvent,
@@ -32,6 +33,7 @@ import {
 } from "@/stores/editor-layers";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
+import { BASEMAP_RENDER_RESTRICTION, BasemapLabelsButton } from "./basemap-labels-button";
 import {
   getRenderableGeoJsonLayers,
   useEditorGeoJsonLayersStore,
@@ -96,6 +98,8 @@ import {
   featureHasArrowEnd,
   featureHasArrowStart,
   featureHasLineArrow,
+  boundaryPathsToSvg,
+  getNatoBoundaryStrokes,
 } from "./line-arrow";
 import {
   getTextBackgroundColor,
@@ -498,6 +502,15 @@ function renderLegendPreviewLineStroke({
   freehandPath: string;
   symbolStyle?: ExportLegendSymbolStyle;
 }) {
+  const echelon = feature.properties.style?.natoBoundaryEchelon;
+  if (echelon && echelon !== "none") {
+    const strokes = getNatoBoundaryStrokes([{ x: lineStartX, y: centerY }, { x: lineEndX, y: centerY }], echelon, symbolWeight);
+    return <g fill="none" stroke={color} strokeLinecap="round">
+      {strokes.map(({ paths, weight }) => (
+        <path key={weight} d={boundaryPathsToSvg(paths)} strokeWidth={weight} />
+      ))}
+    </g>;
+  }
   const dashStyle = symbolStyle?.dashStyle ?? getLegendDashStyle(feature);
 
   if (isCurvedLineFeature(feature)) {
@@ -1175,18 +1188,21 @@ function ExportLegendPreview({
     legendPosition === "map" ? "#ffffff" : backgroundColor;
   const colors = getReadableLegendTextColors(effectiveColorReference);
   const separatorColor = getLegendSeparatorColor(effectiveColorReference);
-  const legendLayout = createExportLegendLayout({
-    legendRect: rect,
-    displayItems,
-    entries,
-    legendPosition,
-    appearance: {
-      ...appearance,
-      sideWidth: rect.width,
-      bottomHeight: rect.height,
-    },
-    title,
-  });
+  const legendLayout = useMemo(
+    () => createExportLegendLayout({
+      legendRect: rect,
+      displayItems,
+      entries,
+      legendPosition,
+      appearance: {
+        ...appearance,
+        sideWidth: rect.width,
+        bottomHeight: rect.height,
+      },
+      title,
+    }),
+    [rect, displayItems, entries, legendPosition, appearance, title],
+  );
   const safeTitle = getSafeLegendTitle(title);
   const draggedEntry = pointerDrag
     ? (entries.find((entry) => entry.dedupeKey === pointerDrag.groupKey) ??
@@ -2644,6 +2660,12 @@ function MapElementControls(input: {
 }) {
   const [openMenu, setOpenMenu] = useState<"scale" | "north" | null>(null);
   const controlsRef = useRef<HTMLDivElement | null>(null);
+  const scaleTriggerRef = useRef<HTMLButtonElement>(null);
+  const scaleMenuRef = useRef<HTMLDivElement>(null);
+  const northTriggerRef = useRef<HTMLButtonElement>(null);
+  const northMenuRef = useRef<HTMLDivElement>(null);
+  useViewportPopover(openMenu === "scale", scaleTriggerRef, scaleMenuRef);
+  useViewportPopover(openMenu === "north", northTriggerRef, northMenuRef, "below-end");
 
   useEffect(() => {
     if (!openMenu) {
@@ -2682,6 +2704,7 @@ function MapElementControls(input: {
     <div ref={controlsRef} className="flex items-center gap-1.5">
       <div className="relative">
         <button
+          ref={scaleTriggerRef}
           type="button"
           onClick={() =>
             setOpenMenu((value) => (value === "scale" ? null : "scale"))
@@ -2701,7 +2724,7 @@ function MapElementControls(input: {
         </button>
 
         {openMenu === "scale" ? (
-          <div className="absolute left-0 top-full z-[1900] mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
+          <div ref={scaleMenuRef} className="fixed z-[1900] w-64 overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
             <div className="flex items-center justify-between gap-3">
               <div className="text-xs font-bold text-slate-900">Échelle</div>
               <button
@@ -2779,6 +2802,7 @@ function MapElementControls(input: {
 
       <div className="relative">
         <button
+          ref={northTriggerRef}
           type="button"
           onClick={() =>
             setOpenMenu((value) => (value === "north" ? null : "north"))
@@ -2802,7 +2826,7 @@ function MapElementControls(input: {
         </button>
 
         {openMenu === "north" ? (
-          <div className="absolute right-0 top-full z-[1900] mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
+          <div ref={northMenuRef} className="fixed z-[1900] w-64 overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
             <div className="flex items-center justify-between gap-3">
               <div className="text-xs font-bold text-slate-900">
                 Flèche du nord
@@ -2926,7 +2950,7 @@ type ExportPreviewSceneProps = {
   onGuestWatermarkClick?: () => void;
 };
 
-export function ExportPreviewScene({
+export const ExportPreviewScene = memo(function ExportPreviewScene({
   showDromapGuestWatermark = false,
   onGuestWatermarkClick,
 }: ExportPreviewSceneProps = {}) {
@@ -2961,12 +2985,6 @@ export function ExportPreviewScene({
 
   const canCustomizeBasemapRender =
     !productRuntimeEnabled || capabilities.canCustomizeBasemapRender;
-  const requestBasemapRenderUpgrade = () =>
-    requestRestriction({
-      title: "Réglages avancés du fond — Plus ou Pro",
-      description:
-        "Masquer les écritures du fond et modifier son niveau de détail sont réservés aux formules Plus et Pro.",
-    });
 
   const { ref: viewportRef, size: viewportSize } =
     useElementSize<HTMLDivElement>();
@@ -2980,8 +2998,13 @@ export function ExportPreviewScene({
   >(null);
   const [isAdvancedLegendEditorOpen, setIsAdvancedLegendEditorOpen] =
     useState(false);
+  const closeAdvancedLegendEditor = useCallback(() => setIsAdvancedLegendEditorOpen(false), []);
   const [isLegendOverlayMoving, setIsLegendOverlayMoving] = useState(false);
   const [isMapTitleMenuOpen, setIsMapTitleMenuOpen] = useState(false);
+  const titleTriggerRef = useRef<HTMLButtonElement>(null);
+  const titleMenuRef = useRef<HTMLDivElement>(null);
+  const hiddenTriggerRef = useRef<HTMLButtonElement>(null);
+  const hiddenMenuRef = useRef<HTMLDivElement>(null);
   const advancedLegendEditorRequestId = useEditorExportStore(
     (state) => state.advancedLegendEditorRequestId,
   );
@@ -3020,12 +3043,6 @@ export function ExportPreviewScene({
     (state) => state.setLegendMapPosition,
   );
   const exportFormat = useEditorExportStore((state) => state.exportFormat);
-  const showBasemapLabels = useEditorExportStore(
-    (state) => state.showBasemapLabels,
-  );
-  const setShowBasemapLabels = useEditorExportStore(
-    (state) => state.setShowBasemapLabels,
-  );
   const mapTitle = useEditorExportStore((state) => state.mapTitle);
   const setMapTitle = useEditorExportStore((state) => state.setMapTitle);
   const mapTitlePosition = useEditorExportStore(
@@ -3223,6 +3240,7 @@ export function ExportPreviewScene({
     (state) => state.setWorkspaceBasemapZoom,
   );
   const basemapId = useEditorBasemapStore((state) => state.basemapId);
+  const basemapZoneColor = useEditorBasemapStore((state) => state.basemapZoneColor);
   const basemap = getDromapBasemapConfig(basemapId);
   const canAdjustBasemapDetail = basemap.kind === "maplibre";
   const rawBasemapDetailZoomValue =
@@ -3313,84 +3331,68 @@ export function ExportPreviewScene({
     [features, legendFeatureOrder],
   );
 
-  const allLegendEntries = useMemo(
+  const mapLegendEntries = useMemo(
     () =>
-      mergeLegendEntriesWithCustomEntries(
-        mergeLegendEntriesWithGeoJsonLayers(
-          getLegendEntries(allLegendFeatures, {
-            legendGroupLabels,
-            legendGroupSections,
-            legendGroupOrder,
-          }),
-          geoJsonLayers,
-          {
-            legendGroupLabels,
-            legendGroupSections,
-            legendGroupOrder,
-            workspaceBounds,
-          },
-        ),
-        customLegendEntries,
+      mergeLegendEntriesWithGeoJsonLayers(
+        getLegendEntries(allLegendFeatures, {
+          basemap,
+          basemapZoneColor,
+          legendGroupLabels,
+          legendGroupSections,
+          legendGroupOrder,
+        }),
+        geoJsonLayers,
         {
           legendGroupLabels,
           legendGroupSections,
           legendGroupOrder,
-          legendSymbolOverrides,
+          workspaceBounds,
         },
       ),
     [
       allLegendFeatures,
+      basemap,
+      basemapZoneColor,
       geoJsonLayers,
       legendGroupLabels,
       legendGroupSections,
       legendGroupOrder,
       workspaceBounds,
+    ],
+  );
+
+  const allLegendEntries = useMemo(
+    () => mergeLegendEntriesWithCustomEntries(mapLegendEntries, customLegendEntries, {
+      legendGroupLabels,
+      legendGroupSections,
+      legendGroupOrder,
+      legendSymbolOverrides,
+    }),
+    [
+      mapLegendEntries,
       customLegendEntries,
+      legendGroupLabels,
+      legendGroupSections,
+      legendGroupOrder,
       legendSymbolOverrides,
     ],
   );
 
-  const hiddenLegendEntries = useMemo(
-    () =>
-      allLegendEntries.filter((entry) => {
-        if (hiddenLegendGroupKeys.includes(entry.dedupeKey)) {
-          return true;
-        }
-
-        // Compatibilité avec les anciennes sauvegardes qui masquaient les
-        // groupes via leurs identifiants de features. Une superposition est
-        // volontairement indépendante des zones qui la composent.
-        return (
-          !entry.isAutomaticOverlap &&
-          entry.featureIds.length > 0 &&
-          entry.featureIds.every((featureId) =>
-            hiddenLegendFeatureIds.includes(featureId),
-          )
-        );
-      }),
-    [allLegendEntries, hiddenLegendFeatureIds, hiddenLegendGroupKeys],
-  );
-
-  const visibleLegendEntries = useMemo(
-    () =>
-      allLegendEntries.filter((entry) => {
-        if (hiddenLegendGroupKeys.includes(entry.dedupeKey)) {
-          return false;
-        }
-
-        if (entry.isAutomaticOverlap) {
-          return true;
-        }
-
-        return !(
-          entry.featureIds.length > 0 &&
-          entry.featureIds.every((featureId) =>
-            hiddenLegendFeatureIds.includes(featureId),
-          )
-        );
-      }),
-    [allLegendEntries, hiddenLegendFeatureIds, hiddenLegendGroupKeys],
-  );
+  const { hiddenLegendEntries, visibleLegendEntries } = useMemo(() => {
+    const hiddenFeatureIds = new Set(hiddenLegendFeatureIds);
+    const hiddenGroupKeys = new Set(hiddenLegendGroupKeys);
+    const hiddenLegendEntries: LegendEntry[] = [];
+    const visibleLegendEntries: LegendEntry[] = [];
+    for (const entry of allLegendEntries) {
+      // Les masquages par identifiant des anciens projets ne s'appliquent
+      // pas aux superpositions automatiques.
+      const hidden = hiddenGroupKeys.has(entry.dedupeKey) ||
+        (!entry.isAutomaticOverlap && entry.featureIds.length > 0 &&
+          entry.featureIds.every((featureId) => hiddenFeatureIds.has(featureId)));
+      (hidden ? hiddenLegendEntries : visibleLegendEntries).push(entry);
+    }
+    return { hiddenLegendEntries, visibleLegendEntries };
+  }, [allLegendEntries, hiddenLegendFeatureIds, hiddenLegendGroupKeys]);
 
   const visibleLegendDisplayItems = useMemo(
     () =>
@@ -3970,6 +3972,9 @@ export function ExportPreviewScene({
   }, [layout, legendPosition]);
 
   const hiddenEntriesCount = hiddenLegendEntries.length;
+  const canShowMenus = Boolean(layout && workspaceBounds);
+  useViewportPopover(canShowMenus && isMapTitleMenuOpen, titleTriggerRef, titleMenuRef);
+  useViewportPopover(canShowMenus && isHiddenListOpen && hiddenEntriesCount > 0, hiddenTriggerRef, hiddenMenuRef);
 
   if (!layout || !workspaceBounds) {
     return (
@@ -3988,7 +3993,7 @@ export function ExportPreviewScene({
           entries={allLegendEntries}
           mapVisualZoom={mapVisualZoom}
           fallbackReferenceZoom={workspaceBasemapZoom}
-          onClose={() => setIsAdvancedLegendEditorOpen(false)}
+          onClose={closeAdvancedLegendEditor}
           previewScene={{
             width: layout.canvasWidth,
             height: layout.canvasHeight,
@@ -4098,6 +4103,7 @@ export function ExportPreviewScene({
       >
         <div className="relative shrink-0">
           <button
+            ref={titleTriggerRef}
             type="button"
             onClick={(event) => {
               event.stopPropagation();
@@ -4117,7 +4123,8 @@ export function ExportPreviewScene({
 
           {isMapTitleMenuOpen ? (
             <div
-              className="absolute left-0 top-[calc(100%+0.5rem)] z-[4000] w-80 rounded-2xl border border-slate-300 bg-white p-4 text-slate-950 shadow-lg"
+              ref={titleMenuRef}
+              className="fixed z-[4000] w-80 overflow-auto overscroll-contain rounded-2xl border border-slate-300 bg-white p-4 text-slate-950 shadow-lg"
               onClick={(event) => event.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-3">
@@ -4237,6 +4244,7 @@ export function ExportPreviewScene({
         {hiddenEntriesCount > 0 ? (
           <div className="relative">
             <button
+              ref={hiddenTriggerRef}
               type="button"
               onClick={() => setIsHiddenListOpen((isOpen) => !isOpen)}
               className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
@@ -4247,7 +4255,8 @@ export function ExportPreviewScene({
 
             {isHiddenListOpen ? (
               <div
-                className="absolute left-0 top-full z-[1900] mt-2 w-72 rounded-xl border border-slate-200 bg-white p-2 text-sm shadow-lg"
+                ref={hiddenMenuRef}
+                className="fixed z-[1900] w-72 overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-2 text-sm shadow-lg"
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -4301,40 +4310,7 @@ export function ExportPreviewScene({
           onNorthSizeChange={setNorthArrowSize}
         />
 
-        {basemap.kind === "maplibre" ? (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              if (!canCustomizeBasemapRender) {
-                requestBasemapRenderUpgrade();
-                return;
-              }
-              setShowBasemapLabels(!showBasemapLabels);
-            }}
-            className={[
-              "shrink-0 rounded-xl border px-3 py-2 text-xs font-bold transition",
-              !canCustomizeBasemapRender
-                ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                : showBasemapLabels
-                  ? "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                  : "border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100",
-            ].join(" ")}
-            title={
-              showBasemapLabels
-                ? "Masquer les noms, rues, arrêts, pictogrammes et autres symboles du fond vectoriel"
-                : "Réafficher les écritures et petits symboles du fond vectoriel"
-            }
-          >
-            {!canCustomizeBasemapRender ? (
-              <span className="inline-flex items-center gap-1.5"><span aria-hidden="true">🔒</span> Écritures du fond</span>
-            ) : showBasemapLabels ? (
-              "Masquer les écritures du fond"
-            ) : (
-              "Réafficher les écritures du fond"
-            )}
-          </button>
-        ) : null}
+        {basemap.kind === "maplibre" ? <BasemapLabelsButton /> : null}
 
         {canAdjustBasemapDetail ? (
           <div
@@ -4346,7 +4322,9 @@ export function ExportPreviewScene({
             ].join(" ")}
             onClick={(event) => {
               event.stopPropagation();
-              if (!canCustomizeBasemapRender) requestBasemapRenderUpgrade();
+              if (!canCustomizeBasemapRender) {
+                requestRestriction(BASEMAP_RENDER_RESTRICTION);
+              }
             }}
           >
             <div className="min-w-0 flex-1">
@@ -4524,7 +4502,7 @@ export function ExportPreviewScene({
             role="dialog"
             aria-modal="true"
             aria-labelledby="map-element-disable-title"
-            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-lg"
+            className="dromap-dialog-surface w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-lg"
             onClick={(event) => event.stopPropagation()}
           >
             <h3
@@ -4562,4 +4540,4 @@ export function ExportPreviewScene({
       ) : null}
     </div>
   );
-}
+});

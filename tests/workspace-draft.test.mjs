@@ -15,17 +15,32 @@ function loadEditor() {
     "@/stores/editor-history-coordinator": history,
   };
   const workspace = loadSource("stores/editor-workspace.ts", mocks);
-  const { createDromapEditorProjectSnapshot } = loadSource("lib/dromap/editor-project-persistence.ts", {
+  const basemap = loadSource("stores/editor-basemap.ts");
+  const { createDromapEditorProjectSnapshot, restoreDromapEditorProjectSnapshot } = loadSource("lib/dromap/editor-project-persistence.ts", {
     ...mocks,
+    "@/stores/editor-basemap": basemap,
     "@/stores/editor-workspace": workspace,
   });
   return {
     mode: mode.useEditorModeStore,
     map: map.useEditorMapViewStore,
     workspace: workspace.useEditorWorkspaceStore,
+    basemap: basemap.useEditorBasemapStore,
     save: createDromapEditorProjectSnapshot,
+    restore: restoreDromapEditorProjectSnapshot,
   };
 }
+
+test("la couleur des zones est enregistrée et les anciens projets gardent le blanc", () => {
+  const { basemap, save, restore } = loadEditor();
+  basemap.getState().setBasemapZoneColor("#ABCDDE");
+  const snapshot = save();
+  assert.equal(snapshot.basemapZoneColor, "#abcdde");
+  restore({ ...snapshot, basemapZoneColor: undefined });
+  assert.equal(basemap.getState().basemapZoneColor, "#ffffff");
+  restore(snapshot);
+  assert.equal(basemap.getState().basemapZoneColor, "#abcdde");
+});
 
 test("un premier tracé reste un brouillon jusqu’à sa validation", () => {
   const { mode, map, workspace, save } = loadEditor();

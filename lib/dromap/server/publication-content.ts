@@ -10,6 +10,7 @@ const CHUNK_CHARACTERS = 2_400_000;
 const SNAPSHOT_FIELDS = [
   "schemaVersion", "savedAt", "features", "workspaceBounds", "mapView", "workspaceBasemapZoom",
   "workspaceBasemapBaseZoom", "basemapId", "showBasemapLabels", "showCountryNeighborContext",
+  "basemapZoneColor",
   "showAllFeatureLabels", "showAllGeoJsonFeatureLabels", "featureMapLabelScale", "featureMapLabelOutlineWidth",
   "layers", "activeLayerId", "geoJsonLayers", "customMarkers", "exportSettings",
 ];

@@ -7,15 +7,22 @@ const NATO_COLORS: Readonly<Record<string, string>> = {
   "6": "#dc2626",
 };
 
+export const NATO_MISSION_AFFILIATIONS = [
+  { label: "Ami", color: NATO_COLORS["3"] },
+  { label: "Ennemi (ENI)", color: NATO_COLORS["6"] },
+  { label: "Neutre", color: NATO_COLORS["4"] },
+  { label: "Inconnu", color: NATO_COLORS["1"] },
+  { label: "Non renseignée", color: DEFAULT_LIBRARY_MARKER_COLOR },
+] as const;
+
 export const NATO_ECHELONS = [
   { value: "none", mark: "", label: "Sans échelon" },
-  { value: "team", mark: "Ø", label: "Équipe" },
-  { value: "squad", mark: "•", label: "Groupe" },
-  { value: "section", mark: "••", label: "Demi-section / escouade" },
+  { value: "team", mark: "•", label: "Équipe" },
+  { value: "squad", mark: "••", label: "Groupe" },
   { value: "platoon", mark: "•••", label: "Section / peloton" },
-  { value: "company", mark: "I", label: "Compagnie / escadron / batterie" },
-  { value: "battalion", mark: "II", label: "Bataillon" },
-  { value: "regiment", mark: "III", label: "Régiment" },
+  { value: "company", mark: "|", label: "Compagnie / escadron / batterie" },
+  { value: "battalion", mark: "||", label: "Bataillon" },
+  { value: "regiment", mark: "|||", label: "Régiment" },
   { value: "brigade", mark: "X", label: "Brigade" },
   { value: "division", mark: "XX", label: "Division" },
   { value: "corps", mark: "XXX", label: "Corps d’armée" },
@@ -23,10 +30,30 @@ export const NATO_ECHELONS = [
   { value: "army-group", mark: "XXXXX", label: "Groupe d’armées" },
 ] as const;
 
-export type NatoEchelon = (typeof NATO_ECHELONS)[number]["value"];
+export type NatoEchelon = (typeof NATO_ECHELONS)[number]["value"] | "section";
 export type NatoUnitStyle = { natoEchelon?: NatoEchelon; natoTaskForce?: boolean; natoDesignation?: string; natoHigherFormation?: string };
+export type NatoMissionStyle = { natoMissionLength?: number; natoMissionRadius?: number; natoMissionSpacing?: number };
+export type NatoMissionDimension = keyof NatoMissionStyle;
+
+export function clampNatoMissionDimension(dimension: NatoMissionDimension, value: number) {
+  const max = dimension === "natoMissionLength" ? 96 : dimension === "natoMissionSpacing" ? 48 : 60;
+  const min = dimension === "natoMissionSpacing" ? -1.5 : 0;
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value * 2) / 2)) : 0;
+}
+
+export function getNatoMissionDimensions(style?: NatoMissionStyle) {
+  return {
+    length: clampNatoMissionDimension("natoMissionLength", style?.natoMissionLength ?? 0),
+    radius: clampNatoMissionDimension("natoMissionRadius", style?.natoMissionRadius ?? 0),
+    spacing: clampNatoMissionDimension("natoMissionSpacing", style?.natoMissionSpacing ?? 0),
+  };
+}
 export const DEFAULT_NATO_ECHELON: NatoEchelon = "division";
+export const DEFAULT_NATO_BOUNDARY_ECHELON: NatoEchelon = "regiment";
 export const DEFAULT_NATO_LABEL = "1";
+export const DEFAULT_NATO_SYMBOL_STROKE_WIDTH = 3;
+export const MIN_NATO_SYMBOL_STROKE_WIDTH = 0.5;
+export const DEFAULT_NATO_FILL_OPACITY = 0.15;
 export const MAX_NATO_LABEL_LENGTH = 16;
 export const DEFAULT_NATO_UNIT_STYLE = {
   natoEchelon: DEFAULT_NATO_ECHELON,
@@ -35,20 +62,55 @@ export const DEFAULT_NATO_UNIT_STYLE = {
   natoHigherFormation: DEFAULT_NATO_LABEL,
 } as const;
 
+export function isNatoMissionSymbol(id: string) {
+  return /^nato-\d{4}25\d{4}(?:34\d{4}|151205|152100)\d{14}$/.test(id) || id.startsWith("nato-mission-");
+}
+
 export function getNatoMarkerDefaultColor(id: string) {
-  return /^nato-\d{30}$/.test(id) ? NATO_COLORS[id[8]] : undefined;
+  if (isNatoMissionSymbol(id)) return DEFAULT_LIBRARY_MARKER_COLOR;
+  if (!/^nato-\d{30}$/.test(id)) return undefined;
+  if (id.slice(9, 11) === "25") return DEFAULT_LIBRARY_MARKER_COLOR;
+  return NATO_COLORS[id[8]];
 }
 
 export function getLibraryMarkerColor(id: string) {
   return getNatoMarkerDefaultColor(id) ?? DEFAULT_LIBRARY_MARKER_COLOR;
 }
 
+export function isNatoLibrarySymbol(id: string) {
+  return !isNatoMissionSymbol(id) && getNatoMarkerDefaultColor(id) !== undefined;
+}
+
+export function getNatoFillOpacity(value: number | undefined) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.min(1, value))
+    : DEFAULT_NATO_FILL_OPACITY;
+}
+
 export function supportsNatoEchelon(id: string) {
-  return getNatoMarkerDefaultColor(id) !== undefined;
+  const set = id.slice(9, 11);
+  return !isNatoMissionSymbol(id) && set !== "25" && set !== "36" &&
+    !(set === "30" && id.slice(15, 21) === "150000") && getNatoMarkerDefaultColor(id) !== undefined;
+}
+
+export function getNatoPlacementStyle(id: string) {
+  const color = getNatoMarkerDefaultColor(id);
+  if (!color) return undefined;
+  const mission = isNatoMissionSymbol(id);
+  const framed = supportsNatoEchelon(id);
+  return {
+    color: mission ? NATO_COLORS["3"] : color,
+    markerFilled: framed,
+    markerSize: 50,
+    weight: mission ? 5 : DEFAULT_NATO_SYMBOL_STROKE_WIDTH,
+    opacity: 1,
+    ...(framed ? { ...DEFAULT_NATO_UNIT_STYLE, fillOpacity: DEFAULT_NATO_FILL_OPACITY } : {}),
+  };
 }
 
 export function getNatoEchelon(value: unknown) {
-  const key = value ?? DEFAULT_NATO_ECHELON;
+  // Les projets déjà enregistrés peuvent contenir l’ancienne valeur « section ».
+  const key = value === "section" ? "platoon" : value ?? DEFAULT_NATO_ECHELON;
   return NATO_ECHELONS.find((option) => option.value === key) ?? NATO_ECHELONS[0];
 }
 
@@ -56,7 +118,20 @@ export function getNatoLabel(value: unknown) {
   return typeof value === "string" ? value.slice(0, MAX_NATO_LABEL_LENGTH).trim() : DEFAULT_NATO_LABEL;
 }
 
-export function getNatoAmplifier(id: string, style: NatoUnitStyle | undefined, frameTop = 3) {
+export type NatoFrameGeometry = {
+  frameTop?: number;
+  frameBottom?: number;
+  amplifierTop?: number;
+  labelInset?: number;
+  staff?: { x: number; bottom: number };
+};
+
+export function getNatoAmplifier(
+  id: string,
+  style: NatoUnitStyle | undefined,
+  { frameTop = 3, frameBottom = 24 - frameTop, amplifierTop = frameTop, labelInset = 2.5, staff }: NatoFrameGeometry = {},
+  strokeWidth = 2,
+) {
   if (!supportsNatoEchelon(id)) return null;
   const { mark } = getNatoEchelon(style?.natoEchelon);
   const taskForce = style?.natoTaskForce === true;
@@ -65,30 +140,42 @@ export function getNatoAmplifier(id: string, style: NatoUnitStyle | undefined, f
   const hasLabels = !!(designation || higherFormation);
   if (!mark && !taskForce && !hasLabels) return null;
   const hasTopMarks = !!(mark || taskForce);
-  const scale = hasLabels ? hasTopMarks ? 0.65 : 0.76 : 0.79;
+  const markStrokeWidth = Math.min(0.9, Math.max(0.25, strokeWidth * 0.8));
+  const markStrokeRadius = markStrokeWidth / 2;
+  const gap = 0.9;
+  const dotRadius = 0.65;
+  const markHalfHeight = mark.startsWith("•") ? dotRadius : 1.25 + markStrokeRadius;
+  const bracketHeight = 4.5;
+  const topSpace = taskForce ? bracketHeight : gap + 2 * markHalfHeight;
+  const labelSize = 3.5;
+  const preferredScale = 0.76;
+  const drawingHeight = (staff?.bottom ?? frameBottom) - amplifierTop + strokeWidth;
+  const scale = hasTopMarks ? Math.min(preferredScale, (23 - topSpace) / drawingHeight) : preferredScale;
   const left = (24 - 24 * scale) / 2;
-  const top = hasTopMarks ? 5 : 1.1;
-  const frameY = frameTop * scale + top;
-  const y = taskForce ? frameY - 2.5 : frameY - 2;
+  const frameStrokeRadius = strokeWidth * scale / 2;
+  const top = hasTopMarks
+    ? Math.max(1.1, 0.5 + topSpace + frameStrokeRadius - amplifierTop * scale)
+    : 1.1;
+  const topEdge = amplifierTop * scale + top - frameStrokeRadius;
+  const bracketBottom = topEdge + markStrokeRadius;
+  const y = taskForce ? topEdge - bracketHeight / 2 + markStrokeRadius : topEdge - gap - markHalfHeight;
   const spacing = mark.startsWith("X") ? 3.2 : 2.4;
   const markPaths = [...mark].map((letter, index) => {
     const x = 12 + (index - (mark.length - 1) / 2) * spacing;
-    if (letter === "•") return { d: `M${x - 0.65} ${y}a.65 .65 0 1 0 1.3 0a.65 .65 0 1 0 -1.3 0Z`, solid: true };
-    if (letter === "X") return { d: `M${x - 1} ${y - 1.1}l2 2.2m0 -2.2l-2 2.2` };
-    if (letter === "Ø") return { d: `M${x - 1.2} ${y}a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0M${x - 1.4} ${y + 1.4}l2.8 -2.8` };
-    return { d: `M${x} ${y - 1.25}v2.5` };
+    if (letter === "•") return { d: `M${x - dotRadius} ${y}a.65 .65 0 1 0 1.3 0a.65 .65 0 1 0 -1.3 0Z`, solid: true };
+    const height = taskForce ? 2 : 2.5;
+    if (letter === "X") return { d: `M${x - 1} ${y - height / 2}l2 ${height}m0 -${height}l-2 ${height}` };
+    return { d: `M${x} ${y - height / 2}v${height}` };
   });
   if (taskForce) {
     const halfWidth = Math.max(3, (mark.length - 1) * spacing / 2 + 2.1);
-    markPaths.push({ d: `M${12 - halfWidth} ${frameY}v-4.1h${2 * halfWidth}v4.1` });
+    markPaths.push({ d: `M${12 - halfWidth} ${bracketBottom}v-${bracketHeight}h${2 * halfWidth}v${bracketHeight}` });
   }
+  const labelGap = frameStrokeRadius + 0.65;
+  const labelY = top + frameBottom * scale - labelSize / 2;
   const labels = [
-    { field: "T", value: designation, x: 2, align: "left" as const },
-    { field: "M", value: higherFormation, x: 22, align: "right" as const },
-  ].filter(({ value }) => value).map((label) => ({
-    ...label,
-    y: 22,
-    size: Math.min(3.5, 10 / (0.72 * label.value.length)),
-  }));
-  return { left, top, scale, markPaths, labels };
+    { field: "T", value: designation, x: left + Math.min(labelInset, staff?.x ?? labelInset) * scale - labelGap, align: "right" as const },
+    { field: "M", value: higherFormation, x: 24 - left - labelInset * scale + labelGap, align: "left" as const },
+  ].filter(({ value }) => value).map((label) => ({ ...label, y: labelY, size: labelSize }));
+  return { left, top, scale, markStrokeWidth, markPaths, labels };
 }

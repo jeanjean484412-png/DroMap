@@ -23,9 +23,11 @@ const WORLD_FIT_PADDING: [number, number] = [32, 32];
 
 export function WorldBasemapSnapshotLayer({
   basemap,
+  showBasemapLabels,
   stackBasemapSymbols,
 }: {
   basemap: DromapBasemapConfig;
+  showBasemapLabels: boolean;
   stackBasemapSymbols: boolean;
 }) {
   const map = useMap();
@@ -39,7 +41,12 @@ export function WorldBasemapSnapshotLayer({
     base: WorldBasemapSnapshot;
     symbols: WorldBasemapSnapshot | null;
   } | null>(null);
-  const splitSymbols = basemap.kind === "maplibre" && stackBasemapSymbols;
+  const splitSymbols =
+    basemap.kind === "maplibre" && showBasemapLabels && stackBasemapSymbols;
+  const basePass =
+    basemap.kind === "maplibre" && (!showBasemapLabels || splitSymbols)
+      ? "base"
+      : "full";
   const [hasError, setHasError] = useState(false);
   const worldBoundsExpression = useMemo(
     () => toLatLngBounds(DROMAP_FULL_WORLD_WORKSPACE_BOUNDS),
@@ -80,7 +87,7 @@ export function WorldBasemapSnapshotLayer({
     if (splitSymbols) getBasemapSymbolsPane(map);
 
     Promise.all([
-      getWorldBasemapSnapshot(basemap, detailLeafletZoom, splitSymbols ? "base" : "full"),
+      getWorldBasemapSnapshot(basemap, detailLeafletZoom, basePass),
       splitSymbols ? getWorldBasemapSnapshot(basemap, detailLeafletZoom, "symbols") : null,
     ])
       .then(([base, symbols]) => {
@@ -120,6 +127,7 @@ export function WorldBasemapSnapshotLayer({
     };
   }, [
     basemap,
+    basePass,
     map,
     setWorldSnapshotStatus,
     splitSymbols,

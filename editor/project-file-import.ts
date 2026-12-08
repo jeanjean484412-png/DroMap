@@ -6,7 +6,7 @@ import type { ExportFormat, ExportLegendMapPosition, ExportLegendPosition, Expor
 import type { DroMapLayer } from "@/stores/editor-layers";
 import { normalizeCustomMarkerDefinitions, type DroMapCustomMarkerDefinition } from "@/stores/editor-custom-markers";
 import { normalizeDromapGeoJsonLayers, type DromapGeoJsonLayer } from "@/stores/editor-geojson-layers";
-import { DEFAULT_DROMAP_BASEMAP_ID, getDromapBasemapConfig, type DromapBasemapId } from "@/lib/dromap/basemap";
+import { DEFAULT_DROMAP_BASEMAP_ID, getDromapBasemapConfig, normalizeBasemapZoneColor, type DromapBasemapId } from "@/lib/dromap/basemap";
 import { normalizeLegendSymbolStyle } from "./export-custom-legend";
 
 function clamp(value: number, min: number, max: number) {
@@ -27,6 +27,7 @@ export type ImportedDromapProject = {
   workspaceBasemapBaseZoom: number | null;
   basemapId: DromapBasemapId;
   showCountryNeighborContext: boolean;
+  basemapZoneColor: string;
   showAllFeatureLabels: boolean;
   showAllGeoJsonFeatureLabels: boolean;
   featureMapLabelScale: number;
@@ -729,6 +730,9 @@ export function parseDromapProjectJson(
     basemapId: safeBasemapId,
     showCountryNeighborContext:
       getRecordValue(workspace, "showCountryNeighborContext") !== false,
+    basemapZoneColor: normalizeBasemapZoneColor(
+      getRecordValue(workspace, "basemapZoneColor"),
+    ),
     showAllFeatureLabels:
       getRecordValue(workspace, "showAllFeatureLabels") === true,
     showAllGeoJsonFeatureLabels:

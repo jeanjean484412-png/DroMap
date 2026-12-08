@@ -16,6 +16,7 @@ import {
   layerToDroMapFeature,
 } from "@/lib/dromap/feature";
 import { deactivateGeomanModes } from "@/lib/dromap/geoman-toolbar";
+import { isNatoMissionSymbol } from "@/lib/dromap/nato-marker-style";
 import { dispatchFeatureBodyDragPreview, translateFeatureDragLatLng, type FeatureBodyDragOffset } from "@/lib/dromap/drag-preview";
 import { createQuickShapeFeatureFromPlacement } from "./quick-shape";
 import { createEditableMarkerFeatures, DEFAULT_EDITABLE_MARKER_SIZE } from "./custom-marker-placement";
@@ -1135,6 +1136,11 @@ export function DrawingToolController() {
         }
         if (definition?.legendLabel) feature.properties.legendLabel = definition.legendLabel;
         store.addFeatureWithHistory(feature);
+        const symbol = feature.properties.symbol;
+        if (symbol?.type === "builtin" && isNatoMissionSymbol(symbol.id)) {
+          useEditorToolStore.getState().setActiveTool("select");
+          useEditorSelectionStore.getState().setSelectedFeatureId(feature.id);
+        }
       };
 
       map.on("click", handleMapClick);

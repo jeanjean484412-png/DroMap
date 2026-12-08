@@ -1929,8 +1929,8 @@ Routes validées. Voici la suite du plan.`,
             showPlanPane ? "w-[68rem]" : "w-[48rem]"
           } ${
             productRuntimeEnabled
-              ? "h-[calc(100vh-5.5rem)]"
-              : "h-[calc(100vh-2rem)]"
+              ? "h-[calc(100dvh-5.5rem)]"
+              : "h-[calc(100dvh-2rem)]"
           }`}
           aria-busy={isAiWorking}
         >

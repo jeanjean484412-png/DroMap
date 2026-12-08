@@ -28,7 +28,7 @@ type MapLibreBasemapLayerProps = {
    * l'échelle pour suivre le zoom graphique Leaflet.
    */
   lockedNativeZoom?: number | null;
-  animateLockedZoom?: boolean;
+  animateLeafletZoom?: boolean;
   fallbackTileUrl?: string;
   fallbackTileMaxZoom?: number;
   fallbackTileMaxNativeZoom?: number;
@@ -335,6 +335,7 @@ export function MapLibreBasemapLayer(props: MapLibreBasemapLayerProps) {
       <MapLibreBasemapPassLayer
         {...props}
         pass={showTextLabels && !splitSymbols ? "full" : "base"}
+        fallbackTileUrl={showTextLabels ? props.fallbackTileUrl : undefined}
       />
       {splitSymbols ? (
         <MapLibreBasemapPassLayer
@@ -352,7 +353,7 @@ function MapLibreBasemapPassLayer({
   styleUrl,
   attribution,
   lockedNativeZoom = null,
-  animateLockedZoom = false,
+  animateLeafletZoom = false,
   fallbackTileUrl,
   fallbackTileMaxZoom = 22,
   fallbackTileMaxNativeZoom,
@@ -412,7 +413,6 @@ function MapLibreBasemapPassLayer({
     const hasLockedDetail =
       typeof lockedNativeZoom === "number" &&
       Number.isFinite(lockedNativeZoom);
-    const useLeafletZoomTransform = animateLockedZoom && hasLockedDetail;
 
     const singleWorldLatLngBounds = singleWorldBounds
       ? singleWorldBounds instanceof L.LatLngBounds
@@ -447,7 +447,7 @@ function MapLibreBasemapPassLayer({
         const sparePixels = MAX_BUFFERED_VIEWPORT_SIDE * visualScale - side;
         return Math.max(0, Math.floor(Math.min(side, sparePixels) / 2));
       };
-      const padding = useLeafletZoomTransform
+      const padding = animateLeafletZoom && hasLockedDetail
         ? L.point(paddingForSide(size.x), paddingForSide(size.y))
         : L.point(0, 0);
 
@@ -483,7 +483,7 @@ function MapLibreBasemapPassLayer({
     container.style.pointerEvents = "none";
     container.style.background = "transparent";
     if (pass === "symbols") container.style.visibility = "hidden";
-    if (useLeafletZoomTransform) {
+    if (animateLeafletZoom) {
       container.classList.add("leaflet-zoom-animated");
     } else {
       container.style.transition = "none";
@@ -534,7 +534,7 @@ function MapLibreBasemapPassLayer({
         visualScale !== lastVisualScale;
 
       L.DomUtil.setPosition(container, topLeft);
-      if (useLeafletZoomTransform) {
+      if (animateLeafletZoom) {
         renderedView = {
           topLeft: map.layerPointToLatLng(topLeft),
           zoom: currentZoom,
@@ -738,7 +738,7 @@ function MapLibreBasemapPassLayer({
             mapLibreLoadTimeoutId = null;
           }
 
-          if (!useLeafletZoomTransform || !isLeafletZooming) applyView();
+          if (!animateLeafletZoom || !isLeafletZooming) applyView();
         });
 
         if (fallbackTileUrl) {
@@ -776,7 +776,7 @@ function MapLibreBasemapPassLayer({
     const applyTransientZoomView = (event?: LeafletZoomAnimationEvent) => {
       const center = event?.center ?? map.getCenter();
       const zoom = event?.zoom ?? map.getZoom();
-      if (useLeafletZoomTransform) {
+      if (animateLeafletZoom) {
         if (!renderedView) return;
 
         // Même origine de pixels et même transition que les formes Leaflet.
@@ -814,19 +814,6 @@ function MapLibreBasemapPassLayer({
       applyView();
     };
 
-    const handleStableViewChange = () => {
-      if (isLeafletZooming && hasLockedDetail) {
-        applyTransientZoomView();
-        return;
-      }
-
-      applyView();
-    };
-
-    const handleZoomFrame = () => {
-      applyTransientZoomView();
-    };
-
     const handleZoomAnimation = (event: LeafletZoomAnimationEvent) => {
       applyTransientZoomView(event);
     };
@@ -837,9 +824,7 @@ function MapLibreBasemapPassLayer({
     };
 
     map.on("zoomstart", handleZoomStart);
-    map.on("move", handleMove);
-    map.on("resize viewreset moveend", handleStableViewChange);
-    map.on("zoom", handleZoomFrame);
+    map.on("move resize viewreset moveend", handleMove);
     map.on("zoomend", handleZoomEnd);
     map.on("zoomanim", handleZoomAnimation as L.LeafletEventHandlerFn);
 
@@ -847,9 +832,7 @@ function MapLibreBasemapPassLayer({
       isCancelled = true;
 
       map.off("zoomstart", handleZoomStart);
-      map.off("move", handleMove);
-      map.off("resize viewreset moveend", handleStableViewChange);
-      map.off("zoom", handleZoomFrame);
+      map.off("move resize viewreset moveend", handleMove);
       map.off("zoomend", handleZoomEnd);
       map.off("zoomanim", handleZoomAnimation as L.LeafletEventHandlerFn);
 
@@ -868,7 +851,7 @@ function MapLibreBasemapPassLayer({
       container.remove();
     };
   }, [
-    animateLockedZoom,
+    animateLeafletZoom,
     attribution,
     fallbackTileUrl,
     hasLoadFailure,

@@ -1104,11 +1104,11 @@ export function LayersPanel({
 
     return createPortal(
       <div
-        className="fixed inset-0 flex items-start justify-center bg-slate-950/25 px-4 py-24 backdrop-blur-[1px]"
+        className="fixed inset-0 flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[1px]"
         style={{ zIndex: dialogZIndex }}
         onMouseDown={() => setDialogZIndex(bringFloatingPanelToFront())}
       >
-        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-lg">
+        <div className="dromap-dialog-surface w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-lg">
           <div className="text-base font-semibold text-slate-950">{getDialogTitle()}</div>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
             {getDialogDescription()}
@@ -1359,7 +1359,7 @@ export function LayersPanel({
         className={
           embedded
             ? "relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-white text-sm"
-            : "absolute right-4 top-[4.25rem] flex max-h-[72vh] w-[25rem] flex-col overflow-hidden rounded-2xl border border-black/10 bg-white/95 text-sm shadow-lg backdrop-blur"
+            : "absolute right-4 top-[4.25rem] flex max-h-[min(72dvh,calc(100%-5.25rem))] w-[25rem] max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl border border-black/10 bg-white/95 text-sm shadow-lg backdrop-blur"
         }
         style={{ zIndex: embedded ? 1 : panelZIndex }}
         onMouseDown={() => setPanelZIndex(bringFloatingPanelToFront())}

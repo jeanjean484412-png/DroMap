@@ -94,6 +94,10 @@ export type DroMapFeatureStyle = {
   markerFilled?: boolean;
   natoEchelon?: import("./nato-marker-style").NatoEchelon;
   natoTaskForce?: boolean;
+  natoBoundaryEchelon?: import("./nato-marker-style").NatoEchelon;
+  natoMissionLength?: number;
+  natoMissionRadius?: number;
+  natoMissionSpacing?: number;
   natoDesignation?: string;
   natoHigherFormation?: string;
   /** Rotation en degrés des marqueurs dessinés ou importés. */

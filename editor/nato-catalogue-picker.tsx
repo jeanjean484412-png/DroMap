@@ -1,0 +1,164 @@
+"use client";
+
+import { useId, useMemo, useRef, useState } from "react";
+import { getLibraryMarkerColor } from "@/lib/dromap/nato-marker-style";
+import { getMarkerSymbolHtml, markerSymbolSupportsFill } from "./marker-symbol";
+import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
+import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
+
+function normalizeSearch(value: string) {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+}
+
+export function NatoCataloguePicker({
+  onSelect,
+  selectedId,
+}: {
+  onSelect: (id: string) => void;
+  selectedId?: string;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [family, setFamily] = useState("");
+  const [visibleCount, setVisibleCount] = useState(MARKER_LIBRARY_PAGE_SIZE);
+  const catalog = useMarkerSymbolCatalog(open);
+  const symbols = catalog?.EXTENDED_NATO_SYMBOLS;
+  const families = useMemo(
+    () => [...new Set(symbols?.map((symbol) => symbol.family))].sort((a, b) => a.localeCompare(b, "fr")),
+    [symbols],
+  );
+  const filtered = useMemo(() => {
+    if (!open || !symbols) return [];
+    const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
+    return symbols.filter((symbol) => {
+      if (family && symbol.family !== family) return false;
+      if (!words.length) return true;
+      const text = normalizeSearch(`${symbol.label} ${symbol.keywords.join(" ")}`);
+      return words.every((word) => text.includes(word));
+    });
+  }, [family, open, query, symbols]);
+  const grouped = new Map<string, typeof filtered>();
+  for (const symbol of filtered.slice(0, visibleCount)) {
+    const options = grouped.get(symbol.family);
+    if (options) options.push(symbol);
+    else grouped.set(symbol.family, [symbol]);
+  }
+
+  function close() {
+    dialogRef.current?.close();
+    setOpen(false);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        className="w-full rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-100"
+        onClick={(event) => {
+          event.stopPropagation();
+          setQuery("");
+          setFamily("");
+          setVisibleCount(MARKER_LIBRARY_PAGE_SIZE);
+          dialogRef.current?.showModal();
+          setOpen(true);
+        }}
+      >
+        Ouvrir le catalogue OTAN
+      </button>
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={titleId}
+        className="m-auto max-h-[85dvh] w-[min(94vw,60rem)] max-w-none overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/45"
+        onCancel={(event) => {
+          event.preventDefault();
+          close();
+        }}
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        {open && (
+          <div className="dromap-dialog-surface dromap-dialog-with-scroll flex flex-col [--dromap-dialog-max-height:85dvh]">
+            <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <h2 id={titleId} className="text-base font-bold">Catalogue OTAN</h2>
+              <button type="button" onClick={close} className="rounded-md border border-slate-200 px-3 py-1.5 text-sm">
+                Fermer
+              </button>
+            </header>
+            <div className="grid gap-3 border-b border-slate-200 px-4 py-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+              <label className="grid min-w-0 gap-1 text-xs font-semibold">
+                Rechercher un symbole OTAN
+                <input
+                  autoFocus
+                  type="search"
+                  placeholder="Nom ou code SIDC"
+                  value={query}
+                  onChange={(event) => {
+                    setQuery(event.currentTarget.value);
+                    setVisibleCount(MARKER_LIBRARY_PAGE_SIZE);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <label className="grid min-w-0 gap-1 text-xs font-semibold">
+                Catégorie
+                <select
+                  value={family}
+                  onChange={(event) => {
+                    setFamily(event.currentTarget.value);
+                    setVisibleCount(MARKER_LIBRARY_PAGE_SIZE);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal"
+                >
+                  <option value="">Toutes les catégories</option>
+                  {families.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
+              <p role="status" className="text-xs text-slate-600">
+                {!symbols ? "Chargement des symboles…" : !filtered.length ? "Aucun symbole correspondant." : `${filtered.length} symbole${filtered.length === 1 ? "" : "s"}`}
+              </p>
+              {[...grouped].map(([name, options]) => (
+                <section key={name} className="space-y-2">
+                  <h3 className="text-sm font-bold">{name}</h3>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+                    {options.map((symbol) => (
+                      <button
+                        key={symbol.id}
+                        type="button"
+                        aria-pressed={symbol.id === selectedId}
+                        title={`${symbol.label} · ${symbol.sourceIcon}`}
+                        onClick={() => {
+                          close();
+                          onSelect(symbol.id);
+                        }}
+                        className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-lg border border-slate-200 p-2 text-center text-xs hover:border-teal-400 hover:bg-teal-50 aria-pressed:border-teal-600 aria-pressed:bg-teal-50"
+                      >
+                        <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: getMarkerSymbolHtml({
+                          properties: {
+                            symbol: { type: "builtin", id: symbol.id },
+                            style: { color: getLibraryMarkerColor(symbol.id), markerFilled: markerSymbolSupportsFill(symbol.id) },
+                          },
+                        }, { size: 32, legendArtwork: true }) }} />
+                        <span className="line-clamp-2">{symbol.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+              {visibleCount < filtered.length && (
+                <button type="button" onClick={() => setVisibleCount((count) => count + MARKER_LIBRARY_PAGE_SIZE)}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50">
+                  Afficher plus de symboles ({visibleCount}/{filtered.length})
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </dialog>
+    </>
+  );
+}

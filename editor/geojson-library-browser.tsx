@@ -1202,7 +1202,7 @@ export function GeoJsonLibraryBrowser({
               onMouseDown={(event) => event.stopPropagation()}
             >
               <section
-                className="w-full max-w-lg overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-lg"
+                className="dromap-dialog-surface w-full max-w-lg rounded-2xl border border-amber-300 bg-white shadow-lg"
                 onMouseDown={(event) => event.stopPropagation()}
               >
                 <header className="border-b border-amber-200 bg-amber-50 px-5 py-4">

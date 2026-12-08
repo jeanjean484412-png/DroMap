@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useViewportPopover } from "./use-viewport-popover";
 
 import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
 import { DROMAP_SUGGEST_FREE_NAVIGATION_EVENT } from "@/lib/dromap/map-navigation";
@@ -21,17 +22,6 @@ type OutsideWorkspaceDecision = {
   featureIds: string[];
 };
 
-type WorkspaceMenuPosition = {
-  left: number;
-  top: number;
-  width: number;
-  maxHeight: number;
-};
-
-const WORKSPACE_MENU_WIDTH = 260;
-const WORKSPACE_MENU_ESTIMATED_HEIGHT = 148;
-const WORKSPACE_MENU_GAP = 10;
-const WORKSPACE_MENU_VIEWPORT_MARGIN = 12;
 const FREE_NAVIGATION_HINT_DURATION_MS = 7000;
 
 function YellowLockBadge({ className = "h-5 w-5" }: { className?: string }) {
@@ -63,8 +53,6 @@ export function WorkspaceActions() {
     useState<OutsideWorkspaceDecision | null>(null);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [zoneLockedMessageOpen, setZoneLockedMessageOpen] = useState(false);
-  const [workspaceMenuPosition, setWorkspaceMenuPosition] =
-    useState<WorkspaceMenuPosition | null>(null);
   const [navigationHintBounds, setNavigationHintBounds] =
     useState<WorkspaceBounds | null>(null);
 
@@ -72,6 +60,7 @@ export function WorkspaceActions() {
 
   const workspaceMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const workspaceMenuRef = useRef<HTMLDivElement | null>(null);
+  useViewportPopover(workspaceMenuOpen, workspaceMenuTriggerRef, workspaceMenuRef, "beside");
 
   const currentMode = useEditorModeStore((state) => state.currentMode);
   const basemapId = useEditorBasemapStore((state) => state.basemapId);
@@ -165,7 +154,6 @@ export function WorkspaceActions() {
       }
 
       setWorkspaceMenuOpen(false);
-      setWorkspaceMenuPosition(null);
     }
 
     function closeWorkspaceMenuFromKeyboard(event: KeyboardEvent) {
@@ -174,20 +162,11 @@ export function WorkspaceActions() {
       }
 
       setWorkspaceMenuOpen(false);
-      setWorkspaceMenuPosition(null);
       workspaceMenuTriggerRef.current?.focus();
-    }
-
-    function closeWorkspaceMenuAfterViewportChange(event: Event) {
-      if (event.target instanceof Node && workspaceMenuRef.current?.contains(event.target)) return;
-      setWorkspaceMenuOpen(false);
-      setWorkspaceMenuPosition(null);
     }
 
     document.addEventListener("mousedown", closeWorkspaceMenuFromOutside, true);
     document.addEventListener("keydown", closeWorkspaceMenuFromKeyboard, true);
-    window.addEventListener("resize", closeWorkspaceMenuAfterViewportChange);
-    window.addEventListener("scroll", closeWorkspaceMenuAfterViewportChange, true);
 
     return () => {
       document.removeEventListener(
@@ -198,15 +177,6 @@ export function WorkspaceActions() {
       document.removeEventListener(
         "keydown",
         closeWorkspaceMenuFromKeyboard,
-        true,
-      );
-      window.removeEventListener(
-        "resize",
-        closeWorkspaceMenuAfterViewportChange,
-      );
-      window.removeEventListener(
-        "scroll",
-        closeWorkspaceMenuAfterViewportChange,
         true,
       );
     };
@@ -238,7 +208,6 @@ export function WorkspaceActions() {
 
   function closeWorkspaceMenu() {
     setWorkspaceMenuOpen(false);
-    setWorkspaceMenuPosition(null);
   }
 
   function toggleWorkspaceMenu() {
@@ -253,36 +222,6 @@ export function WorkspaceActions() {
       return;
     }
 
-    const trigger = workspaceMenuTriggerRef.current;
-
-    if (!trigger) {
-      return;
-    }
-
-    const rect = trigger.getBoundingClientRect();
-    const width = Math.min(WORKSPACE_MENU_WIDTH, window.innerWidth - WORKSPACE_MENU_VIEWPORT_MARGIN * 2);
-    const maxLeft = window.innerWidth - width - WORKSPACE_MENU_VIEWPORT_MARGIN;
-    const preferredLeft = rect.right + WORKSPACE_MENU_GAP;
-    const fallbackLeft = rect.left - width - WORKSPACE_MENU_GAP;
-    const left = preferredLeft <= maxLeft
-      ? preferredLeft
-      : Math.max(WORKSPACE_MENU_VIEWPORT_MARGIN, Math.min(fallbackLeft, maxLeft));
-    const top = Math.min(
-      Math.max(WORKSPACE_MENU_VIEWPORT_MARGIN, rect.top),
-      Math.max(
-        WORKSPACE_MENU_VIEWPORT_MARGIN,
-        window.innerHeight -
-          WORKSPACE_MENU_ESTIMATED_HEIGHT -
-          WORKSPACE_MENU_VIEWPORT_MARGIN,
-      ),
-    );
-
-    setWorkspaceMenuPosition({
-      left,
-      top,
-      width,
-      maxHeight: window.innerHeight - top - WORKSPACE_MENU_VIEWPORT_MARGIN,
-    });
     setWorkspaceMenuOpen(true);
   }
 
@@ -488,14 +427,13 @@ export function WorkspaceActions() {
     : null;
 
   const workspaceMenu =
-    workspaceMenuOpen && workspaceMenuPosition
+    workspaceMenuOpen
       ? createPortal(
           <div
             ref={workspaceMenuRef}
             role="menu"
             aria-label="Zone de travail"
-            className="fixed z-[4200] overflow-y-auto overscroll-contain rounded-2xl border border-neutral-200 bg-white p-2 shadow-lg"
-            style={workspaceMenuPosition}
+            className="fixed z-[4200] w-64 overflow-auto overscroll-contain rounded-2xl border border-neutral-200 bg-white p-2 shadow-lg"
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="px-2 pb-2 pt-1">

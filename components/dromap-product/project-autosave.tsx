@@ -48,13 +48,18 @@ function restoreTourSimulationBeforePersistence() {
   window.dispatchEvent(new Event("dromap:tour-restore-simulation"));
 }
 
+const transientExportKeys = new Set([
+  "isExportPanelOpen",
+  "isImportPanelOpen",
+  "advancedLegendEditorRequestId",
+]);
+
 function exportStateChanged(
   current: ReturnType<typeof useEditorExportStore.getState>,
   previous: ReturnType<typeof useEditorExportStore.getState>,
 ) {
-  const ignored = new Set(["isExportPanelOpen", "isImportPanelOpen"]);
   return Object.keys(current).some((key) => {
-    if (ignored.has(key)) return false;
+    if (transientExportKeys.has(key)) return false;
     const typedKey = key as keyof typeof current;
     return current[typedKey] !== previous[typedKey];
   });
@@ -314,6 +319,7 @@ export function DromapProjectAutosaveProvider({
       (state, previous) => {
         if (
           state.basemapId !== previous.basemapId ||
+          state.basemapZoneColor !== previous.basemapZoneColor ||
           state.showCountryNeighborContext !==
             previous.showCountryNeighborContext
         ) {

@@ -8,7 +8,8 @@ import type {
 } from "@/lib/dromap/feature";
 import { getFeatureMarkerSize } from "./feature-style";
 import { getCustomMarkerById } from "@/stores/editor-custom-markers";
-import { getNatoAmplifier, getNatoMarkerDefaultColor, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
+import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getNatoAmplifier, getNatoFillOpacity, getNatoMarkerDefaultColor, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, supportsNatoEchelon, type NatoMissionStyle, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
+import { getNatoMissionGeometry } from "./nato-marker-symbols";
 import { getCustomMarkerCanvasImage } from "./custom-marker-rendering";
 import { getCachedMarkerHitArea, loadMarkerHitArea, MARKER_HIT_AREA_SIZE } from "./custom-marker-hit-area";
 import { sanitizeMarkerSvg } from "@/lib/dromap/safe-marker-svg";
@@ -19,12 +20,13 @@ export type { DroMapMarkerSymbolCategoryId, DroMapMarkerSymbolOption } from "./m
 
 type FeatureWithMarkerSymbol = {
   properties?: {
-    style?: NatoUnitStyle & {
+    style?: NatoUnitStyle & NatoMissionStyle & {
       color?: string;
       opacity?: number;
       markerSize?: number;
       weight?: number;
       markerFilled?: boolean;
+      fillOpacity?: number;
       markerRotation?: number;
       renderScale?: number;
     };
@@ -139,7 +141,7 @@ export function markerSymbolSupportsStrokeWeight(
 }
 
 export function markerSymbolSupportsFill(symbolId: DroMapMarkerBuiltinSymbol) {
-  return FILLABLE_MARKER_SYMBOL_IDS.has(symbolId) || getBuiltinMarkerCategoryId(symbolId) === "nato";
+  return FILLABLE_MARKER_SYMBOL_IDS.has(symbolId) || supportsNatoEchelon(symbolId);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -217,16 +219,16 @@ export function getFeatureMarkerSymbol(
   return DEFAULT_MARKER_SYMBOL;
 }
 
-export function isRotatableCustomMarkerFeature(
+export function isRotatableMarkerFeature(
   feature: FeatureWithMarkerSymbol,
 ) {
   const symbol = getFeatureMarkerSymbol(feature);
   return symbol.type === "drawn" || symbol.type === "custom-image" ||
-    (symbol.type === "builtin" && !!feature.properties?.compositionLegend);
+    (symbol.type === "builtin" && (isNatoMissionSymbol(symbol.id) || !!feature.properties?.compositionLegend));
 }
 
 export function getFeatureMarkerRotation(feature: FeatureWithMarkerSymbol) {
-  if (!isRotatableCustomMarkerFeature(feature)) return 0;
+  if (!isRotatableMarkerFeature(feature)) return 0;
   const rawValue = Number(feature.properties?.style?.markerRotation ?? 0);
   if (!Number.isFinite(rawValue)) return 0;
   let rotation = rawValue;
@@ -298,12 +300,17 @@ function getMarkerSymbolSize(
 
 function getMarkerStrokeWeight(feature: FeatureWithMarkerSymbol) {
   const rawValue = Number(feature.properties?.style?.weight);
+  const symbol = getFeatureMarkerSymbol(feature);
+  const nato = symbol.type === "builtin" && isNatoLibrarySymbol(symbol.id);
 
   if (!Number.isFinite(rawValue)) {
-    return 7;
+    return nato ? DEFAULT_NATO_SYMBOL_STROKE_WIDTH : 7;
   }
 
-  return clamp(Math.round(rawValue), 3, 13);
+  const weight = symbol.type === "builtin" && getNatoMarkerDefaultColor(symbol.id)
+    ? rawValue
+    : Math.round(rawValue);
+  return clamp(weight, nato ? MIN_NATO_SYMBOL_STROKE_WIDTH : 3, 13);
 }
 
 function getMarkerFilled(feature: FeatureWithMarkerSymbol) {
@@ -320,7 +327,9 @@ function getMarkerFilled(feature: FeatureWithMarkerSymbol) {
 }
 
 function getTablerStrokeWidth(feature: FeatureWithMarkerSymbol) {
-  return Number((getMarkerStrokeWeight(feature) / 3.5).toFixed(2));
+  const symbol = getFeatureMarkerSymbol(feature);
+  const divisor = getBuiltinMarkerCategoryId(symbol.id) === "nato-missions" ? 7 : 3.5;
+  return Number((getMarkerStrokeWeight(feature) / divisor).toFixed(2));
 }
 
 function escapeSvgAttribute(value: string) {
@@ -333,11 +342,13 @@ function escapeSvgAttribute(value: string) {
 
 function nodeToSvg(node: TablerNode, color: string) {
   if (node.tag === "path") {
-    return `<path d="${escapeSvgAttribute(node.d)}"${node.solid ? ` fill="${escapeSvgAttribute(color)}" stroke="none"` : ""} />`;
+    const dash = node.dash ? ` stroke-dasharray="${node.dash.join(" ")}" stroke-linecap="butt"` : "";
+    return `<path d="${escapeSvgAttribute(node.d)}"${node.solid ? ` fill="${escapeSvgAttribute(color)}" stroke="none"` : dash} />`;
   }
 
   if (node.tag === "text") {
-    return `<text x="${node.x}" y="${node.y}" font-family="Arial,sans-serif" font-size="${node.size}" font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="${escapeSvgAttribute(color)}" stroke="none">${escapeSvgAttribute(node.value)}</text>`;
+    const anchor = node.align === "left" ? "start" : node.align === "right" ? "end" : "middle";
+    return `<text x="${node.x}" y="${node.y}" font-family="Arial,sans-serif" font-size="${node.size}" font-weight="bold" text-anchor="${anchor}" dominant-baseline="central" fill="${escapeSvgAttribute(color)}" stroke="none">${escapeSvgAttribute(node.value)}</text>`;
   }
 
   if (node.tag === "line") {
@@ -458,9 +469,11 @@ function getBuiltinSvgShape(
   symbolId: DroMapMarkerBuiltinSymbol,
   filled = false,
   color = "#000000",
-  style?: NatoUnitStyle,
+  style?: NatoUnitStyle & NatoMissionStyle & { fillOpacity?: number },
+  strokeWidth = 1.8,
+  legendArtwork = false,
 ) {
-  const nodes = getBuiltinMarkerNodes(symbolId);
+  const nodes = getNatoMissionGeometry(symbolId, legendArtwork ? undefined : style)?.nodes ?? getBuiltinMarkerNodes(symbolId);
 
   if (!nodes) {
     return "";
@@ -469,21 +482,24 @@ function getBuiltinSvgShape(
   const outlineShape = `<g fill="none">${nodes.map((node) => nodeToSvg(node, color)).join("")}</g>`;
   const frame = nodes.find((node) => node.tag === "path" && node.frame);
   const filledShape = !filled ? "" : frame?.tag === "path"
-    ? `<path d="${escapeSvgAttribute(frame.d)}" fill="${escapeSvgAttribute(color)}" fill-opacity="0.22" stroke="none" />`
+    ? `<path d="${escapeSvgAttribute(frame.d)}" fill="${escapeSvgAttribute(color)}" fill-opacity="${getNatoFillOpacity(style?.fillOpacity)}" stroke="none" />`
     : getFilledBuiltinSvgShape(symbolId, color);
   const body = `${filledShape}${outlineShape}`;
-  const amplifier = getNatoAmplifier(symbolId, style, frame?.tag === "path" ? frame.frameTop : undefined);
+  const amplifier = getNatoAmplifier(symbolId, style, frame?.tag === "path" ? frame : undefined, strokeWidth);
   if (!amplifier) return body;
   const marks = amplifier.markPaths.map((node) => nodeToSvg({ tag: "path", ...node }, color)).join("");
-  const labels = amplifier.labels.map(({ field, value, x, y, size, align }) =>
+  const labels = legendArtwork ? "" : amplifier.labels.map(({ field, value, x, y, size, align }) =>
     `<text data-nato-field="${field}" x="${x}" y="${y}" font-family="Arial,sans-serif" font-size="${size}" font-weight="bold" text-anchor="${align === "left" ? "start" : "end"}" dominant-baseline="central" fill="${escapeSvgAttribute(color)}" stroke="none">${escapeSvgAttribute(value)}</text>`).join("");
-  return `<g transform="translate(${amplifier.left} ${amplifier.top}) scale(${amplifier.scale})">${body}</g><g stroke-width="0.9">${marks}</g>${labels}`;
+  return `<g transform="translate(${amplifier.left} ${amplifier.top}) scale(${amplifier.scale})">${body}</g><g stroke-width="${amplifier.markStrokeWidth}">${marks}</g>${labels}`;
 }
 
 /** Same catalog geometry as the map, embedded as vector paths in compositions. */
 export function getBuiltinMarkerCompositionSvg(symbolId: string, color: string) {
   const safeColor = /^#[0-9a-f]{6}$/i.test(color) ? color : "#194858";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${safeColor}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${getBuiltinSvgShape(symbolId, false, safeColor)}</svg>`;
+  const strokeWidth = isNatoLibrarySymbol(symbolId)
+    ? Number((DEFAULT_NATO_SYMBOL_STROKE_WIDTH / 3.5).toFixed(2))
+    : getBuiltinMarkerCategoryId(symbolId) === "nato-missions" ? 1 : 1.8;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${safeColor}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${getBuiltinSvgShape(symbolId, false, safeColor, undefined, strokeWidth)}</svg>`;
 }
 
 function escapeHtmlAttribute(value: string) {
@@ -527,7 +543,7 @@ export function getMarkerSymbolHtml(
   const size = getMarkerSymbolSize(feature, options);
   const strokeWidth = getTablerStrokeWidth(feature);
   const filled = getMarkerFilled(feature);
-  const rotation = getFeatureMarkerRotation(feature);
+  const rotation = options?.legendArtwork && isNatoMissionSymbol(symbol.id) ? 0 : getFeatureMarkerRotation(feature);
 
   if (symbol.type !== "builtin") {
     const customMarker = getCustomMarkerById(symbol.id);
@@ -610,7 +626,7 @@ export function getMarkerSymbolHtml(
         stroke-linejoin="round"
         style="display:block;overflow:visible;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.30));"
       >
-        ${getBuiltinSvgShape(symbol.id, filled, color, feature.properties?.style)}
+        ${getBuiltinSvgShape(symbol.id, filled, color, feature.properties?.style, strokeWidth, options?.legendArtwork)}
       </svg>
     </span>
   `;
@@ -664,14 +680,23 @@ function drawNode(ctx: CanvasRenderingContext2D, node: TablerNode) {
 
   if (node.tag === "path") {
     const path = new Path2D(node.d);
-    if (node.solid) ctx.fill(path);
-    else ctx.stroke(path);
+    if (node.solid) {
+      ctx.fill(path);
+    } else if (node.dash) {
+      ctx.save();
+      ctx.lineCap = "butt";
+      ctx.setLineDash(node.dash);
+      ctx.stroke(path);
+      ctx.restore();
+    } else {
+      ctx.stroke(path);
+    }
     return;
   }
 
   if (node.tag === "text") {
     ctx.font = `bold ${node.size}px Arial, sans-serif`;
-    ctx.textAlign = "center";
+    ctx.textAlign = node.align ?? "center";
     ctx.textBaseline = "middle";
     ctx.fillText(node.value, node.x, node.y);
     return;
@@ -848,14 +873,15 @@ export function drawMarkerSymbolOnCanvas(
     return;
   }
 
-  const nodes = getBuiltinMarkerNodes(symbol.id);
+  const nodes = getNatoMissionGeometry(symbol.id, options?.legendArtwork ? undefined : feature.properties?.style)?.nodes ??
+    getBuiltinMarkerNodes(symbol.id);
 
   if (!nodes) {
     return;
   }
 
   ctx.save();
-  const rotation = getFeatureMarkerRotation(feature);
+  const rotation = options?.legendArtwork && isNatoMissionSymbol(symbol.id) ? 0 : getFeatureMarkerRotation(feature);
   if (rotation) {
     ctx.translate(centerX, centerY);
     ctx.rotate(rotation * Math.PI / 180);
@@ -879,7 +905,7 @@ export function drawMarkerSymbolOnCanvas(
   }
 
   const frame = nodes.find((node) => node.tag === "path" && node.frame);
-  const amplifier = getNatoAmplifier(symbol.id, feature.properties?.style, frame?.tag === "path" ? frame.frameTop : undefined);
+  const amplifier = getNatoAmplifier(symbol.id, feature.properties?.style, frame?.tag === "path" ? frame : undefined, strokeWidth);
   if (amplifier) {
     ctx.save();
     ctx.translate(amplifier.left, amplifier.top);
@@ -889,7 +915,7 @@ export function drawMarkerSymbolOnCanvas(
     const filledPath = frame?.tag === "path" ? new Path2D(frame.d) : createFilledMarkerPath(symbol.id);
 
     if (filledPath) {
-      if (frame) ctx.globalAlpha = opacity * 0.22;
+      if (frame) ctx.globalAlpha = opacity * getNatoFillOpacity(feature.properties?.style?.fillOpacity);
       ctx.fill(filledPath);
       ctx.globalAlpha = opacity;
     }
@@ -901,13 +927,13 @@ export function drawMarkerSymbolOnCanvas(
 
   if (amplifier) {
     ctx.restore();
-    ctx.lineWidth = 0.9;
+    ctx.lineWidth = amplifier.markStrokeWidth;
     for (const node of amplifier.markPaths) drawNode(ctx, { tag: "path", ...node });
-    for (const { value, x, y, size, align } of amplifier.labels) {
+    for (const { value, x, y, size, align } of options?.legendArtwork ? [] : amplifier.labels) {
       ctx.font = `bold ${size}px Arial, sans-serif`;
       ctx.textAlign = align;
       ctx.textBaseline = "middle";
-      ctx.fillText(value, x, y, 10);
+      ctx.fillText(value, x, y);
     }
   }
 

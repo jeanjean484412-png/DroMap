@@ -147,6 +147,11 @@ export function ensureFeatureVisualReferenceZoom(
   };
 }
 
+export function getMarkerSizeForVisualScale(feature: DroMapFeature, scale: number) {
+  const effectiveScale = Math.abs(scale - 1) < 0.0001 ? 1 : scale;
+  return scaleNumber(feature.properties?.style?.markerSize, 18, effectiveScale, 0.5, 4096);
+}
+
 export function scaleFeatureForVisualZoom(
   feature: DroMapFeature,
   currentZoom: number,
@@ -180,7 +185,7 @@ export function scaleFeatureForVisualZoom(
   };
 
   if (type === "marker") {
-    nextStyle.markerSize = scaleNumber(style.markerSize, 18, scale, 0.5, 4096);
+    nextStyle.markerSize = getMarkerSizeForVisualScale(feature, scale);
   } else if (type === "line") {
     nextStyle.weight = scaleNumber(style.weight, 3, scale, 0.25, 512);
     nextStyle.dashLength = scaleNumber(style.dashLength, 12, scale, 0.25, 2048);

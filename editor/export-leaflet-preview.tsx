@@ -2,7 +2,7 @@
 
 import { getDromapRuntimeFontFamily } from "@/lib/dromap/font-family";
 
-import { useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo } from "react";
 import L from "leaflet";
 import { MapContainer, TileLayer, useMap } from "react-leaflet";
 
@@ -38,6 +38,7 @@ import {
   getFeatureMapLabelAnchor,
   getFeatureMapLabelManualOffsetAtZoom,
   getFeatureMapLabelText,
+  getWorkspaceLabelViewport,
   shouldShowFeatureMapLabel,
 } from "./feature-map-labels";
 import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
@@ -50,6 +51,7 @@ import { placeFeaturePane } from "./basemap-symbol-panes";
 import {
   createLineArrowBodyLeafletLayer,
   createLineArrowLeafletLayer,
+  featureHasDecoratedLineBody,
   featureHasLineArrow,
 } from "./line-arrow";
 import { createAttachedFeatureLeafletLayers } from "./attached-feature-layers";
@@ -166,7 +168,7 @@ function measureExportFeatureMapLabelTextWidth(text: string, fontSize: number) {
 }
 
 function createExportFeatureMapLabelLayer(
-  feature: DroMapFeature,
+  map: L.Map,
   paneName: string,
   layout: ReturnType<typeof createFeatureMapLabelScreenLayouts> extends Map<
     string,
@@ -176,12 +178,6 @@ function createExportFeatureMapLabelLayer(
     : never,
   outlineWidth: number,
 ) {
-  const anchor = getFeatureMapLabelAnchor(feature);
-
-  if (!anchor) {
-    return null;
-  }
-
   const content = document.createElement("span");
   content.className = "dromap-export-feature-map-label";
   content.textContent = layout.text;
@@ -201,13 +197,10 @@ function createExportFeatureMapLabelLayer(
     className: "dromap-export-feature-map-label-icon",
     html: content,
     iconSize: [layout.width, layout.height],
-    iconAnchor: [
-      layout.width / 2 - layout.offsetX,
-      layout.height / 2 - layout.offsetY,
-    ],
+    iconAnchor: [layout.width / 2, layout.height / 2],
   });
 
-  return L.marker([anchor.lat, anchor.lng], {
+  return L.marker(map.containerPointToLatLng([layout.centerX, layout.centerY]), {
     icon,
     pane: paneName,
     interactive: false,
@@ -406,7 +399,7 @@ function createLeafletLayerFromFeature(
       ...(paneName ? { pane: paneName } : {}),
     };
 
-    if (featureHasLineArrow(feature)) {
+    if (featureHasDecoratedLineBody(feature)) {
       return createLineArrowBodyLeafletLayer(feature, map, L, pathOptions);
     }
 
@@ -471,6 +464,7 @@ function ExportMapController({ bounds }: { bounds: L.LatLngBounds }) {
     let animationFrameId: number | null = null;
 
     function refitMapToWorkspace() {
+      animationFrameId = null;
       map.invalidateSize();
 
       map.fitBounds(bounds, {
@@ -494,19 +488,12 @@ function ExportMapController({ bounds }: { bounds: L.LatLngBounds }) {
     resizeObserver.observe(container);
     refitMapToWorkspace();
 
-    const firstTimeoutId = window.setTimeout(refitMapToWorkspace, 50);
-    const secondTimeoutId = window.setTimeout(refitMapToWorkspace, 250);
-    const thirdTimeoutId = window.setTimeout(refitMapToWorkspace, 600);
-
     return () => {
       if (animationFrameId !== null) {
         window.cancelAnimationFrame(animationFrameId);
       }
 
       resizeObserver.disconnect();
-      window.clearTimeout(firstTimeoutId);
-      window.clearTimeout(secondTimeoutId);
-      window.clearTimeout(thirdTimeoutId);
     };
   }, [bounds, map]);
 
@@ -515,6 +502,7 @@ function ExportMapController({ bounds }: { bounds: L.LatLngBounds }) {
 
 function ExportFeatureLayers({
   features,
+  workspaceBounds,
   fallbackReferenceZoom,
   showAllGeoJsonFeatureLabels,
   showAllFeatureLabels,
@@ -525,6 +513,7 @@ function ExportFeatureLayers({
   featureMapLabelOutlineWidth,
 }: {
   features: DroMapFeature[];
+  workspaceBounds: WorkspaceBounds | null;
   fallbackReferenceZoom: number | null;
   showAllGeoJsonFeatureLabels: boolean;
   showAllFeatureLabels: boolean;
@@ -607,7 +596,7 @@ function ExportFeatureLayers({
           }
 
           const label = getFeatureMapLabelText(previewFeature);
-          const anchor = getFeatureMapLabelAnchor(previewFeature);
+          const anchor = getFeatureMapLabelAnchor(previewFeature, workspaceBounds);
 
           if (!label || !anchor) {
             return [];
@@ -684,6 +673,7 @@ function ExportFeatureLayers({
         { x: 0, y: 0, width: mapSize.x, height: mapSize.y },
         measureExportFeatureMapLabelTextWidth,
         markerObstacles,
+        getWorkspaceLabelViewport(workspaceBounds, (coordinates) => map.latLngToContainerPoint(coordinates)),
       );
 
       for (const {
@@ -705,16 +695,12 @@ function ExportFeatureLayers({
 
         const labelLayout = labelLayouts.get(previewFeature.id);
         if (labelLayout) {
-          const labelLayer = createExportFeatureMapLabelLayer(
-            previewFeature,
+          group.addLayer(createExportFeatureMapLabelLayer(
+            map,
             labelPaneName,
             labelLayout,
             featureMapLabelOutlineWidth * previewZoomRatio,
-          );
-
-          if (labelLayer) {
-            group.addLayer(labelLayer);
-          }
+          ));
         }
 
         if (previewFeature.properties.type === "zone") {
@@ -779,6 +765,7 @@ function ExportFeatureLayers({
   }, [
     markerCatalog,
     features,
+    workspaceBounds,
     map,
     showAllGeoJsonFeatureLabels,
     showAllFeatureLabels,
@@ -799,7 +786,7 @@ function getPreviewAttributionHtml(
   return getDromapExportAttributionHtml(basemap);
 }
 
-export function ExportLeafletPreview({
+export const ExportLeafletPreview = memo(function ExportLeafletPreview({
   symbolScale = 1,
 }: ExportLeafletPreviewProps) {
   const workspaceBounds = useEditorWorkspaceStore(
@@ -897,10 +884,9 @@ export function ExportLeafletPreview({
       points.southWest.lng,
       points.northEast.lat,
       points.northEast.lng,
-      forcedMapLibreDetailZoom ?? "auto",
       basemap.id,
     ].join("-");
-  }, [basemap.id, workspaceBounds, forcedMapLibreDetailZoom]);
+  }, [basemap.id, workspaceBounds]);
 
   if (!leafletBounds) {
     return (
@@ -988,7 +974,7 @@ export function ExportLeafletPreview({
       >
         {basemap.kind === "tile" ? (
           <TileLayer
-            key={basemap.id}
+            key={forcedTileNativeZoom ?? "auto"}
             url={basemap.tileUrl}
             attribution={basemap.attribution}
             crossOrigin="anonymous"
@@ -1034,6 +1020,7 @@ export function ExportLeafletPreview({
         <FullGeoJsonLayersRenderer graphicScale={symbolScale} />
         <ExportFeatureLayers
           features={features}
+          workspaceBounds={workspaceBounds}
           fallbackReferenceZoom={workspaceBasemapZoom}
           showAllGeoJsonFeatureLabels={showAllGeoJsonFeatureLabels}
           showAllFeatureLabels={showAllFeatureLabels}
@@ -1075,4 +1062,4 @@ export function ExportLeafletPreview({
       ) : null}
     </div>
   );
-}
+});

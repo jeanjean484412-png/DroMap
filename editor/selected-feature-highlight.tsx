@@ -7,6 +7,7 @@ import { useMap } from "react-leaflet";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import { useEditorSelectionStore } from "@/stores/editor-selection";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
+import { getNatoMarkerDefaultColor, isNatoMissionSymbol } from "@/lib/dromap/nato-marker-style";
 import { getFeatureMarkerSymbol } from "./marker-symbol";
 
 type DroMapLeafletLayer = L.Layer & {
@@ -121,7 +122,7 @@ function getPreciseMarkerHighlightTarget(
   return preciseTarget ?? element;
 }
 
-function applyMarkerHighlight(layer: L.Marker, showOutline: boolean): () => void {
+function applyMarkerHighlight(layer: L.Marker, outline: "round" | "square" | "none"): () => void {
   const element = getLayerElement(layer);
 
   if (!element) {
@@ -130,7 +131,7 @@ function applyMarkerHighlight(layer: L.Marker, showOutline: boolean): () => void
 
   const previousRootZIndex = element.style.zIndex;
   element.style.zIndex = "1000";
-  if (!showOutline) {
+  if (outline === "none") {
     return () => { element.style.zIndex = previousRootZIndex; };
   }
 
@@ -145,7 +146,11 @@ function applyMarkerHighlight(layer: L.Marker, showOutline: boolean): () => void
   targetElement.style.boxShadow =
     "0 0 0 6px rgba(37, 99, 235, 0.22)";
 
-  if (targetElement === element && !targetElement.style.borderRadius) {
+  if (outline === "square") {
+    targetElement.style.outline = "1px dashed #2563eb";
+    targetElement.style.boxShadow = "none";
+    targetElement.style.borderRadius = "2px";
+  } else if (targetElement === element && !targetElement.style.borderRadius) {
     targetElement.style.borderRadius = "9999px";
   }
 
@@ -280,8 +285,7 @@ export function SelectedFeatureHighlight() {
     });
 
     const cleanupHighlights: Array<() => void> = [];
-    const importedMarkerIds = new Set(features.filter((feature) => feature.properties.type === "marker" &&
-      getFeatureMarkerSymbol(feature).type === "custom-image").map((feature) => feature.id));
+    const featuresById = new Map(features.map((feature) => [feature.id, feature]));
 
     for (const featureId of selectedFeatureIds) {
       const selectedDisplayLayer =
@@ -297,12 +301,21 @@ export function SelectedFeatureHighlight() {
       }
 
       if (selectedLeafletLayer instanceof L.Marker) {
-        cleanupHighlights.push(applyMarkerHighlight(selectedLeafletLayer, !importedMarkerIds.has(featureId)));
+        const feature = featuresById.get(featureId);
+        const symbol = feature?.properties.type === "marker" ? getFeatureMarkerSymbol(feature) : null;
+        const outline = symbol?.type === "custom-image" || (symbol?.type === "builtin" && isNatoMissionSymbol(symbol.id)) ? "none"
+          : symbol?.type === "builtin" && getNatoMarkerDefaultColor(symbol.id) ? "square"
+          : "round";
+        cleanupHighlights.push(applyMarkerHighlight(selectedLeafletLayer, outline));
       } else if (
         selectedLeafletLayer instanceof L.Polygon ||
         selectedLeafletLayer instanceof L.Polyline
       ) {
         cleanupHighlights.push(applyPathHighlight(selectedLeafletLayer));
+      } else if (selectedDisplayLayer instanceof L.FeatureGroup) {
+        selectedDisplayLayer.eachLayer((layer) => {
+          if (layer instanceof L.Polyline) cleanupHighlights.push(applyPathHighlight(layer));
+        });
       }
     }
 
@@ -326,7 +339,8 @@ export function SelectedFeatureHighlight() {
         map.panTo(primaryLeafletLayer.getLatLng(), { animate: true });
       } else if (
         primaryLeafletLayer instanceof L.Polygon ||
-        primaryLeafletLayer instanceof L.Polyline
+        primaryLeafletLayer instanceof L.Polyline ||
+        primaryLeafletLayer instanceof L.FeatureGroup
       ) {
         const bounds = primaryLeafletLayer.getBounds();
 

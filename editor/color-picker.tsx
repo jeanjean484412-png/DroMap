@@ -3,13 +3,13 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { useViewportPopover } from "./use-viewport-popover";
 
 type ColorPickerProps = {
   value: string;
@@ -22,11 +22,6 @@ type ColorPickerProps = {
 };
 
 type HsvColor = { h: number; s: number; v: number };
-
-type PopoverPosition = {
-  left: number;
-  top: number;
-};
 
 const PRESET_COLORS = [
   "#111827",
@@ -137,21 +132,6 @@ function hsvToHex({ h, s, v }: HsvColor) {
   return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
 }
 
-function getPopoverPosition(anchor: HTMLElement): PopoverPosition {
-  const rect = anchor.getBoundingClientRect();
-  const width = 300;
-  const height = 560;
-  const margin = 10;
-  const maxLeft = Math.max(margin, window.innerWidth - width - margin);
-  const maxTop = Math.max(margin, window.innerHeight - height - margin);
-  const left = clamp(rect.left, margin, maxLeft);
-  const canOpenBelow = rect.bottom + height + margin <= window.innerHeight;
-  const top = canOpenBelow
-    ? rect.bottom + 8
-    : clamp(rect.top - height - 8, margin, maxTop);
-  return { left, top };
-}
-
 function readRecentColors() {
   if (typeof window === "undefined") return [] as string[];
 
@@ -203,7 +183,7 @@ export function ColorPicker({
   const saturationRef = useRef<HTMLDivElement | null>(null);
   const interactionActiveRef = useRef(false);
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<PopoverPosition>({ left: 12, top: 12 });
+  useViewportPopover(open, buttonRef, panelRef);
   const [draftColor, setDraftColor] = useState(normalizedValue);
   const [hexDraft, setHexDraft] = useState(normalizedValue);
   const [recentColors, setRecentColors] = useState<string[]>([]);
@@ -237,20 +217,6 @@ export function ColorPicker({
     setDraftColor(normalizedValue);
     setHexDraft(normalizedValue);
   }, [normalizedValue, open]);
-
-  useLayoutEffect(() => {
-    if (!open || !buttonRef.current) return;
-    const updatePosition = () => {
-      if (buttonRef.current) setPosition(getPopoverPosition(buttonRef.current));
-    };
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -376,8 +342,7 @@ export function ColorPicker({
             <div
               ref={panelRef}
               data-dromap-tool-settings-panel="true"
-              className="fixed z-[10000] max-h-[calc(100vh-1rem)] w-[300px] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 text-slate-800 shadow-lg ring-1 ring-black/5"
-              style={{ left: position.left, top: position.top }}
+              className="fixed z-[10000] w-[300px] overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 text-slate-800 shadow-lg ring-1 ring-black/5"
               role="dialog"
               aria-label={ariaLabel}
               onPointerDown={(event) => event.stopPropagation()}

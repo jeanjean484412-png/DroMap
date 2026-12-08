@@ -324,7 +324,7 @@ export function RouteSelectionModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120000] flex flex-col bg-slate-100"
+      className="fixed inset-0 z-[120000] flex flex-col overflow-y-auto overscroll-contain bg-slate-100"
       data-dromap-route-selection-modal="true"
     >
 
@@ -348,7 +348,7 @@ export function RouteSelectionModal({
         </button>
       </header>
 
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-[min(9rem,45dvh)] flex-1">
         <MapContainer
           preferCanvas
           zoomControl={false}

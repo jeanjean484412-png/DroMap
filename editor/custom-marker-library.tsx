@@ -406,7 +406,7 @@ export function CustomMarkerLibrary({
           aria-labelledby={deleteTitleId}
           aria-describedby={deleteDescriptionId}
           onClose={() => setMarkerToRemove(null)}
-          className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/45"
+          className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-auto overscroll-contain max-w-sm rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/45"
         >
           <h2 id={deleteTitleId} className="text-base font-bold">Supprimer le marqueur ?</h2>
           <p id={deleteDescriptionId} className="mt-2 break-words text-sm text-slate-600">

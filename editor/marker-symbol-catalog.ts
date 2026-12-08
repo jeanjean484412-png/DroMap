@@ -1,5 +1,8 @@
 import type { MarkerDefinition } from "./marker-symbol-data";
-import { NATO_MARKER_SYMBOLS } from "./nato-marker-symbols";
+import { LEGACY_NATO_MISSION_SYMBOLS, NATO_MARKER_SYMBOLS, NATO_MISSION_SYMBOLS } from "./nato-marker-symbols";
+import { NATO_CATALOGUE_INDEX } from "./nato-catalogue-index.generated";
+import { NATO_CATALOGUE_ARTWORK } from "./nato-catalogue-artwork.generated";
+import { MILITARY_MARKER_SYMBOLS } from "./military-marker-symbols";
 
 /*
  * DroMap marker pictograms are based on Tabler Icons.
@@ -1701,8 +1704,24 @@ const DEFINITIONS: MarkerDefinition[] = [
   {"id":"tabler-axis-y","label":"Axe Y","categoryId":"data","sourceIcon":"axis-y","nodes":[{"tag":"path","d":"M11 20h-.01"},{"tag":"path","d":"M15 20h-.01"},{"tag":"path","d":"M19 20h-.01"},{"tag":"path","d":"M4 7l3 -3l3 3"},{"tag":"path","d":"M7 20v-16"}],"keywords":["axis-y","axis","y","axe","données","graphique","statistiques","mathématiques","analyse"]},
   {"id":"tabler-baby-bottle","label":"Biberon","categoryId":"society","sourceIcon":"baby-bottle","nodes":[{"tag":"path","d":"M5 10h14"},{"tag":"path","d":"M12 2v2"},{"tag":"path","d":"M12 4a5 5 0 0 1 5 5v11a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-11a5 5 0 0 1 5 -5"}],"keywords":["baby-bottle","baby","bottle","biberon","société","personne","santé","éducation","vie quotidienne"]},
   ...NATO_MARKER_SYMBOLS,
+  ...NATO_MISSION_SYMBOLS,
+  ...MILITARY_MARKER_SYMBOLS,
 ];
 
-export const DROMAP_BUILTIN_MARKER_SYMBOLS = DEFINITIONS.map(({ nodes: _nodes, ...option }) => option);
+const existingIds = new Set([...DEFINITIONS, ...LEGACY_NATO_MISSION_SYMBOLS].map(({ id }) => id));
+const generatedNatoSymbols: (MarkerDefinition & { family: string })[] = NATO_CATALOGUE_INDEX
+  .filter(([sidc]) => !existingIds.has(`nato-${sidc}`))
+  .map(([sidc, label, family, hierarchy]) => ({
+    id: `nato-${sidc}`,
+    sourceIcon: sidc,
+    categoryId: "nato",
+    family,
+    label,
+    keywords: ["otan", "nato", "app-6e", sidc, sidc.slice(10, 16), family, ...hierarchy],
+    nodes: NATO_CATALOGUE_ARTWORK[sidc],
+  }));
+export const MAIN_MARKER_LIBRARY_SYMBOLS = DEFINITIONS.map(({ nodes: _nodes, ...option }) => option);
+export const EXTENDED_NATO_SYMBOLS = generatedNatoSymbols.map(({ nodes: _nodes, ...option }) => option);
+export const DROMAP_BUILTIN_MARKER_SYMBOLS = [...MAIN_MARKER_LIBRARY_SYMBOLS, ...EXTENDED_NATO_SYMBOLS];
 
-export const BUILTIN_MARKER_NODES = new Map(DEFINITIONS.map(({ id, nodes }) => [id, nodes]));
+export const BUILTIN_MARKER_NODES = new Map([...DEFINITIONS, ...generatedNatoSymbols].map(({ id, nodes }) => [id, nodes]));

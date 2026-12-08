@@ -10,7 +10,7 @@ import { getLeafletDashArray } from "./feature-style";
 import { shouldUseAlignedZoneOutline } from "./zone-outline";
 import { createMarkerLeafletIcon, getFeatureMarkerSymbol, markerSymbolNeedsCatalog } from "./marker-symbol";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
-import { featureHasLineArrow, getLineArrowStyle } from "./line-arrow";
+import { featureHasDecoratedLineBody, featureHasLineArrow, getLineArrowStyle } from "./line-arrow";
 import {
   createTextDivIconRender,
   getTextFeatureReferenceZoom,
@@ -104,7 +104,7 @@ function applyFeatureStyleToLayer(
   }
 
   if ((isLine || isZone) && layer instanceof L.Path) {
-    const isHiddenInteractionLine = isLine && featureHasLineArrow(feature);
+    const isHiddenInteractionLine = isLine && featureHasDecoratedLineBody(feature);
     const zoneStrokeEnabled = isZone && getZoneStrokeEnabled(feature);
     const zoneFillEnabled = isZone && getZoneFillEnabled(feature);
     const useAlignedZoneOutline = isZone && shouldUseAlignedZoneOutline(feature);

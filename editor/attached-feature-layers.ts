@@ -11,6 +11,7 @@ export function createAttachedFeatureLeafletLayers(
   map: L.Map,
   pane: string | undefined,
   createLayer: (attachment: DroMapFeature) => L.Layer | null,
+  patternReferenceZoom?: number,
 ) {
   const layers: L.Layer[] = [];
   const add = (layer: L.Layer | null) => {
@@ -21,7 +22,13 @@ export function createAttachedFeatureLeafletLayers(
       layers.push(layer);
     }
   };
-  for (const attached of getAttachedFeatures(feature, feature.properties.style.renderScale ?? 1)) {
+  const visualScale = feature.properties.style.renderScale ?? 1;
+  const attachments = getAttachedFeatures(feature, visualScale);
+  const referenceAttachments = patternReferenceZoom !== undefined && visualScale !== 1 &&
+    attachments.some((attached) => attached.geometry.type === "Polygon")
+    ? getAttachedFeatures(feature, 1)
+    : attachments;
+  for (const [index, attached] of attachments.entries()) {
     if (attached.properties.type !== "zone" && attached.properties.style.opacity === 0) continue;
     if (attached.geometry.type === "LineString") {
       const options = { ...getLineArrowStyle(attached), dashArray: getLeafletDashArray(attached), pane, smoothFactor: 0 };
@@ -31,7 +38,9 @@ export function createAttachedFeatureLeafletLayers(
     } else {
       add(createLayer(attached));
       if (attached.geometry.type === "Polygon") {
-        add(createZoneHatchingLeafletLayer(attached, map, L, pane));
+        add(createZoneHatchingLeafletLayer(referenceAttachments[index], map, L, pane, {
+          referenceZoom: patternReferenceZoom,
+        }));
         add(createAlignedZoneOutlineLeafletLayer(attached, map, L, pane));
       }
     }

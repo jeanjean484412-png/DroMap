@@ -31,8 +31,10 @@ import {
   DROMAP_MARKER_SYMBOL_CATEGORIES,
   getMarkerSymbolHtml,
 } from "./marker-symbol";
-import { DROMAP_BUILTIN_MARKER_SYMBOLS } from "./marker-symbol-catalog";
-import { getLibraryMarkerColor, getNatoMarkerDefaultColor } from "@/lib/dromap/nato-marker-style";
+import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
+import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
+import { NatoCataloguePicker } from "./nato-catalogue-picker";
+import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getLibraryMarkerColor, getNatoMarkerDefaultColor, isNatoLibrarySymbol } from "@/lib/dromap/nato-marker-style";
 
 const SYMBOL_KINDS: Array<{
   value: ExportLegendCustomSymbol;
@@ -960,10 +962,12 @@ function MarkerPicker({
 }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("basic");
+  const [visibleOptions, setVisibleOptions] = useState(MARKER_LIBRARY_PAGE_SIZE);
+  const markerCatalog = useMarkerSymbolCatalog(true);
   const normalizedSearch = search.trim().toLowerCase();
   const options = useMemo(
     () =>
-      DROMAP_BUILTIN_MARKER_SYMBOLS.filter((option) => {
+      (markerCatalog?.MAIN_MARKER_LIBRARY_SYMBOLS ?? []).filter((option) => {
         if (normalizedSearch.length > 0) {
           const haystack =
             `${option.label} ${option.keywords.join(" ")} ${option.id}`.toLowerCase();
@@ -972,7 +976,7 @@ function MarkerPicker({
 
         return option.categoryId === category;
       }),
-    [category, normalizedSearch],
+    [category, markerCatalog, normalizedSearch],
   );
 
   return (
@@ -981,7 +985,10 @@ function MarkerPicker({
         <input
           type="search"
           value={search}
-          onChange={(event) => setSearch(event.currentTarget.value)}
+          onChange={(event) => {
+            setSearch(event.currentTarget.value);
+            setVisibleOptions(MARKER_LIBRARY_PAGE_SIZE);
+          }}
           placeholder="Rechercher un figuré..."
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         />
@@ -990,6 +997,7 @@ function MarkerPicker({
           onChange={(event) => {
             setCategory(event.currentTarget.value);
             setSearch("");
+            setVisibleOptions(MARKER_LIBRARY_PAGE_SIZE);
           }}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         >
@@ -1000,8 +1008,9 @@ function MarkerPicker({
           ))}
         </select>
       </div>
+      <NatoCataloguePicker selectedId={value} onSelect={onChange} />
       <div className="grid max-h-72 grid-cols-6 gap-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
-        {options.map((option) => {
+        {options.slice(0, visibleOptions).map((option) => {
           const previewFeature: DroMapFeature = {
             type: "Feature",
             id: `picker-${option.id}`,
@@ -1013,7 +1022,7 @@ function MarkerPicker({
               style: {
                 color: getLibraryMarkerColor(option.id),
                 opacity: 1,
-                weight: 5,
+                weight: isNatoLibrarySymbol(option.id) ? DEFAULT_NATO_SYMBOL_STROKE_WIDTH : 5,
                 markerSize: 22,
                 markerFilled: true,
               },
@@ -1043,6 +1052,12 @@ function MarkerPicker({
             </button>
           );
         })}
+        {visibleOptions < options.length && (
+          <button type="button" className="col-span-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+            onClick={() => setVisibleOptions((count) => count + MARKER_LIBRARY_PAGE_SIZE)}>
+            Afficher plus de figurés
+          </button>
+        )}
       </div>
     </div>
   );
@@ -1181,6 +1196,12 @@ export function AdvancedLegendEditor({
   );
   const pendingCreatedGroupKeyRef = useRef<string | null>(null);
   const [alignmentPassesRemaining, setAlignmentPassesRemaining] = useState(0);
+  const entryIndexes = useMemo(
+    () => new Map(entries.map((entry, index) => [entry.dedupeKey, index])),
+    [entries],
+  );
+  const hiddenGroupKeys = useMemo(() => new Set(hiddenLegendGroupKeys), [hiddenLegendGroupKeys]);
+  const hiddenFeatureIds = useMemo(() => new Set(hiddenLegendFeatureIds), [hiddenLegendFeatureIds]);
 
   function beginCreateEntry() {
     const id = addCustomLegendEntry({
@@ -1311,14 +1332,10 @@ export function AdvancedLegendEditor({
     setLegendSymbolOverrides,
   ]);
 
-  function closeAdvancedEditor() {
-    onClose();
-  }
-
   useEffect(() => {
     if (
       selectedGroupKey &&
-      entries.some((entry) => entry.dedupeKey === selectedGroupKey)
+      entryIndexes.has(selectedGroupKey)
     ) {
       if (pendingCreatedGroupKeyRef.current === selectedGroupKey) {
         pendingCreatedGroupKeyRef.current = null;
@@ -1334,7 +1351,7 @@ export function AdvancedLegendEditor({
     }
 
     setSelectedGroupKey(entries[0]?.dedupeKey ?? null);
-  }, [entries, selectedGroupKey]);
+  }, [entries, entryIndexes, selectedGroupKey]);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -1347,13 +1364,13 @@ export function AdvancedLegendEditor({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        closeAdvancedEditor();
+        onClose();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  });
+  }, [onClose]);
 
   const filteredEntries = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -1365,8 +1382,9 @@ export function AdvancedLegendEditor({
         .includes(query),
     );
   }, [entries, search]);
-  const selectedEntry =
-    entries.find((entry) => entry.dedupeKey === selectedGroupKey) ?? null;
+  const selectedEntry = selectedGroupKey === null
+    ? null
+    : entries[entryIndexes.get(selectedGroupKey) ?? -1] ?? null;
   const selectedStyle = selectedEntry
     ? getEffectiveStyle(
         selectedEntry,
@@ -1381,25 +1399,24 @@ export function AdvancedLegendEditor({
   }
 
   function isEntryHidden(entry: LegendEntry) {
-    if (hiddenLegendGroupKeys.includes(entry.dedupeKey)) {
+    if (hiddenGroupKeys.has(entry.dedupeKey)) {
       return true;
     }
 
     return (
       entry.featureIds.length > 0 &&
       entry.featureIds.every((featureId) =>
-        hiddenLegendFeatureIds.includes(featureId),
+        hiddenFeatureIds.has(featureId),
       )
     );
   }
 
   function toggleEntryVisibility(entry: LegendEntry) {
-    if (hiddenLegendGroupKeys.includes(entry.dedupeKey)) {
+    if (hiddenGroupKeys.has(entry.dedupeKey)) {
       toggleLegendGroupVisibility(entry.dedupeKey);
       return;
     }
 
-    const hiddenFeatureIds = new Set(hiddenLegendFeatureIds);
     const hiddenByLegacyFeatureIds =
       entry.featureIds.length > 0 &&
       entry.featureIds.every((featureId) => hiddenFeatureIds.has(featureId));
@@ -1417,9 +1434,7 @@ export function AdvancedLegendEditor({
   }
 
   function moveEntry(entry: LegendEntry, direction: -1 | 1) {
-    const currentIndex = entries.findIndex(
-      (candidate) => candidate.dedupeKey === entry.dedupeKey,
-    );
+    const currentIndex = entryIndexes.get(entry.dedupeKey) ?? -1;
     const targetIndex = currentIndex + direction;
 
     if (currentIndex < 0 || targetIndex < 0 || targetIndex >= entries.length) {
@@ -1436,7 +1451,7 @@ export function AdvancedLegendEditor({
 
   return (
     <div
-      className="dromap-advanced-legend-editor fixed inset-0 z-[4000] bg-slate-100"
+      className="dromap-advanced-legend-editor fixed inset-0 z-[4000] flex flex-col overflow-hidden bg-slate-100"
       role="dialog"
       aria-modal="true"
     >
@@ -1456,7 +1471,7 @@ export function AdvancedLegendEditor({
           opacity: 1;
         }
       `}</style>
-      <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-5 shadow-sm">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 shadow-sm sm:min-h-16 sm:px-5">
         <div>
           <h2 className="text-lg font-bold text-slate-950">
             Édition avancée de la légende
@@ -1466,7 +1481,7 @@ export function AdvancedLegendEditor({
             objets de la carte.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={alignLegendSizesWithMap}
@@ -1487,7 +1502,7 @@ export function AdvancedLegendEditor({
           </button>
           <button
             type="button"
-            onClick={closeAdvancedEditor}
+            onClick={onClose}
             className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             Fermer
@@ -1495,8 +1510,8 @@ export function AdvancedLegendEditor({
         </div>
       </header>
 
-      <div className="grid h-[calc(100%-4rem)] grid-cols-[330px_minmax(420px,1fr)_minmax(520px,0.95fr)] overflow-hidden">
-        <aside className="min-h-0 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1.2fr)] lg:grid-rows-1 lg:overflow-hidden">
+        <aside className="min-h-0 max-h-[min(42dvh,25rem)] overflow-y-auto border-r border-slate-200 bg-white lg:max-h-none lg:overscroll-contain">
           <div className="space-y-3 border-b border-slate-200 p-4">
             <input
               type="search"
@@ -1607,14 +1622,12 @@ export function AdvancedLegendEditor({
               const selected = entry.dedupeKey === selectedGroupKey;
 
               const hidden = isEntryHidden(entry);
-              const entryIndex = entries.findIndex(
-                (candidate) => candidate.dedupeKey === entry.dedupeKey,
-              );
+              const entryIndex = entryIndexes.get(entry.dedupeKey) ?? -1;
 
               return (
                 <div
                   key={entry.dedupeKey}
-                  className={`flex w-full items-center gap-1 rounded-xl border p-1.5 transition ${
+                  className={`flex w-full items-center gap-1 rounded-xl border p-1.5 transition [content-visibility:auto] [contain-intrinsic-block-size:auto_5rem] ${
                     selected
                       ? "border-teal-500 bg-teal-50 ring-2 ring-teal-100"
                       : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
@@ -1693,18 +1706,18 @@ export function AdvancedLegendEditor({
           </div>
         </aside>
 
-        <main className="min-h-0 overflow-y-auto p-6">
+        <main className="min-w-0 p-3 sm:p-5 lg:min-h-0 lg:overflow-y-auto">
           {selectedEntry && selectedStyle ? (
             <div className="mx-auto max-w-3xl space-y-5">
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-start gap-5">
-                  <div className="flex min-h-32 w-48 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50">
+                <div className="flex flex-col items-start gap-5 min-[1400px]:flex-row">
+                  <div className="flex min-h-32 w-48 max-w-full shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50">
                     <LegendEditorSymbolPreview
                       feature={selectedEntry.representativeFeature}
                       style={selectedStyle}
                     />
                   </div>
-                  <div className="grid min-w-0 flex-1 grid-cols-2 gap-3">
+                  <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-3">
                     <label className="col-span-2 block">
                       <span className="mb-1 block text-xs font-semibold text-slate-700">
                         Libellé
@@ -2121,7 +2134,7 @@ export function AdvancedLegendEditor({
           )}
         </main>
 
-        <aside className="flex min-h-0 flex-col border-l border-slate-200 bg-white p-5">
+        <aside className="flex min-h-80 min-w-0 flex-col border-l border-slate-200 bg-white p-3 sm:p-5 lg:min-h-0">
           <div className="shrink-0">
             <h3 className="font-bold text-slate-950">
               Aperçu complet de la légende

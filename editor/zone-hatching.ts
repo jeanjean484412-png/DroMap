@@ -24,14 +24,6 @@ export type Point2D = {
 export type HatchSegment = [Point2D, Point2D];
 export type HatchDot = Point2D;
 
-type HatchLineLayer = L.Polyline & {
-  dromapHatchOwnerId?: string;
-};
-
-type HatchSvgLayer = L.Layer & {
-  dromapHatchOwnerId?: string;
-};
-
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
 function createSvgElement<K extends keyof SVGElementTagNameMap>(
@@ -276,182 +268,111 @@ export function createHatchDotsForRing(
   return dots;
 }
 
-function getOuterRing(feature: DroMapFeature) {
-  if (feature.geometry.type !== "Polygon") {
-    return [];
-  }
-
-  const ring = feature.geometry.coordinates[0];
-
-  if (!Array.isArray(ring)) {
-    return [];
-  }
-
-  return ring.filter(
-    (coordinate): coordinate is [number, number] =>
-      Array.isArray(coordinate) &&
-      typeof coordinate[0] === "number" &&
-      typeof coordinate[1] === "number",
-  );
-}
-
-function createClippedDotsSvgLayer(options: {
-  feature: DroMapFeature;
-  map: L.Map;
-  leaflet: typeof L;
-  layerRing: Point2D[];
-  paneName?: string;
-  interactive?: boolean;
-  scale: number;
-}) {
-  const radius = getZoneDotsRadius(options.feature) * options.scale;
-  const spacing = getZoneDotsSpacing(options.feature) * options.scale;
-  const margin = Math.max(radius, 1);
-  const dots = createHatchDotsForRing(options.layerRing, {
-    spacing,
-    radius,
-    margin,
-  });
-
-  if (dots.length === 0) {
-    return null;
-  }
-
-  const xValues = options.layerRing.map((point) => point.x);
-  const yValues = options.layerRing.map((point) => point.y);
-  const minX = Math.min(...xValues) - margin;
-  const minY = Math.min(...yValues) - margin;
-  const maxX = Math.max(...xValues) + margin;
-  const maxY = Math.max(...yValues) + margin;
-  const width = Math.max(1, maxX - minX);
-  const height = Math.max(1, maxY - minY);
-  const clipId = `dromap-zone-dots-clip-${options.feature.id.replace(/[^a-zA-Z0-9_-]/g, "-")}-${Math.random().toString(36).slice(2)}`;
-  const svg = createSvgElement("svg");
-
-  svg.setAttribute("xmlns", SVG_NAMESPACE);
-  svg.setAttribute("viewBox", `${minX} ${minY} ${width} ${height}`);
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("aria-hidden", "true");
-  svg.style.overflow = "hidden";
-  svg.style.pointerEvents = options.interactive ? "auto" : "none";
-
-  const defs = createSvgElement("defs");
-  const clipPath = createSvgElement("clipPath");
-  const polygon = createSvgElement("polygon");
-
-  clipPath.setAttribute("id", clipId);
-  polygon.setAttribute(
-    "points",
-    options.layerRing.map((point) => `${point.x},${point.y}`).join(" "),
-  );
-  clipPath.appendChild(polygon);
-  defs.appendChild(clipPath);
-  svg.appendChild(defs);
-
-  const group = createSvgElement("g");
-  group.setAttribute("clip-path", `url(#${clipId})`);
-  group.setAttribute("fill", getZoneDotsColor(options.feature));
-  group.setAttribute("opacity", String(Math.max(0, Math.min(1, options.feature.properties.style.opacity ?? 1))));
-
-  for (const dot of dots) {
-    const circle = createSvgElement("circle");
-    circle.setAttribute("cx", String(dot.x));
-    circle.setAttribute("cy", String(dot.y));
-    circle.setAttribute("r", String(radius));
-    group.appendChild(circle);
-  }
-
-  svg.appendChild(group);
-
-  const topLeft = options.map.layerPointToLatLng(
-    options.leaflet.point(minX, minY),
-  );
-  const bottomRight = options.map.layerPointToLatLng(
-    options.leaflet.point(maxX, maxY),
-  );
-  const bounds = options.leaflet.latLngBounds(topLeft, bottomRight);
-  const layer = options.leaflet.svgOverlay(svg, bounds, {
-    interactive: options.interactive ?? false,
-    bubblingMouseEvents: false,
-    className: "dromap-zone-dots-overlay",
-    ...(options.paneName ? { pane: options.paneName } : {}),
-  } as L.ImageOverlayOptions & { bubblingMouseEvents: boolean }) as HatchSvgLayer;
-
-  layer.dromapHatchOwnerId = options.feature.id;
-
-  return layer;
-}
 
 export function createZoneHatchingLeafletLayer(
   feature: DroMapFeature,
   map: L.Map,
   leaflet: typeof L,
   paneName?: string,
-  options: { interactive?: boolean; scale?: number } = {},
-): L.FeatureGroup | null {
-  const outerRing = getOuterRing(feature);
-
-  if (outerRing.length < 3) {
+  options: { referenceZoom?: number } = {},
+): L.SVGOverlay | null {
+  const hasHatching = getZoneHatchingEnabled(feature);
+  const hasDots = getZoneDotsEnabled(feature);
+  if (feature.geometry.type !== "Polygon" || (!hasHatching && !hasDots)) {
     return null;
   }
 
-  const scale = Number.isFinite(options.scale)
-    ? Math.max(0.1, options.scale ?? 1)
-    : 1;
-  const layerRing = outerRing.map((coordinate) =>
-    map.latLngToLayerPoint(leaflet.latLng(coordinate[1], coordinate[0])),
+  const zoom = options.referenceZoom ?? map.getZoom();
+  const [outerRing, ...innerRings] = feature.geometry.coordinates.map((ring) =>
+    ring.filter(([lng, lat]) => Number.isFinite(lng) && Number.isFinite(lat))
+      .map(([lng, lat]) => map.project(leaflet.latLng(lat, lng), zoom)),
   );
-  const group = leaflet.featureGroup();
-  let hasContent = false;
+  if (!outerRing || outerRing.length < 3) return null;
 
-  if (getZoneHatchingEnabled(feature)) {
-    const segments = createHatchSegmentsForRing(layerRing, {
-      style: getZoneHatchingStyle(feature),
-      spacing: getZoneHatchingSpacing(feature) * scale,
-    });
-    const color = getZoneHatchingColor(feature);
-    const weight = getZoneHatchingWeight(feature) * scale;
+  const bounds = leaflet.bounds(outerRing);
+  const { min: origin, max: end } = bounds;
+  if (!origin || !end) return null;
+  const { x: width, y: height } = bounds.getSize();
+  if (width <= 0 || height <= 0) return null;
 
-    for (const segment of segments) {
-      const latLngs = segment.map((point) =>
-        map.layerPointToLatLng(leaflet.point(point.x, point.y)),
-      ) as [L.LatLng, L.LatLng];
-      const line = leaflet.polyline(latLngs, {
-        color,
-        opacity: Math.max(0, Math.min(1, feature.properties.style.opacity ?? 1)),
-        weight,
-        lineCap: "butt",
-        lineJoin: "miter",
-        interactive: options.interactive ?? false,
-        bubblingMouseEvents: false,
-        pmIgnore: true,
-        ...(paneName ? { pane: paneName } : {}),
-      } as L.PolylineOptions & { pmIgnore: boolean }) as HatchLineLayer;
+  const svg = createSvgElement("svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.pointerEvents = "none";
 
-      line.dromapHatchOwnerId = feature.id;
-      group.addLayer(line);
-      hasContent = true;
+  const defs = createSvgElement("defs");
+  svg.appendChild(defs);
+
+  const rings = [outerRing, ...innerRings.filter((ring) => ring.length >= 3)];
+  const shape = rings.map((ring) =>
+    `M${ring.map(({ x, y }) => `${x - origin.x},${y - origin.y}`).join("L")}Z`,
+  ).join("");
+  const opacity = String(Math.max(0, Math.min(1, feature.properties.style.opacity ?? 1)));
+
+  function addPattern(kind: string, width: number, height: number) {
+    const pattern = createSvgElement("pattern");
+    const id = `dromap-zone-${kind}-${leaflet.stamp(pattern)}`;
+    pattern.setAttribute("id", id);
+    pattern.setAttribute("patternUnits", "userSpaceOnUse");
+    pattern.setAttribute("width", String(width));
+    pattern.setAttribute("height", String(height));
+    defs.appendChild(pattern);
+
+    const path = createSvgElement("path");
+    path.setAttribute("d", shape);
+    path.setAttribute("fill-rule", "evenodd");
+    path.setAttribute("fill", `url(#${id})`);
+    path.setAttribute("opacity", opacity);
+    svg.appendChild(path);
+    return pattern;
+  }
+
+  // The tile phase is derived from world pixels at a fixed zoom. Reusing the
+  // same grid for overlapping zones also keeps their dots aligned.
+  const phase = (value: number, period: number) => ((value % period) + period) % period;
+
+  if (hasHatching) {
+    const spacing = Math.max(2, getZoneHatchingSpacing(feature));
+    const weight = Math.min(spacing, getZoneHatchingWeight(feature));
+    const direction = normalizeVector(getDirectionForHatching(getZoneHatchingStyle(feature)));
+    const normal = { x: -direction.y, y: direction.x };
+    const angle = Math.atan2(direction.y, direction.x) * 180 / Math.PI;
+    const offset = -phase(dot(origin, normal) + weight / 2, spacing);
+
+    const pattern = addPattern("hatching", spacing, spacing);
+    pattern.setAttribute("patternTransform", `rotate(${angle}) translate(0 ${offset})`);
+    const stripe = createSvgElement("rect");
+    stripe.setAttribute("width", String(spacing));
+    stripe.setAttribute("height", String(weight));
+    stripe.setAttribute("fill", getZoneHatchingColor(feature));
+    pattern.appendChild(stripe);
+  }
+
+  if (hasDots) {
+    const spacing = Math.max(4, getZoneDotsSpacing(feature));
+    const radius = getZoneDotsRadius(feature);
+    const height = spacing * 2;
+    const pattern = addPattern("dots", spacing, height);
+    pattern.setAttribute("patternTransform", `translate(${-phase(origin.x, spacing)} ${-phase(origin.y, height)})`);
+    pattern.setAttribute("fill", getZoneDotsColor(feature));
+
+    const tile = [{ x: 0, y: 0 }, { x: spacing, y: 0 }, { x: spacing, y: height }, { x: 0, y: height }];
+    for (const { x, y } of createHatchDotsForRing(tile, { spacing, radius })) {
+      if (x + radius <= 0 || x - radius >= spacing || y + radius <= 0 || y - radius >= height) continue;
+      const circle = createSvgElement("circle");
+      circle.setAttribute("cx", String(x));
+      circle.setAttribute("cy", String(y));
+      circle.setAttribute("r", String(radius));
+      pattern.appendChild(circle);
     }
   }
 
-  if (getZoneDotsEnabled(feature)) {
-    const dotsLayer = createClippedDotsSvgLayer({
-      feature,
-      map,
-      leaflet,
-      layerRing,
-      paneName,
-      interactive: options.interactive,
-      scale,
-    });
-
-    if (dotsLayer) {
-      group.addLayer(dotsLayer);
-      hasContent = true;
-    }
-  }
-
-  return hasContent ? group : null;
+  return leaflet.svgOverlay(
+    svg,
+    leaflet.latLngBounds(map.unproject(origin, zoom), map.unproject(end, zoom)),
+    { pane: paneName ?? "overlayPane", className: "dromap-zone-pattern-overlay", pmIgnore: true },
+  );
 }
 
 export function drawZoneHatchingOnCanvas(

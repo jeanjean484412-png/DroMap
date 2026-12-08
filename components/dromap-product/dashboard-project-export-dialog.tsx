@@ -81,6 +81,7 @@ export function createDashboardExportInput(
       settings?.guestWatermarkMapPosition ??
       defaults.guestWatermarkMapPosition,
     showCountryNeighborContext: snapshot.showCountryNeighborContext !== false,
+    basemapZoneColor: snapshot.basemapZoneColor,
     showAllFeatureLabels: snapshot.showAllFeatureLabels === true,
     showAllGeoJsonFeatureLabels: snapshot.showAllGeoJsonFeatureLabels === true,
     featureMapLabelScale: snapshot.featureMapLabelScale ?? 1,

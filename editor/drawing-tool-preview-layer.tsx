@@ -12,6 +12,7 @@ import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import type { EditorActiveTool } from "@/stores/editor-tool";
 import { useEditorToolStore } from "@/stores/editor-tool";
 import { getMarkerSymbolHtml, markerSymbolNeedsCatalog } from "./marker-symbol";
+import { boundaryPathsToSvg, getNatoBoundaryStrokes } from "./line-arrow";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
 import { createTextDivIconRender } from "./text-rendering";
 import {
@@ -819,6 +820,15 @@ function LineGeometryPreview({ points, visualScale }: { points: PointerPosition[
   const weight = clamp(baseWeight * visualScale, 0.25, 512);
   const color = lineStyle.color;
   const opacity = clamp(lineStyle.opacity, 0, 1);
+  if (lineStyle.natoBoundaryEchelon) {
+    return (
+      <g fill="none" stroke={color} opacity={opacity * PREVIEW_OPACITY} strokeLinecap="round" strokeLinejoin="round">
+        {getNatoBoundaryStrokes(points, lineStyle.natoBoundaryEchelon, weight, visualScale).map(({ paths, weight }) => (
+          <path key={weight} d={boundaryPathsToSvg(paths)} strokeWidth={weight} />
+        ))}
+      </g>
+    );
+  }
   const dashArray = getSvgDashArray(lineStyle.dashStyle, weight, lineStyle.dashLength * visualScale, lineStyle.dashGap * visualScale);
   const baseArrowSize = clamp(
     13 + baseWeight * 2.8,

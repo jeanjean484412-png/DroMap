@@ -39,7 +39,7 @@ export function DromapDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[95000] flex items-center justify-center bg-slate-950/45 p-4"
+      className="fixed inset-0 z-[95000] flex items-center justify-center bg-slate-950/45 p-2 sm:p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -49,7 +49,7 @@ export function DromapDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="dromap-dialog-title"
-        className={`w-full ${maxWidthClassName} ${scrollable ? "flex max-h-[calc(100dvh-2rem)] flex-col" : ""} overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg`}
+        className={`dromap-dialog-surface w-full ${maxWidthClassName} ${scrollable ? "dromap-dialog-with-scroll flex flex-col" : ""} rounded-2xl border border-slate-200 bg-white shadow-lg`}
       >
         <header className={`flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4 ${scrollable ? "shrink-0" : ""}`}>
           <div>

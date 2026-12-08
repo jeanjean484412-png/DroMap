@@ -53,11 +53,13 @@ import {
   featureHasArrowEnd,
   featureHasArrowStart,
   featureHasLineArrow,
+  getNatoBoundaryStrokes,
   getLineArrowBodyLineCap,
   getLineVisibleCanvasPoints,
 } from "./line-arrow";
 import { getAttachedFeatures, readLineAttachmentFrame, readLineAttachments } from "@/lib/dromap/line-attachments";
-import { drawMarkerSymbolOnCanvas, featureNeedsMarkerSymbolCatalog, loadMarkerSymbolCatalog } from "./marker-symbol";
+import { drawMarkerSymbolOnCanvas, featureNeedsMarkerSymbolCatalog, getFeatureMarkerSymbol, loadMarkerSymbolCatalog } from "./marker-symbol";
+import { getNatoMissionDimensions, isNatoMissionSymbol } from "@/lib/dromap/nato-marker-style";
 import { preloadCustomMarkerImagesForFeatures } from "./custom-marker-rendering";
 import {
   DEFAULT_TEXT_CONTENT,
@@ -137,12 +139,17 @@ import {
   getZoneStrokeEnabled,
   getZoneVisibleFillOpacity,
   getZoneVisibleStrokeOpacity,
+  getBasemapZoneColorOverrides,
 } from "./zone-style";
 import {
   DEFAULT_DROMAP_BASEMAP_ID,
+  DEFAULT_BASEMAP_ZONE_COLOR,
   getDromapBasemapConfig,
   getDromapDisplayedBoundaryOverlay,
   getDromapBasemapExportQualityMode,
+  isDromapFillableBoundaryLayer,
+  normalizeBasemapZoneColor,
+  supportsDromapBasemapZoneColor,
   supportsDromapHighQualityExport,
   type DromapBasemapConfig,
   type DromapBasemapId,
@@ -153,6 +160,7 @@ import {
 } from "@/lib/dromap/credits";
 import {
   getDromapBoundaryRenderableLineStrings,
+  getRenderableBasemapPolygons,
   loadDromapBoundaryFeatureCollection,
 } from "@/lib/dromap/basemap-boundaries";
 
@@ -188,6 +196,7 @@ export type DownloadCanvasExportInput = {
   mapTitleColor?: string;
   guestWatermarkMapPosition?: ExportLegendMapPosition;
   showCountryNeighborContext?: boolean;
+  basemapZoneColor?: string;
   showAllFeatureLabels?: boolean;
   showAllGeoJsonFeatureLabels?: boolean;
   featureMapLabelScale?: number;
@@ -387,7 +396,14 @@ function drawMarkerSymbolOnCanvasWithGroupOpacity(
   const shadowMargin = options?.shadow === false
     ? 4
     : Math.max(12, safeSize * 0.18);
-  const width = Math.max(1, Math.ceil(safeSize + shadowMargin * 2));
+  const mission = !options?.legendArtwork && isNatoMissionSymbol(getFeatureMarkerSymbol(feature).id);
+  const { length, radius, spacing } = getNatoMissionDimensions(feature.properties?.style);
+  const artSize = mission ? safeSize * (Math.SQRT2 + 2 * (Math.SQRT2 * length + radius + Math.max(0, spacing)) / 24) : safeSize;
+  const width = Math.max(1, Math.ceil(artSize + shadowMargin * 2));
+  if (mission && width > 2048) {
+    drawMarkerSymbolOnCanvas(ctx, feature, centerX, centerY, size, options);
+    return;
+  }
   const height = width;
   const offscreen = document.createElement("canvas");
   offscreen.width = width;
@@ -1025,12 +1041,16 @@ async function drawMapLibreBasemap(
         basemapSymbols = await renderMapLibreStyleToCanvas({ ...renderOptions, pass: "symbols" });
       }
     } catch (error) {
+      ctx.restore();
+
+      if (!showBasemapLabels) {
+        throw new Error("Impossible de charger le fond sans écritures.", { cause: error });
+      }
+
       console.warn(
         "Fond vectoriel impossible à rendre dans l’export, fallback raster.",
         error,
       );
-
-      ctx.restore();
 
       const fallbackBasemap =
         basemap.kind === "maplibre" && basemap.fallbackTileBasemapId
@@ -1396,6 +1416,16 @@ function getCleanLegendLineWidth(weight: number) {
   return Math.max(3.2, Math.min(weight * 1.35, 7.2));
 }
 
+function strokeCanvasLinePaths(ctx: CanvasRenderingContext2D, paths: { x: number; y: number }[][]) {
+  ctx.beginPath();
+  for (const [first, ...points] of paths) {
+    if (!first) continue;
+    ctx.moveTo(first.x, first.y);
+    for (const point of points) ctx.lineTo(point.x, point.y);
+  }
+  ctx.stroke();
+}
+
 function drawCleanLegendLineStrokeOnCanvas(
   ctx: CanvasRenderingContext2D,
   feature: DroMapFeature,
@@ -1656,6 +1686,8 @@ async function drawBasemapBoundaryOverlay(
   ctx: CanvasRenderingContext2D,
   basemap: DromapBasemapConfig,
   showCountryNeighborContext: boolean,
+  basemapZoneColor: string,
+  features: DroMapFeature[],
   mapRect: ExportCanvasRect,
   projection: {
     zoom: number;
@@ -1679,10 +1711,41 @@ async function drawBasemapBoundaryOverlay(
   ctx.clip();
 
   try {
-    for (const layerConfig of boundaryOverlay.layers) {
-      const featureCollection = await loadDromapBoundaryFeatureCollection(
-        layerConfig.dataUrl,
-      );
+    const loadedLayers = await Promise.allSettled(
+      boundaryOverlay.layers.map(async (layerConfig) => ({
+        layerConfig,
+        featureCollection: await loadDromapBoundaryFeatureCollection(layerConfig.dataUrl),
+      })),
+    );
+    const layers = loadedLayers.flatMap((result) => {
+      if (result.status === "fulfilled") return [result.value];
+      console.warn("Frontières non dessinées pendant l’export :", result.reason);
+      return [];
+    });
+
+    if (basemapZoneColor !== DEFAULT_BASEMAP_ZONE_COLOR && supportsDromapBasemapZoneColor(basemap)) {
+      const fillPolygon = (rings: [number, number][][]) => {
+        traceCanvasRingsPath(
+          ctx,
+          rings.map((ring) => ring.map((point) =>
+            projectBoundaryPositionToCanvas(point, mapRect, projection),
+          )),
+        );
+        ctx.fill("evenodd");
+      };
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = basemapZoneColor;
+      for (const { layerConfig, featureCollection } of layers) {
+        if (!isDromapFillableBoundaryLayer(layerConfig)) continue;
+        getRenderableBasemapPolygons(featureCollection, layerConfig).forEach(fillPolygon);
+      }
+
+      ctx.fillStyle = DEFAULT_BASEMAP_ZONE_COLOR;
+      getBasemapZoneColorOverrides(features).forEach(fillPolygon);
+    }
+
+    for (const { layerConfig, featureCollection } of layers) {
 
       ctx.strokeStyle = layerConfig.strokeColor;
       ctx.globalAlpha = layerConfig.strokeOpacity;
@@ -2261,6 +2324,16 @@ function drawFeature(
       ? getLineArrowBodyLineCap(feature)
       : "round";
     ctx.lineJoin = "round";
+    const echelon = feature.properties.style?.natoBoundaryEchelon;
+    if (echelon && echelon !== "none") {
+      ctx.setLineDash([]);
+      for (const { paths, weight } of getNatoBoundaryStrokes(points, echelon, lineWidth, graphicScale)) {
+        ctx.lineWidth = weight;
+        strokeCanvasLinePaths(ctx, paths);
+      }
+      ctx.restore();
+      return;
+    }
     ctx.setLineDash(getCanvasLineDash(feature, lineWidth));
 
     const visibleLinePoints = getLineVisibleCanvasPoints(
@@ -2368,7 +2441,7 @@ function drawFeature(
 }
 
 function getFeatureMapLabelCanvasPoint(
-  feature: DroMapFeature,
+  labelAnchor: { lat: number; lng: number },
   mapRect: ExportCanvasRect,
   projection: {
     zoom: number;
@@ -2377,12 +2450,6 @@ function getFeatureMapLabelCanvasPoint(
     scaleY: number;
   },
 ) {
-  const labelAnchor = getFeatureMapLabelAnchor(feature);
-
-  if (!labelAnchor) {
-    return null;
-  }
-
   return projectToCanvas(
     {
       lat: labelAnchor.lat,
@@ -2399,6 +2466,7 @@ function getFeatureMapLabelCanvasPoint(
 function createCanvasFeatureMapLabelLayouts(
   ctx: CanvasRenderingContext2D,
   features: DroMapFeature[],
+  workspaceBounds: WorkspaceBounds,
   mapRect: ExportCanvasRect,
   projection: {
     zoom: number;
@@ -2427,13 +2495,13 @@ function createCanvasFeatureMapLabelLayouts(
     }
 
     const label = getFeatureMapLabelText(feature);
-    const labelAnchor = getFeatureMapLabelAnchor(feature);
-    const anchor = getFeatureMapLabelCanvasPoint(feature, mapRect, projection);
+    const labelAnchor = getFeatureMapLabelAnchor(feature, workspaceBounds);
 
-    if (!label || !labelAnchor || !anchor) {
+    if (!label || !labelAnchor) {
       return [];
     }
 
+    const anchor = getFeatureMapLabelCanvasPoint(labelAnchor, mapRect, projection);
     const graphicScale = getGraphicScale(feature);
     const editorResolvedOffset = featureMapLabelEditorOffsets?.[feature.id];
     const manualOffset = editorResolvedOffset
@@ -2491,11 +2559,8 @@ function createCanvasFeatureMapLabelLayouts(
       return [];
     }
 
-    const anchor = getFeatureMapLabelCanvasPoint(feature, mapRect, projection);
-
-    if (!anchor) {
-      return [];
-    }
+    const [lng, lat] = feature.geometry.coordinates;
+    const anchor = getFeatureMapLabelCanvasPoint({ lat, lng }, mapRect, projection);
 
     return [
       {
@@ -2518,6 +2583,7 @@ function createCanvasFeatureMapLabelLayouts(
       return width;
     },
     markerObstacles,
+    mapRect,
   );
 }
 
@@ -2784,6 +2850,17 @@ async function drawLegendSymbol(
     ctx.lineWidth = symbolLineWidth;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
+
+    const echelon = feature.properties.style?.natoBoundaryEchelon;
+    if (echelon && echelon !== "none") {
+      ctx.setLineDash([]);
+      for (const { paths, weight } of getNatoBoundaryStrokes([{ x: startX, y: centerY }, { x: endX, y: centerY }], echelon, symbolLineWidth)) {
+        ctx.lineWidth = weight;
+        strokeCanvasLinePaths(ctx, paths);
+      }
+      ctx.restore();
+      return;
+    }
 
     drawCleanLegendLineStrokeOnCanvas(
       ctx,
@@ -3593,6 +3670,7 @@ function createProjectJson(input: DownloadCanvasExportInput) {
       basemapLabel: basemap.label,
       basemapKind: basemap.kind,
       showCountryNeighborContext: input.showCountryNeighborContext !== false,
+      basemapZoneColor: normalizeBasemapZoneColor(input.basemapZoneColor),
       showAllFeatureLabels: input.showAllFeatureLabels === true,
       showAllGeoJsonFeatureLabels: input.showAllGeoJsonFeatureLabels === true,
       featureMapLabelScale: input.featureMapLabelScale ?? 1,
@@ -3747,6 +3825,7 @@ function createFeaturesGeoJson(input: DownloadCanvasExportInput) {
         basemapLabel: basemap.label,
         basemapKind: basemap.kind,
         showCountryNeighborContext: input.showCountryNeighborContext !== false,
+        basemapZoneColor: normalizeBasemapZoneColor(input.basemapZoneColor),
         showAllFeatureLabels: input.showAllFeatureLabels === true,
         showAllGeoJsonFeatureLabels: input.showAllGeoJsonFeatureLabels === true,
         featureMapLabelScale: input.featureMapLabelScale ?? 1,
@@ -4920,6 +4999,8 @@ async function renderCanvasExportToCanvas(
   const visibleLegendEntries = mergeLegendEntriesWithCustomEntries(
     mergeLegendEntriesWithGeoJsonLayers(
       getLegendEntries(allLegendFeatures, {
+        basemap,
+        basemapZoneColor: input.basemapZoneColor,
         legendGroupLabels: input.legendGroupLabels,
         legendGroupSections: input.legendGroupSections,
         legendGroupOrder: input.legendGroupOrder,
@@ -5108,6 +5189,8 @@ async function renderCanvasExportToCanvas(
     ctx,
     basemap,
     input.showCountryNeighborContext !== false,
+    normalizeBasemapZoneColor(input.basemapZoneColor),
+    featuresByDrawOrder,
     layout.mapRect,
     projection,
   );
@@ -5224,6 +5307,7 @@ async function renderCanvasExportToCanvas(
   const featureMapLabelLayouts = createCanvasFeatureMapLabelLayouts(
     ctx,
     featuresByDrawOrder,
+    points,
     layout.mapRect,
     projection,
     (feature) =>

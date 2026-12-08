@@ -510,8 +510,12 @@ function EditorContent({
       return;
     }
     if (!renderPanelWasVisibleRef.current) return;
-    router.replace(`/projects/${project.id}/editor`, { scroll: false });
-  }, [initialView, isExportPanelOpen, project, router]);
+    renderPanelWasVisibleRef.current = false;
+    if (window.location.pathname === `/projects/${project.id}/render`) {
+      // L'éditeur est déjà monté sous le panneau de rendu.
+      window.history.replaceState(null, "", `/projects/${project.id}/editor`);
+    }
+  }, [initialView, isExportPanelOpen, project]);
 
   const handleMapPresentationReady = useCallback(() => {
     setMapPresentationReady(true);

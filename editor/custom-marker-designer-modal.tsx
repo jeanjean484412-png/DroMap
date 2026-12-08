@@ -16,7 +16,9 @@ import { createDrawnMarkerDataUrl } from "./custom-marker-rendering";
 import {
   getBuiltinMarkerCompositionSvg,
 } from "./marker-symbol";
-import { DROMAP_BUILTIN_MARKER_SYMBOLS } from "./marker-symbol-catalog";
+import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
+import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
+import { NatoCataloguePicker } from "./nato-catalogue-picker";
 import { getLibraryMarkerColor } from "@/lib/dromap/nato-marker-style";
 import {
   alignMarkerElements,
@@ -118,6 +120,8 @@ export function CustomMarkerDesignerModal({
   const [tool, setTool] = useState<DesignerTool>("select");
   const [drawer, setDrawer] = useState<"shapes" | "symbols" | "zones" | null>(null);
   const [search, setSearch] = useState("");
+  const [visibleSymbolCount, setVisibleSymbolCount] = useState(MARKER_LIBRARY_PAGE_SIZE);
+  const markerCatalog = useMarkerSymbolCatalog(drawer === "symbols");
   const [name, setName] = useState(initialMarker?.name ?? "");
   const [preserveObjectProperties, setPreserveObjectProperties] = useState(!initialMarker || initialMarker.preserveObjectProperties === true);
   const [legendLabel, setLegendLabel] = useState(initialMarker?.legendLabel ?? "");
@@ -165,10 +169,10 @@ export function CustomMarkerDesignerModal({
   const hasCustomLegend = Boolean(legendElements) || (editingLegend && index.current > 0);
   const results = useMemo(() => {
     const query = normalizeSearch(search.trim());
-    return DROMAP_BUILTIN_MARKER_SYMBOLS.filter((s) =>
+    return (markerCatalog?.MAIN_MARKER_LIBRARY_SYMBOLS ?? []).filter((s) =>
       normalizeSearch(`${s.label} ${s.keywords.join(" ")}`).includes(query),
-    ).slice(0, 90);
-  }, [search]);
+    );
+  }, [markerCatalog, search]);
 
   function commit(next: Element[], key?: string) {
     if (JSON.stringify(next) === JSON.stringify(elementsRef.current)) return;
@@ -642,7 +646,10 @@ export function CustomMarkerDesignerModal({
                         aria-label="Rechercher un symbole"
                         placeholder="Église, gare, croix…"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onChange={(e) => {
+                          setSearch(e.target.value);
+                          setVisibleSymbolCount(MARKER_LIBRARY_PAGE_SIZE);
+                        }}
                       />
                       <button
                         type="button"
@@ -652,8 +659,12 @@ export function CustomMarkerDesignerModal({
                         ×
                       </button>
                     </div>
+                    <NatoCataloguePicker onSelect={(id) => {
+                      shape("rectangle", 0, id);
+                      setDrawer(null);
+                    }} />
                     <div className={styles.symbolGrid}>
-                      {results.map((s) => (
+                      {results.slice(0, visibleSymbolCount).map((s) => (
                         <button
                           type="button"
                           key={s.id}
@@ -671,7 +682,13 @@ export function CustomMarkerDesignerModal({
                           <span>{s.label}</span>
                         </button>
                       ))}
-                      {!results.length && <p>Aucun symbole trouvé.</p>}
+                      {!markerCatalog ? <p>Chargement des symboles…</p> : !results.length && <p>Aucun symbole trouvé.</p>}
+                      {visibleSymbolCount < results.length && (
+                        <button type="button" className="col-span-full"
+                          onClick={() => setVisibleSymbolCount((count) => count + MARKER_LIBRARY_PAGE_SIZE)}>
+                          Afficher plus de symboles
+                        </button>
+                      )}
                     </div>
                   </section>
                 )}

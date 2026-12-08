@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useViewportPopover } from "./use-viewport-popover";
 
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import { normalizeFeatureDrawOrdersForPersistence } from "@/lib/dromap/feature-order";
@@ -102,6 +103,7 @@ type LocalSavePayload = {
   basemapId?: DromapBasemapId;
   showBasemapLabels?: boolean;
   showCountryNeighborContext?: boolean;
+  basemapZoneColor?: string;
   showAllFeatureLabels?: boolean;
   showAllGeoJsonFeatureLabels?: boolean;
   featureMapLabelScale?: number;
@@ -111,11 +113,6 @@ type LocalSavePayload = {
   geoJsonLayers?: DromapGeoJsonLayer[];
   customMarkers?: DroMapCustomMarkerDefinition[];
   exportSettings?: LocalExportSettings;
-};
-
-type FloatingPanelPosition = {
-  top: number;
-  left: number;
 };
 
 function isLocalSavePayload(value: unknown): value is LocalSavePayload {
@@ -589,24 +586,6 @@ function restoreLocalExportSettings(value: unknown) {
   useEditorExportStore.setState(normalizeLocalExportSettings(value));
 }
 
-function getPanelPosition(button: HTMLButtonElement): FloatingPanelPosition {
-  const rect = button.getBoundingClientRect();
-  const panelWidth = 260;
-  const panelHeight = 210;
-  const preferredLeft = rect.right + 12;
-
-  return {
-    top: Math.max(
-      16,
-      Math.min(rect.top, window.innerHeight - panelHeight - 16),
-    ),
-    left: Math.max(
-      16,
-      Math.min(preferredLeft, window.innerWidth - panelWidth - 16),
-    ),
-  };
-}
-
 function LegacySaveLoadControls() {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const saveTimeoutRef = useRef<number | null>(null);
@@ -700,8 +679,8 @@ function LegacySaveLoadControls() {
   const [status, setStatus] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [panelPosition, setPanelPosition] =
-    useState<FloatingPanelPosition | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  useViewportPopover(isOpen, buttonRef, panelRef, "beside");
   const [panelZIndex, setPanelZIndex] = useState(
     getInitialFloatingPanelZIndex(),
   );
@@ -722,30 +701,6 @@ function LegacySaveLoadControls() {
       }
     };
   }, []);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const updatePosition = () => {
-      if (!buttonRef.current) {
-        return;
-      }
-
-      setPanelPosition(getPanelPosition(buttonRef.current));
-    };
-
-    updatePosition();
-
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [isOpen]);
 
   if (!hasMounted) {
     return (
@@ -782,6 +737,7 @@ function LegacySaveLoadControls() {
     const basemapIdSnapshot = basemapId;
     const showBasemapLabelsSnapshot = showBasemapLabels;
     const showCountryNeighborContextSnapshot = showCountryNeighborContext;
+    const basemapZoneColor = useEditorBasemapStore.getState().basemapZoneColor;
     const showAllFeatureLabelsSnapshot = showAllFeatureLabels;
     const showAllGeoJsonFeatureLabelsSnapshot = showAllGeoJsonFeatureLabels;
     const featureMapLabelScaleSnapshot = featureMapLabelScale;
@@ -806,6 +762,7 @@ function LegacySaveLoadControls() {
         basemapId: basemapIdSnapshot,
         showBasemapLabels: showBasemapLabelsSnapshot,
         showCountryNeighborContext: showCountryNeighborContextSnapshot,
+        basemapZoneColor,
         showAllFeatureLabels: showAllFeatureLabelsSnapshot,
         showAllGeoJsonFeatureLabels: showAllGeoJsonFeatureLabelsSnapshot,
         featureMapLabelScale: featureMapLabelScaleSnapshot,
@@ -855,6 +812,7 @@ function LegacySaveLoadControls() {
       setShowCountryNeighborContext(
         parsedSave.showCountryNeighborContext !== false,
       );
+      useEditorBasemapStore.getState().setBasemapZoneColor(parsedSave.basemapZoneColor);
       setShowAllFeatureLabels(parsedSave.showAllFeatureLabels === true);
       setShowAllGeoJsonFeatureLabels(
         parsedSave.showAllGeoJsonFeatureLabels === true,
@@ -916,13 +874,12 @@ function LegacySaveLoadControls() {
   }
 
   const panel =
-    isOpen && panelPosition
+    isOpen
       ? createPortal(
           <section
-            className="fixed w-64 rounded-2xl border border-black/10 bg-white/95 p-3 text-xs shadow-lg backdrop-blur"
+            ref={panelRef}
+            className="fixed w-64 overflow-auto overscroll-contain rounded-2xl border border-black/10 bg-white/95 p-3 text-xs shadow-lg backdrop-blur"
             style={{
-              top: panelPosition.top,
-              left: panelPosition.left,
               zIndex: panelZIndex,
             }}
             onMouseDown={() => setPanelZIndex(bringFloatingPanelToFront())}
@@ -996,10 +953,6 @@ function LegacySaveLoadControls() {
         ref={buttonRef}
         type="button"
         onClick={() => {
-          if (buttonRef.current) {
-            setPanelPosition(getPanelPosition(buttonRef.current));
-          }
-
           setPanelZIndex(bringFloatingPanelToFront());
           setIsOpen((current) => !current);
         }}

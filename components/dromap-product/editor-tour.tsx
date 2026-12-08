@@ -1606,7 +1606,7 @@ export function DromapEditorTour() {
         ? 800
         : window.visualViewport?.height ?? window.innerHeight;
 
-    const width = Math.min(explanationMode ? 380 : 440, viewportWidth - 32);
+    const width = Math.min(explanationMode ? 380 : 440, Math.max(0, viewportWidth - 32));
     const sameTypeInspectorDetail =
       activeDetail?.label === "Modifier tous les marqueurs du même type dans ce calque";
     const estimatedHeight = sameTypeInspectorDetail
@@ -1666,6 +1666,8 @@ export function DromapEditorTour() {
     const top = targetCenterY < usableBottom / 2 ? usableBottom - estimatedHeight - edge : edge;
     return { left, top };
   }, [activeDetail?.label, detailedMode, explanationMode, targetRect]);
+  const calloutWidth = `min(${explanationMode ? 380 : 440}px, calc(100vw - 1rem))`;
+  const calloutTop = `clamp(8px, ${calloutStyle.top}px, max(8px, calc(100dvh - 19rem)))`;
 
   if (!currentStep) return null;
 
@@ -1896,8 +1898,13 @@ export function DromapEditorTour() {
       ) : null}
 
       <section
-        className="fixed z-[3] w-[min(27.5rem,calc(100vw-2rem))] rounded-2xl border border-white/30 bg-white p-5 text-slate-950 shadow-lg"
-        style={calloutStyle}
+        className="fixed z-[3] overflow-auto overscroll-contain rounded-2xl border border-white/30 bg-white p-3 text-slate-950 shadow-lg sm:p-5"
+        style={{
+          width: calloutWidth,
+          left: `clamp(8px, ${calloutStyle.left}px, calc(100vw - ${calloutWidth} - 8px))`,
+          top: calloutTop,
+          maxHeight: `calc(100dvh - ${calloutTop} - 5.5rem)`,
+        }}
       >
         <div className="flex items-center justify-between gap-3">
           <span className="rounded-full bg-teal-100 px-2.5 py-1 text-xs font-black text-teal-700">
@@ -1968,7 +1975,7 @@ export function DromapEditorTour() {
       </section>
 
       <nav
-        className="fixed bottom-5 left-1/2 z-[4] flex w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-white/30 bg-white p-2 shadow-lg sm:w-auto"
+        className="fixed bottom-2 left-1/2 z-[4] sm:bottom-4 flex w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-white/30 bg-white p-2 shadow-lg sm:w-auto"
         aria-label="Navigation du tutoriel"
       >
         <button

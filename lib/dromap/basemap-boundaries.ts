@@ -580,6 +580,26 @@ function getBoundaryPolygonRenderableRings(
   return rings.filter((ring) => boundaryRingMatchesLayerDetail(ring, layer));
 }
 
+export function getRenderableBasemapPolygons(
+  featureCollection: DromapBoundaryFeatureCollection,
+  layer: DromapBasemapBoundaryLayer,
+): DromapBoundaryMultiPolygon {
+  return featureCollection.features.flatMap((feature) => {
+    const geometry = getDromapBoundaryFeatureForLayer(feature, layer)?.geometry;
+    if (!geometry) return [];
+    if (geometry.type === "Polygon" || geometry.type === "MultiPolygon") {
+      const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+      return polygons.filter(([ring]) => ring?.length >= 3 && boundaryRingMatchesLayerDetail(ring, layer));
+    }
+
+    const lines = geometry.type === "LineString" ? [geometry.coordinates] : geometry.coordinates;
+    return lines.filter((line) => line.length >= 4 &&
+      areSameBoundaryPosition(line[0], line[line.length - 1]) &&
+      boundaryRingMatchesLayerDetail(line, layer),
+    ).map((ring) => [ring]);
+  });
+}
+
 function getBoundarySegmentsFromRing(
   ring: DromapBoundaryLineString,
 ): BoundarySegment[] {

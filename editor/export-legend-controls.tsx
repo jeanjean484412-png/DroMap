@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import type { DragEvent as ReactDragEvent } from "react";
 
+import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
+import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import {
   DEFAULT_LEGEND_SECTION,
   useEditorExportStore,
@@ -95,6 +97,8 @@ export function ExportLegendControls() {
   const [draggedGroupKey, setDraggedGroupKey] = useState<string | null>(null);
 
   const features = useEditorFeaturesStore((state) => state.features);
+  const basemapId = useEditorBasemapStore((state) => state.basemapId);
+  const basemapZoneColor = useEditorBasemapStore((state) => state.basemapZoneColor);
 
   const hiddenLegendFeatureIds = useEditorExportStore(
     (state) => state.hiddenLegendFeatureIds,
@@ -147,11 +151,13 @@ export function ExportLegendControls() {
   const legendEntries = useMemo(
     () =>
       getLegendEntries(orderedFeatures, {
+        basemap: getDromapBasemapConfig(basemapId),
+        basemapZoneColor,
         legendGroupLabels,
         legendGroupSections,
         legendGroupOrder,
       }),
-    [orderedFeatures, legendGroupLabels, legendGroupSections, legendGroupOrder],
+    [orderedFeatures, basemapId, basemapZoneColor, legendGroupLabels, legendGroupSections, legendGroupOrder],
   );
 
   const sections = useMemo(

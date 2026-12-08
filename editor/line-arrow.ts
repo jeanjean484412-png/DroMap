@@ -1,11 +1,11 @@
 import type { DroMapFeature } from "@/lib/dromap/feature";
+import { getNatoEchelon, type NatoEchelon } from "@/lib/dromap/nato-marker-style";
 import { trimMarkerLineForArrowheads } from "./custom-marker-line-geometry";
 
 type LeafletModule = typeof import("leaflet");
 type LeafletMap = import("leaflet").Map;
 type LeafletLayer = import("leaflet").Layer;
 type LeafletPolygon = import("leaflet").Polygon;
-type LeafletPolyline = import("leaflet").Polyline;
 type LeafletPathOptions = import("leaflet").PathOptions;
 
 type CanvasPoint = {
@@ -232,6 +232,7 @@ export function featureHasArrowStart(feature: DroMapFeature) {
   return (
     feature.properties?.type === "line" &&
     feature.geometry?.type === "LineString" &&
+    !featureHasNatoBoundary(feature) &&
     feature.properties?.style?.arrowStart === true
   );
 }
@@ -240,12 +241,74 @@ export function featureHasArrowEnd(feature: DroMapFeature) {
   return (
     feature.properties?.type === "line" &&
     feature.geometry?.type === "LineString" &&
+    !featureHasNatoBoundary(feature) &&
     feature.properties?.style?.arrowEnd === true
   );
 }
 
 export function featureHasLineArrow(feature: DroMapFeature) {
   return featureHasArrowStart(feature) || featureHasArrowEnd(feature);
+}
+
+export function featureHasNatoBoundary(feature: DroMapFeature) {
+  const echelon = feature.properties?.style?.natoBoundaryEchelon;
+  return feature.geometry?.type === "LineString" && !!echelon && !!getNatoEchelon(echelon).mark;
+}
+
+export function featureHasDecoratedLineBody(feature: DroMapFeature) {
+  return featureHasLineArrow(feature) || featureHasNatoBoundary(feature);
+}
+
+export function getNatoBoundaryPaths(points: CanvasPoint[], echelon: NatoEchelon, weight: number, graphicScale = 1) {
+  const { mark } = getNatoEchelon(echelon);
+  const total = points.reduce((length, point, index) => index ? length + getPointDistance(points[index - 1], point) : length, 0);
+  if (!mark || total <= Math.max(10 * graphicScale, weight * 4)) return [points];
+  const normalSpacing = Math.max(4 * graphicScale, weight * 1.65);
+  const normalHalfHeight = Math.max(4 * graphicScale, weight * 1.4);
+  const fit = Math.min(1, (total / 2 - weight * 2) / (normalSpacing * (mark.length - 1) / 2 + normalHalfHeight));
+  const spacing = normalSpacing * fit;
+  const halfHeight = normalHalfHeight * fit;
+  const halfGap = spacing * (mark.length - 1) / 2 + halfHeight + weight;
+  const middle = total / 2;
+  const center = getPointAtDistanceFromStart(points, middle);
+  const before = getPointAtDistanceFromStart(points, middle - Math.min(halfGap, spacing));
+  const after = getPointAtDistanceFromStart(points, middle + Math.min(halfGap, spacing));
+  if (!center || !before || !after) return [points];
+  const span = getPointDistance(before, after);
+  if (!span) return [points];
+  const tx = (after.x - before.x) / span;
+  const ty = (after.y - before.y) / span;
+  const local = (x: number, y: number) => ({ x: center.x + tx * x - ty * y, y: center.y + ty * x + tx * y });
+  const paths = [
+    trimPointsFromEnd(points, middle + halfGap),
+    trimPointsFromStart(points, middle + halfGap),
+  ];
+  [...mark].forEach((glyph, index) => {
+    const x = (index - (mark.length - 1) / 2) * spacing;
+    if (glyph === "•") {
+      paths.push([local(x - 0.1, 0), local(x + 0.1, 0)]);
+    } else if (glyph === "X") {
+      const arm = spacing * 0.33;
+      paths.push([local(x - arm, -halfHeight), local(x + arm, halfHeight)],
+        [local(x - arm, halfHeight), local(x + arm, -halfHeight)]);
+    } else {
+      paths.push([local(x, -halfHeight), local(x, halfHeight)]);
+    }
+  });
+  return paths;
+}
+
+export function getNatoBoundaryStrokes(points: CanvasPoint[], echelon: NatoEchelon, weight: number, graphicScale = 1) {
+  const paths = getNatoBoundaryPaths(points, echelon, weight, graphicScale);
+  if (paths.length <= 2 || !getNatoEchelon(echelon).mark.startsWith("X")) return [{ paths, weight }];
+  return [
+    { paths: paths.slice(0, 2), weight },
+    { paths: paths.slice(2), weight: weight * 0.45 },
+  ];
+}
+
+export function boundaryPathsToSvg(paths: CanvasPoint[][]) {
+  return paths.map((path) => path.map((p, index) => `${index ? "L" : "M"}${p.x} ${p.y}`).join("")).join("");
 }
 
 export function getLineArrowSegment(
@@ -691,8 +754,8 @@ export function createLineArrowBodyLeafletLayer(
   map: LeafletMap,
   leaflet: LeafletModule,
   pathOptions: LeafletPathOptions,
-): LeafletPolyline | null {
-  if (!featureHasLineArrow(feature) || feature.geometry.type !== "LineString") {
+): LeafletLayer | null {
+  if (!featureHasDecoratedLineBody(feature) || feature.geometry.type !== "LineString") {
     return null;
   }
 
@@ -700,6 +763,20 @@ export function createLineArrowBodyLeafletLayer(
 
   if (projectedPoints.length < 2) {
     return null;
+  }
+
+  const echelon = feature.properties.style?.natoBoundaryEchelon;
+  if (featureHasNatoBoundary(feature) && echelon) {
+    const style = getLineArrowStyle(feature);
+    const strokes = getNatoBoundaryStrokes(projectedPoints.map(({ point }) => point), echelon, style.weight, getFeatureRenderScale(feature));
+    const layers = strokes.map(({ paths, weight }) => leaflet.polyline(
+      paths.map((path) => path.map((p) => map.layerPointToLatLng(leaflet.point(p.x, p.y)))),
+      {
+        ...pathOptions, weight, dashArray: undefined, lineCap: "round", smoothFactor: 0,
+        opacity: style.opacity, interactive: false, bubblingMouseEvents: false,
+      },
+    ));
+    return layers.length === 1 ? layers[0] : leaflet.featureGroup(layers);
   }
 
   const visiblePoints = getLineVisibleCanvasPoints(

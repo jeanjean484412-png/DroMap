@@ -430,6 +430,10 @@ export function applyLegendSymbolOverrides(
 ): LegendEntry[] {
   return entries.map((entry) => {
     const override = overrides[entry.dedupeKey];
+    if (!entry.legendSymbolStyle && !override) {
+      return entry;
+    }
+
     const mergedStyle = normalizeLegendSymbolStyle(
       {
         ...(entry.legendSymbolStyle ?? {}),
@@ -437,12 +441,6 @@ export function applyLegendSymbolOverrides(
       },
       getFeatureKind(entry.representativeFeature),
     );
-    const hasOverride = Boolean(entry.legendSymbolStyle) || Boolean(override);
-
-    if (!hasOverride) {
-      return entry;
-    }
-
     return {
       ...entry,
       representativeFeature: createLegendFeatureWithSymbolStyle(

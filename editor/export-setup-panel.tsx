@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { parseDromapProjectJson, type ImportedDromapProject } from "./project-file-import";
-import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import type {
@@ -379,6 +379,7 @@ export function ExportSetupPanel() {
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
   const [renderPreviewUrl, setRenderPreviewUrl] = useState<string | null>(null);
   const [guestWatermarkOfferOpen, setGuestWatermarkOfferOpen] = useState(false);
+  const openGuestWatermarkOffer = useCallback(() => setGuestWatermarkOfferOpen(true), []);
   const [publicationDialogOpen, setPublicationDialogOpen] = useState(false);
   const [publicationPreparing, setPublicationPreparing] = useState(false);
   const [pendingVisualExportFormat, setPendingVisualExportFormat] =
@@ -518,33 +519,6 @@ export function ExportSetupPanel() {
   const closeImportPanel = useEditorExportStore(
     (state) => state.closeImportPanel,
   );
-
-  const handleCloseExportPanel = () => {
-    // Dans le produit, « Légende & Rendu final » est un écran plein écran
-    // superposé à l'éditeur déjà monté. Le fermer doit donc seulement retirer
-    // cet écran : aucune navigation Next.js, aucun remontage Leaflet/MapLibre
-    // et aucun recalcul de zone.
-    closeExportPanel();
-
-    if (productRuntimeEnabled && productProjectId) {
-      // Sauvegarder les réglages de rendu en arrière-plan sans bloquer le
-      // retour visuel et sans générer la miniature lourde d'une navigation.
-      void saveNow("automatic");
-
-      // Compatibilité avec les anciens favoris/liens directs vers /render :
-      // on corrige simplement l'URL sans déclencher une navigation React.
-      if (typeof window !== "undefined") {
-        const legacyRenderPath = `/projects/${productProjectId}/render`;
-        if (window.location.pathname === legacyRenderPath) {
-          window.history.replaceState(
-            window.history.state,
-            "",
-            `/projects/${productProjectId}/editor`,
-          );
-        }
-      }
-    }
-  };
 
   const handleOpenPublicationDialog = async () => {
     if (!productRuntimeEnabled || !productProjectId || publicationPreparing) return;
@@ -761,6 +735,7 @@ export function ExportSetupPanel() {
       guestWatermarkMapPosition:
         useEditorExportStore.getState().guestWatermarkMapPosition,
       showCountryNeighborContext,
+      basemapZoneColor: useEditorBasemapStore.getState().basemapZoneColor,
       showAllFeatureLabels,
       showAllGeoJsonFeatureLabels,
       featureMapLabelScale,
@@ -1406,6 +1381,7 @@ export function ExportSetupPanel() {
     if (useImportedBasemap) {
       setBasemapId(importedProject.basemapId, { fit: false });
       setShowCountryNeighborContext(importedProject.showCountryNeighborContext);
+      useEditorBasemapStore.getState().setBasemapZoneColor(importedProject.basemapZoneColor);
     }
     if (useImportedWorkspace) {
       setWorkspaceBounds(importedProject.workspaceBounds);
@@ -1833,7 +1809,7 @@ export function ExportSetupPanel() {
 
         {pendingProjectImport ? (
           <div className="absolute inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
-            <section role="dialog" aria-modal="true" aria-labelledby="dromap-project-import-title" className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+            <section role="dialog" aria-modal="true" aria-labelledby="dromap-project-import-title" className="dromap-dialog-surface w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-lg">
               <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
                 <div>
                   <div className="text-xs font-black uppercase tracking-wide text-emerald-700">Projet DroMap analysé</div>
@@ -1877,7 +1853,7 @@ export function ExportSetupPanel() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="dromap-geojson-import-choice-title"
-              className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg"
+              className="dromap-dialog-surface w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-lg"
             >
               <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
                 <div>
@@ -2016,12 +1992,12 @@ export function ExportSetupPanel() {
         </div>
       ) : null}
       <section inert={isVisualExportBusy} className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-white">
-        <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 shadow-sm">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 shadow-sm sm:min-h-16 sm:px-5">
           <h2 className="text-lg font-semibold text-slate-950">
             Légende &amp; Rendu final
           </h2>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {productRuntimeEnabled && productProjectId ? (
               <button
                 type="button"
@@ -2035,7 +2011,7 @@ export function ExportSetupPanel() {
 
             <button
               type="button"
-              onClick={handleCloseExportPanel}
+              onClick={closeExportPanel}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 hover:bg-slate-100"
             >
               {productRuntimeEnabled ? "Retour à l’éditeur" : "Fermer"}
@@ -2061,7 +2037,7 @@ export function ExportSetupPanel() {
 
         {pendingVisualExportFormat ? (
           <div className="absolute inset-0 z-[2200] flex items-center justify-center bg-slate-950/55 p-4">
-            <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-lg">
+            <div className="dromap-dialog-surface w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-lg">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h3 className="text-base font-semibold text-slate-950">
@@ -2151,7 +2127,7 @@ export function ExportSetupPanel() {
           </div>
         ) : null}
 
-        <div className="grid min-h-0 flex-1 grid-cols-[320px_minmax(0,1fr)] overflow-hidden">
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[min(42%,16rem)_minmax(17rem,1fr)] overflow-y-auto md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-1 md:overflow-hidden">
           <aside className="min-h-0 overflow-y-auto border-r border-slate-200 bg-slate-50 p-4">
             <div className="space-y-4">
               <div className="rounded-xl bg-white p-3 text-sm text-slate-700 shadow-sm">
@@ -2641,7 +2617,7 @@ export function ExportSetupPanel() {
           <main className="min-h-0 min-w-0 bg-slate-100 p-2">
             <ExportPreviewScene
               showDromapGuestWatermark={showDromapGuestWatermark}
-              onGuestWatermarkClick={() => setGuestWatermarkOfferOpen(true)}
+              onGuestWatermarkClick={openGuestWatermarkOffer}
             />
           </main>
         </div>

@@ -1,5 +1,8 @@
 import type { DroMapMarkerBuiltinSymbol } from "@/lib/dromap/feature";
-import { NATO_MARKER_SYMBOLS } from "./nato-marker-symbols";
+import type { NatoFrameGeometry } from "@/lib/dromap/nato-marker-style";
+import { LEGACY_NATO_MISSION_SYMBOLS, NATO_MARKER_SYMBOLS, NATO_MISSION_SYMBOLS } from "./nato-marker-symbols";
+import { NATO_CATALOGUE_INDEX } from "./nato-catalogue-index.generated";
+import { MILITARY_MARKER_SYMBOLS } from "./military-marker-symbols";
 
 /*
  * DroMap marker pictograms are based on Tabler Icons.
@@ -38,6 +41,7 @@ export type DroMapMarkerSymbolCategoryId =
   | "history"
   | "military"
   | "nato"
+  | "nato-missions"
   | "society"
   | "risk"
   | "communication"
@@ -58,9 +62,11 @@ export type DroMapMarkerSymbolOption = {
   sourceIcon: string;
 };
 
+export const MARKER_LIBRARY_PAGE_SIZE = 64;
+
 export type TablerNode =
-  | { tag: "path"; d: string; solid?: boolean; frame?: boolean; frameTop?: number }
-  | { tag: "text"; x: number; y: number; size: number; value: string }
+  | ({ tag: "path"; d: string; solid?: boolean; frame?: boolean; dash?: [number, number] } & NatoFrameGeometry)
+  | { tag: "text"; x: number; y: number; size: number; value: string; align?: "left" | "right" }
   | { tag: "line"; x1: number; y1: number; x2: number; y2: number }
   | { tag: "polyline" | "polygon"; points: string }
   | { tag: "circle"; cx: number; cy: number; r: number }
@@ -88,8 +94,9 @@ export const DROMAP_MARKER_SYMBOL_CATEGORIES: DroMapMarkerSymbolCategory[] = [
   { id: "environment", label: "Nature, climat et environnement" },
   { id: "geopolitics", label: "Cartes, frontières et géopolitique" },
   { id: "history", label: "Histoire, patrimoine et documents" },
-  { id: "military", label: "Défense et sécurité" },
+  { id: "military", label: "Militaire" },
   { id: "nato", label: "Symboles OTAN" },
+  { id: "nato-missions", label: "Missions OTAN" },
   { id: "society", label: "Société, santé et éducation" },
   { id: "risk", label: "Risques, alertes et secours" },
   { id: "communication", label: "Communication et médias" },
@@ -99,7 +106,8 @@ export const DROMAP_MARKER_SYMBOL_CATEGORIES: DroMapMarkerSymbolCategory[] = [
 ];
 
 export const BUILTIN_MARKER_METADATA = new Map<string, [label: string, category: DroMapMarkerSymbolCategoryId]>([
-  ...NATO_MARKER_SYMBOLS.map(({ id, label, categoryId }): [string, [string, DroMapMarkerSymbolCategoryId]] => [id, [label, categoryId]]),
+  ...NATO_CATALOGUE_INDEX.map(([sidc, label]): [string, [string, DroMapMarkerSymbolCategoryId]] => [`nato-${sidc}`, [label, "nato"]]),
+  ...[...NATO_MARKER_SYMBOLS, ...NATO_MISSION_SYMBOLS, ...LEGACY_NATO_MISSION_SYMBOLS, ...MILITARY_MARKER_SYMBOLS].map(({ id, label, categoryId }): [string, [string, DroMapMarkerSymbolCategoryId]] => [id, [label, categoryId]]),
   ["circle",["Cercle","basic"]],
   ["square",["Carré","basic"]],
   ["diamond",["Losange","basic"]],
@@ -1775,7 +1783,7 @@ export const BUILTIN_MARKER_METADATA = new Map<string, [label: string, category:
 ]);
 
 export const COMMON_MARKER_NODES = new Map<string, TablerNode[]>([
-  ...NATO_MARKER_SYMBOLS.map(({ id, nodes }): [string, TablerNode[]] => [id, nodes]),
+  ...[...NATO_MARKER_SYMBOLS, ...NATO_MISSION_SYMBOLS, ...LEGACY_NATO_MISSION_SYMBOLS, ...MILITARY_MARKER_SYMBOLS].map(({ id, nodes }): [string, TablerNode[]] => [id, nodes]),
   ["circle",[{"tag":"path","d":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"}]],
   ["square",[{"tag":"path","d":"M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14"}]],
   ["diamond",[{"tag":"path","d":"M12 3l9 9l-9 9l-9 -9l9 -9"}]],

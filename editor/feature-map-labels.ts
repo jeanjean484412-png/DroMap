@@ -2,6 +2,7 @@ import type {
   DroMapFeature,
   DroMapFeatureMapLabelVisibility,
 } from "@/lib/dromap/feature";
+import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 
 export const FEATURE_MAP_LABEL_FONT_SIZE_PX = 12;
 export const FEATURE_MAP_LABEL_MAX_WIDTH_PX = 220;
@@ -298,9 +299,7 @@ function getRingBounds(points: CartesianPoint[]) {
   return { minX, maxX, minY, maxY };
 }
 
-function getInteriorPolygonAnchor(positions: Position[]) {
-  const unwrapped = unwrapPositions(positions);
-
+function getInteriorPolygonAnchor(unwrapped: CartesianPoint[]) {
   if (unwrapped.length === 0) {
     return null;
   }
@@ -352,6 +351,88 @@ function getInteriorPolygonAnchor(positions: Position[]) {
   }
 
   return bestCandidate ?? centroid ?? boundsCenter;
+}
+
+function getVisiblePolygonAnchor(
+  positions: Position[][],
+  workspace: WorkspaceBounds,
+): CartesianPoint | null {
+  const [outer, ...holes] = positions.map(unwrapPositions);
+  const extent = outer && getRingBounds(outer);
+  if (!extent || outer.length < 3) return null;
+
+  const { southWest, northEast } = workspace;
+  const centerX = (southWest.lng + northEast.lng) / 2;
+  const outerCenterX = (extent.minX + extent.maxX) / 2;
+  const shift = Math.round((centerX - outerCenterX) / 360) * 360;
+  const west = Math.max(southWest.lng - shift, extent.minX);
+  const east = Math.min(northEast.lng - shift, extent.maxX);
+  const south = Math.max(southWest.lat, extent.minY);
+  const north = Math.min(northEast.lat, extent.maxY);
+  if (west >= east || south >= north) return null;
+
+  if (holes.length === 0 && west === extent.minX && east === extent.maxX &&
+    south === extent.minY && north === extent.maxY) {
+    const anchor = getInteriorPolygonAnchor(outer);
+    return anchor && { x: anchor.x + shift, y: anchor.y };
+  }
+
+  const rings = [outer, ...holes.filter((ring) => ring.length >= 3).map((ring) => {
+    const holeShift = Math.round((outerCenterX - ring[0].x) / 360) * 360;
+    return ring.map((point) => ({ x: point.x + holeShift, y: point.y }));
+  })];
+  const edges = rings.flatMap((ring) => ring.map((end, index) => ({
+    start: ring[(index + ring.length - 1) % ring.length],
+    end,
+  })));
+  const middleY = (south + north) / 2;
+
+  const findAnchorAtLatitude = (y: number) => {
+    const crossings = edges.flatMap(({ start, end }) =>
+      (start.y > y) !== (end.y > y)
+        ? [start.x + (end.x - start.x) * (y - start.y) / (end.y - start.y)]
+        : [],
+    ).sort((a, b) => a - b);
+    let bestWidth = 0;
+    let anchor: CartesianPoint | null = null;
+    for (let index = 0; index + 1 < crossings.length; index += 2) {
+      const left = Math.max(west, crossings[index]);
+      const right = Math.min(east, crossings[index + 1]);
+      if (right - left > bestWidth) {
+        bestWidth = right - left;
+        anchor = { x: (left + right) / 2 + shift, y };
+      }
+    }
+    return anchor;
+  };
+
+  const middleAnchor = findAnchorAtLatitude(middleY);
+  if (middleAnchor) return middleAnchor;
+
+  // Entre deux sommets ou intersections avec le cadre, la zone visible ne
+  // peut ni apparaître ni disparaître. Un échantillon par intervalle suffit.
+  const latitudes = new Set([south, north]);
+  for (const { start, end } of edges) {
+    if (start.x >= west && start.x <= east && start.y > south && start.y < north) {
+      latitudes.add(start.y);
+    }
+    for (const boundary of [west, east]) {
+      if ((start.x < boundary && end.x > boundary) ||
+        (end.x < boundary && start.x > boundary)) {
+        const latitude = start.y + (end.y - start.y) * (boundary - start.x) / (end.x - start.x);
+        if (latitude > south && latitude < north) latitudes.add(latitude);
+      }
+    }
+  }
+  const sortedLatitudes = [...latitudes].sort((a, b) => a - b);
+  const samples = sortedLatitudes.slice(1).map((latitude, index) =>
+    (latitude + sortedLatitudes[index]) / 2,
+  ).sort((a, b) => Math.abs(a - middleY) - Math.abs(b - middleY));
+  for (const y of samples) {
+    const anchor = findAnchorAtLatitude(y);
+    if (anchor) return anchor;
+  }
+  return null;
 }
 
 function getLineMidpoint(positions: Position[]) {
@@ -410,6 +491,7 @@ function getLineMidpoint(positions: Position[]) {
 
 export function getFeatureMapLabelAnchor(
   feature: DroMapFeature,
+  workspaceBounds?: WorkspaceBounds | null,
 ): FeatureMapLabelAnchor | null {
   const geometry = feature.geometry;
 
@@ -422,14 +504,16 @@ export function getFeatureMapLabelAnchor(
   }
 
   if (geometry.type === "Polygon") {
-    const anchor = getInteriorPolygonAnchor(geometry.coordinates[0] ?? []);
+    const anchor = workspaceBounds
+      ? getVisiblePolygonAnchor(geometry.coordinates, workspaceBounds)
+      : getInteriorPolygonAnchor(unwrapPositions(geometry.coordinates[0] ?? []));
 
     if (!anchor) {
       return null;
     }
 
     return {
-      lng: normalizeLongitude(anchor.x),
+      lng: workspaceBounds ? anchor.x : normalizeLongitude(anchor.x),
       lat: anchor.y,
       placement: "center",
     };
@@ -545,6 +629,22 @@ type FeatureMapLabelViewport = {
   width: number;
   height: number;
 };
+
+export function getWorkspaceLabelViewport(
+  bounds: WorkspaceBounds | null,
+  project: (coordinates: [number, number]) => CartesianPoint,
+): FeatureMapLabelViewport | undefined {
+  if (!bounds) return undefined;
+  const southWest = project([bounds.southWest.lat, bounds.southWest.lng]);
+  const northEast = project([bounds.northEast.lat, bounds.northEast.lng]);
+  if (southWest.x >= northEast.x || northEast.y >= southWest.y) return undefined;
+  return {
+    x: southWest.x,
+    y: northEast.y,
+    width: northEast.x - southWest.x,
+    height: southWest.y - northEast.y,
+  };
+}
 
 function getRectOverlapArea(
   first: FeatureMapLabelScreenRect,
@@ -764,6 +864,7 @@ export function createFeatureMapLabelScreenLayouts(
   _viewport: FeatureMapLabelViewport,
   measureTextWidth: (text: string, fontSize: number) => number,
   markerObstacles: FeatureMapLabelMarkerObstacle[] = [],
+  workspaceViewport?: FeatureMapLabelViewport,
 ) {
   const markerRectByFeatureId = new Map<
     string,
@@ -823,9 +924,12 @@ export function createFeatureMapLabelScreenLayouts(
     });
 
   for (const { request } of orderedRequests) {
+    const workspace = request.feature.geometry.type === "Polygon" ? workspaceViewport : undefined;
     const safeScale = clampFeatureMapLabelRenderScale(request.labelScale);
     const fontSize = FEATURE_MAP_LABEL_FONT_SIZE_PX * safeScale;
-    const maxTextWidth = Math.max(24, request.maxTextWidth);
+    const maxTextWidth = workspace
+      ? Math.max(1, Math.min(request.maxTextWidth, workspace.width - 2))
+      : Math.max(24, request.maxTextWidth);
     const lines = wrapFeatureMapLabelText(
       request.text,
       maxTextWidth,
@@ -860,10 +964,18 @@ export function createFeatureMapLabelScreenLayouts(
 
     let bestCandidate = candidates[0];
     let bestScore = Number.POSITIVE_INFINITY;
+    const horizontalInset = workspace ? Math.min(width, workspace.width) / 2 : 0;
+    const verticalInset = workspace ? Math.min(height, workspace.height) / 2 : 0;
 
     candidates.forEach((candidate, candidateIndex) => {
-      const centerX = candidate.x;
-      const centerY = candidate.y;
+      const centerX = workspace
+        ? Math.min(Math.max(candidate.x, workspace.x + horizontalInset),
+          workspace.x + workspace.width - horizontalInset)
+        : candidate.x;
+      const centerY = workspace
+        ? Math.min(Math.max(candidate.y, workspace.y + verticalInset),
+          workspace.y + workspace.height - verticalInset)
+        : candidate.y;
       const rect = createScreenRect(centerX, centerY, width, height);
       const labelOverlap = hasManualOffset
         ? 0

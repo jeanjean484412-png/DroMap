@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
 
-import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
+import {
+  getDromapBasemapConfig,
+  supportsDromapBasemapZoneColor,
+} from "@/lib/dromap/basemap";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorDrawingOptionsStore } from "@/stores/editor-drawing-options";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
@@ -16,7 +19,13 @@ import {
   createZoneFillFeatureAtLngLat,
   createZoneFillFeatureFromGeoJsonLayersAtLngLat,
   createWorkspaceWaterFillFeatureAtLngLat,
+  DROMAP_SUGGEST_ZONE_FILL_EVENT,
+  findBasemapFillTerritory,
 } from "./zone-fill";
+
+const FILL_HINT_CLICK_COUNT = 3;
+const FILL_HINT_INTERVAL_MS = 2400;
+const FILL_HINT_DISTANCE_PX = 52;
 
 export function ZoneFillToolLayer() {
   const map = useMap();
@@ -37,6 +46,64 @@ export function ZoneFillToolLayer() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (
+      currentMode !== "edit" || activeTool !== "select" ||
+      !supportsDromapBasemapZoneColor(getDromapBasemapConfig(basemapId))
+    ) {
+      return;
+    }
+
+    const clicks: L.LeafletMouseEvent[] = [];
+    let disposed = false;
+    let checking = false;
+    let firstClickAt = 0;
+    const reset = () => { clicks.length = 0; };
+    const suggestFill = async (event: L.LeafletMouseEvent) => {
+      if (checking) return;
+      const target = event.originalEvent?.target;
+      if (target instanceof window.Element && target.closest(".leaflet-interactive, .leaflet-marker-icon, .leaflet-control")) {
+        reset();
+        return;
+      }
+
+      const now = performance.now();
+      const first = clicks[0];
+      if (first && (now - firstClickAt > FILL_HINT_INTERVAL_MS ||
+        first.containerPoint.distanceTo(event.containerPoint) > FILL_HINT_DISTANCE_PX)) reset();
+      if (!clicks.length) firstClickAt = now;
+      clicks.push(event);
+      if (clicks.length < FILL_HINT_CLICK_COUNT) return;
+
+      const earlierPoints = clicks.slice(0, -1).map(({ latlng }): [number, number] => [latlng.lng, latlng.lat]);
+      reset();
+      checking = true;
+      try {
+        const territory = await findBasemapFillTerritory(basemapId, [event.latlng.lng, event.latlng.lat], earlierPoints);
+        if (
+          !territory || disposed || useEditorToolStore.getState().activeTool !== "select" ||
+          useEditorModeStore.getState().currentMode !== "edit" ||
+          useEditorBasemapStore.getState().basemapId !== basemapId
+        ) {
+          return;
+        }
+        window.dispatchEvent(new window.Event(DROMAP_SUGGEST_ZONE_FILL_EVENT));
+      } catch {
+        // The suggestion is optional when boundary data is temporarily unavailable.
+      } finally {
+        checking = false;
+      }
+    };
+
+    map.on("click", suggestFill);
+    map.on("dragstart", reset);
+    return () => {
+      disposed = true;
+      map.off("click", suggestFill);
+      map.off("dragstart", reset);
+    };
+  }, [activeTool, basemapId, currentMode, map]);
 
   useEffect(() => {
     if (currentMode !== "edit" || activeTool !== "fill-zone") {

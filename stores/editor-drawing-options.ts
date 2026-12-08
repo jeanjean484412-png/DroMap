@@ -15,6 +15,7 @@ type MarkerStylePreset = {
   markerSize: number;
   weight: number;
   markerFilled: boolean;
+  fillOpacity?: number;
   natoEchelon?: DroMapFeatureStyle["natoEchelon"];
   natoTaskForce?: boolean;
   natoDesignation?: string;
@@ -22,6 +23,7 @@ type MarkerStylePreset = {
 };
 
 type LineStylePreset = {
+  natoBoundaryEchelon?: DroMapFeatureStyle["natoBoundaryEchelon"];
   color: string;
   opacity: number;
   weight: number;
@@ -245,6 +247,7 @@ export function applyDrawingPresetToFeature(
       dashGap: state.lineStyle.dashGap,
       arrowStart: state.lineStyle.arrowStart,
       arrowEnd: state.lineStyle.arrowEnd,
+      ...(state.lineStyle.natoBoundaryEchelon && { natoBoundaryEchelon: state.lineStyle.natoBoundaryEchelon }),
       ...(feature.properties.lineVariant === "freehand"
         ? { freehandSmoothing: state.lineStyle.freehandSmoothing }
         : {}),

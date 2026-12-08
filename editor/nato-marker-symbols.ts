@@ -1,4 +1,5 @@
 import type { MarkerDefinition } from "./marker-symbol-data";
+import { getNatoMissionDimensions, type NatoMissionDimension, type NatoMissionStyle } from "@/lib/dromap/nato-marker-style";
 
 /*
  * APP-6E catalogue selected from milstandard-e 0.2.14.
@@ -29,26 +30,26 @@ import type { MarkerDefinition } from "./marker-symbol-data";
  */
 
 export const NATO_MARKER_SYMBOLS: MarkerDefinition[] = [
-  {"id":"nato-130310020011000000000000000000","label":"Poste de commandement","categoryId":"nato","sourceIcon":"130310020011000000000000000000","keywords":["otan","nato","app-6","app-6e","130310020011000000000000000000","110000","Command and Control","quartier","général","état-major","commandement","et","contrôle","c2"],"nodes":[{"tag":"path","d":"M4.788 2.385l14.424 0 0 9.615-14.424 0z","frame":true,"frameTop":2.385},{"tag":"path","d":"M4.788 12L4.788 21.615"}]},
-  {"id":"nato-130410020011000000000000000000","label":"Poste de commandement · neutre","categoryId":"nato","sourceIcon":"130410020011000000000000000000","keywords":["otan","nato","app-6","app-6e","130410020011000000000000000000","110000","Command and Control","quartier","général","état-major","commandement","et","contrôle","c2"],"nodes":[{"tag":"path","d":"M6.954 2.367l10.092 0 0 10.092-10.092 0z","frame":true,"frameTop":2.367},{"tag":"path","d":"M6.954 12.459L6.954 21.633"}]},
-  {"id":"nato-130610020011000000000000000000","label":"Poste de commandement · hostile","categoryId":"nato","sourceIcon":"130610020011000000000000000000","keywords":["otan","nato","app-6","app-6e","130610020011000000000000000000","110000","Command and Control","quartier","général","état-major","commandement","et","contrôle","c2"],"nodes":[{"tag":"path","d":"M12 2.317L17.714 8.032 12 13.746 6.286 8.032 12 2.317Z","frame":true,"frameTop":2.317},{"tag":"path","d":"M6.286 8.032L6.286 21.683"}]},
-  {"id":"nato-130110020011000000000000000000","label":"Poste de commandement · inconnu","categoryId":"nato","sourceIcon":"130110020011000000000000000000","keywords":["otan","nato","app-6","app-6e","130110020011000000000000000000","110000","Command and Control","quartier","général","état-major","commandement","et","contrôle","c2"],"nodes":[{"tag":"path","d":"M8.998 4.941C8.998 1.452 15.002 1.452 15.002 4.941 18.491 4.941 18.491 10.945 15.002 10.945 15.002 14.434 8.998 14.434 8.998 10.945 5.509 10.945 5.509 4.941 8.998 4.941Z","frame":true,"frameTop":1.452},{"tag":"path","d":"M6.381 7.943L6.381 21.675"}]},
+  {"id":"nato-130310020011000000000000000000","label":"Poste de commandement","categoryId":"nato","sourceIcon":"130310020011000000000000000000","keywords":["otan","nato","app-6","app-6e","130310020011000000000000000000","110000","Command and Control","quartier","général","état-major","commandement","et","contrôle","c2"],"nodes":[{"tag":"path","d":"M4.788 2.385l14.424 0 0 9.615-14.424 0z","frame":true,"frameTop":2.385,"frameBottom":12,"labelInset":4.788,"staff":{"x":4.788,"bottom":21.615}},{"tag":"path","d":"M4.788 12L4.788 21.615"}]},
+  {"id":"nato-130410020011000000000000000000","label":"Poste de commandement · neutre","categoryId":"nato","sourceIcon":"130410020011000000000000000000","keywords":["otan","nato","app-6","app-6e","130410020011000000000000000000","110000","Command and Control","quartier","général","état-major","commandement","et","contrôle","c2"],"nodes":[{"tag":"path","d":"M6.954 2.367l10.092 0 0 10.092-10.092 0z","frame":true,"frameTop":2.367,"frameBottom":12.459,"labelInset":6.954,"staff":{"x":6.954,"bottom":21.633}},{"tag":"path","d":"M6.954 12.459L6.954 21.633"}]},
+  {"id":"nato-130610020011000000000000000000","label":"Poste de commandement · hostile","categoryId":"nato","sourceIcon":"130610020011000000000000000000","keywords":["otan","nato","app-6","app-6e","130610020011000000000000000000","110000","Command and Control","quartier","général","état-major","commandement","et","contrôle","c2"],"nodes":[{"tag":"path","d":"M12 2.317L17.714 8.032 12 13.746 6.286 8.032 12 2.317Z","frame":true,"frameTop":2.317,"frameBottom":13.746,"labelInset":8,"staff":{"x":6.286,"bottom":21.683}},{"tag":"path","d":"M6.286 8.032L6.286 21.683"}]},
+  {"id":"nato-130110020011000000000000000000","label":"Poste de commandement · inconnu","categoryId":"nato","sourceIcon":"130110020011000000000000000000","keywords":["otan","nato","app-6","app-6e","130110020011000000000000000000","110000","Command and Control","quartier","général","état-major","commandement","et","contrôle","c2"],"nodes":[{"tag":"path","d":"M8.998 4.941C8.998 1.452 15.002 1.452 15.002 4.941 18.491 4.941 18.491 10.945 15.002 10.945 15.002 14.434 8.998 14.434 8.998 10.945 5.509 10.945 5.509 4.941 8.998 4.941Z","frame":true,"frameTop":1.452,"frameBottom":14.434,"labelInset":8,"staff":{"x":6.381,"bottom":21.675}},{"tag":"path","d":"M6.381 7.943L6.381 21.675"}]},
   {"id":"nato-130310000011020000000000000000","label":"Affaires civiles","categoryId":"nato","sourceIcon":"130310000011020000000000000000","keywords":["otan","nato","app-6","app-6e","130310000011020000000000000000","110200","Civil Affairs "],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"text","x":12,"y":12.38,"size":5.696,"value":"CA"}]},
   {"id":"nato-130310000011100000000000000000","label":"Unité de transmissions","categoryId":"nato","sourceIcon":"130310000011100000000000000000","keywords":["otan","nato","app-6","app-6e","130310000011100000000000000000","111000","Signal","communications","signal"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M2.506 5.671L12 13.266 12 10.734 21.494 18.329"}]},
   {"id":"nato-130310000012050000000000000000","label":"Unité blindée","categoryId":"nato","sourceIcon":"130310000012050000000000000000","keywords":["otan","nato","app-6","app-6e","130310000012050000000000000000","120500","Armor /Mechanized","blindés","mécanisés","armor"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M15.165 9.468C18.329 9.468 18.329 14.532 15.165 14.532L8.835 14.532C5.671 14.532 5.671 9.468 8.835 9.468Z"}]},
   {"id":"nato-130410000012050000000000000000","label":"Unité blindée · neutre","categoryId":"nato","sourceIcon":"130410000012050000000000000000","keywords":["otan","nato","app-6","app-6e","130410000012050000000000000000","120500","Armor /Mechanized","blindés","mécanisés","armor"],"nodes":[{"tag":"path","d":"M2.678 2.678l18.644 0 0 18.644-18.644 0z","frame":true,"frameTop":2.678},{"tag":"path","d":"M16.237 8.61C20.475 8.61 20.475 15.39 16.237 15.39L7.763 15.39C3.525 15.39 3.525 8.61 7.763 8.61Z"}]},
-  {"id":"nato-130610000012050000000000000000","label":"Unité blindée · hostile","categoryId":"nato","sourceIcon":"130610000012050000000000000000","keywords":["otan","nato","app-6","app-6e","130610000012050000000000000000","120500","Armor /Mechanized","blindés","mécanisés","armor"],"nodes":[{"tag":"path","d":"M12 2.526L21.474 12 12 21.474 2.526 12 12 2.526Z","frame":true,"frameTop":2.526},{"tag":"path","d":"M15.289 9.368C18.579 9.368 18.579 14.632 15.289 14.632L8.711 14.632C5.421 14.632 5.421 9.368 8.711 9.368Z"}]},
-  {"id":"nato-130110000012050000000000000000","label":"Unité blindée · inconnu","categoryId":"nato","sourceIcon":"130110000012050000000000000000","keywords":["otan","nato","app-6","app-6e","130110000012050000000000000000","120500","Armor /Mechanized","blindés","mécanisés","armor"],"nodes":[{"tag":"path","d":"M6.949 6.949C6.949 1.078 17.051 1.078 17.051 6.949 22.922 6.949 22.922 17.051 17.051 17.051 17.051 22.922 6.949 22.922 6.949 17.051 1.078 17.051 1.078 6.949 6.949 6.949Z","frame":true,"frameTop":1.078},{"tag":"path","d":"M15.413 9.27C18.826 9.27 18.826 14.73 15.413 14.73L8.587 14.73C5.174 14.73 5.174 9.27 8.587 9.27Z"}]},
+  {"id":"nato-130610000012050000000000000000","label":"Unité blindée · hostile","categoryId":"nato","sourceIcon":"130610000012050000000000000000","keywords":["otan","nato","app-6","app-6e","130610000012050000000000000000","120500","Armor /Mechanized","blindés","mécanisés","armor"],"nodes":[{"tag":"path","d":"M12 2.526L21.474 12 12 21.474 2.526 12 12 2.526Z","frame":true,"frameTop":2.526,"labelInset":8},{"tag":"path","d":"M15.289 9.368C18.579 9.368 18.579 14.632 15.289 14.632L8.711 14.632C5.421 14.632 5.421 9.368 8.711 9.368Z"}]},
+  {"id":"nato-130110000012050000000000000000","label":"Unité blindée · inconnu","categoryId":"nato","sourceIcon":"130110000012050000000000000000","keywords":["otan","nato","app-6","app-6e","130110000012050000000000000000","120500","Armor /Mechanized","blindés","mécanisés","armor"],"nodes":[{"tag":"path","d":"M6.949 6.949C6.949 1.078 17.051 1.078 17.051 6.949 22.922 6.949 22.922 17.051 17.051 17.051 17.051 22.922 6.949 22.922 6.949 17.051 1.078 17.051 1.078 6.949 6.949 6.949Z","frame":true,"frameTop":1.078,"labelInset":6.2},{"tag":"path","d":"M15.413 9.27C18.826 9.27 18.826 14.73 15.413 14.73L8.587 14.73C5.174 14.73 5.174 9.27 8.587 9.27Z"}]},
   {"id":"nato-130310000012110000000000000000","label":"Infanterie","categoryId":"nato","sourceIcon":"130310000012110000000000000000","keywords":["otan","nato","app-6","app-6e","130310000012110000000000000000","121100","Infantry"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M2.506 5.671L21.494 18.329M2.506 18.329L21.494 5.671"}]},
   {"id":"nato-130410000012110000000000000000","label":"Infanterie · neutre","categoryId":"nato","sourceIcon":"130410000012110000000000000000","keywords":["otan","nato","app-6","app-6e","130410000012110000000000000000","121100","Infantry"],"nodes":[{"tag":"path","d":"M2.678 2.678l18.644 0 0 18.644-18.644 0z","frame":true,"frameTop":2.678},{"tag":"path","d":"M2.678 2.678L21.322 21.322M2.678 21.322L21.322 2.678"}]},
-  {"id":"nato-130610000012110000000000000000","label":"Infanterie · hostile","categoryId":"nato","sourceIcon":"130610000012110000000000000000","keywords":["otan","nato","app-6","app-6e","130610000012110000000000000000","121100","Infantry"],"nodes":[{"tag":"path","d":"M12 2.526L21.474 12 12 21.474 2.526 12 12 2.526Z","frame":true,"frameTop":2.526},{"tag":"path","d":"M6.737 8.053L17.263 15.947M6.737 15.947L17.263 8.053"}]},
-  {"id":"nato-130110000012110000000000000000","label":"Infanterie · inconnu","categoryId":"nato","sourceIcon":"130110000012110000000000000000","keywords":["otan","nato","app-6","app-6e","130110000012110000000000000000","121100","Infantry"],"nodes":[{"tag":"path","d":"M6.949 6.949C6.949 1.078 17.051 1.078 17.051 6.949 22.922 6.949 22.922 17.051 17.051 17.051 17.051 22.922 6.949 22.922 6.949 17.051 1.078 17.051 1.078 6.949 6.949 6.949Z","frame":true,"frameTop":1.078},{"tag":"path","d":"M5.174 7.222L18.826 16.778M5.174 16.778L18.826 7.222"}]},
+  {"id":"nato-130610000012110000000000000000","label":"Infanterie · hostile","categoryId":"nato","sourceIcon":"130610000012110000000000000000","keywords":["otan","nato","app-6","app-6e","130610000012110000000000000000","121100","Infantry"],"nodes":[{"tag":"path","d":"M12 2.526L21.474 12 12 21.474 2.526 12 12 2.526Z","frame":true,"frameTop":2.526,"labelInset":8},{"tag":"path","d":"M6.737 8.053L17.263 15.947M6.737 15.947L17.263 8.053"}]},
+  {"id":"nato-130110000012110000000000000000","label":"Infanterie · inconnu","categoryId":"nato","sourceIcon":"130110000012110000000000000000","keywords":["otan","nato","app-6","app-6e","130110000012110000000000000000","121100","Infantry"],"nodes":[{"tag":"path","d":"M6.949 6.949C6.949 1.078 17.051 1.078 17.051 6.949 22.922 6.949 22.922 17.051 17.051 17.051 17.051 22.922 6.949 22.922 6.949 17.051 1.078 17.051 1.078 6.949 6.949 6.949Z","frame":true,"frameTop":1.078,"labelInset":6.2},{"tag":"path","d":"M5.174 7.222L18.826 16.778M5.174 16.778L18.826 7.222"}]},
   {"id":"nato-130310000012110200000000000000","label":"Infanterie mécanisée","categoryId":"nato","sourceIcon":"130310000012110200000000000000","keywords":["otan","nato","app-6","app-6e","130310000012110200000000000000","121102","Armored/Mechanized/Tracked","chenilles"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M15.165 9.468C18.329 9.468 18.329 14.532 15.165 14.532L8.835 14.532C5.671 14.532 5.671 9.468 8.835 9.468Z"},{"tag":"path","d":"M2.506 5.671L21.494 18.329M2.506 18.329L21.494 5.671"}]},
   {"id":"nato-130310000012130000000000000000","label":"Unité de reconnaissance","categoryId":"nato","sourceIcon":"130310000012130000000000000000","keywords":["otan","nato","app-6","app-6e","130310000012130000000000000000","121300","Reconnaissance/Cavalry/Scout","cavalerie","éclaireurs","scout"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M2.506 18.329L21.494 5.671"}]},
   {"id":"nato-130310000013030000000000000000","label":"Artillerie de campagne","categoryId":"nato","sourceIcon":"130310000013030000000000000000","keywords":["otan","nato","app-6","app-6e","130310000013030000000000000000","130300","Field Artillery"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M10.101 12a1.899 1.899 0 1 0 3.798 0 1.899 1.899 0 1 0-3.798 0z","solid":true}]},
   {"id":"nato-130410000013030000000000000000","label":"Artillerie de campagne · neutre","categoryId":"nato","sourceIcon":"130410000013030000000000000000","keywords":["otan","nato","app-6","app-6e","130410000013030000000000000000","130300","Field Artillery"],"nodes":[{"tag":"path","d":"M2.678 2.678l18.644 0 0 18.644-18.644 0z","frame":true,"frameTop":2.678},{"tag":"path","d":"M9.458 12a2.542 2.542 0 1 0 5.084 0 2.542 2.542 0 1 0-5.084 0z","solid":true}]},
-  {"id":"nato-130610000013030000000000000000","label":"Artillerie de campagne · hostile","categoryId":"nato","sourceIcon":"130610000013030000000000000000","keywords":["otan","nato","app-6","app-6e","130610000013030000000000000000","130300","Field Artillery"],"nodes":[{"tag":"path","d":"M12 2.526L21.474 12 12 21.474 2.526 12 12 2.526Z","frame":true,"frameTop":2.526},{"tag":"path","d":"M10.026 12a1.974 1.974 0 1 0 3.948 0 1.974 1.974 0 1 0-3.948 0z","solid":true}]},
-  {"id":"nato-130110000013030000000000000000","label":"Artillerie de campagne · inconnu","categoryId":"nato","sourceIcon":"130110000013030000000000000000","keywords":["otan","nato","app-6","app-6e","130110000013030000000000000000","130300","Field Artillery"],"nodes":[{"tag":"path","d":"M6.949 6.949C6.949 1.078 17.051 1.078 17.051 6.949 22.922 6.949 22.922 17.051 17.051 17.051 17.051 22.922 6.949 22.922 6.949 17.051 1.078 17.051 1.078 6.949 6.949 6.949Z","frame":true,"frameTop":1.078},{"tag":"path","d":"M9.952 12a2.048 2.048 0 1 0 4.096 0 2.048 2.048 0 1 0-4.096 0z","solid":true}]},
+  {"id":"nato-130610000013030000000000000000","label":"Artillerie de campagne · hostile","categoryId":"nato","sourceIcon":"130610000013030000000000000000","keywords":["otan","nato","app-6","app-6e","130610000013030000000000000000","130300","Field Artillery"],"nodes":[{"tag":"path","d":"M12 2.526L21.474 12 12 21.474 2.526 12 12 2.526Z","frame":true,"frameTop":2.526,"labelInset":8},{"tag":"path","d":"M10.026 12a1.974 1.974 0 1 0 3.948 0 1.974 1.974 0 1 0-3.948 0z","solid":true}]},
+  {"id":"nato-130110000013030000000000000000","label":"Artillerie de campagne · inconnu","categoryId":"nato","sourceIcon":"130110000013030000000000000000","keywords":["otan","nato","app-6","app-6e","130110000013030000000000000000","130300","Field Artillery"],"nodes":[{"tag":"path","d":"M6.949 6.949C6.949 1.078 17.051 1.078 17.051 6.949 22.922 6.949 22.922 17.051 17.051 17.051 17.051 22.922 6.949 22.922 6.949 17.051 1.078 17.051 1.078 6.949 6.949 6.949Z","frame":true,"frameTop":1.078,"labelInset":6.2},{"tag":"path","d":"M9.952 12a2.048 2.048 0 1 0 4.096 0 2.048 2.048 0 1 0-4.096 0z","solid":true}]},
   {"id":"nato-130310000014070000000000000000","label":"Unité du génie","categoryId":"nato","sourceIcon":"130310000014070000000000000000","keywords":["otan","nato","app-6","app-6e","130310000014070000000000000000","140700","Engineer","ingénieurs"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M6.937 14.278V9.848h10.126v4.43M12 9.848V13.266"}]},
   {"id":"nato-130310000014120000000000000000","label":"Police militaire","categoryId":"nato","sourceIcon":"130310000014120000000000000000","keywords":["otan","nato","app-6","app-6e","130310000014120000000000000000","141200","Military Police"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"text","x":12,"y":12.38,"size":5.696,"value":"MP"}]},
   {"id":"nato-130310000016000000000000000000","label":"Soutien logistique","categoryId":"nato","sourceIcon":"130310000016000000000000000000","keywords":["otan","nato","app-6","app-6e","130310000016000000000000000000","160000","Sustainment","sustainment"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"text","x":12,"y":12.38,"size":4.177,"value":"SUST"}]},
@@ -57,28 +58,283 @@ export const NATO_MARKER_SYMBOLS: MarkerDefinition[] = [
   {"id":"nato-130310000016140000000000000000","label":"Structure de soins","categoryId":"nato","sourceIcon":"130310000016140000000000000000","keywords":["otan","nato","app-6","app-6e","130310000016140000000000000000","161400","Medical Treatment Facility"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M12 5.671L12 18.329M2.506 12L21.494 12"},{"tag":"path","d":"M8.203 10.734l0 2.532M15.797 10.734l0 2.532"}]},
   {"id":"nato-130310000016360000000000000000","label":"Unité de transport","categoryId":"nato","sourceIcon":"130310000016360000000000000000","keywords":["otan","nato","app-6","app-6e","130310000016360000000000000000","163600","Transportation"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M14.405 12A2.342 2.316 0 0 1 11.924 14.278 2.342 2.316 0 0 1 9.62 12 2.342 2.316 0 0 1 11.924 9.696 2.342 2.316 0 0 1 14.405 12ZM12 9.709V14.278M9.835 10.886L14.152 13.013M9.835 13.013L14.152 10.886"}]},
   {"id":"nato-130310000012060000000000000000","label":"Aviation de l’armée de terre","categoryId":"nato","sourceIcon":"130310000012060000000000000000","keywords":["otan","nato","app-6","app-6e","130310000012060000000000000000","120600","Army Aviation/Aviation Rotary Wing","hélicoptères"],"nodes":[{"tag":"path","d":"M2.506 5.671l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":5.671},{"tag":"path","d":"M6.937 10.101l5.063 1.899 5.063-1.899 0 3.798-5.063-1.899-5.063 1.899z"}]},
-  {"id":"nato-130315000012010300000000000000","label":"Transport de troupes blindé","categoryId":"nato","sourceIcon":"130315000012010300000000000000","keywords":["otan","nato","app-6","app-6e","130315000012010300000000000000","120103","Armored Personnel Carrier","véhicule","vtt","apc"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"path","d":"M7.313 8.875l4.687-1.563 4.688 1.563m-9.375-1.563l0 9.376 9.375 0 0-9.375"}]},
-  {"id":"nato-130315000012010400000000000000","label":"Ambulance blindée","categoryId":"nato","sourceIcon":"130315000012010400000000000000","keywords":["otan","nato","app-6","app-6e","130315000012010400000000000000","120104","Armored Personnel Carrier Ambulance"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"path","d":"M7.313 8.875l4.687-1.563 4.688 1.563m-9.375-1.563l0 9.376 9.375 0 0-9.375"},{"tag":"path","d":"M11.219 9.656l1.562 0 0 1.563 1.563 0 0 1.562-1.563 0 0 1.563-1.562 0 0-1.563-1.563 0 0-1.562 1.563 0z"}]},
-  {"id":"nato-130315000012020000000000000000","label":"Char de combat","categoryId":"nato","sourceIcon":"130315000012020000000000000000","keywords":["otan","nato","app-6","app-6e","130315000012020000000000000000","120200","Tank","tank","blindé"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"path","d":"M7.313 8.875l9.375 0m-9.375 6.25l9.375 0m-9.375-7.813l0 9.375 0 0m9.375-9.375l0 9.375"}]},
-  {"id":"nato-130315000013030000000000000000","label":"Pont fixe","categoryId":"nato","sourceIcon":"130315000013030000000000000000","keywords":["otan","nato","app-6","app-6e","130315000013030000000000000000","130300","Fixed Bridge"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"path","d":"M7.313 14.344l1.562-1.563 6.25 0 1.563 1.563m-9.376-4.688l1.563 1.563 6.25 0 1.562-1.563"},{"tag":"path","d":"M12 7.313L12 16.688"}]},
-  {"id":"nato-130315000013040000000000000000","label":"Pont flottant","categoryId":"nato","sourceIcon":"130315000013040000000000000000","keywords":["otan","nato","app-6","app-6e","130315000013040000000000000000","130400","Floating Bridge","ponton"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"path","d":"M7.313 14.344l1.562-1.563 6.25 0 1.563 1.563m-9.376-4.688l1.563 1.563 6.25 0 1.562-1.563"},{"tag":"path","d":"M7.328 15.594c0 2.656 9.359 2.656 9.36 0z"}]},
-  {"id":"nato-130315000014080000000000000000","label":"Camion tout-terrain","categoryId":"nato","sourceIcon":"130315000014080000000000000000","keywords":["otan","nato","app-6","app-6e","130315000014080000000000000000","140800","Cross Country Truck"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"path","d":"M7.313 6.531c0 2.344 9.375 2.344 9.375 0l0 10.157-9.375 0z"},{"tag":"path","d":"M7.313 16.688l9.375 0"},{"tag":"path","d":"M7.313 17.469a0.781 0.781 0 1 0 1.562 0 0.781 0.781 0 1 0-1.562 0z"},{"tag":"path","d":"M11.219 17.469a0.781 0.781 0 1 0 1.562 0 0.781 0.781 0 1 0-1.562 0z"},{"tag":"path","d":"M15.125 17.469a0.781 0.781 0 1 0 1.563 0 0.781 0.781 0 1 0-1.563 0z"}]},
-  {"id":"nato-130315000022030000000000000000","label":"Radar","categoryId":"nato","sourceIcon":"130315000022030000000000000000","keywords":["otan","nato","app-6","app-6e","130315000022030000000000000000","220300","Radar"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"path","d":"M7.625 11.219l4.688-3.906 0 3.906 4.687-3.906M7.313 7.313c0 5.469 2.344 7.813 7.812 7.812"}]},
-  {"id":"nato-130301000011010400000000000000","label":"Avion de chasse","categoryId":"nato","sourceIcon":"130301000011010400000000000000","keywords":["otan","nato","app-6","app-6e","130301000011010400000000000000","110104","Fighter","chasseur"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625},{"tag":"text","x":12,"y":14.031,"size":7.031,"value":"F"}]},
-  {"id":"nato-130301000011010700000000000000","label":"Avion de transport","categoryId":"nato","sourceIcon":"130301000011010700000000000000","keywords":["otan","nato","app-6","app-6e","130301000011010700000000000000","110107","Cargo","cargo"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625},{"tag":"text","x":12,"y":14.031,"size":7.031,"value":"C"}]},
-  {"id":"nato-130301000011010900000000000000","label":"Avion ravitailleur","categoryId":"nato","sourceIcon":"130301000011010900000000000000","keywords":["otan","nato","app-6","app-6e","130301000011010900000000000000","110109","Tanker"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625},{"tag":"text","x":12,"y":14.031,"size":7.031,"value":"K"}]},
-  {"id":"nato-130301000011012500000000000000","label":"Avion de recherche et de sauvetage","categoryId":"nato","sourceIcon":"130301000011012500000000000000","keywords":["otan","nato","app-6","app-6e","130301000011012500000000000000","110125","Search and Rescue","secours","sar"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625},{"tag":"text","x":12,"y":14.031,"size":6.094,"value":"SAR"}]},
-  {"id":"nato-130301000011020000000000000000","label":"Hélicoptère","categoryId":"nato","sourceIcon":"130301000011020000000000000000","keywords":["otan","nato","app-6","app-6e","130301000011020000000000000000","110200","Rotary Wing","voilure","tournante"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625},{"tag":"path","d":"M5.75 11.219l6.25 2.344 6.25-2.344 0 4.687-6.25-2.343-6.25 2.343z"}]},
-  {"id":"nato-130301000011030000000000000000","label":"Drone aérien","categoryId":"nato","sourceIcon":"130301000011030000000000000000","keywords":["otan","nato","app-6","app-6e","130301000011030000000000000000","110300","Unmanned Aircraft (UA) / Unmanned Aerial Vehicle (UAV) / Unmanned Aircraft System (UAS) / Remotely Piloted Vehicle (RPV)","uav","uas","aéronef","sans","pilote"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625},{"tag":"path","d":"M5.75 11.063l6.25 3.124 6.25-3.125 0 1.25-6.25 3.907-6.25-3.907z"}]},
-  {"id":"nato-130330000012010000000000000000","label":"Porte-avions","categoryId":"nato","sourceIcon":"130330000012010000000000000000","keywords":["otan","nato","app-6","app-6e","130330000012010000000000000000","120100","Carrier"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"path","d":"M8.875 12l3.125 3.125 3.125-3.125-3.125 0 0-3.125-3.125 0z"}]},
-  {"id":"nato-130330000012020300000000000000","label":"Destroyer","categoryId":"nato","sourceIcon":"130330000012020300000000000000","keywords":["otan","nato","app-6","app-6e","130330000012020300000000000000","120203","Destroyer"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"text","x":12,"y":12.469,"size":7.031,"value":"DD"}]},
-  {"id":"nato-130330000012020400000000000000","label":"Frégate","categoryId":"nato","sourceIcon":"130330000012020400000000000000","keywords":["otan","nato","app-6","app-6e","130330000012020400000000000000","120204","Frigate"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"text","x":12,"y":12.469,"size":7.031,"value":"FF"}]},
-  {"id":"nato-130330000012050000000000000000","label":"Patrouilleur","categoryId":"nato","sourceIcon":"130330000012050000000000000000","keywords":["otan","nato","app-6","app-6e","130330000012050000000000000000","120500","Patrol Boat","navire","de","patrouille"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"path","d":"M8.875 12l3.125 3.125 3.125-3.125-1.563 0 0-3.125-3.125 0 0 3.125z"}]},
-  {"id":"nato-130330000013010700000000000000","label":"Navire-hôpital","categoryId":"nato","sourceIcon":"130330000013010700000000000000","keywords":["otan","nato","app-6","app-6e","130330000013010700000000000000","130107","Hospital Ship","navire","médical"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625},{"tag":"text","x":12,"y":12.469,"size":7.031,"value":"AH"}]},
-  {"id":"nato-130335000011010000000000000000","label":"Sous-marin","categoryId":"nato","sourceIcon":"130335000011010000000000000000","keywords":["otan","nato","app-6","app-6e","130335000011010000000000000000","110100","Submarine"],"nodes":[{"tag":"path","d":"M3.406 2.625c0 15.625 6.25 18.75 8.594 18.75 2.344 0 8.594-3.125 8.594-18.75","frame":true,"frameTop":2.625},{"tag":"path","d":"M8.094 8.094l7.812 0 2.344 2.344-2.344 2.343-7.812 0-2.344-2.343z"}]},
-  {"id":"nato-130335000011040000000000000000","label":"Drone sous-marin","categoryId":"nato","sourceIcon":"130335000011040000000000000000","keywords":["otan","nato","app-6","app-6e","130335000011040000000000000000","110400","Autonomous Underwater Vehicle (AUV)/Unmanned Underwater Vehicle (UUV)","auv","uuv"],"nodes":[{"tag":"path","d":"M3.406 2.625c0 15.625 6.25 18.75 8.594 18.75 2.344 0 8.594-3.125 8.594-18.75","frame":true,"frameTop":2.625},{"tag":"path","d":"M5.75 7.938l6.25 3.125 6.25-3.125 0 1.25-6.25 3.906-6.25-3.906z"}]},
-  {"id":"nato-130320000012070200000000000000","label":"Hôpital militaire","categoryId":"nato","sourceIcon":"130320000012070200000000000000","keywords":["otan","nato","app-6","app-6e","130320000012070200000000000000","120702","Medical Treatment Facility (Hospital)"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304},{"tag":"path","d":"M12 6.304L12 18.962M2.506 12.633L21.494 12.633"},{"tag":"path","d":"M12 6.304L12 18.962M2.506 12.633L21.494 12.633"},{"tag":"path","d":"M8.203 11.367l0 2.532M15.797 11.367l0 2.532"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
-  {"id":"nato-130320000012080200000000000000","label":"Base militaire","categoryId":"nato","sourceIcon":"130320000012080200000000000000","keywords":["otan","nato","app-6","app-6e","130320000012080200000000000000","120802","Military Base"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304},{"tag":"path","d":"M8.835 10.734l6.33 3.798m-6.33 0l6.33-3.798"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
-  {"id":"nato-130320000012080300000000000000","label":"Base aérienne","categoryId":"nato","sourceIcon":"130320000012080300000000000000","keywords":["otan","nato","app-6","app-6e","130320000012080300000000000000","120803","Airport/Air Base","aéroport","aérodrome"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304},{"tag":"path","d":"M8.709 14.911l6.582-4.557m-6.709 2.785h6.836"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
-  {"id":"nato-130320000012130900000000000000","label":"Base navale","categoryId":"nato","sourceIcon":"130320000012130900000000000000","keywords":["otan","nato","app-6","app-6e","130320000012130900000000000000","121309","Sea Port/Naval Base","port","militaire"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304},{"tag":"path","d":"M14.405 12.633A2.342 2.316 0 0 1 11.924 14.911 2.342 2.316 0 0 1 9.62 12.633 2.342 2.316 0 0 1 11.924 10.329 2.342 2.316 0 0 1 14.405 12.633ZM12 10.342V14.911M9.835 11.519L14.152 13.646M9.835 13.646L14.152 11.519"},{"tag":"path","d":"M12.38 7.063c0 0.213-0.167 0.38-0.38 0.38-0.213 0-0.38-0.167-0.38-0.38 0-0.213 0.167-0.38 0.38-0.379 0.213 0 0.38 0.167 0.38 0.379z m-1.519 0.38l2.278 0m-1.139 0l0 2.279"},{"tag":"path","d":"M13.063 8.962l-0.228-0.152 0.532-0.38-0.076 0.684-0.228-0.152c-0.608 0.911-1.413 0.911-2.126 0l-0.228 0.152-0.152-0.76 0.608 0.456-0.228 0.152c0.706 0.835 1.443 0.835 2.126 0z"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
+  {"id":"nato-130315000012010300000000000000","label":"Transport de troupes blindé","categoryId":"nato","sourceIcon":"130315000012010300000000000000","keywords":["otan","nato","app-6","app-6e","130315000012010300000000000000","120103","Armored Personnel Carrier","véhicule","vtt","apc"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"path","d":"M7.313 8.875l4.687-1.563 4.688 1.563m-9.375-1.563l0 9.376 9.375 0 0-9.375"}]},
+  {"id":"nato-130315000012010400000000000000","label":"Ambulance blindée","categoryId":"nato","sourceIcon":"130315000012010400000000000000","keywords":["otan","nato","app-6","app-6e","130315000012010400000000000000","120104","Armored Personnel Carrier Ambulance"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"path","d":"M7.313 8.875l4.687-1.563 4.688 1.563m-9.375-1.563l0 9.376 9.375 0 0-9.375"},{"tag":"path","d":"M11.219 9.656l1.562 0 0 1.563 1.563 0 0 1.562-1.563 0 0 1.563-1.562 0 0-1.563-1.563 0 0-1.562 1.563 0z"}]},
+  {"id":"nato-130315000012020000000000000000","label":"Char de combat","categoryId":"nato","sourceIcon":"130315000012020000000000000000","keywords":["otan","nato","app-6","app-6e","130315000012020000000000000000","120200","Tank","tank","blindé"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"path","d":"M7.313 8.875l9.375 0m-9.375 6.25l9.375 0m-9.375-7.813l0 9.375 0 0m9.375-9.375l0 9.375"}]},
+  {"id":"nato-130315000013030000000000000000","label":"Pont fixe","categoryId":"nato","sourceIcon":"130315000013030000000000000000","keywords":["otan","nato","app-6","app-6e","130315000013030000000000000000","130300","Fixed Bridge"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"path","d":"M7.313 14.344l1.562-1.563 6.25 0 1.563 1.563m-9.376-4.688l1.563 1.563 6.25 0 1.562-1.563"},{"tag":"path","d":"M12 7.313L12 16.688"}]},
+  {"id":"nato-130315000013040000000000000000","label":"Pont flottant","categoryId":"nato","sourceIcon":"130315000013040000000000000000","keywords":["otan","nato","app-6","app-6e","130315000013040000000000000000","130400","Floating Bridge","ponton"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"path","d":"M7.313 14.344l1.562-1.563 6.25 0 1.563 1.563m-9.376-4.688l1.563 1.563 6.25 0 1.562-1.563"},{"tag":"path","d":"M7.328 15.594c0 2.656 9.359 2.656 9.36 0z"}]},
+  {"id":"nato-130315000014080000000000000000","label":"Camion tout-terrain","categoryId":"nato","sourceIcon":"130315000014080000000000000000","keywords":["otan","nato","app-6","app-6e","130315000014080000000000000000","140800","Cross Country Truck"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"path","d":"M7.313 6.531c0 2.344 9.375 2.344 9.375 0l0 10.157-9.375 0z"},{"tag":"path","d":"M7.313 16.688l9.375 0"},{"tag":"path","d":"M7.313 17.469a0.781 0.781 0 1 0 1.562 0 0.781 0.781 0 1 0-1.562 0z"},{"tag":"path","d":"M11.219 17.469a0.781 0.781 0 1 0 1.562 0 0.781 0.781 0 1 0-1.562 0z"},{"tag":"path","d":"M15.125 17.469a0.781 0.781 0 1 0 1.563 0 0.781 0.781 0 1 0-1.563 0z"}]},
+  {"id":"nato-130315000022030000000000000000","label":"Radar","categoryId":"nato","sourceIcon":"130315000022030000000000000000","keywords":["otan","nato","app-6","app-6e","130315000022030000000000000000","220300","Radar"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"path","d":"M7.625 11.219l4.688-3.906 0 3.906 4.687-3.906M7.313 7.313c0 5.469 2.344 7.813 7.812 7.812"}]},
+  {"id":"nato-130301000011010400000000000000","label":"Avion de chasse","categoryId":"nato","sourceIcon":"130301000011010400000000000000","keywords":["otan","nato","app-6","app-6e","130301000011010400000000000000","110104","Fighter","chasseur"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625,"labelInset":3.406},{"tag":"text","x":12,"y":14.031,"size":7.031,"value":"F"}]},
+  {"id":"nato-130301000011010700000000000000","label":"Avion de transport","categoryId":"nato","sourceIcon":"130301000011010700000000000000","keywords":["otan","nato","app-6","app-6e","130301000011010700000000000000","110107","Cargo","cargo"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625,"labelInset":3.406},{"tag":"text","x":12,"y":14.031,"size":7.031,"value":"C"}]},
+  {"id":"nato-130301000011010900000000000000","label":"Avion ravitailleur","categoryId":"nato","sourceIcon":"130301000011010900000000000000","keywords":["otan","nato","app-6","app-6e","130301000011010900000000000000","110109","Tanker"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625,"labelInset":3.406},{"tag":"text","x":12,"y":14.031,"size":7.031,"value":"K"}]},
+  {"id":"nato-130301000011012500000000000000","label":"Avion de recherche et de sauvetage","categoryId":"nato","sourceIcon":"130301000011012500000000000000","keywords":["otan","nato","app-6","app-6e","130301000011012500000000000000","110125","Search and Rescue","secours","sar"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625,"labelInset":3.406},{"tag":"text","x":12,"y":14.031,"size":6.094,"value":"SAR"}]},
+  {"id":"nato-130301000011020000000000000000","label":"Hélicoptère","categoryId":"nato","sourceIcon":"130301000011020000000000000000","keywords":["otan","nato","app-6","app-6e","130301000011020000000000000000","110200","Rotary Wing","voilure","tournante"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625,"labelInset":3.406},{"tag":"path","d":"M5.75 11.219l6.25 2.344 6.25-2.344 0 4.687-6.25-2.343-6.25 2.343z"}]},
+  {"id":"nato-130301000011030000000000000000","label":"Drone aérien","categoryId":"nato","sourceIcon":"130301000011030000000000000000","keywords":["otan","nato","app-6","app-6e","130301000011030000000000000000","110300","Unmanned Aircraft (UA) / Unmanned Aerial Vehicle (UAV) / Unmanned Aircraft System (UAS) / Remotely Piloted Vehicle (RPV)","uav","uas","aéronef","sans","pilote"],"nodes":[{"tag":"path","d":"M20.594 21.375C20.594 5.75 14.344 2.625 12 2.625 9.656 2.625 3.406 5.75 3.406 21.375","frame":true,"frameTop":2.625,"labelInset":3.406},{"tag":"path","d":"M5.75 11.063l6.25 3.124 6.25-3.125 0 1.25-6.25 3.907-6.25-3.907z"}]},
+  {"id":"nato-130330000012010000000000000000","label":"Porte-avions","categoryId":"nato","sourceIcon":"130330000012010000000000000000","keywords":["otan","nato","app-6","app-6e","130330000012010000000000000000","120100","Carrier"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"path","d":"M8.875 12l3.125 3.125 3.125-3.125-3.125 0 0-3.125-3.125 0z"}]},
+  {"id":"nato-130330000012020300000000000000","label":"Destroyer","categoryId":"nato","sourceIcon":"130330000012020300000000000000","keywords":["otan","nato","app-6","app-6e","130330000012020300000000000000","120203","Destroyer"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"text","x":12,"y":12.469,"size":7.031,"value":"DD"}]},
+  {"id":"nato-130330000012020400000000000000","label":"Frégate","categoryId":"nato","sourceIcon":"130330000012020400000000000000","keywords":["otan","nato","app-6","app-6e","130330000012020400000000000000","120204","Frigate"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"text","x":12,"y":12.469,"size":7.031,"value":"FF"}]},
+  {"id":"nato-130330000012050000000000000000","label":"Patrouilleur","categoryId":"nato","sourceIcon":"130330000012050000000000000000","keywords":["otan","nato","app-6","app-6e","130330000012050000000000000000","120500","Patrol Boat","navire","de","patrouille"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"path","d":"M8.875 12l3.125 3.125 3.125-3.125-1.563 0 0-3.125-3.125 0 0 3.125z"}]},
+  {"id":"nato-130330000013010700000000000000","label":"Navire-hôpital","categoryId":"nato","sourceIcon":"130330000013010700000000000000","keywords":["otan","nato","app-6","app-6e","130330000013010700000000000000","130107","Hospital Ship","navire","médical"],"nodes":[{"tag":"path","d":"M2.625 12a9.375 9.375 0 1 0 18.75 0 9.375 9.375 0 1 0-18.75 0z","frame":true,"frameTop":2.625,"labelInset":4.2},{"tag":"text","x":12,"y":12.469,"size":7.031,"value":"AH"}]},
+  {"id":"nato-130335000011010000000000000000","label":"Sous-marin","categoryId":"nato","sourceIcon":"130335000011010000000000000000","keywords":["otan","nato","app-6","app-6e","130335000011010000000000000000","110100","Submarine"],"nodes":[{"tag":"path","d":"M3.406 2.625c0 15.625 6.25 18.75 8.594 18.75 2.344 0 8.594-3.125 8.594-18.75","frame":true,"frameTop":2.625,"labelInset":6},{"tag":"path","d":"M8.094 8.094l7.812 0 2.344 2.344-2.344 2.343-7.812 0-2.344-2.343z"}]},
+  {"id":"nato-130335000011040000000000000000","label":"Drone sous-marin","categoryId":"nato","sourceIcon":"130335000011040000000000000000","keywords":["otan","nato","app-6","app-6e","130335000011040000000000000000","110400","Autonomous Underwater Vehicle (AUV)/Unmanned Underwater Vehicle (UUV)","auv","uuv"],"nodes":[{"tag":"path","d":"M3.406 2.625c0 15.625 6.25 18.75 8.594 18.75 2.344 0 8.594-3.125 8.594-18.75","frame":true,"frameTop":2.625,"labelInset":6},{"tag":"path","d":"M5.75 7.938l6.25 3.125 6.25-3.125 0 1.25-6.25 3.906-6.25-3.906z"}]},
+  {"id":"nato-130320000012070200000000000000","label":"Hôpital militaire","categoryId":"nato","sourceIcon":"130320000012070200000000000000","keywords":["otan","nato","app-6","app-6e","130320000012070200000000000000","120702","Medical Treatment Facility (Hospital)"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304,"frameBottom":18.962,"amplifierTop":5.038},{"tag":"path","d":"M12 6.304L12 18.962M2.506 12.633L21.494 12.633"},{"tag":"path","d":"M12 6.304L12 18.962M2.506 12.633L21.494 12.633"},{"tag":"path","d":"M8.203 11.367l0 2.532M15.797 11.367l0 2.532"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
+  {"id":"nato-130320000012080200000000000000","label":"Base militaire","categoryId":"nato","sourceIcon":"130320000012080200000000000000","keywords":["otan","nato","app-6","app-6e","130320000012080200000000000000","120802","Military Base"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304,"frameBottom":18.962,"amplifierTop":5.038},{"tag":"path","d":"M8.835 10.734l6.33 3.798m-6.33 0l6.33-3.798"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
+  {"id":"nato-130320000012080300000000000000","label":"Base aérienne","categoryId":"nato","sourceIcon":"130320000012080300000000000000","keywords":["otan","nato","app-6","app-6e","130320000012080300000000000000","120803","Airport/Air Base","aéroport","aérodrome"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304,"frameBottom":18.962,"amplifierTop":5.038},{"tag":"path","d":"M8.709 14.911l6.582-4.557m-6.709 2.785h6.836"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
+  {"id":"nato-130320000012130900000000000000","label":"Base navale","categoryId":"nato","sourceIcon":"130320000012130900000000000000","keywords":["otan","nato","app-6","app-6e","130320000012130900000000000000","121309","Sea Port/Naval Base","port","militaire"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304,"frameBottom":18.962,"amplifierTop":5.038},{"tag":"path","d":"M14.405 12.633A2.342 2.316 0 0 1 11.924 14.911 2.342 2.316 0 0 1 9.62 12.633 2.342 2.316 0 0 1 11.924 10.329 2.342 2.316 0 0 1 14.405 12.633ZM12 10.342V14.911M9.835 11.519L14.152 13.646M9.835 13.646L14.152 11.519"},{"tag":"path","d":"M12.38 7.063c0 0.213-0.167 0.38-0.38 0.38-0.213 0-0.38-0.167-0.38-0.38 0-0.213 0.167-0.38 0.38-0.379 0.213 0 0.38 0.167 0.38 0.379z m-1.519 0.38l2.278 0m-1.139 0l0 2.279"},{"tag":"path","d":"M13.063 8.962l-0.228-0.152 0.532-0.38-0.076 0.684-0.228-0.152c-0.608 0.911-1.413 0.911-2.126 0l-0.228 0.152-0.152-0.76 0.608 0.456-0.228 0.152c0.706 0.835 1.443 0.835 2.126 0z"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
 ];
+
+// APP-6E, table 8-A-1 and Aide-mémoire du chef de section d’infanterie,
+// pages 18–25. Geometry is expressed in the 24-unit marker grid.
+const missionCross = "M2 6.5 10.5 11.175M13.5 12.825 22 17.5";
+const missionReverseCross = "M2 17.5 10.5 12.825M13.5 11.175 22 6.5";
+
+type MissionHandle = { dimension: NatoMissionDimension; x: number; y: number; direction: 1 | -1; slope?: number };
+type MissionGeometry = (dimensions: ReturnType<typeof getNatoMissionDimensions>) => {
+  nodes: MarkerDefinition["nodes"];
+  handles: MissionHandle[];
+};
+type MissionDefinition = MarkerDefinition & { editGeometry?: MissionGeometry };
+
+function lengthHandle(x: number, y: number, direction: 1 | -1 = 1): MissionHandle {
+  return { dimension: "natoMissionLength", x, y, direction };
+}
+
+function missionArrowhead(x: number, y: number, dx: number, dy: number) {
+  const magnitude = Math.hypot(dx, dy);
+  const alongX = dx / magnitude;
+  const alongY = dy / magnitude;
+  const baseX = x - alongX * 3.8;
+  const baseY = y - alongY * 3.8;
+  return `M${baseX - alongY * 2.2} ${baseY + alongX * 2.2}L${x} ${y} ${baseX + alongY * 2.2} ${baseY - alongX * 2.2}`;
+}
+
+function observationMission(letter: string): MissionGeometry {
+  return ({ length }) => {
+    const left = 2 - length;
+    const right = 22 + length;
+    return {
+      nodes: [
+        { tag: "path", d: `M${left} 13H10m4 0H${right}m-3.5-3 3.5 3-3.5 3M${left + 3.5} 10l-3.5 3 3.5 3M10 11.5h4v3h-4z` },
+        { tag: "text", x: 8, y: 8.5, size: 3.3, value: letter },
+        { tag: "text", x: 16, y: 8.5, size: 3.3, value: letter },
+      ],
+      handles: [lengthHandle(left, 13, -1), lengthHandle(right, 13)],
+    };
+  };
+}
+
+function securityMission(letter: string): MissionGeometry {
+  return ({ length, spacing }) => {
+    const left = 2 - length - spacing;
+    const right = 22 + length + spacing;
+    const tipY = 4 - length;
+    const elbowY = 11 - length / 2;
+    const elbowOffset = length / 2 + spacing;
+    const leftTail = 10 - spacing;
+    const rightTail = 14 + spacing;
+    return {
+      nodes: [
+        { tag: "path", d: `M${leftTail} 15 ${6 - elbowOffset} ${elbowY}h3L${left} ${tipY}M${rightTail} 15 ${18 + elbowOffset} ${elbowY}h-3L${right} ${tipY}` },
+        { tag: "path", d: `M${left} ${tipY}l1 4 3-3zM${right} ${tipY}l-1 4-3-3z`, solid: true },
+        { tag: "text", x: 3 - elbowOffset, y: 16.5 - length / 2, size: 5, value: letter },
+        { tag: "text", x: 21 + elbowOffset, y: 16.5 - length / 2, size: 5, value: letter },
+      ],
+      handles: [
+        { ...lengthHandle(left, tipY, -1), slope: -1 },
+        { ...lengthHandle(right, tipY), slope: -1 },
+        { dimension: "natoMissionSpacing", x: leftTail, y: 20, direction: -1 },
+        { dimension: "natoMissionSpacing", x: rightTail, y: 20, direction: 1 },
+      ],
+    };
+  };
+}
+
+function reconnaissanceMission(label: string): MissionGeometry {
+  return ({ length }) => {
+    const center = 12 + length / 2;
+    return {
+      nodes: [
+        { tag: "path", d: `M2 15H${center + 1.75}l-3.5-3.5H${17 + length}` },
+        { tag: "path", d: `M${17 + length} 8.5l5 3-5 3z`, solid: true },
+        { tag: "text", x: center, y: 7, size: 4, value: label },
+      ],
+      handles: [lengthHandle(22 + length, 11.5)],
+    };
+  };
+}
+
+function withdrawalMission(label: string, y: number): MissionGeometry {
+  return ({ length }) => ({
+    nodes: [
+      { tag: "path", d: `M${2.5 - length} ${y}H16.5c3 0 5 2 5 5M${6.5 - length} ${y - 3}l-4 3 4 3` },
+      { tag: "text", x: 12 - length / 2, y: y - 4, size: 4.3, value: label },
+    ],
+    handles: [lengthHandle(2.5 - length, y, -1)],
+  });
+}
+
+function missionMarker(code: string, label: string, keywords: string[], artwork: MarkerDefinition["nodes"] | MissionGeometry): MissionDefinition {
+  const isSidc = /^\d{6}$/.test(code);
+  const sourceIcon = isSidc ? `1303250000${code}00000000000000` : code;
+  return {
+    id: isSidc ? `nato-${sourceIcon}` : `nato-mission-${code}`,
+    sourceIcon,
+    label,
+    categoryId: "nato-missions",
+    keywords: ["otan", "nato", "mission", code, ...(isSidc ? ["app-6e"] : []), ...keywords],
+    ...(typeof artwork === "function"
+      ? { editGeometry: artwork, nodes: artwork(getNatoMissionDimensions()).nodes }
+      : { nodes: artwork }),
+  };
+}
+
+const missionDefinitions: MissionDefinition[] = [
+  {
+    id: "nato-130325000034090000000000000000",
+    label: "Détruire",
+    categoryId: "nato-missions",
+    sourceIcon: "130325000034090000000000000000",
+    keywords: ["otan", "nato", "app-6e", "mission", "destroy", "340900"],
+    nodes: [
+      { tag: "path", d: missionCross },
+      { tag: "path", d: missionReverseCross },
+      { tag: "text", x: 12, y: 12.3, size: 4.5, value: "D" },
+    ],
+  },
+  missionMarker("341400", "Interdire", ["interdict"], ({ length }) => ({
+    nodes: [
+      { tag: "path", d: `M${21.42 + length} 8.57l.549-2.049-2.049-.549M13.5 11.175 ${22 + length} 6.5M2 17.5 10.5 12.825M${20.5 + length} 10.5 ${22 + length} 12l-1.5 1.5M13.5 12H${22 + length}M2 12h8.5` },
+      { tag: "text", x: 12, y: 12.3, size: 4.5, value: "I" },
+    ],
+    handles: [lengthHandle(22 + length, 12)],
+  })),
+  {
+    id: "nato-130325000034160000000000000000",
+    label: "Neutraliser",
+    categoryId: "nato-missions",
+    sourceIcon: "130325000034160000000000000000",
+    keywords: ["otan", "nato", "app-6e", "mission", "neutralize", "341600"],
+    nodes: [
+      { tag: "path", d: missionCross },
+      { tag: "path", d: missionReverseCross, dash: [1.2, 0.5] },
+      { tag: "text", x: 12, y: 12.3, size: 4.5, value: "N" },
+    ],
+  },
+  {
+    id: "nato-130325000034280000000000000000",
+    label: "Supprimer",
+    categoryId: "nato-missions",
+    sourceIcon: "130325000034280000000000000000",
+    keywords: ["otan", "nato", "app-6e", "mission", "suppress", "342800"],
+    nodes: [
+      { tag: "path", d: missionCross, dash: [1.2, 0.5] },
+      { tag: "path", d: missionReverseCross, dash: [1.2, 0.5] },
+      { tag: "text", x: 12, y: 12.3, size: 4.5, value: "S" },
+    ],
+  },
+  missionMarker("eclairer", "Éclairer", ["ecl", "scout"], reconnaissanceMission("ECL")),
+  missionMarker("reconnaitre", "Reconnaître", ["reco", "reconnaissance", "recce", "reconnoitre"], reconnaissanceMission("RECO")),
+  missionMarker("appuyer", "Appuyer", ["app", "support"], ({ length }) => ({
+    nodes: [
+      { tag: "path", d: `M2 9h3l3 3-3 3H2l3-3zM8 12H${18 + length}` },
+      { tag: "path", d: `M${17 + length} 9l5.5 3-5.5 3z`, solid: true },
+      { tag: "text", x: (2 + 22.5 + length) / 2, y: 8, size: 4.1, value: "APP" },
+    ],
+    handles: [lengthHandle(22.5 + length, 12)],
+  })),
+  missionMarker("152100", "Appuyer par feux directs", ["appui feu", "support by fire", "appuyer par le feu"], ({ length }) => ({
+    nodes: [
+      { tag: "path", d: `M${2.5 - length} 6.5l4.5 7h${10 + 2 * length}l4.5-7M${2 - length} 11l.5-4.5 4 2.5M${17.5 + length} 9l4-2.5.5 4.5` },
+      { tag: "path", d: `M${7 - length} 13.5l-4 6m${14 + 2 * length}-6 4 6` },
+    ],
+    handles: [lengthHandle(2.5 - length, 6.5, -1), lengthHandle(21.5 + length, 6.5)],
+  })),
+  missionMarker("342300", "S’emparer de", ["s'emparer de", "seize", "conquérir"], ({ length, radius }) => ({
+    nodes: [
+      { tag: "circle", cx: 5.5, cy: 7.5, r: 3 + radius },
+      { tag: "path", d: `M${8.5 + radius} 7.5c5.5 0 ${5 + length} 7 ${12.5 + length} 10m-5.5.5 5.5-.5-2.5-4.5` },
+    ],
+    handles: [
+      { dimension: "natoMissionRadius", x: 2.5 - radius, y: 7.5, direction: -1 },
+      lengthHandle(21 + radius + length, 17.5),
+    ],
+  })),
+  missionMarker("151205", "Tenir", ["retain", "hold", "conserver"], ({ radius }) => {
+    const r = 6.3 + radius;
+    const endY = 12 + r * Math.sqrt(0.5);
+    const endX = 12 - r * Math.sqrt(0.5);
+    const ticks = Array.from({ length: 8 }, (_, index) => {
+      const angle = index * Math.PI / 4;
+      const x = Math.cos(angle);
+      const y = Math.sin(angle);
+      return `M${12 + x * r} ${12 + y * r}l${x * 2.7} ${y * 2.7}`;
+    });
+    return {
+      nodes: [
+        { tag: "path", d: `M${endX} ${24 - endY}A${r} ${r} 0 1 1 ${endX} ${endY}${missionArrowhead(endX, endY, -1, -1)}` },
+        { tag: "path", d: ticks.filter((_, index) => index !== 4).join("") },
+      ],
+      handles: [
+        { dimension: "natoMissionRadius", x: 12 - r, y: 12, direction: -1 },
+        { dimension: "natoMissionRadius", x: 12 + r, y: 12, direction: 1 },
+      ],
+    };
+  }),
+  missionMarker("surveiller", "Surveiller", ["surveillance", "observer", "screen", "342203"], securityMission("S")),
+  missionMarker("342201", "Couvrir", ["couverture", "cover"], securityMission("C")),
+  missionMarker("soutenir", "Soutenir", ["support", "soutien"], ({ length }) => ({
+    nodes: [
+      { tag: "path", d: `M2.5 7l4 5-4 5m4-5H${18 + length}` },
+      { tag: "path", d: `M${17 + length} 8l5 4-5 4z`, solid: true },
+    ],
+    handles: [lengthHandle(22 + length, 12)],
+  })),
+  missionMarker("embuscade", "Embuscade", ["ambush"], ({ length }) => ({
+    nodes: [{ tag: "path", d: `M11 4Q4 12 11 20M5.5 8H2.5m2 4H1.5m4 4h-3M7.5 12h${14 + length}m-4-3 4 3-4 3` }],
+    handles: [lengthHandle(21.5 + length, 12)],
+  })),
+  missionMarker("340100", "Barrer", ["block", "bloquer"], [
+    { tag: "path", d: "M16.5 4v16M4 12h12.5" },
+  ]),
+  missionMarker("341900", "Relever sur position", ["rip", "relief in place", "relève"], withdrawalMission("RIP", 11)),
+  missionMarker("342400", "Se replier", ["repli", "withdraw"], withdrawalMission("W", 12)),
+  missionMarker("341100", "Fixer", ["fix", "fixation"], ({ length }) => ({
+    nodes: [{ tag: "path", d: `M2 12h5l2-4 3 8 3-8 2 4h${5 + length}m-4-3 4 3-4 3` }],
+    handles: [lengthHandle(22 + length, 12)],
+  })),
+  missionMarker("infiltrer", "Infiltrer", ["infiltration", "infiltrate", "infilt"], ({ length }) => ({
+    nodes: [
+      { tag: "path", d: `M2 15H${5.5 + length / 2}c3 0 3-5 6-5s4 2 7 2H${22 + length}${missionArrowhead(22 + length, 12, 1, 0)}` },
+      { tag: "text", x: 12 + length / 2, y: 19, size: 3.6, value: "INFILT" },
+    ],
+    handles: [lengthHandle(22 + length, 12)],
+  })),
+];
+
+export const NATO_MISSION_SYMBOLS: MarkerDefinition[] = missionDefinitions.map(({ editGeometry: _editGeometry, ...marker }) => marker);
+const missionGeometryById = new Map(missionDefinitions.map(({ id, editGeometry }) => [id, editGeometry]));
+const legacyFlankGuard = missionMarker("flanc-garder", "Flanc-garder", ["flanc garder", "flank guard"], observationMission("G"));
+export const LEGACY_NATO_MISSION_SYMBOLS: MarkerDefinition[] = [legacyFlankGuard];
+missionGeometryById.set(legacyFlankGuard.id, legacyFlankGuard.editGeometry);
+
+export function getNatoMissionGeometry(id: string, style?: NatoMissionStyle) {
+  return missionGeometryById.get(id)?.(getNatoMissionDimensions(style));
+}
+
+export function getNatoMissionBounds(id: string, style?: NatoMissionStyle) {
+  const handles = getNatoMissionGeometry(id, style)?.handles ?? [];
+  let left = 0, top = 0, right = 24, bottom = 24;
+  for (const handle of handles) {
+    left = Math.min(left, handle.x);
+    right = Math.max(right, handle.x);
+    top = Math.min(top, handle.y);
+    bottom = Math.max(bottom, handle.y);
+    if (handle.dimension === "natoMissionRadius") {
+      const { radius } = getNatoMissionDimensions(style);
+      top = Math.min(top, handle.y - 9 - radius);
+      bottom = Math.max(bottom, handle.y + 9 + radius);
+    }
+  }
+  return { left: left / 24, top: top / 24, right: right / 24, bottom: bottom / 24 };
+}

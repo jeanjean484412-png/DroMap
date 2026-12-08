@@ -596,7 +596,7 @@ export function BuildingSelectionModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120000] flex flex-col bg-slate-100"
+      className="fixed inset-0 z-[120000] flex flex-col overflow-y-auto overscroll-contain bg-slate-100"
       data-dromap-building-selection-modal="true"
     >
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-3 shadow-sm">
@@ -621,7 +621,7 @@ export function BuildingSelectionModal({
         </button>
       </header>
 
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-[min(9rem,45dvh)] flex-1">
         <MapContainer
           preferCanvas
           zoomControl={false}

@@ -5,16 +5,25 @@ import L from "leaflet";
 import { useMap } from "react-leaflet";
 
 import {
+  DEFAULT_BASEMAP_ZONE_COLOR,
+  getDromapBasemapConfig,
   getDromapDisplayedBoundaryOverlay,
+  isDromapFillableBoundaryLayer,
+  supportsDromapBasemapZoneColor,
   type DromapBasemapBoundaryLayer,
   type DromapBasemapBoundaryOverlay,
 } from "@/lib/dromap/basemap";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
+import { useEditorFeaturesStore } from "@/stores/editor-features";
+import { getRenderableFeaturesForLayers, useEditorLayersStore } from "@/stores/editor-layers";
+import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import type { DromapBoundaryLineString } from "@/lib/dromap/basemap-boundaries";
 import {
   getDromapBoundaryRenderableLineStrings,
   loadDromapBoundaryFeatureCollection,
+  getRenderableBasemapPolygons,
 } from "@/lib/dromap/basemap-boundaries";
+import { getBasemapZoneColorOverrides } from "./zone-style";
 
 type BasemapBoundariesLayerProps = {
   boundaryOverlay?: DromapBasemapBoundaryOverlay;
@@ -131,6 +140,13 @@ export function BasemapBoundariesLayer({
   renderBounds,
 }: BasemapBoundariesLayerProps) {
   const map = useMap();
+  const basemapId = useEditorBasemapStore((state) => state.basemapId);
+  const zoneColor = useEditorBasemapStore((state) => state.basemapZoneColor);
+  const showZoneColor = zoneColor !== DEFAULT_BASEMAP_ZONE_COLOR &&
+    supportsDromapBasemapZoneColor(getDromapBasemapConfig(basemapId));
+  const features = useEditorFeaturesStore((state) => showZoneColor ? state.features : null);
+  const layers = useEditorLayersStore((state) => showZoneColor ? state.layers : null);
+  const workspaceBounds = useEditorWorkspaceStore((state) => showZoneColor ? state.workspaceBounds : null);
   const showCountryNeighborContext = useEditorBasemapStore(
     (state) => state.showCountryNeighborContext,
   );
@@ -146,6 +162,53 @@ export function BasemapBoundariesLayer({
       ),
     [boundaryOverlay, showCountryNeighborContext],
   );
+
+  useEffect(() => {
+    if (!showZoneColor || !displayedBoundaryOverlay) return;
+    const pane = map.getPane("basemapZoneColorPane") ?? map.createPane("basemapZoneColorPane");
+    pane.style.zIndex = "390";
+    pane.style.pointerEvents = "none";
+    let disposed = false;
+    const fills = L.layerGroup().addTo(map);
+    const bounds = getPaddedRenderBounds(leafletRenderBounds);
+    const fillLayers = displayedBoundaryOverlay.layers.filter(isDromapFillableBoundaryLayer);
+    void Promise.allSettled(fillLayers.map((layer) => loadDromapBoundaryFeatureCollection(layer.dataUrl)))
+      .then((collections) => {
+        if (disposed) return;
+        const polygons = collections.flatMap((collection, index) => {
+          if (collection.status === "rejected") {
+            console.warn("Zones du fond non chargées :", collection.reason);
+            return [];
+          }
+          return getRenderableBasemapPolygons(collection.value, fillLayers[index]);
+        }).filter(([ring]) => !bounds || lineStringIntersectsBounds(ring, bounds));
+        for (const polygon of polygons) {
+          L.polygon(polygon.map((ring) => ring.map(([lng, lat]) => L.latLng(lat, lng))), {
+            pane: "basemapZoneColorPane", stroke: false, fillColor: zoneColor, fillOpacity: 1, interactive: false,
+          }).addTo(fills);
+        }
+      });
+    return () => {
+      disposed = true;
+      fills.removeFrom(map);
+    };
+  }, [displayedBoundaryOverlay, leafletRenderBounds, map, showZoneColor, zoneColor]);
+
+  useEffect(() => {
+    if (!features || !layers) return;
+    const polygons = getBasemapZoneColorOverrides(getRenderableFeaturesForLayers(features, layers, { workspaceBounds }));
+    if (!polygons.length) return;
+    const pane = map.getPane("basemapZoneColorOverridePane") ?? map.createPane("basemapZoneColorOverridePane");
+    pane.style.zIndex = "391";
+    pane.style.pointerEvents = "none";
+    const overrides = L.featureGroup(polygons.map((polygon) => L.polygon(
+      polygon.map((ring) => ring.map(([lng, lat]) => L.latLng(lat, lng))), {
+        pane: "basemapZoneColorOverridePane", stroke: false, fillColor: DEFAULT_BASEMAP_ZONE_COLOR,
+        fillOpacity: 1, interactive: false,
+      },
+    ))).addTo(map);
+    return () => { overrides.removeFrom(map); };
+  }, [features, layers, map, workspaceBounds]);
 
   useEffect(() => {
     if (!displayedBoundaryOverlay) {

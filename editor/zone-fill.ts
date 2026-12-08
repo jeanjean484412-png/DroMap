@@ -1,6 +1,6 @@
 import type { DromapBasemapId } from "@/lib/dromap/basemap";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
-import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
+import { getDromapBasemapConfig, isDromapFillableBoundaryLayer } from "@/lib/dromap/basemap";
 import type {
   DromapBoundaryFeature,
   DromapBoundaryFeatureCollection,
@@ -29,13 +29,7 @@ export type ZoneFillResult = {
   match: ZoneFillMatch | null;
 };
 
-const FILLABLE_BOUNDARY_KINDS = new Set([
-  "admin0-countries",
-  "admin1-regions",
-  "france-departments",
-  "france-regions",
-  "france-outline",
-]);
+export const DROMAP_SUGGEST_ZONE_FILL_EVENT = "dromap:suggest-zone-fill";
 
 const LABEL_PROPERTY_KEYS = [
   "nom",
@@ -172,16 +166,14 @@ function getContainingPolygonFromBoundaryFeature(
   }
 
   if (geometry.type === "LineString") {
-    const ring = closeRing(geometry.coordinates);
+    const ring = geometry.coordinates;
 
-    return pointIsInRing(point, ring) ? [ring] : null;
+    return ringIsExplicitlyClosed(ring) && pointIsInRing(point, ring) ? [ring] : null;
   }
 
   if (geometry.type === "MultiLineString") {
-    for (const lineString of geometry.coordinates) {
-      const ring = closeRing(lineString);
-
-      if (pointIsInRing(point, ring)) {
+    for (const ring of geometry.coordinates) {
+      if (ringIsExplicitlyClosed(ring) && pointIsInRing(point, ring)) {
         return [ring];
       }
     }
@@ -519,11 +511,7 @@ export function createZoneFillFeatureFromGeoJsonLayersAtLngLat({
 async function getFillableFeatureCollections(basemapId: DromapBasemapId) {
   const basemap = getDromapBasemapConfig(basemapId);
   const layers = basemap.boundaryOverlay?.layers ?? [];
-  const fillableLayers = layers.filter(
-    (layer) =>
-      layer.displayRole !== "country-neighbor-context" &&
-      FILLABLE_BOUNDARY_KINDS.has(layer.kind),
-  );
+  const fillableLayers = layers.filter(isDromapFillableBoundaryLayer);
 
   const result: {
     layer: (typeof fillableLayers)[number];
@@ -607,20 +595,14 @@ export async function createWorkspaceWaterFillFeatureAtLngLat({
   };
 }
 
-export async function createZoneFillFeatureAtLngLat({
-  basemapId,
-  lngLat,
-  style,
-}: {
-  basemapId: DromapBasemapId;
-  lngLat: DromapBoundaryPosition;
-  style: DroMapFeatureStyle;
-}): Promise<ZoneFillResult> {
+export async function findBasemapFillTerritory(
+  basemapId: DromapBasemapId,
+  lngLat: DromapBoundaryPosition,
+  otherPoints: DromapBoundaryPosition[] = [],
+) {
   const featureCollections = await getFillableFeatureCollections(basemapId);
 
   for (const { layer, featureCollection } of featureCollections) {
-    const seenPolygonKeys = new Set<string>();
-
     for (const rawFeature of featureCollection.features) {
       const feature = getDromapBoundaryFeatureForLayer(rawFeature, layer);
 
@@ -634,29 +616,31 @@ export async function createZoneFillFeatureAtLngLat({
         continue;
       }
 
-      const polygonKey = getRingKey(polygon[0] ?? []);
-
-      if (seenPolygonKeys.has(polygonKey)) {
-        continue;
-      }
-
-      seenPolygonKeys.add(polygonKey);
-
-      const sourceLabel = getBoundaryFeatureLabel(feature, layer.kind);
-      const label = sourceLabel;
-
-      return {
-        match: {
-          sourceLabel,
-          feature: createZoneFeatureFromBoundaryPolygon({
-            polygon,
-            label,
-            style,
-          }),
-        },
-      };
+      return otherPoints.every((point) => pointIsInPolygon(point, polygon))
+        ? { polygon, sourceLabel: getBoundaryFeatureLabel(feature, layer.kind) }
+        : null;
     }
   }
 
-  return { match: null };
+  return null;
+}
+
+export async function createZoneFillFeatureAtLngLat({
+  basemapId,
+  lngLat,
+  style,
+}: {
+  basemapId: DromapBasemapId;
+  lngLat: DromapBoundaryPosition;
+  style: DroMapFeatureStyle;
+}): Promise<ZoneFillResult> {
+  const territory = await findBasemapFillTerritory(basemapId, lngLat);
+  if (!territory) return { match: null };
+  const { polygon, sourceLabel } = territory;
+  return {
+    match: {
+      sourceLabel,
+      feature: createZoneFeatureFromBoundaryPolygon({ polygon, label: sourceLabel, style }),
+    },
+  };
 }

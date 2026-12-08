@@ -7,6 +7,7 @@ import "leaflet/dist/leaflet.css";
 import { WorkspaceMaskLayer } from "./workspace-mask-layer";
 import { WorkspaceInteractionGuard } from "./workspace-interaction-guard";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
+import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import { useEditorGeoJsonLayersStore } from "@/stores/editor-geojson-layers";
 import { useEditorModeStore } from "@/stores/editor-mode";
@@ -365,6 +366,7 @@ type EditorMapProps = {
 
 export default function EditorMap({ onPresentationReady }: EditorMapProps = {}) {
   const basemapId = useEditorBasemapStore((state) => state.basemapId);
+  const showBasemapLabels = useEditorExportStore((state) => state.showBasemapLabels);
   const hasVisibleGeoJson = useEditorGeoJsonLayersStore((state) =>
     state.geoJsonLayers.some((layer) => layer.visible !== false && layer.opacity > 0),
   );
@@ -562,11 +564,12 @@ export default function EditorMap({ onPresentationReady }: EditorMapProps = {}) 
 
         {shouldRenderLiveBasemap && basemap.kind === "maplibre" ? (
           <MapLibreBasemapLayer
-            key={`${basemap.id}-${basemap.styleUrl}-${lockedMapLibreDetailZoom ?? "auto"}-${isFullWorldWorkspace ? "single-world" : "wrapped"}`}
+            key={`${basemap.id}-${basemap.styleUrl}-${lockedMapLibreDetailZoom ?? "auto"}-${isFullWorldWorkspace ? "single-world" : "wrapped"}-${showBasemapLabels ? "labels" : "no-labels"}`}
             styleUrl={basemap.styleUrl}
             attribution={basemap.attribution}
             lockedNativeZoom={lockedMapLibreDetailZoom}
-            animateLockedZoom
+            animateLeafletZoom
+            showTextLabels={showBasemapLabels}
             stackBasemapSymbols={stackBasemapSymbols}
             fallbackTileUrl={mapLibreFallbackTileUrl}
             fallbackTileMaxZoom={
@@ -589,7 +592,11 @@ export default function EditorMap({ onPresentationReady }: EditorMapProps = {}) 
         ) : null}
 
         {shouldUseWorldSnapshot ? (
-          <WorldBasemapSnapshotLayer basemap={basemap} stackBasemapSymbols={stackBasemapSymbols} />
+          <WorldBasemapSnapshotLayer
+            basemap={basemap}
+            showBasemapLabels={showBasemapLabels}
+            stackBasemapSymbols={stackBasemapSymbols}
+          />
         ) : null}
 
         <BasemapAttributionControl basemap={basemap} />

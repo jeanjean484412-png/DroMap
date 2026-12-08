@@ -9,11 +9,17 @@ import { useMap } from "react-leaflet";
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import { getFeaturesByDrawOrder } from "@/lib/dromap/feature-order";
 import { placeFeaturePane } from "./basemap-symbol-panes";
-import { scaleFeatureForVisualZoom } from "@/lib/dromap/feature-visual-scale";
+import {
+  getFeatureVisualReferenceZoom,
+  getFeatureVisualScale,
+  getMarkerSizeForVisualScale,
+  scaleFeatureForVisualZoom,
+} from "@/lib/dromap/feature-visual-scale";
 import { getFeatureMarkerSize, getLeafletDashArray } from "./feature-style";
 import {
   createLineArrowBodyLeafletLayer,
   createLineArrowLeafletLayer,
+  featureHasDecoratedLineBody,
   featureHasLineArrow,
   getLineArrowStyle,
 } from "./line-arrow";
@@ -69,8 +75,10 @@ import {
   getFeatureMapLabelAnchor,
   getFeatureMapLabelManualOffsetAtZoom,
   getFeatureMapLabelText,
+  getWorkspaceLabelViewport,
   shouldShowFeatureMapLabel,
 } from "./feature-map-labels";
+import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 
 const LINE_SELECTION_HITBOX_EXTRA_WEIGHT = 4;
 const LINE_SELECTION_HITBOX_MIN_WEIGHT = 7;
@@ -359,6 +367,7 @@ function syncZoneHatchingLayers(
   map: L.Map,
   features: DroMapFeature[],
   paneNamesById: Map<string, string>,
+  fallbackReferenceZoom: number,
 ) {
   removeZoneHatchingLayers(map);
 
@@ -373,6 +382,7 @@ function syncZoneHatchingLayers(
       map,
       L,
       paneNamesById.get(feature.id),
+      { referenceZoom: getFeatureVisualReferenceZoom(feature, fallbackReferenceZoom) },
     );
 
     if (!hatchingLayer) {
@@ -380,9 +390,6 @@ function syncZoneHatchingLayers(
     }
 
     (hatchingLayer as DromapZoneHatchingLayer).dromapHatchOwnerId = feature.id;
-    hatchingLayer.eachLayer((layer) => {
-      (layer as DromapZoneHatchingLayer).dromapHatchOwnerId = feature.id;
-    });
     hatchingLayer.addTo(map);
   }
 }
@@ -422,10 +429,12 @@ function syncZoneOutlineLayers(
 function addLineArrowLayersForFeature(
   map: L.Map,
   feature: DroMapFeature,
-  paneName?: string,
+  paneName: string | undefined,
+  fallbackReferenceZoom: number,
 ) {
   for (const layer of createAttachedFeatureLeafletLayers(feature, map, paneName,
     (attached) => createLayerFromFeature(attached, paneName, map.getZoom(), false),
+    getFeatureVisualReferenceZoom(feature, fallbackReferenceZoom),
   )) {
     const branch = layer as DromapArrowLayer;
     branch.dromapArrowOwnerId = feature.id;
@@ -469,15 +478,17 @@ function syncLineArrowLayers(
   map: L.Map,
   features: DroMapFeature[],
   paneNamesById: Map<string, string>,
+  fallbackReferenceZoom: number,
 ) {
   removeLineArrowLayers(map);
 
   for (const feature of features) {
-    if (!featureHasLineArrow(feature) && !feature.properties.lineAttachments?.length) continue;
+    if (!featureHasDecoratedLineBody(feature) && !feature.properties.lineAttachments?.length) continue;
     addLineArrowLayersForFeature(
       map,
       feature,
       paneNamesById.get(feature.id),
+      fallbackReferenceZoom,
     );
   }
 }
@@ -549,7 +560,7 @@ function getPathOptions(
 ): L.PathOptions {
   const style = feature.properties.style;
   const shouldHideFullArrowLine =
-    options.interactionOnly === true && featureHasLineArrow(feature);
+    options.interactionOnly === true && featureHasDecoratedLineBody(feature);
 
   const displayOpacity = featureHasLineArrow(feature)
     ? getLineArrowStyle(feature).opacity
@@ -733,6 +744,7 @@ function clearLegacyFeatureMapLabel(layer: L.Layer) {
 function syncFeatureMapLabelLayers(
   map: L.Map,
   features: DroMapFeature[],
+  workspaceBounds: WorkspaceBounds | null,
   showAllGeoJsonFeatureLabels: boolean,
   showAllFeatureLabels: boolean,
   labelScale: number,
@@ -754,7 +766,7 @@ function syncFeatureMapLabelLayers(
   );
   const requests = visibleLabelFeatures.flatMap((feature) => {
     const label = getFeatureMapLabelText(feature);
-    const anchor = getFeatureMapLabelAnchor(feature);
+    const anchor = getFeatureMapLabelAnchor(feature, workspaceBounds);
 
     if (!label || !anchor) {
       return [];
@@ -822,15 +834,15 @@ function syncFeatureMapLabelLayers(
     { x: 0, y: 0, width: mapSize.x, height: mapSize.y },
     measureFeatureMapLabelTextWidth,
     markerObstacles,
+    getWorkspaceLabelViewport(workspaceBounds, (coordinates) => map.latLngToContainerPoint(coordinates)),
   );
 
   const resolvedOffsets: Record<string, { x: number; y: number }> = {};
 
   for (const request of requests) {
-    const anchor = getFeatureMapLabelAnchor(request.feature);
     const layout = layouts.get(request.feature.id);
 
-    if (!anchor || !layout) {
+    if (!layout) {
       continue;
     }
 
@@ -850,6 +862,7 @@ function syncFeatureMapLabelLayers(
     const labelLayer = L.marker(labelCenterLatLng, {
       icon: createFeatureMapLabelIcon(layout, canDragLabel, outlineWidth),
       pane: paneName,
+      title: canDragLabel ? "Glisser pour déplacer l’étiquette" : undefined,
       interactive: canDragLabel,
       draggable: canDragLabel,
       keyboard: false,
@@ -886,7 +899,10 @@ function syncFeatureMapLabelLayers(
           return;
         }
 
-        const latestAnchor = getFeatureMapLabelAnchor(latestFeature);
+        const latestAnchor = getFeatureMapLabelAnchor(
+          latestFeature,
+          useEditorWorkspaceStore.getState().workspaceBounds,
+        );
         if (!latestAnchor) {
           return;
         }
@@ -950,7 +966,7 @@ function createLayerFromFeature(
     return L.polyline(
       latLngs,
       { ...getPathOptions(feature, {
-        interactionOnly: featureHasLineArrow(feature),
+        interactionOnly: featureHasDecoratedLineBody(feature),
         paneName,
       }), smoothFactor: feature.properties.lineVariant === "curved" ? 0 : 1 },
     );
@@ -996,7 +1012,7 @@ function updateExistingLayerFromFeature(
       refreshGeomanEditHandles(layer);
     }
     if (updateStyle) {
-      layer.setStyle(getPathOptions(feature, { interactionOnly: featureHasLineArrow(feature), paneName }));
+      layer.setStyle(getPathOptions(feature, { interactionOnly: featureHasDecoratedLineBody(feature), paneName }));
     }
     return true;
   }
@@ -1019,6 +1035,7 @@ export function FeaturesStoreRenderer() {
   const appliedFeaturesRef = useRef(new WeakMap<L.Layer, DroMapFeature>());
   const previousStyleContextRef = useRef<readonly unknown[]>([]);
   const derivedContextRef = useRef<readonly unknown[]>([]);
+  const hatchingContextRef = useRef<readonly unknown[]>([]);
   const derivedLayersByFeatureIdRef = useRef(
     new Map<string, Set<L.Layer>>(),
   );
@@ -1162,6 +1179,7 @@ export function FeaturesStoreRenderer() {
       featureLayersById.clear();
       derivedLayersByFeatureId.clear();
       derivedContextRef.current = [];
+      hatchingContextRef.current = [];
       removeFeatureMapLabelLayers(map);
       removeLineArrowLayers(map);
       removeLineHitboxLayers(map);
@@ -1210,6 +1228,9 @@ export function FeaturesStoreRenderer() {
       const derivedContext = [sourceFeaturesByDrawOrder, currentZoom, fallbackReferenceZoom, pixelOrigin.x, pixelOrigin.y, hitboxesEnabled, markerCatalog];
       const updateDerivedLayers = derivedContext.some((value, index) => value !== derivedContextRef.current[index]);
       derivedContextRef.current = derivedContext;
+      const hatchingContext = [sourceFeaturesByDrawOrder, workspaceBasemapBaseZoom];
+      const updateHatching = hatchingContext.some((value, index) => value !== hatchingContextRef.current[index]);
+      hatchingContextRef.current = hatchingContext;
 
       for (const [featureId, layer] of Array.from(featureLayersById)) {
         if (!featureIds.has(featureId)) {
@@ -1280,6 +1301,7 @@ export function FeaturesStoreRenderer() {
       const resolvedFeatureMapLabelOffsets = syncFeatureMapLabelLayers(
         map,
         displayFeaturesByDrawOrder,
+        workspaceBounds,
         showAllGeoJsonFeatureLabels,
         showAllFeatureLabels,
         currentFeatureMapLabelRenderScale,
@@ -1297,8 +1319,12 @@ export function FeaturesStoreRenderer() {
           resolvedFeatureMapLabelOffsets,
         );
       if (updateDerivedLayers) {
-        syncLineArrowLayers(map, displayFeaturesByDrawOrder, paneNamesById);
-        syncZoneHatchingLayers(map, displayFeaturesByDrawOrder, paneNamesById);
+        syncLineArrowLayers(map, displayFeaturesByDrawOrder, paneNamesById, fallbackReferenceZoom);
+      }
+      if (updateHatching) {
+        syncZoneHatchingLayers(map, sourceFeaturesByDrawOrder, paneNamesById, fallbackReferenceZoom);
+      }
+      if (updateDerivedLayers) {
         syncZoneOutlineLayers(map, displayFeaturesByDrawOrder, paneNamesById);
       }
       applyFeatureLayerDrawOrder(
@@ -1327,7 +1353,7 @@ export function FeaturesStoreRenderer() {
       if (
         !sourceFeature ||
         sourceFeature.geometry.type !== geometry.type ||
-        (!featureHasLineArrow(sourceFeature) && !sourceFeature.properties.lineAttachments?.length)
+        (!featureHasDecoratedLineBody(sourceFeature) && !sourceFeature.properties.lineAttachments?.length)
       ) {
         return;
       }
@@ -1351,6 +1377,7 @@ export function FeaturesStoreRenderer() {
         map,
         previewFeature,
         getFeaturePaneName(featureId),
+        fallbackReferenceZoom,
       );
     };
 
@@ -1374,6 +1401,7 @@ export function FeaturesStoreRenderer() {
       const derivedLayers = derivedLayersByFeatureId.get(featureId);
       if (derivedLayers) {
         derivedContextRef.current = [];
+        hatchingContextRef.current = [];
         for (const derivedLayer of derivedLayers) {
           if (
             derivedLayer !== detail.sourceLayer &&
@@ -1391,6 +1419,27 @@ export function FeaturesStoreRenderer() {
 
     renderAtCurrentZoom();
 
+    const pointMarkers = sourceFeaturesByDrawOrder.filter((feature) =>
+      feature.geometry.type === "Point" && feature.properties.type === "marker",
+    );
+    const scaleMarkersDuringZoom = (event: L.LeafletEvent) => {
+      const zoom = event.type === "zoomanim" ? (event as L.ZoomAnimEvent).zoom : map.getZoom();
+      for (const feature of pointMarkers) {
+        const layer = featureLayersById.get(feature.id);
+        if (!(layer instanceof L.Marker)) continue;
+        const artwork = layer.getElement()?.firstElementChild;
+        const iconSize = layer.options.icon?.options.iconSize;
+        if (!(artwork instanceof HTMLElement) || !iconSize) continue;
+
+        // Leaflet moves the anchor on the same frame. Scale only the artwork so
+        // the icon and its hit shape follow without rebuilding the SVG.
+        const scale = getFeatureVisualScale(feature, zoom, fallbackReferenceZoom);
+        const size = getMarkerSizeForVisualScale(feature, scale);
+        const ratio = String(size / L.point(iconSize).x);
+        if (artwork.style.scale !== ratio) artwork.style.scale = ratio;
+      }
+    };
+
     let renderFrame: number | null = null;
     const scheduleRender = () => {
       if (renderFrame !== null) return;
@@ -1399,6 +1448,7 @@ export function FeaturesStoreRenderer() {
         renderAtCurrentZoom();
       });
     };
+    map.on("zoom zoomanim", scaleMarkersDuringZoom);
     map.on("moveend zoomend resize", scheduleRender);
     window.addEventListener(
       "dromap:feature-geometry-preview",
@@ -1410,6 +1460,7 @@ export function FeaturesStoreRenderer() {
     );
 
     return () => {
+      map.off("zoom zoomanim", scaleMarkersDuringZoom);
       map.off("moveend zoomend resize", scheduleRender);
       if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
       window.removeEventListener(
@@ -1429,6 +1480,7 @@ export function FeaturesStoreRenderer() {
     markerCatalog,
     customMarkers,
     map,
+    workspaceBounds,
     workspaceBasemapBaseZoom,
     showAllGeoJsonFeatureLabels,
     showAllFeatureLabels,
@@ -1439,6 +1491,10 @@ export function FeaturesStoreRenderer() {
 
   return (
     <style>{`
+      .dromap-editor-map .leaflet-zoom-anim .dromap-marker-icon > span {
+        transition: scale 250ms cubic-bezier(0,0,0.25,1);
+      }
+
       .dromap-editor-map .dromap-marker-outline-hitbox {
         pointer-events: none !important;
       }
@@ -1457,6 +1513,19 @@ export function FeaturesStoreRenderer() {
       .dromap-feature-map-label-icon--draggable {
         pointer-events: auto !important;
         cursor: grab !important;
+      }
+
+      .dromap-feature-map-label-icon--draggable::after {
+        content: "";
+        position: absolute;
+        left: -6px;
+        bottom: -6px;
+        width: 14px;
+        height: 14px;
+        border: 1px solid white;
+        border-radius: 50%;
+        background: #2563eb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1v14M1 8h14M5.5 3.5 8 1l2.5 2.5m-5 9L8 15l2.5-2.5m2-7L15 8l-2.5 2.5m-9-5L1 8l2.5 2.5'/%3E%3C/svg%3E") center / 10px 10px no-repeat;
+        box-shadow: 0 1px 3px rgb(15 23 42 / 25%);
       }
 
       .dromap-feature-map-label-icon--draggable:active,

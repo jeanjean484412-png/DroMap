@@ -2,7 +2,9 @@ import { create } from "zustand";
 
 import {
   DEFAULT_DROMAP_BASEMAP_ID,
+  DEFAULT_BASEMAP_ZONE_COLOR,
   isDromapBasemapId,
+  normalizeBasemapZoneColor,
   type DromapBasemapBounds,
   type DromapBasemapId,
 } from "@/lib/dromap/basemap";
@@ -16,6 +18,7 @@ type EditorBasemapState = {
   basemapFitRequestId: number;
   activeBasemapBounds: DromapBasemapBounds | null;
   showCountryNeighborContext: boolean;
+  basemapZoneColor: string;
   setBasemapId: (
     basemapId: DromapBasemapId,
     options?: SetBasemapOptions,
@@ -24,6 +27,7 @@ type EditorBasemapState = {
   resetBasemapId: () => void;
   setActiveBasemapBounds: (bounds: DromapBasemapBounds | null) => void;
   setShowCountryNeighborContext: (show: boolean) => void;
+  setBasemapZoneColor: (value: unknown) => void;
 };
 
 export const useEditorBasemapStore = create<EditorBasemapState>(
@@ -32,6 +36,7 @@ export const useEditorBasemapStore = create<EditorBasemapState>(
     basemapFitRequestId: 0,
     activeBasemapBounds: null,
     showCountryNeighborContext: true,
+    basemapZoneColor: DEFAULT_BASEMAP_ZONE_COLOR,
 
     setBasemapId: (basemapId, options) => {
       set((state) => ({
@@ -56,6 +61,7 @@ export const useEditorBasemapStore = create<EditorBasemapState>(
         basemapId: DEFAULT_DROMAP_BASEMAP_ID,
         activeBasemapBounds: null,
         showCountryNeighborContext: true,
+        basemapZoneColor: DEFAULT_BASEMAP_ZONE_COLOR,
       });
     },
 
@@ -66,5 +72,6 @@ export const useEditorBasemapStore = create<EditorBasemapState>(
     setShowCountryNeighborContext: (show) => {
       set({ showCountryNeighborContext: show });
     },
+    setBasemapZoneColor: (value) => set({ basemapZoneColor: normalizeBasemapZoneColor(value) }),
   }),
 );

@@ -126,6 +126,25 @@ export function dromapBasemapHasCountryNeighborContext(
   );
 }
 
+export const DEFAULT_BASEMAP_ZONE_COLOR = "#ffffff";
+
+export function normalizeBasemapZoneColor(value: unknown): string {
+  return typeof value === "string" && /^#[\da-f]{6}$/i.test(value)
+    ? value.toLowerCase()
+    : DEFAULT_BASEMAP_ZONE_COLOR;
+}
+
+export function isDromapFillableBoundaryLayer(layer: DromapBasemapBoundaryLayer) {
+  return layer.displayRole !== "country-neighbor-context" &&
+    (layer.kind === "admin0-countries" || layer.kind === "admin1-regions" ||
+      layer.kind === "france-departments" || layer.kind === "france-regions" || layer.kind === "france-outline");
+}
+
+export function supportsDromapBasemapZoneColor(basemap: DromapBasemapConfig) {
+  return basemap.kind === "solid" && basemap.background === DEFAULT_BASEMAP_ZONE_COLOR &&
+    (basemap.boundaryOverlay?.layers.some(isDromapFillableBoundaryLayer) ?? false);
+}
+
 type DromapBasemapCommon = {
   id: DromapBasemapId;
   label: string;
@@ -834,7 +853,7 @@ const STATIC_BASEMAPS: DromapBasemapConfig[] = [
     kind: "tile",
     label: "Vue satellite",
     description:
-      "Photographies aériennes IGN de la France et des territoires ultramarins.",
+      "Photographies aériennes IGN sans écritures, en France et dans les territoires ultramarins.",
     tileUrl:
       "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
     attribution:

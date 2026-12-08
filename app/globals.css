@@ -26,6 +26,25 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
+.dromap-dialog-surface {
+  min-inline-size: 0;
+  max-block-size: var(--dromap-dialog-max-height, 100%);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.dromap-dialog-with-scroll {
+  overflow: hidden;
+}
+
+@media (max-height: 480px) {
+  .dromap-dialog-with-scroll {
+    display: block;
+    overflow: auto;
+  }
+}
+
 /* Préférence DroMap : réduire les animations d'interface sans désactiver
    les mouvements nécessaires au moteur cartographique. */
 html.dromap-reduce-motion {

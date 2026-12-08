@@ -494,7 +494,7 @@ export function RoadImportController() {
             aria-labelledby="dromap-routes-title"
             data-dromap-tour="routes-import-dialog"
             data-dromap-ignore-map-wheel="true"
-            className="flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg"
+            className="dromap-dialog-surface dromap-dialog-with-scroll flex w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-lg"
             onMouseDown={() => setPanelZIndex(bringFloatingPanelToFront())}
           >
             <header className="shrink-0 flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
@@ -625,7 +625,7 @@ export function RoadImportController() {
             aria-modal="true"
             aria-labelledby="dromap-routes-choice-title"
             data-dromap-ignore-map-wheel="true"
-            className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg"
+            className="dromap-dialog-surface w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-lg"
             onMouseDown={() => setPanelZIndex(bringFloatingPanelToFront())}
           >
             <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">

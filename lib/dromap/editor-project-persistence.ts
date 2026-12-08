@@ -5,6 +5,7 @@ import { normalizeFeatureDrawOrdersForPersistence } from "@/lib/dromap/feature-o
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import { normalizeDromapMapView, type DromapMapView } from "@/lib/dromap/map-view";
 import {
+  DEFAULT_BASEMAP_ZONE_COLOR,
   DEFAULT_DROMAP_BASEMAP_ID,
   type DromapBasemapId,
 } from "@/lib/dromap/basemap";
@@ -104,6 +105,7 @@ export type DromapEditorProjectSnapshot = {
   basemapId?: DromapBasemapId;
   showBasemapLabels?: boolean;
   showCountryNeighborContext?: boolean;
+  basemapZoneColor?: string;
   showAllFeatureLabels?: boolean;
   showAllGeoJsonFeatureLabels?: boolean;
   featureMapLabelScale?: number;
@@ -607,6 +609,7 @@ export function createDromapEditorProjectSnapshot(): DromapEditorProjectSnapshot
     basemapId: basemapState.basemapId,
     showBasemapLabels: exportSettings.showBasemapLabels,
     showCountryNeighborContext: basemapState.showCountryNeighborContext,
+    basemapZoneColor: basemapState.basemapZoneColor,
     showAllFeatureLabels: labelsState.showAllFeatureLabels,
     showAllGeoJsonFeatureLabels: labelsState.showAllGeoJsonFeatureLabels,
     featureMapLabelScale: labelsState.featureMapLabelScale,
@@ -635,6 +638,7 @@ export function createBlankDromapEditorProjectSnapshot(
     basemapId,
     showBasemapLabels: true,
     showCountryNeighborContext: true,
+    basemapZoneColor: DEFAULT_BASEMAP_ZONE_COLOR,
     showAllFeatureLabels: false,
     showAllGeoJsonFeatureLabels: false,
     featureMapLabelScale: 1,
@@ -662,6 +666,7 @@ export function createDromapEditorSnapshotFromImportedProject(
     basemapId: imported.basemapId,
     showBasemapLabels: imported.showBasemapLabels,
     showCountryNeighborContext: imported.showCountryNeighborContext,
+    basemapZoneColor: imported.basemapZoneColor,
     showAllFeatureLabels: imported.showAllFeatureLabels,
     showAllGeoJsonFeatureLabels: imported.showAllGeoJsonFeatureLabels,
     featureMapLabelScale: imported.featureMapLabelScale,
@@ -765,6 +770,7 @@ export function restoreDromapEditorProjectSnapshot(
   useEditorBasemapStore
     .getState()
     .setShowCountryNeighborContext(snapshot.showCountryNeighborContext !== false);
+  useEditorBasemapStore.getState().setBasemapZoneColor(snapshot.basemapZoneColor);
   useEditorMapLabelsStore
     .getState()
     .setShowAllFeatureLabels(snapshot.showAllFeatureLabels === true);

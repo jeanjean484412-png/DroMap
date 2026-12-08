@@ -2,8 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useDromapProductRuntime } from "@/components/dromap-product/product-runtime";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
+import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
+import { BASEMAP_RENDER_RESTRICTION } from "./basemap-labels-button";
+import { ColorPicker } from "./color-picker";
 import { MapDockButton } from "./map-dock-button";
 import {
   bringFloatingPanelToFront,
@@ -15,17 +19,22 @@ import {
   dromapBasemapHasCountryNeighborContext,
   getDromapBasemapConfig,
   isDromapBasemapId,
+  supportsDromapBasemapZoneColor,
   type DromapBasemapConfig,
   type DromapBasemapId,
   type DromapBasemapMenuItem,
   type DromapBasemapMenuSection,
 } from "@/lib/dromap/basemap";
 
-type BasemapSearchResult = {
+type BasemapChoice = {
   basemapId: DromapBasemapId;
   label: string;
   description: string;
-  path: string;
+  showLabels?: boolean;
+  path?: string;
+};
+
+type BasemapSearchResult = BasemapChoice & {
   searchText: string;
 };
 
@@ -51,6 +60,31 @@ function getBasemapMenuItemKey(item: DromapBasemapMenuItem, index: number) {
   return `group-${item.id}-${index}`;
 }
 
+function getBasemapChoices(
+  item: Extract<DromapBasemapMenuItem, { type: "basemap" }>,
+): BasemapChoice[] {
+  if (!isDromapBasemapId(item.basemapId)) return [];
+
+  const basemap = getDromapBasemapConfig(item.basemapId);
+  const choice = {
+    basemapId: item.basemapId,
+    label: item.label ?? basemap.label,
+    description: item.description ?? basemap.description,
+  };
+
+  if (basemap.kind !== "maplibre") return [choice];
+
+  return [
+    { ...choice, showLabels: true },
+    {
+      ...choice,
+      label: `${choice.label} sans écritures`,
+      description: "Masque les noms et pictogrammes du fond.",
+      showLabels: false,
+    },
+  ];
+}
+
 function collectBasemapSearchResults(
   items: DromapBasemapMenuItem[],
   path: string[] = [],
@@ -65,24 +99,17 @@ function collectBasemapSearchResults(
       continue;
     }
 
-    if (!isDromapBasemapId(item.basemapId)) {
-      continue;
-    }
-
-    const basemap = getDromapBasemapConfig(item.basemapId);
-    const label = item.label ?? basemap.label;
-    const description = item.description ?? basemap.description;
     const pathLabel = path.join(" › ");
-
-    results.push({
-      basemapId: item.basemapId,
-      label,
-      description,
-      path: pathLabel,
-      searchText: normalizeSearchText(
-        `${pathLabel} ${label} ${description} ${basemap.label} ${basemap.description}`,
-      ),
-    });
+    for (const choice of getBasemapChoices(item)) {
+      const basemap = getDromapBasemapConfig(choice.basemapId);
+      results.push({
+        ...choice,
+        path: pathLabel,
+        searchText: normalizeSearchText(
+          `${pathLabel} ${choice.label} ${choice.description} ${basemap.label} ${basemap.description}`,
+        ),
+      });
+    }
   }
 
   return results;
@@ -360,6 +387,10 @@ function createWorkspaceBoundsAroundBasemap(bounds: LeafletBoundsLike) {
 }
 
 export function BasemapControls() {
+  const { enabled, capabilities, requestRestriction } = useDromapProductRuntime();
+  const canCustomizeLabels = !enabled || capabilities.canCustomizeBasemapRender;
+  const showBasemapLabels = useEditorExportStore((state) => state.showBasemapLabels);
+  const setShowBasemapLabels = useEditorExportStore((state) => state.setShowBasemapLabels);
   const [hasMounted, setHasMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState(
@@ -383,6 +414,8 @@ export function BasemapControls() {
 
   const basemapId = useEditorBasemapStore((state) => state.basemapId);
   const setBasemapId = useEditorBasemapStore((state) => state.setBasemapId);
+  const basemapZoneColor = useEditorBasemapStore((state) => state.basemapZoneColor);
+  const setBasemapZoneColor = useEditorBasemapStore((state) => state.setBasemapZoneColor);
   const showCountryNeighborContext = useEditorBasemapStore(
     (state) => state.showCountryNeighborContext,
   );
@@ -412,6 +445,10 @@ export function BasemapControls() {
   }, [isOpen]);
 
   const selectedBasemap = getDromapBasemapConfig(basemapId);
+  const hasToggleableLabels = selectedBasemap.kind === "maplibre";
+  const activeBasemapLabel = hasToggleableLabels && !showBasemapLabels
+    ? `${selectedBasemap.label} sans écritures`
+    : selectedBasemap.label;
   const selectedBasemapHidesPreview =
     isWhiteBasemap(basemapId) && basemapId !== "blank-white";
   const activeSection =
@@ -466,12 +503,20 @@ export function BasemapControls() {
     }
   }
 
-  async function chooseBasemap(nextBasemapId: DromapBasemapId) {
-    if (!isDromapBasemapId(nextBasemapId)) {
+  async function chooseBasemap({ basemapId: nextBasemapId, showLabels }: BasemapChoice) {
+    if (showLabels === false && !canCustomizeLabels) {
+      requestRestriction(BASEMAP_RENDER_RESTRICTION);
       return;
     }
 
     rememberMenuScroll();
+    if (showLabels !== undefined) {
+      setShowBasemapLabels(showLabels);
+      if (nextBasemapId === basemapId) {
+        setIsOpen(false);
+        return;
+      }
+    }
 
     const nextBasemap = getDromapBasemapConfig(nextBasemapId);
     const hasExistingWorkspace = workspaceBounds !== null;
@@ -546,26 +591,22 @@ export function BasemapControls() {
     });
   }
 
-  function renderBasemapButton({
-    basemapId: nextBasemapId,
-    label,
-    description,
-    path,
-  }: {
-    basemapId: DromapBasemapId;
-    label: string;
-    description: string;
-    path?: string;
-  }) {
-    const isSelected = nextBasemapId === basemapId;
+  function renderBasemapButton(choice: BasemapChoice) {
+    const { basemapId: nextBasemapId, label, description, path, showLabels } = choice;
+    const isSelected =
+      nextBasemapId === basemapId &&
+      (showLabels === undefined || showLabels === showBasemapLabels);
+    const isLocked = showLabels === false && !canCustomizeLabels;
     const showIndividualPreview =
-      !isWhiteBasemap(nextBasemapId) || nextBasemapId === "blank-white";
+      showLabels !== false &&
+      (!isWhiteBasemap(nextBasemapId) || nextBasemapId === "blank-white");
 
     return (
       <button
         key={`${nextBasemapId}-${label}-${path ?? ""}`}
         type="button"
-        onClick={() => chooseBasemap(nextBasemapId)}
+        onClick={() => chooseBasemap(choice)}
+        aria-current={isSelected ? "true" : undefined}
         className={`w-full rounded-xl border px-3 py-2 text-left transition ${
           isSelected
             ? "border-teal-300 bg-teal-50 text-teal-950 shadow-sm"
@@ -586,7 +627,14 @@ export function BasemapControls() {
                 {path}
               </span>
             ) : null}
-            <span className="block text-sm font-semibold">{label}</span>
+            <span className="block text-sm font-semibold">
+              {label}
+              {isLocked ? (
+                <span className="ml-2 text-xs font-medium text-slate-500">
+                  <span aria-hidden="true">🔒</span> Plus ou Pro
+                </span>
+              ) : null}
+            </span>
             <span className="mt-0.5 block text-xs leading-snug text-slate-500">
               {description}
             </span>
@@ -598,17 +646,7 @@ export function BasemapControls() {
 
   function renderMenuItem(item: DromapBasemapMenuItem, depth = 0, index = 0) {
     if (item.type === "basemap") {
-      if (!isDromapBasemapId(item.basemapId)) {
-        return null;
-      }
-
-      const basemap = getDromapBasemapConfig(item.basemapId);
-
-      return renderBasemapButton({
-        basemapId: item.basemapId,
-        label: item.label ?? basemap.label,
-        description: item.description ?? basemap.description,
-      });
+      return getBasemapChoices(item).map(renderBasemapButton);
     }
 
     return (
@@ -656,7 +694,7 @@ export function BasemapControls() {
           onClick={openBasemapMenu}
           aria-expanded={isOpen}
           aria-label="Fond de carte"
-          aria-description={selectedBasemap.label}
+          aria-description={activeBasemapLabel}
           label="Fond de carte"
           framedDetails
           className="origin-right border-emerald-200 text-emerald-800 motion-safe:transition-[scale] motion-safe:hover:scale-[1.025]"
@@ -679,17 +717,17 @@ export function BasemapControls() {
             </span>
           }
         >
-          {selectedBasemap.label}
+          {activeBasemapLabel}
         </MapDockButton>
       ) : (
         <div
           ref={menuScrollRef}
           onScroll={rememberMenuScroll}
-          className="max-h-[calc(100vh-2rem)] w-[440px] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur"
+          className="max-h-[calc(100dvh-2rem)] w-[440px] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur"
         >
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              {!selectedBasemapHidesPreview ? (
+              {!selectedBasemapHidesPreview && (!hasToggleableLabels || showBasemapLabels) ? (
                 <BasemapPreviewThumbnail basemapId={basemapId} />
               ) : null}
               <div className="min-w-0">
@@ -697,7 +735,7 @@ export function BasemapControls() {
                   Fond actif
                 </p>
                 <p className="mt-0.5 truncate font-semibold text-slate-950">
-                  {selectedBasemap.label}
+                  {activeBasemapLabel}
                 </p>
                 <p className="mt-1 text-xs leading-snug text-slate-500">
                   {selectedBasemap.description}
@@ -715,6 +753,35 @@ export function BasemapControls() {
               Fermer
             </button>
           </div>
+
+          {hasToggleableLabels ? (
+            <label className="mb-3 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left has-[:enabled]:cursor-pointer has-[:enabled]:hover:bg-slate-100">
+              <input
+                type="checkbox"
+                checked={showBasemapLabels}
+                disabled={!canCustomizeLabels}
+                onChange={(event) => setShowBasemapLabels(event.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-teal-600"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-slate-900">
+                  Afficher les écritures du fond
+                </span>
+                {!canCustomizeLabels ? (
+                  <span className="block text-xs text-slate-500">
+                    Réglage disponible avec Plus ou Pro.
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          ) : null}
+
+          {supportsDromapBasemapZoneColor(selectedBasemap) && (
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <span className="text-sm font-semibold text-slate-900">Couleur par défaut des zones</span>
+              <ColorPicker value={basemapZoneColor} onChange={setBasemapZoneColor} ariaLabel="Couleur par défaut des zones du fond blanc" />
+            </div>
+          )}
 
           {dromapBasemapHasCountryNeighborContext(selectedBasemap) ? (
             <label className="mb-3 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left transition hover:border-slate-300 hover:bg-slate-100">
@@ -752,14 +819,7 @@ export function BasemapControls() {
           {normalizedSearchQuery ? (
             <div className="space-y-2 pr-1">
               {searchResults.length > 0 ? (
-                searchResults.slice(0, 80).map((result) =>
-                  renderBasemapButton({
-                    basemapId: result.basemapId,
-                    label: result.label,
-                    description: result.description,
-                    path: result.path,
-                  }),
-                )
+                searchResults.slice(0, 80).map(renderBasemapButton)
               ) : (
                 <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
                   Aucun fond trouvé.

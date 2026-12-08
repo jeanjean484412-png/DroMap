@@ -1,6 +1,7 @@
-import type {
-  DroMapFeature,
-  DroMapZoneHatchingStyle,
+import {
+  isBoundaryFillZoneFeature,
+  type DroMapFeature,
+  type DroMapZoneHatchingStyle,
 } from "@/lib/dromap/feature";
 
 export const DROMAP_ZONE_HATCHING_STYLES: {
@@ -144,6 +145,20 @@ export function getZoneVisibleFillOpacity(feature: DroMapFeature) {
   }
 
   return clamp(Number(feature.properties?.style?.fillOpacity ?? 0.3), 0, 1);
+}
+
+export function getBasemapZoneColorOverrides(features: DroMapFeature[]) {
+  return features.flatMap((feature) => {
+    if (
+      feature.geometry.type !== "Polygon" ||
+      !isBoundaryFillZoneFeature(feature) ||
+      getZoneVisibleFillOpacity(feature) <= 0
+    ) {
+      return [];
+    }
+
+    return [feature.geometry.coordinates];
+  });
 }
 
 export function getZoneVisibleStrokeOpacity(feature: DroMapFeature) {

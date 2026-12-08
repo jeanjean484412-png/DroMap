@@ -2,7 +2,7 @@
 
 import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-line";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import controlStyles from "./settings-controls.module.css";
 
 import {
@@ -45,10 +45,12 @@ import {
   markerSymbolSupportsStrokeWeight,
   type DroMapMarkerSymbolCategoryId,
 } from "./marker-symbol";
+import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
+import { NatoCataloguePicker } from "./nato-catalogue-picker";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
-import { DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, getNatoMarkerDefaultColor, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
-import { NatoMarkerOptions } from "./nato-marker-options";
-import { featureHasArrowEnd, featureHasArrowStart } from "./line-arrow";
+import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getLibraryMarkerColor, getNatoPlacementStyle, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
+import { NatoBoundaryEchelon, NatoFillOpacity, NatoMarkerOptions, NatoMissionAffiliation } from "./nato-marker-options";
+import { boundaryPathsToSvg, featureHasArrowEnd, featureHasArrowStart, getNatoBoundaryStrokes } from "./line-arrow";
 import {
   getTextBackgroundColor,
   getTextBackgroundEnabled,
@@ -66,6 +68,8 @@ import {
   MIN_TEXT_OUTLINE_WIDTH,
 } from "./text-rendering";
 import { getLegendDedupeKey } from "./legend-entry";
+import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
+import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import { useEditorLayerCommandsStore } from "@/stores/editor-layer-commands";
 import {
@@ -194,7 +198,7 @@ function MarkerVisualPreview({
             symbol,
           },
         },
-        { size },
+        { size, legendArtwork: symbol.type === "builtin" && isNatoMissionSymbol(symbol.id) },
       );
     },
     [size, featureStyle, symbol, markerCatalog, library],
@@ -317,18 +321,20 @@ function getFeatureWeight(feature: LegendFeature) {
 
 function getMarkerStrokeWeight(feature: LegendFeature) {
   const rawValue = Number(feature.properties?.style?.weight);
+  const nato = isNatoLibrarySymbol(getFeatureMarkerSymbol(feature).id);
 
   if (!Number.isFinite(rawValue)) {
-    return DEFAULT_MARKER_STROKE_WIDTH;
+    return nato ? DEFAULT_NATO_SYMBOL_STROKE_WIDTH : DEFAULT_MARKER_STROKE_WIDTH;
   }
 
-  return clamp(rawValue, MIN_MARKER_STROKE_WIDTH, MAX_MARKER_STROKE_WIDTH);
+  return clamp(rawValue, nato ? MIN_NATO_SYMBOL_STROKE_WIDTH : MIN_MARKER_STROKE_WIDTH, MAX_MARKER_STROKE_WIDTH);
 }
 
 function markerFeatureSupportsStrokeWeight(feature: LegendFeature) {
   const symbol = getFeatureMarkerSymbol(feature);
 
-  return symbol.type === "builtin" && markerSymbolSupportsStrokeWeight(symbol.id);
+  return symbol.type === "builtin" && markerSymbolSupportsStrokeWeight(symbol.id) &&
+    (supportsNatoEchelon(symbol.id) || !getMarkerFilled(feature));
 }
 
 function markerFeatureSupportsFill(feature: LegendFeature) {
@@ -413,7 +419,7 @@ function LegendSymbol({ feature }: { feature: LegendFeature }) {
         className="inline-block leading-none"
         aria-hidden="true"
         dangerouslySetInnerHTML={{
-          __html: getMarkerSymbolHtml(feature, { size: displaySize }),
+          __html: getMarkerSymbolHtml(feature, { size: displaySize, legendArtwork: isNatoMissionSymbol(getFeatureMarkerSymbol(feature).id) }),
         }}
       />
     );
@@ -428,6 +434,18 @@ function LegendSymbol({ feature }: { feature: LegendFeature }) {
     const centerY = symbolHeight / 2;
     const startX = 1;
     const endX = symbolWidth - 1;
+    const echelon = feature.properties.style?.natoBoundaryEchelon;
+    if (echelon && echelon !== "none") {
+      const strokes = getNatoBoundaryStrokes([{ x: startX + 1, y: centerY }, { x: endX - 1, y: centerY }], echelon, 2);
+      return (
+        <svg width={symbolWidth} height={symbolHeight} aria-hidden="true"
+          fill="none" stroke={color} strokeLinecap="round" opacity={getFeatureOpacity(feature)}>
+          {strokes.map(({ paths, weight }) => (
+            <path key={weight} d={boundaryPathsToSvg(paths)} strokeWidth={weight} />
+          ))}
+        </svg>
+      );
+    }
     const arrowWidth = Math.max(9, symbolWeight * 2.4);
     const arrowHalfHeight = Math.max(5, symbolWeight * 1.6);
     const startArrowBaseX = startX + arrowWidth;
@@ -654,6 +672,65 @@ type LegendPanelProps = {
   mode?: LegendPanelMode;
 };
 
+const MAP_LABEL_VISIBILITY_OPTIONS = [
+  { value: "inherit", label: "Selon le réglage global" },
+  { value: "show", label: "Toujours afficher" },
+  { value: "hide", label: "Toujours masquer" },
+] as const;
+
+function MapLabelVisibilityControl({
+  value,
+  visible,
+  onChange,
+}: {
+  value: DroMapFeatureMapLabelVisibility;
+  visible: boolean;
+  onChange: (value: DroMapFeatureMapLabelVisibility) => void;
+}) {
+  const groupId = useId();
+  const activeIndex = MAP_LABEL_VISIBILITY_OPTIONS.findIndex((option) => option.value === value);
+
+  return (
+    <div className="col-span-2 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-2">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span id={groupId} className="font-semibold text-emerald-900">
+          Étiquette du nom sur la carte
+        </span>
+        <span className="text-[10px] font-medium text-emerald-700">
+          {visible ? "visible" : "masquée"}
+        </span>
+      </div>
+      <div
+        role="radiogroup"
+        aria-labelledby={groupId}
+        className="relative grid grid-cols-3 rounded-full border border-emerald-200 bg-emerald-100/70 p-0.5"
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0.5">
+          <div
+            className="h-full w-1/3 rounded-full border border-emerald-500 bg-white shadow-sm motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out"
+            style={{ transform: `translateX(${activeIndex * 100}%)` }}
+          />
+        </div>
+        {MAP_LABEL_VISIBILITY_OPTIONS.map((option) => (
+          <label key={option.value} className="relative min-w-0 cursor-pointer">
+            <input
+              type="radio"
+              name={groupId}
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+              className="peer sr-only"
+            />
+            <span className="grid min-h-9 place-items-center rounded-full px-1.5 py-1 text-center text-[11px] leading-tight text-emerald-900 peer-checked:font-semibold peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-teal-700">
+              {option.label}
+            </span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function LegendPanel({
   variant = "floating",
   mode,
@@ -674,9 +751,14 @@ export function LegendPanel({
   const [openMarkerLibraryFeatureId, setOpenMarkerLibraryFeatureId] =
     useState<string | null>(null);
   const [markerLibrarySearch, setMarkerLibrarySearch] = useState("");
+  const [visibleMarkerLibraryCount, setVisibleMarkerLibraryCount] = useState(MARKER_LIBRARY_PAGE_SIZE);
   const [markerLibraryCategoryId, setMarkerLibraryCategoryId] =
     useState<DroMapMarkerSymbolCategoryId>("basic");
   const effectivePanelMode = mode ?? panelMode;
+  const basemapId = useEditorBasemapStore((state) => state.basemapId);
+  const showBasemapLabels = useEditorExportStore((state) => state.showBasemapLabels);
+  const canPlaceBelowBasemapLabels =
+    showBasemapLabels && getDromapBasemapConfig(basemapId).kind === "maplibre";
 
   const settingsHistory = useRef<{
     control: Element;
@@ -787,7 +869,7 @@ export function LegendPanel({
   ));
   const markerLibraryOptions = useMemo(() => {
     if (!openMarkerLibraryFeatureId || !markerCatalog) return [];
-    return markerCatalog.DROMAP_BUILTIN_MARKER_SYMBOLS.filter((option) => {
+    return markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS.filter((option) => {
       if (!normalizedMarkerLibrarySearch) {
         return option.categoryId === markerLibraryCategoryId;
       }
@@ -873,6 +955,7 @@ export function LegendPanel({
   }
 
   function getLineTypeKey(feature: LegendFeature) {
+    if (feature.properties.style?.natoBoundaryEchelon) return "nato-boundary";
     return feature.properties.lineVariant ?? "straight";
   }
 
@@ -921,6 +1004,8 @@ export function LegendPanel({
   }
 
   function renderBasemapLabelsPlacementButton(featureIds: string[]) {
+    if (!canPlaceBelowBasemapLabels) return null;
+
     const isBelowBasemapLabels = (id: string) =>
       featuresById.get(id)?.properties.belowBasemapLabels === true;
     const allBelow = featureIds.length > 0 && featureIds.every(isBelowBasemapLabels);
@@ -1094,6 +1179,23 @@ export function LegendPanel({
     updater: (currentFeature: DroMapFeature) => DroMapFeature,
   ) {
     updateSettingsForFeatures(getScopedFeatureIds(feature), updater);
+  }
+
+  function replaceBuiltinMarker(feature: LegendFeature, id: string) {
+    const symbol = { type: "builtin", id } as const;
+    const natoDefaults = getNatoPlacementStyle(id);
+    updateScopedStyle(feature, (currentFeature) => ({
+      ...currentFeature,
+      properties: {
+        ...currentFeature.properties,
+        symbol,
+        style: {
+          ...currentFeature.properties.style,
+          ...(getFeatureMarkerSymbol(currentFeature).id !== id ? natoDefaults : {}),
+          ...(markerSymbolSupportsFill(id) && { markerFilled: true }),
+        },
+      },
+    }));
   }
 
   function updateFeatureLabelDuringEdit(
@@ -2103,10 +2205,24 @@ export function LegendPanel({
                   disabled={isFeatureEffectivelyLocked(feature, layers)}
                   className="grid grid-cols-2 gap-3 text-xs disabled:opacity-60"
                 >
+                  {isLine(feature) && feature.properties.style?.natoBoundaryEchelon && (
+                    <NatoBoundaryEchelon value={feature.properties.style.natoBoundaryEchelon}
+                      onChange={(natoBoundaryEchelon) => updateScopedStyle(feature, (currentFeature) => ({
+                        ...currentFeature,
+                        properties: { ...currentFeature.properties, style: { ...currentFeature.properties.style, natoBoundaryEchelon } },
+                      }))} />
+                  )}
                   {isMarker(feature) && supportsNatoEchelon(getFeatureMarkerSymbol(feature).id) && (
                     <NatoMarkerOptions style={feature.properties.style} onChange={(patch) => updateScopedStyle(feature, (currentFeature) => ({
                       ...currentFeature,
                       properties: { ...currentFeature.properties, style: { ...currentFeature.properties.style, ...patch } },
+                    }))} />
+                  )}
+
+                  {isMarker(feature) && isNatoMissionSymbol(getFeatureMarkerSymbol(feature).id) && (
+                    <NatoMissionAffiliation color={feature.properties.style?.color} onChange={(color) => updateScopedStyle(feature, (currentFeature) => ({
+                      ...currentFeature,
+                      properties: { ...currentFeature.properties, style: { ...currentFeature.properties.style, color } },
                     }))} />
                   )}
 
@@ -2749,243 +2865,6 @@ export function LegendPanel({
                   )}
 
                   {isMarker(feature) && !isImportedMarker(feature) && (
-                    <div className="col-span-2 rounded-lg bg-white px-2 py-2">
-                      <div className="mb-2 text-slate-600">
-                        Pictogramme du marqueur
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const nextFeatureId =
-                            openMarkerLibraryFeatureId === feature.id
-                              ? null
-                              : feature.id;
-
-                          setOpenMarkerLibraryFeatureId(nextFeatureId);
-                          setMarkerLibrarySearch("");
-
-                          const currentSymbol = getFeatureMarkerSymbol(feature);
-                          setMarkerLibraryCategoryId(
-                            currentSymbol.type === "builtin"
-                              ? getBuiltinMarkerCategoryId(currentSymbol.id) ?? "basic"
-                              : "basic",
-                          );
-                        }}
-                        className={[
-                          "flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition",
-                          openMarkerLibraryFeatureId === feature.id
-                            ? "border-blue-400 bg-blue-50 ring-2 ring-blue-100"
-                            : "border-slate-200 bg-white",
-                        ].join(" ")}
-                        aria-expanded={openMarkerLibraryFeatureId === feature.id}
-                      >
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-50">
-                          <MarkerVisualPreview
-                            feature={feature}
-                            symbol={getFeatureMarkerSymbol(feature)}
-                            size={34}
-                          />
-                        </span>
-
-                        <span className="min-w-0 flex-1">
-                          <strong className="block truncate text-xs text-slate-800">
-                            {getMarkerSymbolLabel(feature)}
-                          </strong>
-                          <span className="mt-0.5 block text-[10px] text-slate-500">
-                            Cliquer pour ouvrir la bibliothèque visuelle
-                          </span>
-                        </span>
-
-                        <span
-                          aria-hidden="true"
-                          className="shrink-0 text-base font-bold text-blue-600"
-                        >
-                          {openMarkerLibraryFeatureId === feature.id ? "−" : "+"}
-                        </span>
-                      </button>
-
-                      {openMarkerLibraryFeatureId === feature.id ? (
-                        <div className="mt-3 space-y-3 rounded-xl border border-blue-200 bg-slate-50 p-3">
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <strong className="block text-xs text-slate-900">
-                                Bibliothèque de marqueurs
-                              </strong>
-                              <span className="text-[10px] text-slate-500">
-                                Choisis directement le pictogramme en regardant son apparence.
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setOpenMarkerLibraryFeatureId(null)}
-                              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-100"
-                            >
-                              Fermer
-                            </button>
-                          </div>
-
-                          <div className="border-t border-slate-200 pt-3 text-[10px] font-black uppercase tracking-wide text-slate-500">
-                            Bibliothèque DroMap
-                          </div>
-
-                          <input
-                            type="search"
-                            value={markerLibrarySearch}
-                            onChange={(event) =>
-                              setMarkerLibrarySearch(event.target.value)
-                            }
-                            placeholder="Rechercher un symbole…"
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                          />
-
-                          <details className="group rounded-lg border border-slate-200 bg-white">
-                            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-slate-600 marker:content-none">
-                              <span>Thèmes</span>
-                              <span className="flex items-center gap-2">
-                                <span className="rounded-full bg-slate-100 px-2 py-0.5 tabular-nums text-slate-500">
-                                  {DROMAP_MARKER_SYMBOL_CATEGORIES.length}
-                                </span>
-                                <svg className="h-3.5 w-3.5 transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                  <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                                </svg>
-                              </span>
-                            </summary>
-                            <div className="flex flex-wrap gap-1.5 border-t border-slate-100 p-2">
-                              {DROMAP_MARKER_SYMBOL_CATEGORIES.map((category) => (
-                                <button
-                                  key={category.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setMarkerLibraryCategoryId(category.id);
-                                    setMarkerLibrarySearch("");
-                                  }}
-                                  className={[
-                                    "rounded-full border px-2 py-1 text-[10px] font-semibold transition",
-                                    markerLibraryCategoryId === category.id &&
-                                    !normalizedMarkerLibrarySearch
-                                      ? "border-blue-500 bg-blue-600 text-white"
-                                      : "border-slate-200 bg-white text-slate-600",
-                                  ].join(" ")}
-                                >
-                                  {category.label}
-                                </button>
-                              ))}
-                            </div>
-                          </details>
-
-                          <div className="flex items-center justify-between text-[10px] text-slate-500">
-                            <span>
-                              {markerCatalog
-                                ? markerLibraryOptions.length + " résultat" + (markerLibraryOptions.length > 1 ? "s" : "")
-                                : "Chargement des symboles…"}
-                            </span>
-                            <span className="font-medium text-slate-600">
-                              {normalizedMarkerLibrarySearch
-                                ? "Toutes les catégories"
-                                : getMarkerCategoryLabel(
-                                    markerLibraryCategoryId,
-                                  )}
-                            </span>
-                          </div>
-
-                          {markerLibraryOptions.length > 0 ? (
-                            <div className="max-h-[22rem] overflow-y-auto pr-1">
-                              <div className="grid grid-cols-4 gap-2">
-                                {markerLibraryOptions.map((option) => {
-                                  const currentSymbol =
-                                    getFeatureMarkerSymbol(feature);
-                                  const isSelected =
-                                    currentSymbol.type === "builtin" &&
-                                    currentSymbol.id === option.id;
-
-                                  return (
-                                    <button
-                                      key={option.id}
-                                      type="button"
-                                      onClick={() => {
-                                        const symbol: DroMapMarkerSymbol = {
-                                          type: "builtin",
-                                          id: option.id,
-                                        };
-                                        const natoColor = getNatoMarkerDefaultColor(option.id);
-
-                                        updateScopedStyle(
-                                          feature,
-                                          (currentFeature) => ({
-                                            ...currentFeature,
-                                            properties: {
-                                              ...currentFeature.properties,
-                                              symbol,
-                                              style: {
-                                                ...(currentFeature.properties
-                                                  ?.style ?? {}),
-                                                ...(getFeatureMarkerSymbol(currentFeature).id !== option.id && natoColor
-                                                  ? { color: natoColor, ...DEFAULT_NATO_UNIT_STYLE }
-                                                  : {}),
-                                                ...(markerSymbolSupportsFill(
-                                                  option.id,
-                                                )
-                                                  ? { markerFilled: true }
-                                                  : {}),
-                                              },
-                                            },
-                                          }),
-                                        );
-                                      }}
-                                      title={option.label}
-                                      aria-pressed={isSelected}
-                                      className={[
-                                        "flex min-h-[5.25rem] flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition",
-                                        isSelected
-                                          ? "border-blue-500 bg-blue-50 text-blue-700 ring-2 ring-blue-100"
-                                          : "border-slate-200 bg-white text-slate-700",
-                                      ].join(" ")}
-                                    >
-                                      <MarkerVisualPreview
-                                        feature={feature}
-                                        symbol={{ type: "builtin", id: option.id }}
-                                        size={30}
-                                        library
-                                      />
-                                      <span className="line-clamp-2 text-[9px] font-medium leading-tight">
-                                        {option.label}
-                                      </span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-6 text-center text-xs text-slate-500">
-                              Aucun marqueur ne correspond à cette recherche.
-                            </div>
-                          )}
-
-                          <div className="border-t border-slate-200 pt-3">
-                            <CustomMarkerLibrary
-                              selectionOnly
-                              selectedSymbol={getFeatureMarkerSymbol(feature)}
-                              onSelect={(symbol) => {
-                                updateScopedStyle(
-                                  feature,
-                                  (currentFeature) => ({
-                                    ...currentFeature,
-                                    properties: {
-                                      ...currentFeature.properties,
-                                      symbol,
-                                    },
-                                  }),
-                                );
-                              }}
-                            />
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
-
-                  {isMarker(feature) && !isImportedMarker(feature) && (
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">
@@ -3085,9 +2964,17 @@ export function LegendPanel({
                     </label>
                   )}
 
+                  {isMarker(feature) && supportsNatoEchelon(getFeatureMarkerSymbol(feature).id) && getMarkerFilled(feature) && (
+                    <NatoFillOpacity value={feature.properties.style?.fillOpacity}
+                      onChange={(fillOpacity) => updateScopedStyle(feature, (currentFeature) => ({
+                        ...currentFeature,
+                        properties: { ...currentFeature.properties, style: { ...currentFeature.properties.style, fillOpacity } },
+                      }))}
+                    />
+                  )}
+
                   {isMarker(feature) &&
-                    markerFeatureSupportsStrokeWeight(feature) &&
-                    !getMarkerFilled(feature) && (
+                    markerFeatureSupportsStrokeWeight(feature) && (
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">
@@ -3099,10 +2986,11 @@ export function LegendPanel({
                       </div>
                       <input
                         type="range"
-                        min={MIN_MARKER_STROKE_WIDTH}
+                        min={isNatoLibrarySymbol(getFeatureMarkerSymbol(feature).id) ? MIN_NATO_SYMBOL_STROKE_WIDTH : MIN_MARKER_STROKE_WIDTH}
                         max={MAX_MARKER_STROKE_WIDTH}
                         step="0.5"
                         value={getMarkerStrokeWeight(feature)}
+                        aria-label="Épaisseur du trait"
                         onChange={(event) => {
                           const weight = Number(event.target.value);
 
@@ -3408,7 +3296,7 @@ export function LegendPanel({
                       </label>
                     </>
                   )}
-                  {(isLine(feature) ||
+                  {((isLine(feature) && !feature.properties.style?.natoBoundaryEchelon) ||
                     (isZone(feature) && getZoneStrokeEnabled(feature))) && (
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 text-slate-600">Type de trait</div>
@@ -3442,7 +3330,7 @@ export function LegendPanel({
                       </select>
                     </label>
                   )}
-                  {(isLine(feature) ||
+                  {((isLine(feature) && !feature.properties.style?.natoBoundaryEchelon) ||
                     (isZone(feature) && getZoneStrokeEnabled(feature))) &&
                     getFeatureDashStyle(feature) === "dashed" && (
                       <label className="col-span-2 rounded-md bg-white px-2 py-2">
@@ -3475,7 +3363,7 @@ export function LegendPanel({
                         />
                       </label>
                     )}
-                  {(isLine(feature) ||
+                  {((isLine(feature) && !feature.properties.style?.natoBoundaryEchelon) ||
                     (isZone(feature) && getZoneStrokeEnabled(feature))) &&
                     (getFeatureDashStyle(feature) === "dashed" ||
                       getFeatureDashStyle(feature) === "dotted") && (
@@ -3586,7 +3474,7 @@ export function LegendPanel({
                       />
                     </label>
                   )}
-                  {isLine(feature) && (
+                  {isLine(feature) && !feature.properties.style?.natoBoundaryEchelon && (
                     <div className="col-span-2 grid grid-cols-2 gap-2 rounded-md bg-white px-2 py-2">
                       <label className="flex items-center justify-between gap-2">
                         <span className="text-slate-600">Flèche début</span>
@@ -3645,110 +3533,92 @@ export function LegendPanel({
                   )}
 
                   {!isText(feature) && !isImportedMarker(feature) ? (
-                    <label className="col-span-2 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-2">
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="font-semibold text-emerald-900">Étiquette du nom sur la carte</span>
-                        <span className="text-[10px] font-medium text-emerald-700">
-                          {shouldShowFeatureMapLabel(
-                            feature,
-                            showAllGeoJsonFeatureLabels,
-                            showAllFeatureLabels,
-                          )
-                            ? "visible"
-                            : "masquée"}
-                        </span>
-                      </div>
-                      <select
-                        value={getFeatureMapLabelVisibility(feature)}
-                        onChange={(event) => {
-                          const mapLabelVisibility = event.target
-                            .value as DroMapFeatureMapLabelVisibility;
-
-                          updateFeatureSettings(
-                            feature.id,
-                            (currentFeature) => ({
-                              ...currentFeature,
-                              properties: {
-                                ...currentFeature.properties,
-                                mapLabelVisibility,
-                              },
-                            }),
-                          );
-                        }}
-                        className="w-full rounded-md border border-emerald-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
-                      >
-                        <option value="inherit">Selon le réglage global</option>
-                        <option value="show">Toujours afficher</option>
-                        <option value="hide">Toujours masquer</option>
-                      </select>
-                    </label>
+                    <MapLabelVisibilityControl
+                      value={getFeatureMapLabelVisibility(feature)}
+                      visible={shouldShowFeatureMapLabel(
+                        feature,
+                        showAllGeoJsonFeatureLabels,
+                        showAllFeatureLabels,
+                      )}
+                      onChange={(mapLabelVisibility) =>
+                        updateFeatureSettings(feature.id, (currentFeature) => ({
+                          ...currentFeature,
+                          properties: {
+                            ...currentFeature.properties,
+                            mapLabelVisibility,
+                          },
+                        }))
+                      }
+                    />
                   ) : null}
 
-                  {!isText(feature) && !isImportedMarker(feature) ? (
-                    <label className="col-span-2 rounded-md border border-sky-200 bg-white px-2 py-2 text-[11px] text-sky-900">
-                      <span className="mb-1 flex items-center justify-between gap-2">
-                        <span className="font-semibold">Taille de cette étiquette</span>
-                        <span>{Math.round(getFeatureMapLabelScale(feature) * 100)} %</span>
-                      </span>
-                      <input
-                        type="range"
-                        min={MIN_FEATURE_MAP_LABEL_SCALE}
-                        max={MAX_FEATURE_MAP_LABEL_SCALE}
-                        step="0.05"
-                        value={getFeatureMapLabelScale(feature)}
-                        onChange={(event) => {
-                          const mapLabelScale = Number(event.currentTarget.value);
-                          updateFeatureFromControl(feature.id, {
-                            ...feature,
-                            properties: { ...feature.properties, mapLabelScale },
-                          });
-                        }}
-                        className="w-full"
-                        aria-label="Taille de cette étiquette"
-                      />
-                    </label>
-                  ) : null}
-
-                  {!isText(feature) && !isImportedMarker(feature) ? (
-                    <div className="col-span-2 rounded-md border border-sky-200 bg-sky-50 px-2 py-2 text-[11px] text-sky-900">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold">Placement de l’étiquette</span>
-                        <span className="rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-bold text-sky-700">
-                          {feature.properties.mapLabelOffset
-                            ? "Manuel"
-                            : "Automatique"}
+                  {!isText(feature) &&
+                  !isImportedMarker(feature) &&
+                  shouldShowFeatureMapLabel(feature, showAllGeoJsonFeatureLabels, showAllFeatureLabels) ? (
+                    <>
+                      <label className="col-span-2 rounded-md border border-sky-200 bg-white px-2 py-2 text-[11px] text-sky-900">
+                        <span className="mb-1 flex items-center justify-between gap-2">
+                          <span className="font-semibold">Taille de l’étiquette</span>
+                          <span>{Math.round(getFeatureMapLabelScale(feature) * 100)} %</span>
                         </span>
-                      </div>
-                      <p className="mt-1 leading-snug text-sky-800">
-                        Sélectionne l’objet, puis glisse directement son étiquette sur la carte pour la placer librement.
-                      </p>
-                      {feature.properties.mapLabelOffset ? (
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            updateFeatureSettings(
-                              feature.id,
-                              (currentFeature) => {
-                                const nextProperties = {
-                                  ...currentFeature.properties,
-                                };
-                                delete nextProperties.mapLabelOffset;
-
-                                return {
-                                  ...currentFeature,
-                                  properties: nextProperties,
-                                };
-                              },
-                            );
+                        <input
+                          type="range"
+                          min={MIN_FEATURE_MAP_LABEL_SCALE}
+                          max={MAX_FEATURE_MAP_LABEL_SCALE}
+                          step="0.05"
+                          value={getFeatureMapLabelScale(feature)}
+                          onChange={(event) => {
+                            const mapLabelScale = Number(event.currentTarget.value);
+                            updateFeatureFromControl(feature.id, {
+                              ...feature,
+                              properties: { ...feature.properties, mapLabelScale },
+                            });
                           }}
-                          className="mt-2 rounded-md border border-sky-300 bg-white px-2 py-1 text-[10px] font-bold text-sky-800 transition hover:bg-sky-100"
-                        >
-                          Revenir au placement automatique
-                        </button>
-                      ) : null}
-                    </div>
+                          className="w-full"
+                          aria-label="Taille de l’étiquette"
+                        />
+                      </label>
+
+                      <div className="col-span-2 rounded-md border border-sky-200 bg-sky-50 px-2 py-2 text-[11px] text-sky-900">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold">Placement de l’étiquette</span>
+                          <span className="rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                            {feature.properties.mapLabelOffset
+                              ? "Manuel"
+                              : "Automatique"}
+                          </span>
+                        </div>
+                        <p className="mt-1 leading-snug text-sky-800">
+                          Sélectionne l’objet, puis glisse directement son étiquette sur la carte pour la placer librement.
+                        </p>
+                        {feature.properties.mapLabelOffset ? (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              updateFeatureSettings(
+                                feature.id,
+                                (currentFeature) => {
+                                  const nextProperties = {
+                                    ...currentFeature.properties,
+                                  };
+                                  delete nextProperties.mapLabelOffset;
+
+                                  return {
+                                    ...currentFeature,
+                                    properties: nextProperties,
+                                  };
+                                },
+                              );
+                            }}
+                            className="mt-2 rounded-md border border-sky-300 bg-white px-2 py-1 text-[10px] font-bold text-sky-800 transition hover:bg-sky-100"
+                          >
+                            Revenir au placement automatique
+                          </button>
+                        ) : null}
+                      </div>
+                    </>
                   ) : null}
                   <div className="col-span-2 mt-1 rounded-lg border border-slate-200 bg-slate-50 p-3">
                     <div className="mb-2 flex items-center justify-between gap-2">
@@ -3800,6 +3670,226 @@ export function LegendPanel({
                       </div>
                     )}
                   </div>
+
+                  {isMarker(feature) && !isImportedMarker(feature) && (
+                    <div className="col-span-2 rounded-lg bg-white px-2 py-2">
+                      <div className="mb-2 text-slate-600">
+                        Pictogramme du marqueur
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextFeatureId =
+                            openMarkerLibraryFeatureId === feature.id
+                              ? null
+                              : feature.id;
+
+                          setOpenMarkerLibraryFeatureId(nextFeatureId);
+                          setMarkerLibrarySearch("");
+
+                          const currentSymbol = getFeatureMarkerSymbol(feature);
+                          setMarkerLibraryCategoryId(
+                            currentSymbol.type === "builtin"
+                              ? getBuiltinMarkerCategoryId(currentSymbol.id) ?? "basic"
+                              : "basic",
+                          );
+                        }}
+                        className={[
+                          "flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition",
+                          openMarkerLibraryFeatureId === feature.id
+                            ? "border-blue-400 bg-blue-50 ring-2 ring-blue-100"
+                            : "border-slate-200 bg-white",
+                        ].join(" ")}
+                        aria-expanded={openMarkerLibraryFeatureId === feature.id}
+                      >
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-50">
+                          <MarkerVisualPreview
+                            feature={feature}
+                            symbol={getFeatureMarkerSymbol(feature)}
+                            size={34}
+                          />
+                        </span>
+
+                        <span className="min-w-0 flex-1">
+                          <strong className="block truncate text-xs text-slate-800">
+                            {getMarkerSymbolLabel(feature)}
+                          </strong>
+                          <span className="mt-0.5 block text-[10px] text-slate-500">
+                            Cliquer pour ouvrir la bibliothèque visuelle
+                          </span>
+                        </span>
+
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 text-base font-bold text-blue-600"
+                        >
+                          {openMarkerLibraryFeatureId === feature.id ? "−" : "+"}
+                        </span>
+                      </button>
+
+                      {openMarkerLibraryFeatureId === feature.id ? (
+                        <div className="mt-3 space-y-3 rounded-xl border border-blue-200 bg-slate-50 p-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <strong className="block text-xs text-slate-900">
+                                Bibliothèque de marqueurs
+                              </strong>
+                              <span className="text-[10px] text-slate-500">
+                                Choisis directement le pictogramme en regardant son apparence.
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setOpenMarkerLibraryFeatureId(null)}
+                              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-100"
+                            >
+                              Fermer
+                            </button>
+                          </div>
+
+                          <div className="border-t border-slate-200 pt-3 text-[10px] font-black uppercase tracking-wide text-slate-500">
+                            Bibliothèque DroMap
+                          </div>
+
+                          <input
+                            type="search"
+                            value={markerLibrarySearch}
+                            onChange={(event) => {
+                              setMarkerLibrarySearch(event.target.value);
+                              setVisibleMarkerLibraryCount(MARKER_LIBRARY_PAGE_SIZE);
+                            }}
+                            placeholder="Rechercher un symbole…"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                          />
+                          <NatoCataloguePicker
+                            selectedId={getFeatureMarkerSymbol(feature).id}
+                            onSelect={(id) => replaceBuiltinMarker(feature, id)}
+                          />
+
+                          <details className="group rounded-lg border border-slate-200 bg-white">
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-slate-600 marker:content-none">
+                              <span>Thèmes</span>
+                              <span className="flex items-center gap-2">
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 tabular-nums text-slate-500">
+                                  {DROMAP_MARKER_SYMBOL_CATEGORIES.length}
+                                </span>
+                                <svg className="h-3.5 w-3.5 transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                  <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
+                              </span>
+                            </summary>
+                            <div className="flex flex-wrap gap-1.5 border-t border-slate-100 p-2">
+                              {DROMAP_MARKER_SYMBOL_CATEGORIES.map((category) => (
+                                <button
+                                  key={category.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setMarkerLibraryCategoryId(category.id);
+                                    setMarkerLibrarySearch("");
+                                    setVisibleMarkerLibraryCount(MARKER_LIBRARY_PAGE_SIZE);
+                                  }}
+                                  className={[
+                                    "rounded-full border px-2 py-1 text-[10px] font-semibold transition",
+                                    markerLibraryCategoryId === category.id &&
+                                    !normalizedMarkerLibrarySearch
+                                      ? "border-blue-500 bg-blue-600 text-white"
+                                      : "border-slate-200 bg-white text-slate-600",
+                                  ].join(" ")}
+                                >
+                                  {category.label}
+                                </button>
+                              ))}
+                            </div>
+                          </details>
+
+                          <div className="flex items-center justify-between text-[10px] text-slate-500">
+                            <span>
+                              {markerCatalog
+                                ? markerLibraryOptions.length + " résultat" + (markerLibraryOptions.length > 1 ? "s" : "")
+                                : "Chargement des symboles…"}
+                            </span>
+                            <span className="font-medium text-slate-600">
+                              {normalizedMarkerLibrarySearch
+                                ? "Toutes les catégories"
+                                : getMarkerCategoryLabel(
+                                    markerLibraryCategoryId,
+                                  )}
+                            </span>
+                          </div>
+
+                          {markerLibraryOptions.length > 0 ? (
+                            <div className="max-h-[22rem] overflow-y-auto pr-1">
+                              <div className="grid grid-cols-4 gap-2">
+                                {markerLibraryOptions.slice(0, visibleMarkerLibraryCount).map((option) => {
+                                  const currentSymbol =
+                                    getFeatureMarkerSymbol(feature);
+                                  const isSelected =
+                                    currentSymbol.type === "builtin" &&
+                                    currentSymbol.id === option.id;
+
+                                  return (
+                                    <button
+                                      key={option.id}
+                                      type="button"
+                                      onClick={() => replaceBuiltinMarker(feature, option.id)}
+                                      title={option.label}
+                                      aria-pressed={isSelected}
+                                      className={[
+                                        "flex min-h-[5.25rem] flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition",
+                                        isSelected
+                                          ? "border-blue-500 bg-blue-50 text-blue-700 ring-2 ring-blue-100"
+                                          : "border-slate-200 bg-white text-slate-700",
+                                      ].join(" ")}
+                                    >
+                                      <MarkerVisualPreview
+                                        feature={feature}
+                                        symbol={{ type: "builtin", id: option.id }}
+                                        size={30}
+                                        library
+                                      />
+                                      <span className="line-clamp-2 text-[9px] font-medium leading-tight">
+                                        {option.label}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                              {visibleMarkerLibraryCount < markerLibraryOptions.length && (
+                                <button type="button" className="mt-2 w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                                  onClick={() => setVisibleMarkerLibraryCount((count) => count + MARKER_LIBRARY_PAGE_SIZE)}>
+                                  Afficher plus de symboles
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-6 text-center text-xs text-slate-500">
+                              Aucun marqueur ne correspond à cette recherche.
+                            </div>
+                          )}
+
+                          <div className="border-t border-slate-200 pt-3">
+                            <CustomMarkerLibrary
+                              selectionOnly
+                              selectedSymbol={getFeatureMarkerSymbol(feature)}
+                              onSelect={(symbol) => {
+                                updateScopedStyle(
+                                  feature,
+                                  (currentFeature) => ({
+                                    ...currentFeature,
+                                    properties: {
+                                      ...currentFeature.properties,
+                                      symbol,
+                                    },
+                                  }),
+                                );
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
                 </fieldset>
               </li>
             ))}

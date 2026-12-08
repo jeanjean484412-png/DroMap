@@ -96,7 +96,7 @@ export function DromapWebAnalytics() {
       }}
     />}
     {ready && (choice === null || settingsOpen) ? (
-      <section aria-label="Préférences de confidentialité" className="fixed bottom-4 left-4 right-4 z-[10000] mx-auto max-w-xl rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-800 shadow-xl">
+      <section aria-label="Préférences de confidentialité" className="fixed bottom-4 left-4 right-4 z-[10000] mx-auto max-h-[calc(100dvh-2rem)] max-w-xl overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-800 shadow-xl">
         <h2 className="font-semibold">Votre choix pour la mesure d’audience</h2>
         <p className="mt-2 leading-6">Les cookies de connexion et la sauvegarde locale sont nécessaires au service. Acceptez-vous aussi Vercel Analytics pour mesurer la fréquentation des pages publiques ? Ce choix est facultatif et modifiable à tout moment.</p>
         <Link href="/confidentialite#cookies" className="mt-2 inline-block underline">En savoir plus</Link>

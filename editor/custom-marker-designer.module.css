@@ -52,6 +52,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
   padding: 14px 18px;
   border-bottom: 1px solid #d8e4e4;
 }
@@ -62,6 +63,7 @@
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .representationBar {
@@ -403,6 +405,7 @@
 }
 .footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -575,5 +578,20 @@
   }
   .canvas {
     width: min(100%, max(0px, calc(100cqh - 48px)));
+  }
+}
+
+@media (max-height: 480px) {
+  .dialog {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .workspace {
+    min-height: 300px;
+  }
+  .header,
+  .representationBar,
+  .footer {
+    flex-shrink: 0;
   }
 }

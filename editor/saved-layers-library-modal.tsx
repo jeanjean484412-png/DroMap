@@ -589,7 +589,7 @@ export function SavedLayersLibraryModal({
         aria-labelledby="dromap-saved-layers-title"
         data-dromap-ignore-shortcuts="true"
         data-dromap-ignore-map-wheel="true"
-        className="flex h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-white/60 bg-white shadow-lg sm:h-[min(780px,calc(100dvh-2rem))] sm:w-[min(1180px,calc(100vw-2rem))]"
+        className="dromap-dialog-surface dromap-dialog-with-scroll flex h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-white/60 bg-white shadow-lg sm:h-[min(780px,calc(100dvh-2rem))] sm:w-[min(1180px,calc(100vw-2rem))]"
         onMouseDown={(event) => {
           event.stopPropagation();
           setModalZIndex(bringFloatingPanelToFront());

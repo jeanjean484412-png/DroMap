@@ -121,26 +121,22 @@ function rectanglesOverlap(
   );
 }
 
-function clampActionBarPosition(
-  position: FloatingActionBarPosition,
+function getActionBarBounds(
   width: number,
   height: number,
 ) {
-  const minX = ACTION_BAR_LEFT_SAFE_AREA;
-  const maxX = Math.max(
-    minX,
-    window.innerWidth - ACTION_BAR_RIGHT_SAFE_AREA - width,
-  );
-  const minY = ACTION_BAR_TOP_SAFE_AREA;
-  const maxY = Math.max(
-    minY,
-    window.innerHeight - ACTION_BAR_BOTTOM_MARGIN - height,
-  );
-
-  return {
-    x: Math.min(Math.max(position.x, minX), maxX),
-    y: Math.min(Math.max(position.y, minY), maxY),
-  };
+  const viewport = window.visualViewport;
+  const viewportWidth = viewport?.width ?? document.documentElement.clientWidth;
+  const viewportHeight = viewport?.height ?? document.documentElement.clientHeight;
+  const left = viewport?.offsetLeft ?? 0;
+  const top = viewport?.offsetTop ?? 0;
+  const keepSidePanelsClear =
+    viewportWidth >= width + ACTION_BAR_LEFT_SAFE_AREA + ACTION_BAR_RIGHT_SAFE_AREA;
+  const minX = left + (keepSidePanelsClear ? ACTION_BAR_LEFT_SAFE_AREA : 8);
+  const maxX = left + viewportWidth - width - (keepSidePanelsClear ? ACTION_BAR_RIGHT_SAFE_AREA : 8);
+  const maxY = top + viewportHeight - height - ACTION_BAR_BOTTOM_MARGIN;
+  const minY = top + (maxY >= top + ACTION_BAR_TOP_SAFE_AREA ? ACTION_BAR_TOP_SAFE_AREA : 8);
+  return { minX, maxX: Math.max(minX, maxX), minY, maxY: Math.max(minY, maxY) };
 }
 
 function chooseActionBarPosition(
@@ -148,16 +144,7 @@ function chooseActionBarPosition(
   height: number,
   objectRect: { left: number; top: number; right: number; bottom: number } | null,
 ) {
-  const minX = ACTION_BAR_LEFT_SAFE_AREA;
-  const maxX = Math.max(
-    minX,
-    window.innerWidth - ACTION_BAR_RIGHT_SAFE_AREA - width,
-  );
-  const minY = ACTION_BAR_TOP_SAFE_AREA;
-  const maxY = Math.max(
-    minY,
-    window.innerHeight - ACTION_BAR_BOTTOM_MARGIN - height,
-  );
+  const { minX, maxX, minY, maxY } = getActionBarBounds(width, height);
   const centerX = minX + (maxX - minX) / 2;
   const centerY = minY + (maxY - minY) / 2;
   const candidates: FloatingActionBarPosition[] = [
@@ -169,7 +156,7 @@ function chooseActionBarPosition(
     { x: maxX, y: maxY },
     { x: minX, y: minY },
     { x: maxX, y: minY },
-  ].map((position) => clampActionBarPosition(position, width, height));
+  ];
 
   if (!objectRect) return candidates[0];
 
@@ -268,21 +255,25 @@ export function SelectedFeatureActions() {
     const bar = actionBarRef.current;
     if (!bar || typeof window === "undefined") return;
 
-    const barRect = bar.getBoundingClientRect();
+    const width = bar.offsetWidth;
+    const height = bar.offsetHeight;
+    const { minX, maxX, minY, maxY } = getActionBarBounds(width, height);
     const objectRect = getSelectedObjectScreenRect(effectiveSelectedFeatureIds);
     const currentPosition = actionBarPositionRef.current;
     const currentRect = currentPosition
       ? {
           left: currentPosition.x,
           top: currentPosition.y,
-          right: currentPosition.x + barRect.width,
-          bottom: currentPosition.y + barRect.height,
+          right: currentPosition.x + width,
+          bottom: currentPosition.y + height,
         }
       : null;
 
     if (
       !force &&
       currentPosition &&
+      currentPosition.x >= minX && currentPosition.x <= maxX &&
+      currentPosition.y >= minY && currentPosition.y <= maxY &&
       (!objectRect ||
         !rectanglesOverlap(
           currentRect!,
@@ -294,8 +285,8 @@ export function SelectedFeatureActions() {
     }
 
     const next = chooseActionBarPosition(
-      barRect.width,
-      barRect.height,
+      width,
+      height,
       objectRect,
     );
     if (

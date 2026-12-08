@@ -1,9 +1,10 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
+import { DROMAP_SUGGEST_ZONE_FILL_EVENT } from "./zone-fill";
 import { DromapContactDialog } from "@/components/dromap-product/contact-dialog";
 import { EDITOR_MODE_LABELS } from "@/lib/dromap/editor-mode";
 import type {
@@ -47,9 +48,10 @@ import {
   markerSymbolSupportsFill,
   markerSymbolSupportsStrokeWeight,
 } from "./marker-symbol";
+import { NatoCataloguePicker } from "./nato-catalogue-picker";
 import { MAX_TEXT_BORDER_WIDTH, MIN_TEXT_BORDER_WIDTH } from "./text-rendering";
-import { DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, supportsNatoEchelon, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
-import { NatoMarkerOptions } from "./nato-marker-options";
+import { DEFAULT_NATO_BOUNDARY_ECHELON, DEFAULT_NATO_SYMBOL_STROKE_WIDTH, DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, getNatoPlacementStyle, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, supportsNatoEchelon, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
+import { NatoBoundaryEchelon, NatoFillOpacity, NatoMarkerOptions, NatoMissionAffiliation } from "./nato-marker-options";
 import { UndoRedoControls } from "./undo-redo-controls";
 import { SaveLoadControls } from "./save-load-controls";
 import {
@@ -567,12 +569,14 @@ function DrawingLibraryOption({
   icon,
   description,
   unavailableReason,
+  highlighted = false,
   onClick,
 }: {
   label: string;
   icon: ReactNode;
   description: string;
   unavailableReason?: string;
+  highlighted?: boolean;
   onClick: () => void;
 }) {
   const descriptionId = useId();
@@ -581,7 +585,7 @@ function DrawingLibraryOption({
     <>
       <button
         type="button"
-        className={motionStyles.toolChoice}
+        className={`${motionStyles.toolChoice}${highlighted ? " outline-2 outline-offset-2 outline-teal-600" : ""}`}
         aria-describedby={descriptionId}
         disabled={Boolean(unavailableReason)}
         onClick={onClick}
@@ -1313,6 +1317,7 @@ type MarkerSymbolPreviewProps = NatoUnitStyle & {
   size: number;
   weight?: number;
   markerFilled?: boolean;
+  fillOpacity?: number;
   legendArtwork?: boolean;
 };
 
@@ -1323,6 +1328,7 @@ function MarkerSymbolPreview({
   size,
   weight,
   markerFilled = false,
+  fillOpacity,
   legendArtwork = false,
   natoEchelon,
   natoTaskForce,
@@ -1344,6 +1350,7 @@ function MarkerSymbolPreview({
               markerSize: size,
               weight,
               markerFilled,
+              fillOpacity,
               natoEchelon,
               natoTaskForce,
               natoDesignation,
@@ -1354,7 +1361,7 @@ function MarkerSymbolPreview({
         },
         { size, legendArtwork },
       ),
-    [color, markerFilled, opacity, size, symbol, weight, markerCatalog, customMarker, legendArtwork, natoEchelon, natoTaskForce, natoDesignation, natoHigherFormation],
+    [color, markerFilled, fillOpacity, opacity, size, symbol, weight, markerCatalog, customMarker, legendArtwork, natoEchelon, natoTaskForce, natoDesignation, natoHigherFormation],
   );
 
   return (
@@ -1439,6 +1446,7 @@ export default function ModeToolbar({
   const [lineToolChoice, setLineToolChoice] = useState<LineToolChoice>("line");
   const [zoneToolChoice, setZoneToolChoice] = useState<ZoneToolChoice>("zone");
   const [pickerCategory, setPickerCategory] = useState<PickerCategory | null>(null);
+  const [highlightFillTool, setHighlightFillTool] = useState(false);
   const shortcuts = useEditorToolShortcutsStore((state) => state.shortcuts);
   const setShortcuts = useEditorToolShortcutsStore((state) => state.setShortcuts);
   const [activeShortcutKey, setActiveShortcutKey] = useState<string | null>(null);
@@ -1547,7 +1555,10 @@ export default function ModeToolbar({
   );
   const selectedMarkerSymbolId: DroMapMarkerBuiltinSymbol =
     selectedMarkerIsBuiltin ? markerSymbol.id : "circle";
-  const markerStrokeWeight = markerStyle.weight ?? DEFAULT_MARKER_STROKE_WIDTH;
+  const isNatoSymbol = selectedMarkerIsBuiltin && isNatoLibrarySymbol(selectedMarkerSymbolId);
+  const markerMinStrokeWidth = isNatoSymbol ? MIN_NATO_SYMBOL_STROKE_WIDTH : MIN_MARKER_STROKE_WIDTH;
+  const markerStrokeWeight = Math.max(markerMinStrokeWidth,
+    markerStyle.weight ?? (isNatoSymbol ? DEFAULT_NATO_SYMBOL_STROKE_WIDTH : DEFAULT_MARKER_STROKE_WIDTH));
   const selectedMarkerHasStroke =
     selectedMarkerIsBuiltin &&
     markerSymbolSupportsStrokeWeight(selectedMarkerSymbolId);
@@ -1564,7 +1575,7 @@ export default function ModeToolbar({
   const markerCatalog = useMarkerSymbolCatalog(markerLibraryOpen);
   const markerSearchResult = useMemo(
     () => getMarkerSymbolSearchGroups(
-      markerLibraryOpen ? markerCatalog?.DROMAP_BUILTIN_MARKER_SYMBOLS ?? EMPTY_MARKER_OPTIONS : EMPTY_MARKER_OPTIONS,
+      markerLibraryOpen ? markerCatalog?.MAIN_MARKER_LIBRARY_SYMBOLS ?? EMPTY_MARKER_OPTIONS : EMPTY_MARKER_OPTIONS,
       normalizeMarkerSearchText(markerSymbolSearch),
     ),
     [markerCatalog, markerLibraryOpen, markerSymbolSearch],
@@ -1784,6 +1795,22 @@ export default function ModeToolbar({
     });
   }
 
+  function chooseBuiltinMarker(id: string) {
+    const symbol = { type: "builtin", id } as const;
+    setMarkerBuiltinSymbol(id);
+    updateMarkerStyle({
+      color: getLibraryMarkerColor(id),
+      ...DEFAULT_NATO_UNIT_STYLE,
+      markerSize: clampMarkerSizeForSymbol(markerStyle.markerSize, symbol),
+      ...(markerSymbolSupportsFill(id) && { markerFilled: true }),
+      ...getNatoPlacementStyle(id),
+    });
+    setActiveTool("marker");
+    rememberShortcut("marker", symbol);
+    setMarkerSettingsStep("style");
+    scrollMarkerSettingsToTop();
+  }
+
   function updateShortcutStyle<K extends "markerStyle" | "lineStyle" | "zoneStyle">(
     key: K,
     patch: Partial<NonNullable<ToolShortcut[K]>>,
@@ -1822,7 +1849,7 @@ export default function ModeToolbar({
   ) {
     const key = shortcutKey(tool, symbol, shapeKind);
     const existing = shortcuts.find((item) => item.key === key);
-    if (existing?.markerStyle) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, ...existing.markerStyle });
+    if (existing?.markerStyle) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, fillOpacity: undefined, ...existing.markerStyle });
     if (existing?.lineStyle) updateLineStyle(existing.lineStyle);
     if (existing?.zoneStyle) updateZoneStyle(existing.zoneStyle);
     const options = useEditorDrawingOptionsStore.getState();
@@ -1856,6 +1883,7 @@ export default function ModeToolbar({
   }
 
   function openPicker(category: PickerCategory, markerLibrary: "symbols" | "custom" = "symbols") {
+    setHighlightFillTool(false);
     resetActiveTool();
     setActiveShortcutKey(null);
     setSettingsShortcutKey(null);
@@ -1867,6 +1895,20 @@ export default function ModeToolbar({
       setMarkerSettingsStep(markerLibrary);
     }
   }
+
+  const showFillToolHint = useEffectEvent(() => {
+    if (!canUseFillToolOnCurrentBasemap) return;
+    if (pickerCategory !== "zone" || openSettingsTool !== "zone") {
+      openPicker("zone");
+    }
+    setHighlightFillTool(true);
+  });
+
+  useEffect(() => {
+    const showHint = () => showFillToolHint();
+    window.addEventListener(DROMAP_SUGGEST_ZONE_FILL_EVENT, showHint);
+    return () => window.removeEventListener(DROMAP_SUGGEST_ZONE_FILL_EVENT, showHint);
+  }, []);
 
   function activateShortcut(shortcut: ToolShortcut) {
     if (activeShortcutKey === shortcut.key && activeTool === shortcut.tool) {
@@ -1885,7 +1927,7 @@ export default function ModeToolbar({
     }
     if (shortcut.tool === "marker" && shortcut.symbol) {
       setMarkerSymbol(shortcut.symbol);
-      if (shortcut.markerStyle) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, ...shortcut.markerStyle });
+      if (shortcut.markerStyle) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, fillOpacity: undefined, ...shortcut.markerStyle });
       setMarkerSettingsStep("style");
     } else if (["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool)) {
       setLineToolChoice(shortcut.tool as LineToolChoice);
@@ -1941,12 +1983,15 @@ export default function ModeToolbar({
     }, 0);
   }
 
-  function chooseLineTool(tool: LineToolChoice) {
+  function chooseLineTool(tool: LineToolChoice, natoBoundary = false) {
     if (tool === "trace-line" && !canUseTraceToolOnCurrentBasemap) return;
 
     setLineToolChoice(tool);
     setActiveTool(tool);
     rememberShortcut(tool);
+    updateLineStyle(natoBoundary
+      ? { natoBoundaryEchelon: DEFAULT_NATO_BOUNDARY_ECHELON, dashStyle: "solid", arrowStart: false, arrowEnd: false }
+      : { natoBoundaryEchelon: undefined });
     bringSettingsPanelToFront();
     setOpenSettingsTool(tool);
   }
@@ -1954,6 +1999,7 @@ export default function ModeToolbar({
   function chooseZoneTool(tool: ZoneToolChoice, shapeKind?: DroMapZoneShapeKind) {
     if (tool === "fill-zone" && !canUseFillToolOnCurrentBasemap) return;
 
+    setHighlightFillTool(false);
     if (tool === "fill-zone" && zoneToolChoice !== "fill-zone") {
       updateZoneStyle({
         zoneFillEnabled: true,
@@ -1996,6 +2042,7 @@ export default function ModeToolbar({
         ...DEFAULT_MARKER_STYLE,
         color: markerSymbol.type === "builtin" ? getLibraryMarkerColor(markerSymbol.id) : DEFAULT_MARKER_STYLE.color,
         ...DEFAULT_NATO_UNIT_STYLE,
+        ...(markerSymbol.type === "builtin" ? getNatoPlacementStyle(markerSymbol.id) : undefined),
       });
       return;
     }
@@ -2006,7 +2053,10 @@ export default function ModeToolbar({
     openSettingsTool === "freehand" ||
     openSettingsTool === "trace-line"
   ) {
-      updateShortcutStyle("lineStyle", DEFAULT_LINE_STYLE);
+      updateShortcutStyle("lineStyle", {
+        ...DEFAULT_LINE_STYLE,
+        natoBoundaryEchelon: lineStyle.natoBoundaryEchelon ? DEFAULT_NATO_BOUNDARY_ECHELON : undefined,
+      });
       return;
     }
 
@@ -2038,7 +2088,7 @@ export default function ModeToolbar({
       className={
         embedded
           ? "pointer-events-none relative flex h-full min-h-0 w-20 shrink-0 items-start overflow-visible bg-white sm:w-24"
-          : "pointer-events-none absolute left-4 top-4 flex max-h-[calc(100vh-2rem)] items-start gap-3"
+          : "pointer-events-none absolute left-4 top-4 flex max-h-[calc(100dvh-2rem)] items-start gap-3"
       }
       style={{
         zIndex: embedded
@@ -2059,7 +2109,7 @@ export default function ModeToolbar({
         className={
           embedded
             ? "pointer-events-auto flex h-full min-h-0 w-20 shrink-0 flex-col gap-2 overflow-y-auto border-r border-slate-200 bg-white p-1.5 sm:w-24 sm:p-2"
-            : "pointer-events-auto flex max-h-[calc(100vh-2rem)] w-24 flex-col gap-2 overflow-y-auto rounded-2xl border border-black/10 bg-white/95 p-2 shadow-lg backdrop-blur"
+            : "pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-24 flex-col gap-2 overflow-y-auto rounded-2xl border border-black/10 bg-white/95 p-2 shadow-lg backdrop-blur"
         }
       >
         <div data-dromap-mode-label="true" className="rounded-xl bg-neutral-900 px-2 py-2 text-center text-[10px] font-semibold leading-tight text-white">
@@ -2089,6 +2139,7 @@ export default function ModeToolbar({
                     size={21}
                     weight={shortcut.markerStyle?.weight ?? drawingMarkerStyle.weight}
                     markerFilled={shortcut.markerStyle?.markerFilled ?? false}
+                    fillOpacity={shortcut.markerStyle?.fillOpacity}
                     natoEchelon={shortcut.markerStyle?.natoEchelon}
                     natoTaskForce={shortcut.markerStyle?.natoTaskForce}
                     natoDesignation={shortcut.markerStyle?.natoDesignation}
@@ -2377,13 +2428,15 @@ export default function ModeToolbar({
           className={
             embedded
               ? `${settingsMotionClass} pointer-events-auto absolute left-20 top-0 h-full min-h-0 ${settingsPanelWidth} overflow-y-auto border-r border-slate-200 bg-white p-3 text-xs text-neutral-700 shadow-lg sm:left-24`
-              : `${settingsMotionClass} pointer-events-auto ${settingsPanelWidth} max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border border-black/10 bg-white/95 p-3 text-xs text-neutral-700 shadow-lg backdrop-blur`
+              : `${settingsMotionClass} pointer-events-auto ${settingsPanelWidth} max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-black/10 bg-white/95 p-3 text-xs text-neutral-700 shadow-lg backdrop-blur`
           }
         >
           <div className={`sticky top-0 z-30 -mx-3 -mt-3 mb-3 flex items-center justify-between gap-2 border-b px-3 py-3 ${drawingLibraryOpen ? "border-neutral-300 bg-neutral-50" : "border-neutral-200 bg-white/95 shadow-sm backdrop-blur"}`}>
             <div>
               <strong className="block text-sm text-neutral-900">
-                {customMarkerLibraryOpen ? "Marqueurs perso" : getSettingsTitle(openSettingsTool)}
+                {customMarkerLibraryOpen ? "Marqueurs perso" : lineSettingsOpen && lineStyle.natoBoundaryEchelon
+                  ? "Limite de fuseau"
+                  : getSettingsTitle(openSettingsTool)}
               </strong>
               {!customMarkerLibraryOpen && (
                 <span className="text-[11px] text-neutral-500">
@@ -2438,7 +2491,6 @@ export default function ModeToolbar({
                     className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
                 </label>
-
                 <details
                   className="group rounded-xl border border-neutral-200 bg-white"
                   open={markerThemesOpen}
@@ -2503,24 +2555,7 @@ export default function ModeToolbar({
                               <button
                                 key={option.id}
                                 type="button"
-                                onClick={() => {
-                                  setMarkerBuiltinSymbol(option.id);
-                                  updateMarkerStyle({
-                                    color: getLibraryMarkerColor(option.id),
-                                    ...DEFAULT_NATO_UNIT_STYLE,
-                                    markerSize: clampMarkerSizeForSymbol(
-                                      markerStyle.markerSize,
-                                      { type: "builtin", id: option.id },
-                                    ),
-                                    ...(markerSymbolSupportsFill(option.id)
-                                      ? { markerFilled: true }
-                                      : {}),
-                                  });
-                                  setActiveTool("marker");
-                                  rememberShortcut("marker", { type: "builtin", id: option.id });
-                                  setMarkerSettingsStep("style");
-                                  scrollMarkerSettingsToTop();
-                                }}
+                                onClick={() => chooseBuiltinMarker(option.id)}
                                 className={[
                                   motionStyles.libraryChoice,
                                   "flex min-h-[5.25rem] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-center",
@@ -2536,7 +2571,7 @@ export default function ModeToolbar({
                                     color={getLibraryMarkerColor(option.id)}
                                     opacity={1}
                                     size={30}
-                                    weight={DEFAULT_MARKER_STROKE_WIDTH}
+                                    weight={isNatoLibrarySymbol(option.id) ? DEFAULT_NATO_SYMBOL_STROKE_WIDTH : DEFAULT_MARKER_STROKE_WIDTH}
                                     markerFilled={markerSymbolSupportsFill(option.id)}
                                   />
                                 </span>
@@ -2547,6 +2582,12 @@ export default function ModeToolbar({
                             );
                           })}
                         </div>
+                        {category.id === "nato" && (
+                          <NatoCataloguePicker
+                            onSelect={chooseBuiltinMarker}
+                            selectedId={selectedMarkerIsBuiltin ? markerSymbol.id : undefined}
+                          />
+                        )}
                       </section>
                     );
                   })}
@@ -2586,6 +2627,7 @@ export default function ModeToolbar({
                     size={38}
                     weight={markerStrokeWeight}
                     markerFilled={markerFilledEnabled}
+                    fillOpacity={markerStyle.fillOpacity}
                     natoEchelon={markerStyle.natoEchelon}
                     natoTaskForce={markerStyle.natoTaskForce}
                     natoDesignation={markerStyle.natoDesignation}
@@ -2617,6 +2659,10 @@ export default function ModeToolbar({
                   <NatoMarkerOptions style={markerStyle} onChange={(patch) => updateShortcutStyle("markerStyle", patch)} />
                 )}
 
+                {selectedMarkerIsBuiltin && isNatoMissionSymbol(markerSymbol.id) && (
+                  <NatoMissionAffiliation color={markerStyle.color} onChange={(color) => updateShortcutStyle("markerStyle", { color })} />
+                )}
+
                 {selectedMarkerIsBuiltin ? (
                   <div className="flex items-center justify-between gap-3">
                     <span>Couleur</span>
@@ -2645,6 +2691,10 @@ export default function ModeToolbar({
                     />
                   </label>
                 ) : null}
+                {markerFilledEnabled && supportsNatoEchelon(selectedMarkerSymbolId) && (
+                  <NatoFillOpacity value={markerStyle.fillOpacity}
+                    onChange={(fillOpacity) => updateShortcutStyle("markerStyle", { fillOpacity })} />
+                )}
 
                 <label className="block">
                   <div className="mb-1 flex justify-between">
@@ -2717,7 +2767,7 @@ export default function ModeToolbar({
                     <input
                       className="w-full"
                       type="range"
-                      min={MIN_MARKER_STROKE_WIDTH}
+                      min={markerMinStrokeWidth}
                       max={MAX_MARKER_STROKE_WIDTH}
                       step="0.5"
                       value={markerStrokeWeight}
@@ -2754,11 +2804,24 @@ export default function ModeToolbar({
                   />
                 ))}
               </div>
+              <h3 className="mt-3 text-xs font-semibold text-slate-600">OTAN</h3>
+              <div className={motionStyles.toolRow}>
+                <DrawingLibraryOption
+                  label="Limite de fuseau"
+                  icon={<span className="whitespace-nowrap font-mono text-sm">─Ⅲ─</span>}
+                  description="Tracer une limite et choisir l’échelon."
+                  onClick={() => chooseLineTool("line", true)}
+                />
+              </div>
             </div>
           ) : null}
 
           {lineSettingsOpen ? (
             <div className="space-y-3">
+              {lineStyle.natoBoundaryEchelon && (
+                <NatoBoundaryEchelon value={lineStyle.natoBoundaryEchelon}
+                  onChange={(natoBoundaryEchelon) => updateShortcutStyle("lineStyle", { natoBoundaryEchelon })} />
+              )}
               <div className="flex items-center justify-between gap-3">
                 <span>Couleur</span>
                 <ColorPicker
@@ -2768,90 +2831,94 @@ export default function ModeToolbar({
                 />
               </div>
 
-              <label className="flex items-center justify-between gap-3">
-                <span>Trait</span>
-                <select
-                  className="w-44 rounded-md border border-neutral-200 bg-white px-2 py-1"
-                  value={lineStyle.dashStyle}
-                  onChange={(event) =>
-                    updateShortcutStyle("lineStyle", {
-                      dashStyle: event.target.value as DroMapFeatureDashStyle,
-                    })
-                  }
-                >
-                  {DROMAP_DASH_STYLES.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {!lineStyle.natoBoundaryEchelon && (
+                <>
+                  <label className="flex items-center justify-between gap-3">
+                    <span>Trait</span>
+                    <select
+                      className="w-44 rounded-md border border-neutral-200 bg-white px-2 py-1"
+                      value={lineStyle.dashStyle}
+                      onChange={(event) =>
+                        updateShortcutStyle("lineStyle", {
+                          dashStyle: event.target.value as DroMapFeatureDashStyle,
+                        })
+                      }
+                    >
+                      {DROMAP_DASH_STYLES.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-              {lineStyle.dashStyle === "dashed" ? (
-                <label className="block rounded-lg bg-neutral-50 px-2 py-2">
-                  <div className="mb-1 flex justify-between">
-                    <span>Longueur des tirets</span>
-                    <span>{lineStyle.dashLength}px</span>
+                  {lineStyle.dashStyle === "dashed" ? (
+                    <label className="block rounded-lg bg-neutral-50 px-2 py-2">
+                      <div className="mb-1 flex justify-between">
+                        <span>Longueur des tirets</span>
+                        <span>{lineStyle.dashLength}px</span>
+                      </div>
+                      <input
+                        className="w-full"
+                        type="range"
+                        min={MIN_DASH_LENGTH}
+                        max={MAX_DASH_LENGTH}
+                        step="1"
+                        value={lineStyle.dashLength}
+                        onChange={(event) =>
+                          updateShortcutStyle("lineStyle", { dashLength: Number(event.target.value) })
+                        }
+                      />
+                    </label>
+                  ) : null}
+
+                  {lineStyle.dashStyle === "dashed" || lineStyle.dashStyle === "dotted" ? (
+                    <label className="block rounded-lg bg-neutral-50 px-2 py-2">
+                      <div className="mb-1 flex justify-between">
+                        <span>{lineStyle.dashStyle === "dotted" ? "Espacement des pointillés" : "Espacement des tirets"}</span>
+                        <span>{lineStyle.dashGap}px</span>
+                      </div>
+                      <input
+                        className="w-full"
+                        type="range"
+                        min={MIN_DASH_GAP}
+                        max={MAX_DASH_GAP}
+                        step="1"
+                        value={lineStyle.dashGap}
+                        onChange={(event) =>
+                          updateShortcutStyle("lineStyle", { dashGap: Number(event.target.value) })
+                        }
+                      />
+                    </label>
+                  ) : null}
+
+                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-neutral-50 px-2 py-2">
+                    <label className="flex items-center justify-between gap-2">
+                      <span>Flèche début</span>
+                      <input
+                        type="checkbox"
+                        checked={lineStyle.arrowStart}
+                        onChange={(event) =>
+                          updateShortcutStyle("lineStyle", { arrowStart: event.target.checked })
+                        }
+                        className="h-4 w-4 cursor-pointer rounded border-neutral-300"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between gap-2">
+                      <span>Flèche fin</span>
+                      <input
+                        type="checkbox"
+                        checked={lineStyle.arrowEnd}
+                        onChange={(event) =>
+                          updateShortcutStyle("lineStyle", { arrowEnd: event.target.checked })
+                        }
+                        className="h-4 w-4 cursor-pointer rounded border-neutral-300"
+                      />
+                    </label>
                   </div>
-                  <input
-                    className="w-full"
-                    type="range"
-                    min={MIN_DASH_LENGTH}
-                    max={MAX_DASH_LENGTH}
-                    step="1"
-                    value={lineStyle.dashLength}
-                    onChange={(event) =>
-                      updateShortcutStyle("lineStyle", { dashLength: Number(event.target.value) })
-                    }
-                  />
-                </label>
-              ) : null}
-
-              {lineStyle.dashStyle === "dashed" || lineStyle.dashStyle === "dotted" ? (
-                <label className="block rounded-lg bg-neutral-50 px-2 py-2">
-                  <div className="mb-1 flex justify-between">
-                    <span>{lineStyle.dashStyle === "dotted" ? "Espacement des pointillés" : "Espacement des tirets"}</span>
-                    <span>{lineStyle.dashGap}px</span>
-                  </div>
-                  <input
-                    className="w-full"
-                    type="range"
-                    min={MIN_DASH_GAP}
-                    max={MAX_DASH_GAP}
-                    step="1"
-                    value={lineStyle.dashGap}
-                    onChange={(event) =>
-                      updateShortcutStyle("lineStyle", { dashGap: Number(event.target.value) })
-                    }
-                  />
-                </label>
-              ) : null}
-
-              <div className="grid grid-cols-2 gap-2 rounded-lg bg-neutral-50 px-2 py-2">
-                <label className="flex items-center justify-between gap-2">
-                  <span>Flèche début</span>
-                  <input
-                    type="checkbox"
-                    checked={lineStyle.arrowStart}
-                    onChange={(event) =>
-                      updateShortcutStyle("lineStyle", { arrowStart: event.target.checked })
-                    }
-                    className="h-4 w-4 cursor-pointer rounded border-neutral-300"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between gap-2">
-                  <span>Flèche fin</span>
-                  <input
-                    type="checkbox"
-                    checked={lineStyle.arrowEnd}
-                    onChange={(event) =>
-                      updateShortcutStyle("lineStyle", { arrowEnd: event.target.checked })
-                    }
-                    className="h-4 w-4 cursor-pointer rounded border-neutral-300"
-                  />
-                </label>
-              </div>
+                </>
+              )}
 
               <label className="block">
                 <div className="mb-1 flex justify-between">
@@ -2924,6 +2991,7 @@ export default function ModeToolbar({
                     label={choice.label}
                     icon={choice.icon}
                     description={choice.description}
+                    highlighted={highlightFillTool && choice.value === "fill-zone"}
                     unavailableReason={
                       choice.value === "fill-zone" && !canUseFillToolOnCurrentBasemap
                         ? "Affiche un fond blanc vectoriel avec des frontières ou un calque GeoJSON visible contenant des polygones."

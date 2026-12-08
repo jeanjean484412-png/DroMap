@@ -63,8 +63,8 @@ export function CreditsPanel({ docked = false }: { docked?: boolean } = {}) {
     <aside
       className={
         docked
-          ? "absolute left-0 top-[calc(100%+0.5rem)] max-h-[calc(100vh-8rem)] w-[24rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-4 text-xs text-slate-700 shadow-lg backdrop-blur"
-          : "absolute right-4 top-16 max-h-[calc(100vh-5rem)] w-[24rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-4 text-xs text-slate-700 shadow-lg backdrop-blur"
+          ? "absolute left-0 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-8rem)] w-[24rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-4 text-xs text-slate-700 shadow-lg backdrop-blur"
+          : "absolute right-4 top-16 max-h-[calc(100dvh-5rem)] w-[24rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white/95 p-4 text-xs text-slate-700 shadow-lg backdrop-blur"
       }
       style={{ zIndex: panelZIndex }}
       onMouseDown={() => setPanelZIndex(bringFloatingPanelToFront())}

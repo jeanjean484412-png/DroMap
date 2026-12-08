@@ -1,5 +1,10 @@
 import type { ExportLegendSymbolStyle } from "@/stores/editor-export";
-import { DEFAULT_NATO_ECHELON, DEFAULT_NATO_LABEL, getNatoEchelon, getNatoLabel, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
+import {
+  normalizeBasemapZoneColor,
+  supportsDromapBasemapZoneColor,
+  type DromapBasemapConfig,
+} from "@/lib/dromap/basemap";
+import { DEFAULT_NATO_ECHELON, DEFAULT_NATO_FILL_OPACITY, DEFAULT_NATO_LABEL, getNatoEchelon, getNatoFillOpacity, getNatoLabel, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
 
 import {
   isFreehandLineFeature,
@@ -145,6 +150,8 @@ function getFallbackLegendLabel(feature: DroMapFeature) {
 
   if (type === "text") return "Texte";
   if (type === "marker") return "Marqueur";
+  const boundary = feature.properties.style?.natoBoundaryEchelon;
+  if (type === "line" && boundary && boundary !== "none") return `Limite de fuseau — ${getNatoEchelon(boundary).label}`;
   if (type === "line")
     return isTracedLineFeature(feature)
       ? "Trait suivi"
@@ -183,6 +190,7 @@ function getStyleKey(feature: DroMapFeature) {
     const natoDesignation = getNatoLabel(style.natoDesignation);
     const natoHigherFormation = getNatoLabel(style.natoHigherFormation);
     const isNato = symbol.type === "builtin" && supportsNatoEchelon(symbol.id);
+    const fillOpacity = getNatoFillOpacity(style.fillOpacity);
 
     return {
       color,
@@ -199,6 +207,7 @@ function getStyleKey(feature: DroMapFeature) {
       ...(symbol.type === "builtin" && markerSymbolSupportsFill(symbol.id)
         ? { markerFilled: normalizeBoolean(style.markerFilled) }
         : {}),
+      ...(isNato && style.markerFilled === true && fillOpacity !== DEFAULT_NATO_FILL_OPACITY ? { fillOpacity } : {}),
       ...(isNato && (natoEchelon !== DEFAULT_NATO_ECHELON || style.natoTaskForce)
         ? { natoEchelon, natoTaskForce: style.natoTaskForce === true }
         : {}),
@@ -215,6 +224,7 @@ function getStyleKey(feature: DroMapFeature) {
       dashStyle: getFeatureDashStyle(feature),
       arrowStart: normalizeBoolean(style.arrowStart),
       arrowEnd: normalizeBoolean(style.arrowEnd),
+      ...(style.natoBoundaryEchelon && { natoBoundaryEchelon: getNatoEchelon(style.natoBoundaryEchelon).value }),
       lineVariant: isTracedLineFeature(feature)
         ? "traced"
         : isFreehandLineFeature(feature)
@@ -1164,6 +1174,8 @@ function addAutomaticZoneOverlapEntries(input: {
 export function getLegendEntries(
   features: DroMapFeature[],
   options: {
+    basemap?: DromapBasemapConfig;
+    basemapZoneColor?: string;
     legendGroupLabels?: Record<string, string>;
     legendGroupSections?: Record<string, string>;
     legendGroupOrder?: string[];
@@ -1232,6 +1244,40 @@ export function getLegendEntries(
     legendGroupLabels: options.legendGroupLabels,
     legendGroupSections: options.legendGroupSections,
   });
+
+  if (options.basemap && supportsDromapBasemapZoneColor(options.basemap)) {
+    const id = "basemap:default-zone-fill";
+    const label = options.legendGroupLabels?.[id] ?? "Zones par défaut";
+    entries.push({
+      id,
+      dedupeKey: id,
+      label,
+      section: normalizeSectionLabel(options.legendGroupSections?.[id]),
+      typeLabel: "Fond de carte",
+      representativeFeature: {
+        type: "Feature",
+        id,
+        geometry: { type: "Polygon", coordinates: [] },
+        properties: {
+          type: "zone",
+          label,
+          style: {
+            color: "#475569",
+            weight: 1,
+            opacity: 1,
+            fillColor: normalizeBasemapZoneColor(options.basemapZoneColor),
+            fillOpacity: 1,
+            zoneFillEnabled: true,
+            zoneStrokeEnabled: true,
+          },
+          meta: { version: 1 },
+        },
+      },
+      features: [],
+      featureIds: [id],
+      count: 1,
+    });
+  }
 
   const groupOrder = options.legendGroupOrder ?? [];
 
