@@ -43,6 +43,37 @@ function setupDom(t) {
   return { root, document: dom.window.document, window: dom.window };
 }
 
+test("rendu : fermer le panneau ne recopie pas les réglages de légende", async t => {
+  const { root } = setupDom(t);
+  const { createStore } = nativeRequire("zustand");
+  let legendCopies = 0;
+  const useEditorExportStore = createStore(() => ({
+    isExportPanelOpen: true,
+    legendTitle: "Légende",
+    customLegendEntries: [{
+      get label() {
+        legendCopies += 1;
+        return "Entrée";
+      },
+    }],
+  }));
+  const { RenderKeyboardHistory } = loadComponent("editor/render-keyboard-history.tsx", {
+    "@/stores/editor-export": { useEditorExportStore },
+    "@/stores/editor-map-labels": { useEditorMapLabelsStore: createStore(() => ({})) },
+    "@/stores/editor-workspace": { useEditorWorkspaceStore: createStore(() => ({ workspaceBasemapZoom: null })) },
+  });
+  await act(() => root.render(createElement(RenderKeyboardHistory)));
+  assert.ok(legendCopies > 0);
+
+  legendCopies = 0;
+  await act(() => useEditorExportStore.setState({ legendTitle: "Nouveau titre" }));
+  assert.ok(legendCopies > 0);
+
+  legendCopies = 0;
+  await act(() => useEditorExportStore.setState({ isExportPanelOpen: false }));
+  assert.equal(legendCopies, 0);
+});
+
 test("synchronisation : un conflit ouvre la fenêtre avec les deux versions", async t => {
   const { root, document } = setupDom(t);
   const { create } = nativeRequire("zustand");

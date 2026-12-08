@@ -162,7 +162,7 @@ export function RenderKeyboardHistory() {
     };
 
     const handleStoreChange = () => {
-      if (applyingRef.current) {
+      if (applyingRef.current || !useEditorExportStore.getState().isExportPanelOpen) {
         return;
       }
 

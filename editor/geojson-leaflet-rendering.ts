@@ -191,11 +191,12 @@ export function applyLeafletGeoJsonLayerStyle(
   layer: DromapGeoJsonLayer,
   paneName: string,
   graphicScale = 1,
+  renderer?: L.Renderer,
 ) {
   leafletLayer.eachLayer((childLayer) => {
     const feature = (childLayer as DromapLeafletGeoJsonLayer).feature;
     if (feature) {
-      applyLeafletGeoJsonFeatureStyle(childLayer, feature, layer, paneName, undefined, graphicScale);
+      applyLeafletGeoJsonFeatureStyle(childLayer, feature, layer, paneName, renderer, graphicScale);
     }
   });
 }
@@ -205,22 +206,26 @@ export function createFullLeafletGeoJsonLayer(
   paneName: string,
   workspaceBounds: WorkspaceBounds | null | undefined,
   graphicScale = 1,
+  options: { renderer?: L.Renderer; deferData?: boolean } = {},
 ): L.GeoJSON {
-  const displayData = getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds);
-  const geoJsonLayer = L.geoJSON(displayData as GeoJSON.GeoJsonObject, {
+  const { renderer, deferData } = options;
+  const displayData = deferData ? null : getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds);
+  const geoJsonLayer = L.geoJSON(displayData as GeoJSON.GeoJsonObject | null, {
     pane: paneName,
     interactive: !layer.locked,
     style: (feature) =>
-      getGeoJsonLayerPathOptions(layer, feature as DromapGeoJsonFeature, paneName, undefined, graphicScale),
+      getGeoJsonLayerPathOptions(layer, feature as DromapGeoJsonFeature, paneName, renderer, graphicScale),
     pointToLayer: (feature, latLng) =>
       L.circleMarker(
         latLng,
-        getGeoJsonLayerPointOptions(layer, feature as DromapGeoJsonFeature, paneName, undefined, graphicScale),
+        getGeoJsonLayerPointOptions(layer, feature as DromapGeoJsonFeature, paneName, renderer, graphicScale),
       ),
   });
 
-  applyLeafletGeoJsonLayerStyle(geoJsonLayer, layer, paneName, graphicScale);
-  markGeoJsonLayer(geoJsonLayer, layer.id);
+  if (!deferData) {
+    applyLeafletGeoJsonLayerStyle(geoJsonLayer, layer, paneName, graphicScale, renderer);
+    markGeoJsonLayer(geoJsonLayer, layer.id);
+  }
 
   return geoJsonLayer;
 }

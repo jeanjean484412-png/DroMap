@@ -996,6 +996,8 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
             styleUrl={basemap.styleUrl}
             attribution={basemap.attribution}
             lockedNativeZoom={forcedMapLibreDetailZoom}
+            maxCanvasPixels={1_250_000}
+            deferDisposal
             showTextLabels={showBasemapLabels}
             stackBasemapSymbols={renderableGeoJsonLayers.length > 0 || features.some(
               (feature) => feature.properties.belowBasemapLabels === true,

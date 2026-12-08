@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
 
@@ -10,6 +10,7 @@ import {
   type DromapGeoJsonLayer,
   useEditorGeoJsonLayersStore,
 } from "@/stores/editor-geojson-layers";
+import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import {
   applyLeafletGeoJsonLayerStyle,
@@ -17,45 +18,30 @@ import {
   ensureGeoJsonPane,
   getWorkspaceLoadingKey,
   removeGeoJsonPane,
-  type DromapLeafletGeoJsonLayer,
 } from "./geojson-leaflet-rendering";
 
+const CANVAS_FEATURE_THRESHOLD = 1000;
+const FEATURE_BATCH_SIZE = 128;
+const FEATURE_FRAME_BUDGET = 7;
+
 type RenderedGeoJsonLayerEntry = {
-  layerId: string;
+  sourceLayer: DromapGeoJsonLayer;
   leafletLayer: L.GeoJSON;
+  renderer?: L.Canvas;
   paneName: string;
-  sourceData: DromapGeoJsonLayer["data"];
-  precisionMode: DromapGeoJsonLayer["precisionMode"];
   loadingKey: string;
   graphicScale: number;
+  frame: number | null;
 };
 
-function isRenderedGeoJsonLayer(layer: L.Layer): layer is DromapLeafletGeoJsonLayer {
-  return Boolean((layer as DromapLeafletGeoJsonLayer).dromapGeoJsonLayerId);
-}
-
-function removeRenderedGeoJsonLayers(map: L.Map) {
-  const layersToRemove: L.Layer[] = [];
-
-  map.eachLayer((layer) => {
-    if (isRenderedGeoJsonLayer(layer)) {
-      layersToRemove.push(layer);
-    }
-  });
-
-  for (const layer of layersToRemove) {
-    if (map.hasLayer(layer)) {
-      map.removeLayer(layer);
-    }
-  }
+function removeRenderedLayer(map: L.Map, entry: RenderedGeoJsonLayerEntry) {
+  if (entry.frame !== null) window.cancelAnimationFrame(entry.frame);
+  entry.leafletLayer.removeFrom(map);
 }
 
 /**
- * Renderer complet, volontairement indépendant du viewport de l'éditeur.
- *
- * Ce composant est le chemin autorisé pour la preview et le rendu final : il
- * monte toutes les features chargées dans la zone de travail et n'importe
- * aucun module situé sous `editor-only`.
+ * Dessine toutes les entités chargées dans la zone de travail, à l'échelle
+ * de l'aperçu. Les fichiers exportés sont générés séparément.
  */
 export function FullGeoJsonLayersRenderer({ graphicScale = 1 }: { graphicScale?: number }) {
   const map = useMap();
@@ -64,73 +50,114 @@ export function FullGeoJsonLayersRenderer({ graphicScale = 1 }: { graphicScale?:
   const renderedLayersRef = useRef<Map<string, RenderedGeoJsonLayerEntry>>(new Map());
 
   useEffect(() => {
-    const renderableLayers = getRenderableGeoJsonLayers(layers).filter(
-      (layer) => getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds).features.length > 0,
-    );
+    const renderedLayers = renderedLayersRef.current;
+    const renderableLayers = getRenderableGeoJsonLayers(layers)
+      .map((layer) => ({
+        layer,
+        features: getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds).features,
+      }))
+      .filter(({ features }) => features.length > 0);
     const loadingKey = getWorkspaceLoadingKey(workspaceBounds);
-    const renderableLayerIds = new Set(renderableLayers.map((layer) => layer.id));
+    const renderableLayerIds = new Set(renderableLayers.map(({ layer }) => layer.id));
 
-    renderedLayersRef.current.forEach((entry, layerId) => {
+    for (const [layerId, entry] of renderedLayers) {
       if (!renderableLayerIds.has(layerId)) {
-        if (map.hasLayer(entry.leafletLayer)) {
-          map.removeLayer(entry.leafletLayer);
-        }
-        removeGeoJsonPane(map, entry.paneName);
-        renderedLayersRef.current.delete(layerId);
+        removeRenderedLayer(map, entry);
+        removeGeoJsonPane(map, entry.paneName, entry.renderer);
+        renderedLayers.delete(layerId);
       }
-    });
+    }
 
-    renderableLayers.forEach((layer, index) => {
-      const paneName = ensureGeoJsonPane(map, layer, index);
-      const previousEntry = renderedLayersRef.current.get(layer.id);
+    renderableLayers.forEach(({ layer, features }, index) => {
+      const readOnlyLayer = layer.locked ? layer : { ...layer, locked: true };
+      const paneName = ensureGeoJsonPane(map, readOnlyLayer, index);
+      const previousEntry = renderedLayers.get(layer.id);
+      const useCanvas = L.Browser.canvas && features.length >= CANVAS_FEATURE_THRESHOLD;
       const canReuseLayer =
         previousEntry &&
-        previousEntry.sourceData === layer.data &&
-        previousEntry.precisionMode === layer.precisionMode &&
+        previousEntry.sourceLayer.data === layer.data &&
+        previousEntry.sourceLayer.precisionMode === layer.precisionMode &&
         previousEntry.loadingKey === loadingKey &&
         previousEntry.graphicScale === graphicScale &&
-        previousEntry.paneName === paneName;
+        Boolean(previousEntry.renderer) === useCanvas;
 
-      if (canReuseLayer) {
-        applyLeafletGeoJsonLayerStyle(previousEntry.leafletLayer, layer, paneName, graphicScale);
+      if (canReuseLayer && previousEntry.sourceLayer === layer) return;
+      if (canReuseLayer && previousEntry.frame === null) {
+        applyLeafletGeoJsonLayerStyle(previousEntry.leafletLayer, readOnlyLayer, paneName, graphicScale, previousEntry.renderer);
+        previousEntry.sourceLayer = layer;
         return;
       }
 
-      if (previousEntry && map.hasLayer(previousEntry.leafletLayer)) {
-        map.removeLayer(previousEntry.leafletLayer);
-      }
+      if (previousEntry) removeRenderedLayer(map, previousEntry);
+
+      const renderer = useCanvas
+        ? previousEntry?.renderer ?? L.canvas({ pane: paneName, padding: 0 })
+        : undefined;
+      if (previousEntry?.renderer && !renderer) map.removeLayer(previousEntry.renderer);
 
       const leafletLayer = createFullLeafletGeoJsonLayer(
-        layer,
+        readOnlyLayer,
         paneName,
         workspaceBounds,
         graphicScale,
+        { renderer, deferData: Boolean(renderer) },
       );
       leafletLayer.addTo(map);
-      renderedLayersRef.current.set(layer.id, {
-        layerId: layer.id,
+      const entry: RenderedGeoJsonLayerEntry = {
+        sourceLayer: layer,
         leafletLayer,
+        renderer,
         paneName,
-        sourceData: layer.data,
-        precisionMode: layer.precisionMode,
         loadingKey,
         graphicScale,
-      });
+        frame: null,
+      };
+      renderedLayers.set(layer.id, entry);
+
+      if (renderer) {
+        let offset = 0;
+        const appendFeatures = () => {
+          if (!useEditorExportStore.getState().isExportPanelOpen) {
+            entry.frame = window.requestAnimationFrame(appendFeatures);
+            return;
+          }
+          const deadline = performance.now() + FEATURE_FRAME_BUDGET;
+          do {
+            const batch = features.slice(offset, offset + FEATURE_BATCH_SIZE);
+            leafletLayer.addData({
+              type: "FeatureCollection",
+              features: batch as GeoJSON.Feature[],
+            } as GeoJSON.FeatureCollection);
+            offset += batch.length;
+          } while (offset < features.length && performance.now() < deadline);
+
+          entry.frame = offset < features.length ? window.requestAnimationFrame(appendFeatures) : null;
+        };
+        // Le fond et les commandes peuvent s'afficher pendant le montage du calque.
+        entry.frame = window.requestAnimationFrame(appendFeatures);
+      }
     });
   }, [graphicScale, layers, map, workspaceBounds]);
 
+  useLayoutEffect(() => {
+    const renderedLayers = renderedLayersRef.current;
+    return () => {
+      // Détacher les canvas avant que MapContainer ne retire les entités.
+      // Leaflet n'a ainsi plus de redessin à programmer pour chaque tracé.
+      for (const { renderer } of renderedLayers.values()) {
+        if (renderer) map.removeLayer(renderer);
+      }
+    };
+  }, [map]);
+
   useEffect(() => {
     const renderedLayers = renderedLayersRef.current;
-
     return () => {
-      renderedLayers.forEach((entry) => {
-        if (map.hasLayer(entry.leafletLayer)) {
-          map.removeLayer(entry.leafletLayer);
-        }
-        removeGeoJsonPane(map, entry.paneName);
-      });
+      for (const entry of renderedLayers.values()) {
+        removeRenderedLayer(map, entry);
+        removeGeoJsonPane(map, entry.paneName, entry.renderer);
+      }
       renderedLayers.clear();
-      removeRenderedGeoJsonLayers(map);
     };
   }, [map]);
 

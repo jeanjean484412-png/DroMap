@@ -38,7 +38,41 @@ const EditorMap = dynamic<{ onPresentationReady?: () => void }>(
   },
 );
 
-const ExportSetupPanel = dynamic(() => import("./export-setup-panel").then((module) => module.ExportSetupPanel), { ssr: false });
+function ExportSetupPanelLoading() {
+  const isExportPanelOpen = useEditorExportStore((state) => state.isExportPanelOpen);
+  const closeExportPanel = useEditorExportStore((state) => state.closeExportPanel);
+  const { enabled: product } = useDromapProductRuntime();
+
+  if (!isExportPanelOpen) return null;
+
+  return (
+    <section
+      role="dialog"
+      aria-modal="true"
+      aria-label="Légende et rendu final"
+      className="fixed inset-0 z-[40000] flex flex-col bg-slate-100"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:min-h-16 sm:px-5">
+        <h2 className="text-lg font-semibold text-slate-950">Légende &amp; Rendu final</h2>
+        <button
+          type="button"
+          onClick={closeExportPanel}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 hover:bg-slate-100"
+        >
+          {product ? "Retour à l’éditeur" : "Fermer"}
+        </button>
+      </header>
+      <p role="status" className="grid flex-1 place-content-center text-sm text-slate-600">
+        Chargement de l’aperçu…
+      </p>
+    </section>
+  );
+}
+
+const ExportSetupPanel = dynamic(
+  () => import("./export-setup-panel").then((module) => module.ExportSetupPanel),
+  { ssr: false, loading: ExportSetupPanelLoading },
+);
 
 function EditorExportPanels() {
   const open = useEditorExportStore((state) => state.isExportPanelOpen || state.isImportPanelOpen);

@@ -402,6 +402,35 @@ export function ExportSetupPanel() {
     (state) => state.isImportPanelOpen,
   );
   const isPanelOpen = isExportPanelOpen || isImportPanelOpen;
+  const [retainExportPreview, setRetainExportPreview] = useState(isExportPanelOpen);
+  useEffect(() => {
+    if (isExportPanelOpen) {
+      setRetainExportPreview(true);
+      return;
+    }
+
+    // L'écran est déjà masqué. Laisser le navigateur afficher l'éditeur avant
+    // de démonter des milliers de calques Leaflet et les canvas vectoriels.
+    if (!retainExportPreview) return;
+
+    let disposeFrame: number | undefined;
+    let disposeIdle: number | undefined;
+    const paintFrame = window.requestAnimationFrame(() => {
+      disposeFrame = window.requestAnimationFrame(() => {
+        const dispose = () => setRetainExportPreview(false);
+        if (typeof window.requestIdleCallback === "function") {
+          disposeIdle = window.requestIdleCallback(dispose, { timeout: 500 });
+        } else {
+          dispose();
+        }
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(paintFrame);
+      if (disposeFrame !== undefined) window.cancelAnimationFrame(disposeFrame);
+      if (disposeIdle !== undefined) window.cancelIdleCallback(disposeIdle);
+    };
+  }, [isExportPanelOpen, retainExportPreview]);
 
   const legendTitle = useEditorExportStore((state) => state.legendTitle);
 
@@ -707,7 +736,7 @@ export function ExportSetupPanel() {
     isDownloadingPdf ||
     isDownloadingSvg;
 
-  if (!isPanelOpen) {
+  if (!isPanelOpen && !retainExportPreview) {
     return null;
   }
 
@@ -1980,12 +2009,14 @@ export function ExportSetupPanel() {
   return (
     <div
       className="dromap-export-page fixed inset-0 bg-slate-100"
-      style={{ zIndex: Math.max(panelZIndex, 4000) }}
+      style={{ zIndex: Math.max(panelZIndex, 4000), visibility: isExportPanelOpen ? undefined : "hidden" }}
+      inert={!isExportPanelOpen}
+      aria-hidden={!isExportPanelOpen || undefined}
       onMouseDown={() => setPanelZIndex(bringFloatingPanelToFront())}
       role="dialog"
-      aria-modal="true"
+      aria-modal={isExportPanelOpen || undefined}
     >
-      <RenderKeyboardHistory />
+      {isExportPanelOpen ? <RenderKeyboardHistory /> : null}
       {isVisualExportBusy && visualExportProgress ? (
         <div className="absolute inset-0 z-[2300] grid place-items-center bg-slate-950/45 p-4">
           <ExportProgress {...visualExportProgress} />
@@ -2011,6 +2042,7 @@ export function ExportSetupPanel() {
 
             <button
               type="button"
+              onMouseDown={(event) => event.stopPropagation()}
               onClick={closeExportPanel}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 hover:bg-slate-100"
             >
@@ -2661,7 +2693,7 @@ export function ExportSetupPanel() {
           </div>
         ) : null}
 
-        {publicationDialogOpen && productRuntimeEnabled && productProjectId ? (
+        {isExportPanelOpen && publicationDialogOpen && productRuntimeEnabled && productProjectId ? (
           <DashboardProjectPublicationDialog
             open={publicationDialogOpen}
             projectId={productProjectId}
@@ -2671,7 +2703,7 @@ export function ExportSetupPanel() {
         ) : null}
 
         <DromapDialog
-          open={firstDownloadWarningOpen}
+          open={isExportPanelOpen && firstDownloadWarningOpen}
           title="Premier téléchargement de cette carte"
           description="Après le premier téléchargement de l’Export Max acheté à l’unité, la zone de travail de ce projet sera définitivement verrouillée. Tu pourras toujours modifier les objets, la légende et le rendu, puis retélécharger la carte."
           onClose={() => setFirstDownloadWarningOpen(false)}
@@ -2698,7 +2730,7 @@ export function ExportSetupPanel() {
         </DromapDialog>
 
         <DromapDialog
-          open={guestWatermarkOfferOpen}
+          open={isExportPanelOpen && guestWatermarkOfferOpen}
           title="Retirer la mention DroMap"
           description="Choisis l’option qui correspond à ton usage. Ton projet actuel reste conservé pendant la création du compte."
           onClose={() => setGuestWatermarkOfferOpen(false)}

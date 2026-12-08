@@ -36,6 +36,8 @@ type MapLibreBasemapLayerProps = {
   /** Affiche ou masque seulement les écritures du fond vectoriel. */
   showTextLabels?: boolean;
   stackBasemapSymbols?: boolean;
+  maxCanvasPixels?: number;
+  deferDisposal?: boolean;
   /**
    * En mode « Monde entier », MapLibre ne doit pas utiliser toute la largeur
    * de l’éditeur. Sinon, avec renderWorldCopies=false, MapLibre augmente
@@ -359,6 +361,8 @@ function MapLibreBasemapPassLayer({
   fallbackTileMaxNativeZoom,
   renderWorldCopies = true,
   pass,
+  maxCanvasPixels,
+  deferDisposal = false,
   singleWorldBounds,
 }: MapLibreBasemapLayerProps & { pass: MapLibreBasemapPass }) {
   const map = useMap();
@@ -404,6 +408,7 @@ function MapLibreBasemapPassLayer({
     let lastContainerHeight = -1;
     let lastInnerWidth = -1;
     let lastInnerHeight = -1;
+    let lastPixelRatio = 0;
     let lastVisualScale = -1;
     let lastCenterCorrectionX = Number.NaN;
     let lastCenterCorrectionY = Number.NaN;
@@ -413,6 +418,13 @@ function MapLibreBasemapPassLayer({
     const hasLockedDetail =
       typeof lockedNativeZoom === "number" &&
       Number.isFinite(lockedNativeZoom);
+
+    const getPixelRatio = (width: number, height: number) => {
+      const deviceRatio = window.devicePixelRatio || 1;
+      return maxCanvasPixels === undefined
+        ? deviceRatio
+        : Math.min(deviceRatio, Math.sqrt(maxCanvasPixels / (width * height)));
+    };
 
     const singleWorldLatLngBounds = singleWorldBounds
       ? singleWorldBounds instanceof L.LatLngBounds
@@ -576,7 +588,13 @@ function MapLibreBasemapPassLayer({
        * au zoomend, lorsque Leaflet a atteint sa position définitive.
        */
       if (!options.deferResize && mapLibreResizePending) {
-        mapLibreMap.resize();
+        const pixelRatio = getPixelRatio(innerWidth, innerHeight);
+        if (maxCanvasPixels !== undefined && pixelRatio !== lastPixelRatio) {
+          lastPixelRatio = pixelRatio;
+          mapLibreMap.setPixelRatio(pixelRatio);
+        } else {
+          mapLibreMap.resize();
+        }
         mapLibreResizePending = false;
       }
 
@@ -649,6 +667,7 @@ function MapLibreBasemapPassLayer({
         lastInnerWidth = innerWidth;
         lastInnerHeight = innerHeight;
         lastVisualScale = visualScale;
+        lastPixelRatio = getPixelRatio(innerWidth, innerHeight);
         lastCenterCorrectionX = 0;
         lastCenterCorrectionY = 0;
 
@@ -664,6 +683,7 @@ function MapLibreBasemapPassLayer({
           style: resolvedStyle,
           interactive: false,
           attributionControl: false,
+          pixelRatio: lastPixelRatio,
           renderWorldCopies,
           preserveDrawingBuffer: false,
           fadeDuration: 0,
@@ -710,10 +730,6 @@ function MapLibreBasemapPassLayer({
         };
 
         mapLibreMap.on("error", mapLibreErrorHandler);
-
-        if (typeof mapLibreMap.setPixelRatio === "function") {
-          mapLibreMap.setPixelRatio(window.devicePixelRatio || 1);
-        }
 
         const canvas = mapLibreMap.getCanvas?.() as HTMLCanvasElement | undefined;
 
@@ -845,7 +861,14 @@ function MapLibreBasemapPassLayer({
         // requêtes encore en vol (sprite/tuiles). Sans écouteur, ces annulations
         // bénignes sont réémises en console.error par MapLibre. La destruction
         // de la carte nettoie ensuite ses listeners.
-        mapLibreMap.remove();
+        const dispose = () => mapLibreMap.remove();
+        if (!deferDisposal) {
+          dispose();
+        } else if (typeof window.requestIdleCallback === "function") {
+          window.requestIdleCallback(dispose, { timeout: 500 });
+        } else {
+          window.setTimeout(dispose, 0);
+        }
       }
 
       container.remove();
@@ -853,10 +876,12 @@ function MapLibreBasemapPassLayer({
   }, [
     animateLeafletZoom,
     attribution,
+    deferDisposal,
     fallbackTileUrl,
     hasLoadFailure,
     lockedNativeZoom,
     map,
+    maxCanvasPixels,
     pass,
     renderWorldCopies,
     singleWorldBounds,
