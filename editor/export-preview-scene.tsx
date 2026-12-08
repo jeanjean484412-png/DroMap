@@ -27,10 +27,6 @@ import {
   type ExportScaleBarStyle,
 } from "@/stores/editor-export";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
-import {
-  getRenderableFeaturesForLayers,
-  useEditorLayersStore,
-} from "@/stores/editor-layers";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { BASEMAP_RENDER_RESTRICTION, BasemapLabelsButton } from "./basemap-labels-button";
@@ -50,7 +46,7 @@ import {
   createExportLayout,
   getExportMapVisualZoom,
   getSafeLegendTitle,
-  getVisibleLegendFeatures,
+  getOrderedLegendFeatures,
   normalizeLegendAppearance,
 } from "./export-layout";
 import type { ExportCanvasRect, ExportLegendAppearance } from "./export-layout";
@@ -352,16 +348,13 @@ type LegendPointerDragState = {
   groupKey: string;
   startClientX: number;
   startClientY: number;
-  clientX: number;
-  clientY: number;
-  localX: number;
-  localY: number;
   hasMoved: boolean;
 };
 
 type LegendMoveTarget = {
   targetSection: string;
   beforeGroupKey?: string;
+  indicator?: { left: number; top: number; width: number };
 };
 
 function hexToRgb(hexColor: string) {
@@ -1178,10 +1171,9 @@ function ExportLegendPreview({
   const itemFontSize = appearance.itemFontSize;
   const asideRef = useRef<HTMLElement | null>(null);
   const dragStateRef = useRef<LegendPointerDragState | null>(null);
-  const lastPointerMoveSignatureRef = useRef<string | null>(null);
-  const [pointerDrag, setPointerDrag] = useState<LegendPointerDragState | null>(
-    null,
-  );
+  const dragGhostRef = useRef<HTMLDivElement>(null);
+  const dropIndicatorRef = useRef<HTMLDivElement>(null);
+  const [draggedEntryKey, setDraggedEntryKey] = useState<string | null>(null);
   const [isContainerHovered, setIsContainerHovered] = useState(false);
   const [hoveredEntryKey, setHoveredEntryKey] = useState<string | null>(null);
   const effectiveColorReference =
@@ -1204,8 +1196,8 @@ function ExportLegendPreview({
     [rect, displayItems, entries, legendPosition, appearance, title],
   );
   const safeTitle = getSafeLegendTitle(title);
-  const draggedEntry = pointerDrag
-    ? (entries.find((entry) => entry.dedupeKey === pointerDrag.groupKey) ??
+  const draggedEntry = draggedEntryKey
+    ? (entries.find((entry) => entry.dedupeKey === draggedEntryKey) ??
       null)
     : null;
 
@@ -1312,16 +1304,7 @@ function ExportLegendPreview({
     return null;
   }
 
-  function getMoveTargetFromPointer(
-    clientX: number,
-    clientY: number,
-  ): LegendMoveTarget | null {
-    const localPoint = getLocalPoint(clientX, clientY);
-
-    if (!localPoint) {
-      return null;
-    }
-
+  function getMoveTarget(localPoint: { x: number; y: number }): LegendMoveTarget | null {
     for (const [
       visibleItemIndex,
       item,
@@ -1347,7 +1330,10 @@ function ExportLegendPreview({
       }
 
       if (displayItem.type === "section") {
-        return { targetSection: displayItem.section };
+        return {
+          targetSection: displayItem.section,
+          indicator: { left: itemLeft, top: itemBottom, width: item.width },
+        };
       }
 
       const entry = entries[displayItem.entryIndex];
@@ -1365,12 +1351,14 @@ function ExportLegendPreview({
             visibleItemIndex,
             entry.section,
           ),
+          indicator: { left: itemLeft, top: itemBottom, width: item.width },
         };
       }
 
       return {
         targetSection: entry.section,
         beforeGroupKey: entry.dedupeKey,
+        indicator: { left: itemLeft, top: itemTop, width: item.width },
       };
     }
 
@@ -1393,33 +1381,6 @@ function ExportLegendPreview({
     return { targetSection: DEFAULT_EXPORT_LEGEND_SECTION };
   }
 
-  function moveDraggedEntry(target: LegendMoveTarget | null) {
-    const currentDragState = dragStateRef.current;
-
-    if (!currentDragState || !target) {
-      return;
-    }
-
-    if (target.beforeGroupKey === currentDragState.groupKey) {
-      return;
-    }
-
-    const moveSignature = `${currentDragState.groupKey}|${target.targetSection}|${
-      target.beforeGroupKey ?? "end"
-    }`;
-
-    if (lastPointerMoveSignatureRef.current === moveSignature) {
-      return;
-    }
-
-    lastPointerMoveSignatureRef.current = moveSignature;
-    onEntryMove({
-      groupKey: currentDragState.groupKey,
-      targetSection: target.targetSection,
-      beforeGroupKey: target.beforeGroupKey,
-    });
-  }
-
   function stopPointerDrag(pointerId?: number) {
     const currentDragState = dragStateRef.current;
 
@@ -1440,47 +1401,51 @@ function ExportLegendPreview({
     }
 
     dragStateRef.current = null;
-    lastPointerMoveSignatureRef.current = null;
-    setPointerDrag(null);
+    setDraggedEntryKey(null);
   }
 
   function updatePointerDrag(
     pointerId: number,
     clientX: number,
     clientY: number,
-  ) {
+  ): LegendMoveTarget | null {
     const currentDragState = dragStateRef.current;
 
     if (!currentDragState || currentDragState.pointerId !== pointerId) {
-      return;
+      return null;
     }
 
     const localPoint = getLocalPoint(clientX, clientY);
 
     if (!localPoint) {
-      return;
+      return null;
     }
 
     const distance = Math.hypot(
       clientX - currentDragState.startClientX,
       clientY - currentDragState.startClientY,
     );
-    const hasMoved = currentDragState.hasMoved || distance >= 5;
-    const nextDragState: LegendPointerDragState = {
-      ...currentDragState,
-      clientX,
-      clientY,
-      localX: localPoint.x,
-      localY: localPoint.y,
-      hasMoved,
-    };
+    if (!currentDragState.hasMoved && distance < 5) return null;
+    currentDragState.hasMoved = true;
 
-    dragStateRef.current = nextDragState;
-    setPointerDrag(nextDragState);
-
-    if (hasMoved) {
-      moveDraggedEntry(getMoveTargetFromPointer(clientX, clientY));
+    const target = getMoveTarget(localPoint);
+    const ghost = dragGhostRef.current;
+    if (ghost) {
+      const x = Math.min(Math.max(localPoint.x + 12, 8), rect.width - 20);
+      const y = Math.min(Math.max(localPoint.y + 12, 8), rect.height - 20);
+      ghost.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
+      ghost.style.visibility = "visible";
     }
+    const indicator = dropIndicatorRef.current;
+    if (indicator) {
+      const position = target?.beforeGroupKey === currentDragState.groupKey ? undefined : target?.indicator;
+      indicator.style.visibility = position ? "visible" : "hidden";
+      if (position) {
+        indicator.style.transform = `translate(${position.left}px, ${position.top}px)`;
+        indicator.style.width = `${position.width}px`;
+      }
+    }
+    return target;
   }
 
   function handleEntryPointerDown(
@@ -1488,12 +1453,6 @@ function ExportLegendPreview({
     entry: LegendEntry,
   ) {
     if (suspendEntryDrag || event.button !== 0) {
-      return;
-    }
-
-    const localPoint = getLocalPoint(event.clientX, event.clientY);
-
-    if (!localPoint) {
       return;
     }
 
@@ -1505,16 +1464,11 @@ function ExportLegendPreview({
       groupKey: entry.dedupeKey,
       startClientX: event.clientX,
       startClientY: event.clientY,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      localX: localPoint.x,
-      localY: localPoint.y,
       hasMoved: false,
     };
 
     dragStateRef.current = nextDragState;
-    lastPointerMoveSignatureRef.current = null;
-    setPointerDrag(nextDragState);
+    setDraggedEntryKey(entry.dedupeKey);
 
     try {
       asideRef.current?.setPointerCapture(event.pointerId);
@@ -1524,11 +1478,27 @@ function ExportLegendPreview({
   }
 
   const onWindowPointerDrag = useEffectEvent(updatePointerDrag);
+  const onWindowPointerDrop = useEffectEvent((event: PointerEvent) => {
+    const currentDragState = dragStateRef.current;
+    if (!currentDragState || currentDragState.pointerId !== event.pointerId) return;
+
+    const target = updatePointerDrag(event.pointerId, event.clientX, event.clientY);
+    stopPointerDrag(event.pointerId);
+    if (target && target.beforeGroupKey !== currentDragState.groupKey) {
+      onEntryMove({
+        groupKey: currentDragState.groupKey,
+        targetSection: target.targetSection,
+        beforeGroupKey: target.beforeGroupKey,
+      });
+    }
+  });
 
   useEffect(() => {
-    if (!pointerDrag) {
+    if (!draggedEntryKey) {
       return;
     }
+    let frame: number | null = null;
+    let latestMove: PointerEvent;
 
     function handleWindowPointerMove(event: PointerEvent) {
       if (dragStateRef.current?.pointerId !== event.pointerId) {
@@ -1536,10 +1506,20 @@ function ExportLegendPreview({
       }
 
       event.preventDefault();
-      onWindowPointerDrag(event.pointerId, event.clientX, event.clientY);
+      latestMove = event;
+      if (frame === null) {
+        frame = window.requestAnimationFrame(() => {
+          frame = null;
+          onWindowPointerDrag(latestMove.pointerId, latestMove.clientX, latestMove.clientY);
+        });
+      }
     }
 
     function handleWindowPointerUp(event: PointerEvent) {
+      onWindowPointerDrop(event);
+    }
+
+    function handleWindowPointerCancel(event: PointerEvent) {
       stopPointerDrag(event.pointerId);
     }
 
@@ -1551,16 +1531,17 @@ function ExportLegendPreview({
       passive: false,
     });
     window.addEventListener("pointerup", handleWindowPointerUp);
-    window.addEventListener("pointercancel", handleWindowPointerUp);
+    window.addEventListener("pointercancel", handleWindowPointerCancel);
     window.addEventListener("blur", handleWindowBlur);
 
     return () => {
       window.removeEventListener("pointermove", handleWindowPointerMove);
       window.removeEventListener("pointerup", handleWindowPointerUp);
-      window.removeEventListener("pointercancel", handleWindowPointerUp);
+      window.removeEventListener("pointercancel", handleWindowPointerCancel);
       window.removeEventListener("blur", handleWindowBlur);
+      if (frame !== null) window.cancelAnimationFrame(frame);
     };
-  }, [pointerDrag]);
+  }, [draggedEntryKey]);
 
   useEffect(() => {
     if (suspendEntryDrag) {
@@ -1630,7 +1611,7 @@ function ExportLegendPreview({
       {legendPosition === "map" &&
       isContainerHovered &&
       !hoveredEntryKey &&
-      !pointerDrag ? (
+      !draggedEntryKey ? (
         <div
           className="pointer-events-none absolute -inset-7 z-20 rounded-2xl border-2 border-dashed border-teal-500 bg-teal-50/10 shadow-[0_0_0_3px_rgba(255,255,255,0.7)]"
           aria-hidden="true"
@@ -1861,7 +1842,7 @@ function ExportLegendPreview({
               }
 
               const feature = entry.representativeFeature;
-              const isDragged = pointerDrag?.groupKey === entry.dedupeKey;
+              const isDragged = draggedEntryKey === entry.dedupeKey;
               const itemSymbolSize = item.symbolSize ?? legendLayout.symbolSize;
               const itemSymbolBoxWidth =
                 item.symbolBoxWidth ?? legendLayout.symbolBoxWidth;
@@ -2078,29 +2059,27 @@ function ExportLegendPreview({
         ) : null}
       </div>
 
-      {pointerDrag?.hasMoved && draggedEntry ? (
-        <div
-          className="pointer-events-none absolute z-[1500] flex max-w-[260px] items-center gap-2 rounded-xl border border-teal-200 bg-white/95 px-3 py-2 text-sm font-semibold text-slate-800 shadow-lg ring-4 ring-teal-100/60"
-          style={{
-            left: Math.min(
-              Math.max(pointerDrag.localX + 12, 8),
-              rect.width - 20,
-            ),
-            top: Math.min(
-              Math.max(pointerDrag.localY + 12, 8),
-              rect.height - 20,
-            ),
-            transform: "translateY(-50%)",
-          }}
-        >
-          <LegendSymbol
-            feature={draggedEntry.representativeFeature}
-            symbolStyle={draggedEntry.legendSymbolStyle}
+      {draggedEntry ? (
+        <>
+          <div
+            ref={dropIndicatorRef}
+            className="pointer-events-none invisible absolute left-0 top-0 z-[1450] h-0.5 rounded-full bg-teal-500"
+            aria-hidden="true"
           />
-          <span className="min-w-0 truncate">
-            {draggedEntry.label || "Sans nom"}
-          </span>
-        </div>
+          <div
+            ref={dragGhostRef}
+            className="pointer-events-none invisible absolute left-0 top-0 z-[1500] flex max-w-[260px] items-center gap-2 rounded-xl border border-teal-200 bg-white/95 px-3 py-2 text-sm font-semibold text-slate-800 shadow-lg ring-4 ring-teal-100/60"
+            aria-hidden="true"
+          >
+            <LegendSymbol
+              feature={draggedEntry.representativeFeature}
+              symbolStyle={draggedEntry.legendSymbolStyle}
+            />
+            <span className="min-w-0 truncate">
+              {draggedEntry.label || "Sans nom"}
+            </span>
+          </div>
+        </>
       ) : null}
     </aside>
   );
@@ -2946,14 +2925,16 @@ function useElementSize<T extends HTMLElement>() {
 }
 
 type ExportPreviewSceneProps = {
+  features: DroMapFeature[];
   showDromapGuestWatermark?: boolean;
   onGuestWatermarkClick?: () => void;
 };
 
 export const ExportPreviewScene = memo(function ExportPreviewScene({
+  features,
   showDromapGuestWatermark = false,
   onGuestWatermarkClick,
-}: ExportPreviewSceneProps = {}) {
+}: ExportPreviewSceneProps) {
   const {
     enabled: productRuntimeEnabled,
     projectId: productProjectId,
@@ -3200,14 +3181,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   const setLegendGroupLabel = useEditorExportStore(
     (state) => state.setLegendGroupLabel,
   );
-  const setLegendGroupSection = useEditorExportStore(
-    (state) => state.setLegendGroupSection,
-  );
+  const moveLegendGroup = useEditorExportStore((state) => state.moveLegendGroup);
   const updateCustomLegendEntry = useEditorExportStore(
     (state) => state.updateCustomLegendEntry,
-  );
-  const setLegendGroupOrder = useEditorExportStore(
-    (state) => state.setLegendGroupOrder,
   );
   const toggleLegendFeatureVisibility = useEditorExportStore(
     (state) => state.toggleLegendFeatureVisibility,
@@ -3225,8 +3201,6 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     (state) => state.removeLegendSection,
   );
 
-  const rawFeatures = useEditorFeaturesStore((state) => state.features);
-  const layers = useEditorLayersStore((state) => state.layers);
   const workspaceBounds = useEditorWorkspaceStore(
     (state) => state.workspaceBounds,
   );
@@ -3264,11 +3238,6 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   const basemapDetailZoomValue = Math.min(
     Math.max(rawBasemapDetailZoomValue, minPreviewBasemapDetailZoom),
     maxPreviewBasemapDetailZoom,
-  );
-  const features = useMemo(
-    () =>
-      getRenderableFeaturesForLayers(rawFeatures, layers, { workspaceBounds }),
-    [rawFeatures, layers, workspaceBounds],
   );
   const rawGeoJsonLayers = useEditorGeoJsonLayersStore(
     (state) => state.geoJsonLayers,
@@ -3322,12 +3291,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   );
 
   const allLegendFeatures = useMemo(
-    () =>
-      getVisibleLegendFeatures({
-        features,
-        hiddenLegendFeatureIds: [],
-        legendFeatureOrder,
-      }),
+    () => legendFeatureOrder.length > 0
+      ? getOrderedLegendFeatures(features, legendFeatureOrder)
+      : features,
     [features, legendFeatureOrder],
   );
 
@@ -3339,13 +3305,11 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
           basemapZoneColor,
           legendGroupLabels,
           legendGroupSections,
-          legendGroupOrder,
         }),
         geoJsonLayers,
         {
           legendGroupLabels,
           legendGroupSections,
-          legendGroupOrder,
           workspaceBounds,
         },
       ),
@@ -3356,7 +3320,6 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
       geoJsonLayers,
       legendGroupLabels,
       legendGroupSections,
-      legendGroupOrder,
       workspaceBounds,
     ],
   );
@@ -3819,28 +3782,15 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
         )
       : -1;
 
-    const movedEntryWithSection = {
-      ...movedEntry,
-      section: input.targetSection,
-    };
-
-    if (targetIndex === -1) {
-      nextEntries.push(movedEntryWithSection);
-    } else {
-      nextEntries.splice(targetIndex, 0, movedEntryWithSection);
-    }
-
-    setLegendGroupSection(input.groupKey, input.targetSection);
-    if (input.groupKey.startsWith("custom:")) {
-      updateCustomLegendEntry(input.groupKey.slice("custom:".length), {
-        section: input.targetSection,
-      });
-    }
+    const insertionIndex = targetIndex === -1 ? nextEntries.length : targetIndex;
+    const section = movedEntry.section === input.targetSection ? undefined : input.targetSection;
+    if (section === undefined && allLegendEntries[insertionIndex]?.dedupeKey === input.groupKey) return;
+    nextEntries.splice(insertionIndex, 0, movedEntry);
     // L’ordre visuel de la légende doit rester totalement indépendant de
     // l’ordre des features sources. Une entrée automatique de superposition
     // réutilise les IDs des zones qui la composent : réordonner ces IDs ici
     // changeait sa couleur calculée, sa clé, son libellé et sa visibilité.
-    setLegendGroupOrder(nextEntries.map((entry) => entry.dedupeKey));
+    moveLegendGroup(input.groupKey, section, nextEntries.map((entry) => entry.dedupeKey));
   }
 
   function handleLegendGroupLabelChange(groupKey: string, label: string) {
@@ -4384,7 +4334,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 className="absolute overflow-hidden border border-slate-400 bg-slate-100"
                 style={rectToStyle(layout.mapRect)}
               >
-                <ExportLeafletPreview symbolScale={layout.mapRenderScale} />
+                <ExportLeafletPreview features={features} symbolScale={layout.mapRenderScale} />
                 <ExportScaleBarPreview
                   enabled={scaleBarEnabled}
                   style={scaleBarStyle}

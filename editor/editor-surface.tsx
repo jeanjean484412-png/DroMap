@@ -74,6 +74,13 @@ const ExportSetupPanel = dynamic(
   { ssr: false, loading: ExportSetupPanelLoading },
 );
 
+export function preloadEditorExportPanel() {
+  void Promise.all([
+    import("./export-setup-panel"),
+    import("./export-leaflet-preview"),
+  ]).catch(() => undefined);
+}
+
 function EditorExportPanels() {
   const open = useEditorExportStore((state) => state.isExportPanelOpen || state.isImportPanelOpen);
   const [visited, setVisited] = useState(false);

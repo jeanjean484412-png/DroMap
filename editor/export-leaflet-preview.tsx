@@ -15,11 +15,6 @@ import {
   scaleFeatureForVisualZoom,
 } from "@/lib/dromap/feature-visual-scale";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
-import { useEditorFeaturesStore } from "@/stores/editor-features";
-import {
-  getRenderableFeaturesForLayers,
-  useEditorLayersStore,
-} from "@/stores/editor-layers";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorExportStore } from "@/stores/editor-export";
@@ -100,6 +95,7 @@ type FeatureStyle = {
 };
 
 type ExportLeafletPreviewProps = {
+  features: DroMapFeature[];
   symbolScale?: number;
 };
 
@@ -127,16 +123,6 @@ function ensureExportFeaturePane(
   pane.style.pointerEvents = "none";
 
   return paneName;
-}
-
-function getExportFeaturePaneNamesById(map: L.Map, features: DroMapFeature[]) {
-  const paneNamesById = new Map<string, string>();
-
-  features.forEach((feature, index) => {
-    paneNamesById.set(feature.id, ensureExportFeaturePane(map, feature, index));
-  });
-
-  return paneNamesById;
 }
 
 function ensureExportFeatureLabelPane(map: L.Map, featureCount: number) {
@@ -529,21 +515,25 @@ function ExportFeatureLayers({
 
   useEffect(() => {
     const group = L.layerGroup().addTo(map);
+    const featuresByDrawOrder = getFeaturesByDrawOrder(features);
+    let drawFrame: number | null = null;
+    let lastViewKey = "";
 
     const renderFeatures = () => {
+      const currentZoom = map.getZoom();
+      const { min, max } = map.getPixelBounds();
+      const viewKey = `${currentZoom}:${min?.x}:${min?.y}:${max?.x}:${max?.y}`;
+      if (viewKey === lastViewKey) return;
+      lastViewKey = viewKey;
+      if (drawFrame !== null) window.cancelAnimationFrame(drawFrame);
+      drawFrame = null;
       group.clearLayers();
 
-      const featuresByDrawOrder = getFeaturesByDrawOrder(features);
-      const paneNamesById = getExportFeaturePaneNamesById(
-        map,
-        featuresByDrawOrder,
-      );
       const labelPaneName = ensureExportFeatureLabelPane(
         map,
         featuresByDrawOrder.length,
       );
 
-      const currentZoom = map.getZoom();
       const safeFallbackReferenceZoom =
         typeof fallbackReferenceZoom === "number" &&
         Number.isFinite(fallbackReferenceZoom)
@@ -646,7 +636,7 @@ function ExportFeatureLayers({
           ];
         },
       );
-      const markerObstacles = preparedFeatures.flatMap(({ previewFeature }) => {
+      const markerObstacles = labelRequests.length === 0 ? [] : preparedFeatures.flatMap(({ previewFeature }) => {
         if (
           previewFeature.geometry.type !== "Point" ||
           previewFeature.properties.type !== "marker"
@@ -676,12 +666,12 @@ function ExportFeatureLayers({
         getWorkspaceLabelViewport(workspaceBounds, (coordinates) => map.latLngToContainerPoint(coordinates)),
       );
 
-      for (const {
+      function drawFeature({
         feature,
         previewFeature,
         featureVisualScale,
-      } of preparedFeatures) {
-        const paneName = paneNamesById.get(feature.id);
+      }: (typeof preparedFeatures)[number], drawIndex: number) {
+        const paneName = ensureExportFeaturePane(map, feature, drawIndex);
         const layer = createLeafletLayerFromFeature(
           previewFeature,
           map,
@@ -743,9 +733,27 @@ function ExportFeatureLayers({
           group.addLayer(branch);
         }
       }
-    };
 
-    renderFeatures();
+      if (preparedFeatures.length < 150) {
+        preparedFeatures.forEach(drawFeature);
+        return;
+      }
+
+      let nextIndex = 0;
+      const drawBatch = () => {
+        if (!useEditorExportStore.getState().isExportPanelOpen) {
+          drawFrame = window.requestAnimationFrame(drawBatch);
+          return;
+        }
+        const deadline = performance.now() + 7;
+        do {
+          drawFeature(preparedFeatures[nextIndex], nextIndex);
+          nextIndex += 1;
+        } while (nextIndex < preparedFeatures.length && performance.now() < deadline);
+        drawFrame = nextIndex < preparedFeatures.length ? window.requestAnimationFrame(drawBatch) : null;
+      };
+      drawFrame = window.requestAnimationFrame(drawBatch);
+    };
 
     let frame: number | null = null;
     const scheduleRender = () => {
@@ -756,10 +764,12 @@ function ExportFeatureLayers({
       });
     };
     map.on("moveend zoomend resize", scheduleRender);
+    scheduleRender();
 
     return () => {
       map.off("moveend zoomend resize", scheduleRender);
       if (frame !== null) window.cancelAnimationFrame(frame);
+      if (drawFrame !== null) window.cancelAnimationFrame(drawFrame);
       group.removeFrom(map);
     };
   }, [
@@ -787,6 +797,7 @@ function getPreviewAttributionHtml(
 }
 
 export const ExportLeafletPreview = memo(function ExportLeafletPreview({
+  features,
   symbolScale = 1,
 }: ExportLeafletPreviewProps) {
   const workspaceBounds = useEditorWorkspaceStore(
@@ -829,13 +840,6 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
     mapLibreFallbackBasemap?.kind === "tile"
       ? mapLibreFallbackBasemap.tileUrl
       : undefined;
-  const rawFeatures = useEditorFeaturesStore((state) => state.features);
-  const layers = useEditorLayersStore((state) => state.layers);
-  const features = useMemo(
-    () =>
-      getRenderableFeaturesForLayers(rawFeatures, layers, { workspaceBounds }),
-    [rawFeatures, layers, workspaceBounds],
-  );
   const rawGeoJsonLayers = useEditorGeoJsonLayersStore(
     (state) => state.geoJsonLayers,
   );

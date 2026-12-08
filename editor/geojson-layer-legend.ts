@@ -60,9 +60,27 @@ function getVisibleStyleKey(
   return JSON.stringify([stroke, fill, kind === "points" ? style.markerSize : null]);
 }
 
+const geoJsonLegendGroupsCache = new WeakMap<DromapGeoJsonLayer, {
+  features: DromapGeoJsonFeature[];
+  result: ReturnType<typeof buildGeoJsonLegendStyleGroups>;
+}>();
+
 function getGeoJsonLegendStyleGroups(
   layer: DromapGeoJsonLayer,
   workspaceBounds?: WorkspaceBounds | null,
+) {
+  const { features } = getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds);
+  const cached = geoJsonLegendGroupsCache.get(layer);
+  if (cached?.features === features) return cached.result;
+
+  const result = buildGeoJsonLegendStyleGroups(layer, features);
+  geoJsonLegendGroupsCache.set(layer, { features, result });
+  return result;
+}
+
+function buildGeoJsonLegendStyleGroups(
+  layer: DromapGeoJsonLayer,
+  features: DromapGeoJsonFeature[],
 ) {
   const groups: Record<GeoJsonLayerLegendKind, Map<string, GeoJsonLegendStyleGroup>> = {
     points: new Map(),
@@ -76,7 +94,7 @@ function getGeoJsonLegendStyleGroups(
   };
   let hasManualZoneClasses = false;
 
-  for (const feature of getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds).features) {
+  for (const feature of features) {
     const kind = geometryKind(feature.geometry);
     if (kind === "zones" && typeof feature.properties.dromap_ai_value === "number") {
       hasManualZoneClasses = true;

@@ -5,6 +5,8 @@ import { parseDromapProjectJson, type ImportedDromapProject } from "./project-fi
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import type { DroMapFeature } from "@/lib/dromap/feature";
+import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import type {
   ExportFormat,
   ExportLegendPosition,
@@ -13,6 +15,7 @@ import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import {
   getRenderableFeaturesForLayers,
+  type DroMapLayer,
   useEditorLayersStore,
 } from "@/stores/editor-layers";
 import {
@@ -107,6 +110,25 @@ const GeoJsonLibraryBrowser = dynamic(
 );
 
 const CLOSED_PANEL_ITEMS: never[] = [];
+const exportFeaturesCache = new WeakMap<DroMapFeature[], {
+  layers: DroMapLayer[];
+  workspaceBounds: WorkspaceBounds | null;
+  renderable: DroMapFeature[];
+}>();
+
+function getExportRenderableFeatures(
+  features: DroMapFeature[],
+  layers: DroMapLayer[],
+  workspaceBounds: WorkspaceBounds | null,
+) {
+  const cached = exportFeaturesCache.get(features);
+  if (cached?.layers === layers && cached.workspaceBounds === workspaceBounds) {
+    return cached.renderable;
+  }
+  const renderable = getRenderableFeaturesForLayers(features, layers, { workspaceBounds });
+  exportFeaturesCache.set(features, { layers, workspaceBounds, renderable });
+  return renderable;
+}
 
 const LEGEND_POSITION_OPTIONS: Array<{
   value: ExportLegendPosition;
@@ -612,7 +634,8 @@ export function ExportSetupPanel() {
     (state) => state.resetExportLegendConfig,
   );
 
-  const features = useEditorFeaturesStore((state) => isPanelOpen ? state.features : CLOSED_PANEL_ITEMS);
+  const hasPanelContent = isPanelOpen || retainExportPreview;
+  const features = useEditorFeaturesStore((state) => hasPanelContent ? state.features : CLOSED_PANEL_ITEMS);
   const addFeaturesWithHistory = useEditorFeaturesStore(
     (state) => state.addFeaturesWithHistory,
   );
@@ -620,17 +643,17 @@ export function ExportSetupPanel() {
   const mergeCustomMarkers = useEditorCustomMarkersStore(
     (state) => state.mergeCustomMarkers,
   );
-  const layers = useEditorLayersStore((state) => isPanelOpen ? state.layers : CLOSED_PANEL_ITEMS);
+  const layers = useEditorLayersStore((state) => hasPanelContent ? state.layers : CLOSED_PANEL_ITEMS);
   const activeLayerId = useEditorLayersStore((state) => state.activeLayerId);
   const setLayers = useEditorLayersStore((state) => state.setLayers);
   const createLayer = useEditorLayersStore((state) => state.createLayer);
   const deleteLayer = useEditorLayersStore((state) => state.deleteLayer);
   const workspaceBounds = useEditorWorkspaceStore(
-    (state) => isPanelOpen ? state.workspaceBounds : null,
+    (state) => hasPanelContent ? state.workspaceBounds : null,
   );
   const renderableFeatures = useMemo(
-    () => isPanelOpen ? getRenderableFeaturesForLayers(features, layers, { workspaceBounds }) : CLOSED_PANEL_ITEMS,
-    [features, isPanelOpen, layers, workspaceBounds],
+    () => hasPanelContent ? getExportRenderableFeatures(features, layers, workspaceBounds) : CLOSED_PANEL_ITEMS,
+    [features, hasPanelContent, layers, workspaceBounds],
   );
   const geoJsonLayers = useEditorGeoJsonLayersStore(
     (state) => isPanelOpen ? state.geoJsonLayers : CLOSED_PANEL_ITEMS,
@@ -2648,6 +2671,7 @@ export function ExportSetupPanel() {
 
           <main className="min-h-0 min-w-0 bg-slate-100 p-2">
             <ExportPreviewScene
+              features={renderableFeatures}
               showDromapGuestWatermark={showDromapGuestWatermark}
               onGuestWatermarkClick={openGuestWatermarkOffer}
             />

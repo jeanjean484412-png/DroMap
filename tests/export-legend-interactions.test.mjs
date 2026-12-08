@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadSource } from "./security/load-source.mjs";
+
+test("un dépôt dans un sous-titre enregistre la section et l'ordre ensemble", () => {
+  const { useEditorExportStore: store } = loadSource("stores/editor-export.ts");
+  const id = store.getState().addCustomLegendEntry({
+    label: "Repère",
+    section: "Général",
+    symbol: "marker",
+    color: "#175131",
+    fillColor: "#ffffff",
+    dashStyle: "solid",
+  });
+  const groupKey = `custom:${id}`;
+  const snapshots = [];
+  const unsubscribe = store.subscribe((state) => snapshots.push(state));
+  store.getState().moveLegendGroup(groupKey, "Secteur nord", ["masqué", groupKey]);
+  unsubscribe();
+
+  assert.equal(snapshots.length, 1);
+  assert.deepEqual(snapshots[0].legendGroupOrder, ["masqué", groupKey]);
+  assert.equal(snapshots[0].legendGroupSections[groupKey], "Secteur nord");
+  assert.equal(snapshots[0].customLegendEntries[0].section, "Secteur nord");
+});
+
+test("l’index des zones conserve les superpositions, leur couleur et leurs réglages", () => {
+  const { getLegendEntries } = loadSource("editor/legend-entry.ts");
+  const zone = (id, x, y, fillColor) => ({
+    type: "Feature",
+    id,
+    geometry: {
+      type: "Polygon",
+      coordinates: [[[x, y], [x + 2, y], [x + 2, y + 2], [x, y + 2], [x, y]]],
+    },
+    properties: {
+      type: "zone",
+      label: id,
+      style: { fillColor, fillOpacity: 0.5, zoneFillEnabled: true },
+    },
+  });
+  const overlapping = [zone("rouge", 0, 0, "#ff0000"), zone("bleu", 1, 0.5, "#0000ff")];
+  const distant = Array.from({ length: 10 }, (_, index) =>
+    zone(`distante-${index}`, 10 + index * 3, 0, "#00ff00"),
+  );
+  const expected = getLegendEntries(overlapping).filter((entry) => entry.isAutomaticOverlap);
+  assert.equal(expected.length, 1);
+  const features = [...distant.slice(0, 5), ...overlapping, ...distant.slice(5)];
+  assert.deepEqual(getLegendEntries(features).filter((entry) => entry.isAutomaticOverlap), expected);
+  const key = expected[0].dedupeKey;
+  const edited = getLegendEntries(features, {
+    legendGroupSections: { [key]: "Recouvrements" },
+    legendGroupLabels: { [key]: "Couverture commune" },
+  }).find((entry) => entry.dedupeKey === key);
+  assert.deepEqual(edited, { ...expected[0], section: "Recouvrements", label: "Couverture commune" });
+});

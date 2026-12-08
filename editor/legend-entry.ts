@@ -733,6 +733,47 @@ type FilledZoneLegendSource = {
   paint: RgbaPaint;
 };
 
+type FilledZoneIndex = {
+  bounds: Bounds2D;
+  contents: Array<FilledZoneLegendSource | FilledZoneIndex>;
+};
+
+function buildFilledZoneIndex(zones: FilledZoneLegendSource[]): FilledZoneIndex {
+  const bounds = { ...zones[0].bounds };
+  for (const zone of zones) {
+    bounds.minX = Math.min(bounds.minX, zone.bounds.minX);
+    bounds.minY = Math.min(bounds.minY, zone.bounds.minY);
+    bounds.maxX = Math.max(bounds.maxX, zone.bounds.maxX);
+    bounds.maxY = Math.max(bounds.maxY, zone.bounds.maxY);
+  }
+  if (zones.length <= 8) return { bounds, contents: zones };
+
+  const useX = bounds.maxX - bounds.minX >= bounds.maxY - bounds.minY;
+  const sorted = [...zones].sort((a, b) => useX
+    ? a.bounds.minX + a.bounds.maxX - b.bounds.minX - b.bounds.maxX
+    : a.bounds.minY + a.bounds.maxY - b.bounds.minY - b.bounds.maxY);
+  const middle = Math.floor(sorted.length / 2);
+  return {
+    bounds,
+    contents: [
+      buildFilledZoneIndex(sorted.slice(0, middle)),
+      buildFilledZoneIndex(sorted.slice(middle)),
+    ],
+  };
+}
+
+function boundsIntersect(a: Bounds2D, b: Bounds2D) {
+  return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
+}
+
+function findFilledZones(index: FilledZoneIndex, bounds: Bounds2D, matches: FilledZoneLegendSource[]) {
+  if (!boundsIntersect(index.bounds, bounds)) return;
+  for (const item of index.contents) {
+    if ("contents" in item) findFilledZones(item, bounds, matches);
+    else if (boundsIntersect(item.bounds, bounds)) matches.push(item);
+  }
+}
+
 function getPolygonCentroid(ring: Coordinate2D[]): Coordinate2D | null {
   const closedRing = closeRing(ring);
   let signedArea = 0;
@@ -1009,42 +1050,31 @@ function topPaintIsVisuallyIdenticalToStack(
   );
 }
 
-function addAutomaticZoneOverlapEntries(input: {
-  features: DroMapFeature[];
-  entries: LegendEntry[];
-  entryByKey: Map<string, LegendEntry>;
-  legendGroupLabels?: Record<string, string>;
-  legendGroupSections?: Record<string, string>;
-}) {
-  const zoneFeatures: FilledZoneLegendSource[] = input.features
-    .map((feature, index) => {
-      const rings = getFeaturePolygonRings(feature);
-      const exteriorRing = rings[0];
-      const bounds = exteriorRing ? getRingBounds(exteriorRing) : null;
+const zoneOverlapLegendCache = new WeakMap<DroMapFeature[], LegendEntry[]>();
 
-      return {
-        feature,
-        index,
-        rings,
-        exteriorRing,
-        bounds,
-        paint: getZoneFillPaint(feature),
-      };
-    })
-    .filter((item): item is FilledZoneLegendSource => {
-      return (
-        item.feature.properties?.type === "zone" &&
-        item.rings.length > 0 &&
-        Boolean(item.exteriorRing) &&
-        item.bounds !== null &&
-        item.paint !== null
-      );
-    });
+function getAutomaticZoneOverlapEntries(features: DroMapFeature[]) {
+  const cached = zoneOverlapLegendCache.get(features);
+  if (cached) return cached;
 
-  if (zoneFeatures.length < 2) {
-    return;
+  const zoneFeatures: FilledZoneLegendSource[] = [];
+  for (const [index, feature] of features.entries()) {
+    if (feature.properties?.type !== "zone" || feature.properties.compositionLegend) continue;
+    const paint = getZoneFillPaint(feature);
+    if (!paint) continue;
+    const rings = getFeaturePolygonRings(feature);
+    const exteriorRing = rings[0];
+    const bounds = exteriorRing ? getRingBounds(exteriorRing) : null;
+    if (bounds) zoneFeatures.push({ feature, index, rings, exteriorRing, bounds, paint });
   }
 
+  const entries: LegendEntry[] = [];
+  if (zoneFeatures.length < 2) {
+    zoneOverlapLegendCache.set(features, entries);
+    return entries;
+  }
+
+  const index = buildFilledZoneIndex(zoneFeatures);
+  const entryByKey = new Map<string, LegendEntry>();
   const samples: Coordinate2D[] = [];
   const seenSampleKeys = new Set<string>();
 
@@ -1056,23 +1086,14 @@ function addAutomaticZoneOverlapEntries(input: {
     );
   }
 
-  for (let firstIndex = 0; firstIndex < zoneFeatures.length; firstIndex += 1) {
-    const firstZone = zoneFeatures[firstIndex];
-
-    if (!firstZone) {
-      continue;
-    }
-
-    for (
-      let secondIndex = firstIndex + 1;
-      secondIndex < zoneFeatures.length;
-      secondIndex += 1
-    ) {
-      const secondZone = zoneFeatures[secondIndex];
-
-      if (!secondZone) {
-        continue;
-      }
+  const matches: FilledZoneLegendSource[] = [];
+  for (const firstZone of zoneFeatures) {
+    matches.length = 0;
+    findFilledZones(index, firstZone.bounds, matches);
+    // Garder l'ordre des zones pour préserver l'ordre des échantillons.
+    matches.sort((a, b) => a.index - b.index);
+    for (const secondZone of matches) {
+      if (secondZone.index <= firstZone.index) continue;
 
       addOverlapSamplePointsForPair({
         samples,
@@ -1086,7 +1107,10 @@ function addAutomaticZoneOverlapEntries(input: {
   const seenStackKeys = new Set<string>();
 
   for (const sample of samples) {
-    const stack = zoneFeatures.filter((zone) =>
+    matches.length = 0;
+    const [x, y] = sample;
+    findFilledZones(index, { minX: x, maxX: x, minY: y, maxY: y }, matches);
+    const stack = matches.filter((zone) =>
       pointIsInPolygon(sample, zone.rings),
     );
 
@@ -1094,6 +1118,7 @@ function addAutomaticZoneOverlapEntries(input: {
       continue;
     }
 
+    stack.sort((a, b) => a.index - b.index);
     const stackKey = stack.map((zone) => zone.feature.id).join("|");
 
     if (seenStackKeys.has(stackKey)) {
@@ -1119,7 +1144,7 @@ function addAutomaticZoneOverlapEntries(input: {
       layerCount: stack.length,
     });
     const sourceIds = stack.map((zone) => zone.feature.id).sort();
-    const existingEntry = input.entryByKey.get(dedupeKey);
+    const existingEntry = entryByKey.get(dedupeKey);
 
     if (existingEntry) {
       for (const featureId of sourceIds) {
@@ -1132,12 +1157,6 @@ function addAutomaticZoneOverlapEntries(input: {
       continue;
     }
 
-    const hasCustomGroupLabel = Object.prototype.hasOwnProperty.call(
-      input.legendGroupLabels ?? {},
-      dedupeKey,
-    );
-    const customGroupLabel = input.legendGroupLabels?.[dedupeKey];
-    const customSection = input.legendGroupSections?.[dedupeKey];
     const topZone = stack[stack.length - 1];
 
     if (!topZone) {
@@ -1153,11 +1172,8 @@ function addAutomaticZoneOverlapEntries(input: {
     const entry: LegendEntry = {
       id: representativeFeature.id,
       dedupeKey,
-      label:
-        hasCustomGroupLabel && typeof customGroupLabel === "string"
-          ? customGroupLabel
-          : label,
-      section: normalizeSectionLabel(customSection),
+      label,
+      section: DEFAULT_LEGEND_SECTION_LABEL,
       typeLabel: "Zone superposée",
       representativeFeature,
       features: [],
@@ -1166,9 +1182,11 @@ function addAutomaticZoneOverlapEntries(input: {
       isAutomaticOverlap: true,
     };
 
-    input.entryByKey.set(dedupeKey, entry);
-    input.entries.push(entry);
+    entryByKey.set(dedupeKey, entry);
+    entries.push(entry);
   }
+  zoneOverlapLegendCache.set(features, entries);
+  return entries;
 }
 
 export function getLegendEntries(
@@ -1237,13 +1255,15 @@ export function getLegendEntries(
     }
   }
 
-  addAutomaticZoneOverlapEntries({
-    features: features.filter((feature) => !feature.properties.compositionLegend),
-    entries,
-    entryByKey,
-    legendGroupLabels: options.legendGroupLabels,
-    legendGroupSections: options.legendGroupSections,
-  });
+  for (const entry of getAutomaticZoneOverlapEntries(features)) {
+    const hasCustomLabel = Object.prototype.hasOwnProperty.call(options.legendGroupLabels ?? {}, entry.dedupeKey);
+    const label = options.legendGroupLabels?.[entry.dedupeKey];
+    entries.push({
+      ...entry,
+      label: hasCustomLabel && typeof label === "string" ? label : entry.label,
+      section: normalizeSectionLabel(options.legendGroupSections?.[entry.dedupeKey]),
+    });
+  }
 
   if (options.basemap && supportsDromapBasemapZoneColor(options.basemap)) {
     const id = "basemap:default-zone-fill";
@@ -1305,6 +1325,6 @@ export function getLegendEntries(
       return 1;
     }
 
-    return entries.indexOf(firstEntry) - entries.indexOf(secondEntry);
+    return 0;
   });
 }

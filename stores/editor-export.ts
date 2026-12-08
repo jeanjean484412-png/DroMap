@@ -188,6 +188,7 @@ type EditorExportState = {
   toggleLegendGroupVisibility: (groupKey: string) => void;
   setLegendGroupLabel: (groupKey: string, label: string) => void;
   setLegendGroupSection: (groupKey: string, section: string) => void;
+  moveLegendGroup: (groupKey: string, section: string | undefined, groupOrder: string[]) => void;
   addLegendSection: () => void;
   renameLegendSection: (currentSection: string, nextSection: string) => void;
   removeLegendSection: (section: string) => void;
@@ -228,6 +229,20 @@ function appendSectionIfNeeded(sectionOrder: string[], section: string) {
   );
 
   return hasSection ? sectionOrder : [...sectionOrder, normalizedSection];
+}
+
+function getLegendGroupSectionUpdate(state: EditorExportState, groupKey: string, section: string) {
+  const normalizedSection = normalizeSectionName(section);
+  const legendGroupSections = { ...state.legendGroupSections };
+  if (normalizeSectionKey(normalizedSection) === normalizeSectionKey(DEFAULT_LEGEND_SECTION)) {
+    delete legendGroupSections[groupKey];
+  } else {
+    legendGroupSections[groupKey] = normalizedSection;
+  }
+  return {
+    legendGroupSections,
+    legendSectionOrder: appendSectionIfNeeded(state.legendSectionOrder, normalizedSection),
+  };
 }
 
 function createNewSectionName(existingSections: string[]) {
@@ -701,27 +716,25 @@ export const useEditorExportStore = create<EditorExportState>(
     },
 
     setLegendGroupSection: (groupKey, section) => {
-      const normalizedSection = normalizeSectionName(section);
+      set((state) => getLegendGroupSectionUpdate(state, groupKey, section));
+    },
 
+    moveLegendGroup: (groupKey, section, groupOrder) => {
+      const legendGroupOrder = uniqueValues(groupOrder);
       set((state) => {
-        const nextSections = { ...state.legendGroupSections };
-        const nextSectionOrder = appendSectionIfNeeded(
-          state.legendSectionOrder,
-          normalizedSection,
-        );
+        if (section === undefined) return { legendGroupOrder };
 
-        if (
-          normalizeSectionKey(normalizedSection) ===
-          normalizeSectionKey(DEFAULT_LEGEND_SECTION)
-        ) {
-          delete nextSections[groupKey];
-        } else {
-          nextSections[groupKey] = normalizedSection;
-        }
+        const sectionUpdate = getLegendGroupSectionUpdate(state, groupKey, section);
+        if (!groupKey.startsWith("custom:")) return { legendGroupOrder, ...sectionUpdate };
 
+        const id = groupKey.slice("custom:".length);
         return {
-          legendGroupSections: nextSections,
-          legendSectionOrder: nextSectionOrder,
+          ...sectionUpdate,
+          legendGroupOrder,
+          legendGroupSections: { ...sectionUpdate.legendGroupSections, [groupKey]: normalizeSectionName(section) },
+          customLegendEntries: state.customLegendEntries.map((entry) =>
+            entry.id === id ? { ...entry, section } : entry,
+          ),
         };
       });
     },
