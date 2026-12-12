@@ -3742,6 +3742,7 @@ export async function executeDroMapAiPlan(
           const features = convertGeoJsonLayerToDromapFeatures(
             source,
             layerId,
+            getCurrentEditorMapZoom(),
           ).map((feature) => ({
             ...feature,
             properties: {

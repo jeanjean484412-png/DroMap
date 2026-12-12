@@ -108,20 +108,6 @@ function getLayerElement(layer: L.Layer): HTMLElement | SVGElement | null {
   return (layer as LayerWithElement).getElement?.() ?? null;
 }
 
-function getPreciseMarkerHighlightTarget(
-  element: HTMLElement | SVGElement,
-): HTMLElement | SVGElement {
-  if (!(element instanceof HTMLElement)) {
-    return element;
-  }
-
-  const preciseTarget = element.querySelector<HTMLElement>(
-    '[data-dromap-text-frame="true"]',
-  );
-
-  return preciseTarget ?? element;
-}
-
 function applyMarkerHighlight(layer: L.Marker, outline: "round" | "square" | "none"): () => void {
   const element = getLayerElement(layer);
 
@@ -129,38 +115,10 @@ function applyMarkerHighlight(layer: L.Marker, outline: "round" | "square" | "no
     return () => {};
   }
 
-  const previousRootZIndex = element.style.zIndex;
-  element.style.zIndex = "1000";
-  if (outline === "none") {
-    return () => { element.style.zIndex = previousRootZIndex; };
-  }
-
-  const targetElement = getPreciseMarkerHighlightTarget(element);
-  const previousTargetOutline = targetElement.style.outline;
-  const previousTargetOutlineOffset = targetElement.style.outlineOffset;
-  const previousTargetBorderRadius = targetElement.style.borderRadius;
-  const previousTargetBoxShadow = targetElement.style.boxShadow;
-
-  targetElement.style.outline = "3px solid #2563eb";
-  targetElement.style.outlineOffset = "2px";
-  targetElement.style.boxShadow =
-    "0 0 0 6px rgba(37, 99, 235, 0.22)";
-
-  if (outline === "square") {
-    targetElement.style.outline = "1px dashed #2563eb";
-    targetElement.style.boxShadow = "none";
-    targetElement.style.borderRadius = "2px";
-  } else if (targetElement === element && !targetElement.style.borderRadius) {
-    targetElement.style.borderRadius = "9999px";
-  }
-
-  return () => {
-    targetElement.style.outline = previousTargetOutline;
-    targetElement.style.outlineOffset = previousTargetOutlineOffset;
-    targetElement.style.borderRadius = previousTargetBorderRadius;
-    targetElement.style.boxShadow = previousTargetBoxShadow;
-    element.style.zIndex = previousRootZIndex;
-  };
+  // Leaflet reuses the icon container when it replaces the artwork at zoomend.
+  // Style the artwork through that container so the outline shares its transform.
+  element.setAttribute("data-dromap-selection-outline", outline);
+  return () => { element.removeAttribute("data-dromap-selection-outline"); };
 }
 
 function applyPathHighlight(layer: L.Polyline | L.Polygon): () => void {

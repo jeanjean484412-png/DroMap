@@ -57,7 +57,7 @@ function getDashArray(
 
 function getPreviewPathOptions(feature: DroMapFeature): L.PolylineOptions {
   const style = feature.properties.style;
-  const weight = Math.max(1, style.weight ?? 4);
+  const weight = Math.max(0.25, style.weight ?? 4);
   const opacity = Math.max(
     0.18,
     Math.min(1, style.opacity ?? 1) * FREEHAND_PREVIEW_OPACITY_FACTOR,

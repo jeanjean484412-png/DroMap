@@ -99,6 +99,8 @@ export async function createDromapProjectThumbnailDataUrl(
       snapshot.showBasemapLabels ?? exportSettings.showBasemapLabels,
     mapTitle: exportSettings.mapTitle,
     mapTitlePosition: exportSettings.mapTitlePosition,
+    mapTitlePlacement: exportSettings.mapTitlePlacement,
+    mapTitlePageAlignment: exportSettings.mapTitlePageAlignment,
     mapTitleFontSize: exportSettings.mapTitleFontSize,
     mapTitleColor: exportSettings.mapTitleColor,
     guestWatermarkMapPosition: exportSettings.guestWatermarkMapPosition,
@@ -122,7 +124,6 @@ export async function createDromapProjectThumbnailDataUrl(
     // La miniature est un rendu statique et peut être générée pendant une
     // transition de mode. Elle doit donc toujours relire le visualReferenceZoom
     // stocké sur les objets, sans modifier la logique de l’éditeur/preview/export.
-    useStoredFeatureVisualScale: true,
     legendTitle: exportSettings.legendTitle,
     legendPosition: exportSettings.legendPosition,
     legendMapPosition: exportSettings.legendMapPosition,

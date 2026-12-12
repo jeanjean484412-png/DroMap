@@ -2928,9 +2928,9 @@ export default function ModeToolbar({
                 <input
                   className="w-full"
                   type="range"
-                  min="1"
+                  min="0.25"
                   max="12"
-                  step="0.5"
+                  step="0.25"
                   value={lineStyle.weight}
                   onChange={(event) =>
                     updateShortcutStyle("lineStyle", { weight: Number(event.target.value) })

@@ -7,6 +7,7 @@ import { useMap } from "react-leaflet";
 import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
 import { DROMAP_SUGGEST_FREE_NAVIGATION_EVENT } from "@/lib/dromap/map-navigation";
 import { toLatLngBounds } from "@/lib/dromap/workspace-bounds";
+import { getLockedMaxZoom, getLockedMinZoom } from "@/lib/dromap/workspace-zoom";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorModeStore } from "@/stores/editor-mode";
 import { useEditorToolStore } from "@/stores/editor-tool";
@@ -25,16 +26,6 @@ const GEOMAN_CURSOR_REPLAY_EVENT = "dromap:replay-map-pointer";
 const CONTINUOUS_WHEEL_ZOOM_DATASET_KEY = "dromapContinuousWheelZoom";
 const CONTINUOUS_WHEEL_ZOOM_END_EVENT =
   "dromap:continuous-wheel-zoom-end";
-const TILE_BASEMAP_EXTRA_SHARP_ZOOM = 1.35;
-const SOLID_BASEMAP_EXTRA_GRAPHIC_ZOOM = 5;
-
-/**
- * Petite marge de dézoom graphique autorisée en édition.
- * Le niveau de détail du fond reste verrouillé par TileLayer
- * via minNativeZoom/maxNativeZoom dans editor-map.tsx.
- */
-const EDIT_EXTRA_DEZOOM_LEVELS = 1.25;
-
 /**
  * Marge contrôlée de déplacement autour de la zone de travail.
  */
@@ -207,47 +198,6 @@ function enableConstrainedEditNavigation(
   // navigateur agrandir toute la page. Les bornes de zoom restent appliquées
   // par refreshZoomConstraints et le gestionnaire de zoomend.
   map.touchZoom.enable();
-}
-
-function getLockedMinZoom(
-  lockedBasemapZoom: number | null,
-  fallbackZoom: number,
-) {
-  if (lockedBasemapZoom === null || !Number.isFinite(lockedBasemapZoom)) {
-    return fallbackZoom;
-  }
-
-  return Math.max(0, lockedBasemapZoom - EDIT_EXTRA_DEZOOM_LEVELS);
-}
-
-function getLockedMaxZoom(
-  lockedBasemapZoom: number | null,
-  fallbackZoom: number,
-) {
-  if (lockedBasemapZoom === null || !Number.isFinite(lockedBasemapZoom)) {
-    return fallbackZoom;
-  }
-
-  const basemap = getDromapBasemapConfig(
-    useEditorBasemapStore.getState().basemapId,
-  );
-  const lockedNativeZoom = Math.floor(lockedBasemapZoom);
-
-  if (basemap.id === "ign-satellite" && basemap.kind === "tile") {
-    return basemap.maxNativeZoom ?? basemap.maxZoom;
-  }
-
-  if (basemap.kind === "tile" || basemap.kind === "maplibre") {
-    return Math.min(
-      basemap.maxZoom,
-      lockedNativeZoom + TILE_BASEMAP_EXTRA_SHARP_ZOOM,
-    );
-  }
-
-  return Math.max(
-    lockedBasemapZoom + 1,
-    lockedBasemapZoom + SOLID_BASEMAP_EXTRA_GRAPHIC_ZOOM,
-  );
 }
 
 function lockBasemapDetailToCurrentZoom(map: L.Map) {
@@ -778,6 +728,7 @@ export default function MapViewController() {
       }
 
       const lockedMaxZoom = getLockedMaxZoom(
+        activeBasemap,
         lockedBasemapZoom,
         map.getMaxZoom(),
       );

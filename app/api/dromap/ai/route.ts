@@ -66,14 +66,14 @@ const MANUAL_LEGEND_SYMBOLS = [
   "zone",
   "text",
 ] as const;
-const SCALE_STYLES = ["bar", "alternating", "line", "boxed"] as const;
+const SCALE_STYLES = ["bar", "alternating", "line", "boxed", "ruler", "double", "dotted", "stepped"] as const;
 const MAP_ELEMENT_POSITIONS = [
   "top-left",
   "top-right",
   "bottom-left",
   "bottom-right",
 ] as const;
-const NORTH_STYLES = ["classic", "simple", "compass", "needle"] as const;
+const NORTH_STYLES = ["classic", "simple", "compass", "needle", "chevron", "spear", "pennant", "target"] as const;
 const LINE_VARIANTS = ["straight", "freehand", "traced", "curved"] as const;
 const ZONE_VARIANTS = [
   "polygon",

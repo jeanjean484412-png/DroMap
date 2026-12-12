@@ -10,15 +10,19 @@ import { useRouter } from "next/navigation";
 import { DromapProductBootstrap } from "./product-bootstrap";
 import { DromapButton } from "@/components/dromap-ui/button";
 import { BasemapPreviewThumbnail, BasemapThumbnailCredits } from "@/editor/basemap-controls";
+import { ColorPicker } from "@/editor/color-picker";
 import GraphicZoomViewport from "@/editor/graphic-zoom-viewport";
 import { SavedLayersLibraryModal } from "@/editor/saved-layers-library-modal";
 import { DromapDialog } from "@/components/dromap-ui/dialog";
 import {
+  DEFAULT_BASEMAP_ZONE_COLOR,
   DEFAULT_DROMAP_BASEMAP_ID,
   DROMAP_BASEMAP_MENU_SECTIONS,
   dromapBasemapHasCountryNeighborContext,
   getDromapBasemapConfig,
   isDromapBasemapId,
+  normalizeBasemapZoneColor,
+  supportsDromapBasemapZoneColor,
   type DromapBasemapId,
   type DromapBasemapMenuItem,
   type DromapBasemapMenuSection,
@@ -308,9 +312,11 @@ function getInitialOpenGroupIds(section: DromapBasemapMenuSection) {
 
 function SetupBasemapPicker({
   selectedBasemapId,
+  zoneColor,
   onSelect,
 }: {
   selectedBasemapId: DromapBasemapId;
+  zoneColor: string;
   onSelect: (basemapId: DromapBasemapId) => void;
 }) {
   const selectedBasemap = getDromapBasemapConfig(selectedBasemapId);
@@ -362,7 +368,7 @@ function SetupBasemapPicker({
   function renderBasemapChoice(choice: BasemapChoice) {
     const selected = choice.id === selectedBasemapId;
     const showIndividualPreview =
-      choice.sectionId === "classic" || choice.id === "blank-white";
+      choice.sectionId === "classic" || choice.id === "blank-white" || selected;
 
     return (
       <button
@@ -381,7 +387,7 @@ function SetupBasemapPicker({
           }`}
         >
           {showIndividualPreview ? (
-            <BasemapPreviewThumbnail basemapId={choice.id} />
+            <BasemapPreviewThumbnail basemapId={choice.id} zoneColor={selected ? zoneColor : undefined} />
           ) : null}
           <span className="min-w-0 flex-1">
             {choice.groupPath.length > 0 ? (
@@ -546,23 +552,6 @@ function SetupBasemapPicker({
 
                 {isOpen ? (
                   <div className="border-t border-slate-200 bg-slate-50/70 p-3">
-                    {section.id === "white-vector" ? (
-                      <div className="mb-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
-                        <BasemapPreviewThumbnail basemapId="france-regions" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                            Aperçu fixe
-                          </div>
-                          <div className="mt-0.5 text-sm font-semibold text-slate-900">
-                            France et ses régions
-                          </div>
-                          <div className="mt-0.5 text-xs leading-5 text-slate-500">
-                            Le rendu reste blanc et épuré ; les frontières changent selon le territoire choisi.
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
-
                     <div className="max-h-[390px] space-y-2 overflow-y-auto overscroll-contain pr-1">
                       {section.items.map((item, index) =>
                         renderMenuItem(item, section, [], index),
@@ -577,7 +566,7 @@ function SetupBasemapPicker({
       )}
 
       <div className="mt-4 flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5">
-        <BasemapPreviewThumbnail basemapId={selectedBasemapId} compact />
+        <BasemapPreviewThumbnail basemapId={selectedBasemapId} zoneColor={zoneColor} compact />
         <div className="min-w-0">
           <div className="text-xs font-bold uppercase tracking-wide text-teal-700">
             Fond sélectionné
@@ -665,6 +654,7 @@ function StepProgress({ step }: { step: number }) {
 function SetupMapStep({
   projectId,
   basemapId,
+  basemapZoneColor,
   initialBounds,
   onBoundsChange,
   onValidationChange,
@@ -677,6 +667,7 @@ function SetupMapStep({
 }: {
   projectId: string;
   basemapId: DromapBasemapId;
+  basemapZoneColor: string;
   initialBounds: WorkspaceBounds | null;
   onBoundsChange: (bounds: WorkspaceBounds | null) => void;
   onValidationChange: (validated: boolean) => void;
@@ -738,6 +729,7 @@ function SetupMapStep({
     useEditorMapViewStore.getState().setCurrentView(null);
     onValidationChange(false);
     setBasemapId(basemapId, { fit: true });
+    useEditorBasemapStore.getState().setBasemapZoneColor(basemapZoneColor);
 
     const startingBounds =
       autoValidateInitialBounds && initialBoundsRef.current
@@ -759,6 +751,7 @@ function SetupMapStep({
     }
   }, [
     basemapId,
+    basemapZoneColor,
     clearWorkspaceBounds,
     onValidationChange,
     projectId,
@@ -1062,9 +1055,6 @@ function SetupContent({ projectId }: { projectId: string }) {
   const completeSetupStep = useDromapProductStore(
     (state) => state.completeSetupStep,
   );
-  const setProjectBasemap = useDromapProductStore(
-    (state) => state.setProjectBasemap,
-  );
   const setProjectWorkspace = useDromapProductStore(
     (state) => state.setProjectWorkspace,
   );
@@ -1081,6 +1071,10 @@ function SetupContent({ projectId }: { projectId: string }) {
   const [selectedBasemapId, setSelectedBasemapId] = useState<DromapBasemapId>(
     project?.setup.basemapId ?? "openfreemap-liberty",
   );
+  const [basemapZoneColor, setBasemapZoneColor] = useState(
+    () => normalizeBasemapZoneColor(project?.setup.basemapZoneColor),
+  );
+  const [previewZoneColor, setPreviewZoneColor] = useState<string | null>(null);
   const [workspaceDraft, setWorkspaceDraft] = useState<WorkspaceBounds | null>(
     project?.setup.workspaceBounds ?? null,
   );
@@ -1161,6 +1155,7 @@ function SetupContent({ projectId }: { projectId: string }) {
     initializedProjectIdRef.current = project.id;
     setNameDraft(project.name);
     setSelectedBasemapId(project.setup.basemapId);
+    setBasemapZoneColor(normalizeBasemapZoneColor(project.setup.basemapZoneColor));
     setWorkspaceDraft(project.setup.workspaceBounds);
     setWorkspaceValidated(false);
     useEditorBasemapStore.getState().setShowCountryNeighborContext(
@@ -1210,6 +1205,7 @@ function SetupContent({ projectId }: { projectId: string }) {
 
   async function handleSetupBasemapSelect(nextBasemapId: DromapBasemapId) {
     const previousBasemapId = selectedBasemapId;
+    setPreviewZoneColor(null);
     setSelectedBasemapId(nextBasemapId);
     setWorkspaceValidated(false);
 
@@ -1276,6 +1272,8 @@ function SetupContent({ projectId }: { projectId: string }) {
       ? savedGeoJsonLayers.find((layer) => layer.id === selectedSavedGeoJsonLayerId)
           ?.name ?? null
       : null;
+  const hasBasemapZoneColor = supportsDromapBasemapZoneColor(selectedBasemap);
+  const displayedZoneColor = previewZoneColor ?? basemapZoneColor;
 
   if (activeProject.setupComplete) {
     return (
@@ -1286,6 +1284,7 @@ function SetupContent({ projectId }: { projectId: string }) {
   }
 
   const step = activeProject.setup.currentStep;
+  const isBasemapStepBusy = step === 2 && isPreparingBasemapWorkspace;
   const workspaceValidation = validateWorkspaceBoundsRatio(workspaceDraft);
   const canContinue =
     step === 1
@@ -1326,7 +1325,7 @@ function SetupContent({ projectId }: { projectId: string }) {
     }
 
     if (step === 2) {
-      setProjectBasemap(activeProject.id, selectedBasemapId);
+      updateProjectSetup(activeProject.id, { basemapId: selectedBasemapId, basemapZoneColor });
       return;
     }
 
@@ -1387,7 +1386,7 @@ function SetupContent({ projectId }: { projectId: string }) {
     }
 
     if (step === 2) {
-      setProjectBasemap(activeProject.id, selectedBasemapId);
+      persistCurrentStepDraft();
       completeSetupStep(activeProject.id, 2);
       setSetupStep(activeProject.id, 3);
       return;
@@ -1440,6 +1439,7 @@ function SetupContent({ projectId }: { projectId: string }) {
       currentStep: 4,
       completedSteps: [1, 2, 3, 4],
       basemapId: DEFAULT_DROMAP_BASEMAP_ID,
+      basemapZoneColor: DEFAULT_BASEMAP_ZONE_COLOR,
       workspaceBounds: null,
       workspaceView: null,
       layerChoice: { kind: "empty" },
@@ -1460,6 +1460,7 @@ function SetupContent({ projectId }: { projectId: string }) {
     useEditorModeStore.getState().setCurrentMode("workspace-select");
     useEditorMapViewStore.getState().setCurrentView(null);
     useEditorBasemapStore.getState().setBasemapId(DEFAULT_DROMAP_BASEMAP_ID, { fit: true });
+    useEditorBasemapStore.getState().setBasemapZoneColor(DEFAULT_BASEMAP_ZONE_COLOR);
 
     completeProjectSetup(activeProject.id);
     router.push(`/projects/${activeProject.id}/editor`);
@@ -1575,21 +1576,47 @@ function SetupContent({ projectId }: { projectId: string }) {
               </p>
             </div>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-              <SetupBasemapPicker
-                selectedBasemapId={selectedBasemapId}
-                onSelect={requestSetupBasemapSelect}
-              />
-
-              <div className="mx-auto mt-5 max-w-3xl rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
-                <strong className="text-slate-900">{selectedBasemap.label}</strong> — {selectedBasemap.description}
-              </div>
-              {isPreparingBasemapWorkspace ? (
-                <p className="mx-auto mt-2 max-w-3xl text-xs font-semibold text-teal-700">
-                  Préparation automatique de la zone du fond blanc…
-                </p>
+            <div>
+              {hasBasemapZoneColor ? (
+                <div className="sticky top-0 z-10 mb-4 xl:mb-0 xl:h-0">
+                  <aside className="flex items-center gap-3 rounded-2xl border border-teal-300 bg-white p-3 shadow-md xl:absolute xl:top-0 xl:right-full xl:mr-3 xl:w-36 xl:flex-col xl:items-stretch">
+                    <BasemapPreviewThumbnail
+                      basemapId={selectedBasemapId}
+                      zoneColor={displayedZoneColor}
+                      sizeClassName="h-14 w-20 xl:h-20 xl:w-full"
+                    />
+                    <div className="flex flex-1 items-center justify-between gap-3 xl:flex-col xl:items-start">
+                      <span className="text-sm font-bold text-slate-900">
+                        Couleur par défaut des zones
+                      </span>
+                      <ColorPicker
+                        value={basemapZoneColor}
+                        onChange={setBasemapZoneColor}
+                        onPreviewChange={setPreviewZoneColor}
+                        ariaLabel="Couleur par défaut des zones"
+                        className="ring-2 ring-teal-200 hover:ring-teal-400"
+                      />
+                    </div>
+                  </aside>
+                </div>
               ) : null}
-            </section>
+              <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                <SetupBasemapPicker
+                  selectedBasemapId={selectedBasemapId}
+                  zoneColor={displayedZoneColor}
+                  onSelect={requestSetupBasemapSelect}
+                />
+
+                <div className="mx-auto mt-5 max-w-3xl rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
+                  <strong className="text-slate-900">{selectedBasemap.label}</strong> — {selectedBasemap.description}
+                </div>
+                {isPreparingBasemapWorkspace ? (
+                  <p className="mx-auto mt-2 max-w-3xl text-xs font-semibold text-teal-700">
+                    Préparation automatique de la zone du fond blanc…
+                  </p>
+                ) : null}
+              </section>
+            </div>
           </div>
         ) : null}
 
@@ -1597,6 +1624,7 @@ function SetupContent({ projectId }: { projectId: string }) {
           <SetupMapStep
             projectId={activeProject.id}
             basemapId={selectedBasemapId}
+            basemapZoneColor={basemapZoneColor}
             initialBounds={workspaceDraft}
             onBoundsChange={setWorkspaceDraft}
             onValidationChange={setWorkspaceValidated}
@@ -1755,7 +1783,15 @@ function SetupContent({ projectId }: { projectId: string }) {
                 Le brouillon est enregistré automatiquement sur cet appareil.
               </div>
             </div>
-            <DromapButton variant="primary" onClick={continueSetup} disabled={!canContinue}>
+            <DromapButton
+              variant="primary"
+              onClick={continueSetup}
+              disabled={!canContinue}
+              aria-busy={isBasemapStepBusy || undefined}
+              icon={isBasemapStepBusy ? (
+                <span className="block size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" />
+              ) : undefined}
+            >
               {step === 4 ? "Commencer à créer la carte" : "Continuer"}
             </DromapButton>
           </div>

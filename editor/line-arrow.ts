@@ -417,7 +417,7 @@ export function getLineArrowStyle(feature: DroMapFeature): LineArrowStyle {
     opacity: clamp(safeOpacity, 0, 1),
     weight: clamp(
       style.weight ?? 3,
-      isRenderedCopy || drawsOriginalHead ? 0.1 : 1,
+      isRenderedCopy || drawsOriginalHead ? 0.1 : 0.25,
       isRenderedCopy || drawsOriginalHead ? 512 : 20,
     ),
   };

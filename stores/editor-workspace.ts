@@ -144,6 +144,7 @@ export const useEditorWorkspaceStore = create<EditorWorkspaceState>(
       if (!state.workspaceBounds) {
         return;
       }
+      useEditorMapViewStore.getState().requestRestoreView(null);
 
       if (
         useEditorModeStore.getState().currentMode === "workspace-select" &&

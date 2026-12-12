@@ -19,7 +19,7 @@ import {
   type DromapSetupStep,
   type DromapUserMode,
 } from "@/lib/dromap/product";
-import { DEFAULT_DROMAP_BASEMAP_ID, type DromapBasemapId } from "@/lib/dromap/basemap";
+import { DEFAULT_DROMAP_BASEMAP_ID, normalizeBasemapZoneColor, type DromapBasemapId } from "@/lib/dromap/basemap";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import type { DromapEditorProjectSnapshot } from "@/lib/dromap/editor-project-persistence";
 import { resolveDromapPreferences } from "@/lib/dromap/preferences";
@@ -224,6 +224,7 @@ function normalizeSetup(value: unknown): DromapProjectSetup {
       : null,
     workspaceView: normalizeDromapMapView(value.workspaceView),
     showCountryNeighborContext: value.showCountryNeighborContext !== false,
+    basemapZoneColor: normalizeBasemapZoneColor(value.basemapZoneColor),
     layerChoice: isRecord(value.layerChoice)
       ? (value.layerChoice as unknown as DromapInitialLayerChoice)
       : null,

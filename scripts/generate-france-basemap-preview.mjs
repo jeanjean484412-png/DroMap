@@ -87,7 +87,6 @@ const regionPaths = features.map((feature) => {
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title">
   <title id="title">France métropolitaine et ses treize régions</title>
   <!-- Source des frontières : ${sourceUrl} -->
-  <rect width="${width}" height="${height}" fill="#f8fafc"/>
   <g fill="#ffffff" fill-rule="evenodd" stroke="#475569" stroke-width="0.72" stroke-linejoin="round">
 ${regionPaths.map((path) => `    <path d="${path}"/>`).join("\n")}
   </g>

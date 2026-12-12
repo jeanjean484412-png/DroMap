@@ -30,14 +30,19 @@ import {
   type ExportFormat,
   type ExportLegendCustomEntry,
   type ExportLegendMapPosition,
+  type ExportMapElementCustomPosition,
   type ExportLegendPosition,
   type ExportLegendSymbolStyle,
   type ExportMapElementPosition,
+  type ExportMapTitlePlacement,
+  type ExportPageTitleAlignment,
   type ExportNorthArrowStyle,
   type ExportScaleBarStyle,
   useEditorExportStore,
 } from "@/stores/editor-export";
 import { normalizeLegendSymbolStyle } from "./export-custom-legend";
+import { normalizeInsetMargin, normalizeMainMapPlacement, normalizeMapInsets, type DromapMapInset, type MainMapPlacement } from "@/lib/dromap/map-insets";
+import { activateDromapEditorMap } from "@/lib/dromap/editor-project-persistence";
 import {
   bringFloatingPanelToFront,
   getInitialFloatingPanelZIndex,
@@ -51,9 +56,15 @@ type LocalExportSettings = {
   legendMapPosition: ExportLegendMapPosition;
   legendMapTitlePosition: ExportLegendMapPosition;
   exportFormat: ExportFormat;
+  mapInsets: DromapMapInset[];
+  insetMargin: number;
+  mainMapPlacement: MainMapPlacement | null;
+  legendPlacement: MainMapPlacement | null;
   showBasemapLabels: boolean;
   mapTitle: string;
   mapTitlePosition: ExportLegendMapPosition;
+  mapTitlePlacement: ExportMapTitlePlacement;
+  mapTitlePageAlignment: ExportPageTitleAlignment;
   mapTitleFontSize: number;
   mapTitleColor: string;
   legendBackgroundColor: string;
@@ -77,12 +88,12 @@ type LocalExportSettings = {
   scaleBarEnabled: boolean;
   scaleBarStyle: ExportScaleBarStyle;
   scaleBarPosition: ExportMapElementPosition;
-  scaleBarMapPosition: ExportLegendMapPosition | null;
+  scaleBarMapPosition: ExportMapElementCustomPosition | null;
   scaleBarSize: number;
   northArrowEnabled: boolean;
   northArrowStyle: ExportNorthArrowStyle;
   northArrowPosition: ExportMapElementPosition;
-  northArrowMapPosition: ExportLegendMapPosition | null;
+  northArrowMapPosition: ExportMapElementCustomPosition | null;
   northArrowSize: number;
   hiddenLegendFeatureIds: string[];
   hiddenLegendGroupKeys: string[];
@@ -251,9 +262,9 @@ function parseLegendMapPosition(
 
 function parseOptionalMapElementPosition(
   value: unknown,
-): ExportLegendMapPosition | null {
+): ExportMapElementCustomPosition | null {
   if (!isRecord(value)) return null;
-  return parseLegendMapPosition(value, { x: 0.5, y: 0.5 });
+  return { ...parseLegendMapPosition(value, { x: 0.5, y: 0.5 }), ...(value.space === "page" && { space: "page" as const }) };
 }
 
 function parseExportFormat(value: unknown): ExportFormat {
@@ -271,7 +282,11 @@ function parseScaleBarStyle(value: unknown): ExportScaleBarStyle {
   return value === "bar" ||
     value === "line" ||
     value === "boxed" ||
-    value === "alternating"
+    value === "alternating" ||
+    value === "ruler" ||
+    value === "double" ||
+    value === "dotted" ||
+    value === "stepped"
     ? value
     : "alternating";
 }
@@ -280,7 +295,11 @@ function parseNorthArrowStyle(value: unknown): ExportNorthArrowStyle {
   return value === "classic" ||
     value === "simple" ||
     value === "compass" ||
-    value === "needle"
+    value === "needle" ||
+    value === "chevron" ||
+    value === "spear" ||
+    value === "pennant" ||
+    value === "target"
     ? value
     : "classic";
 }
@@ -299,6 +318,10 @@ function parseMapElementPosition(
 
 function getDefaultLocalExportSettings(): LocalExportSettings {
   return {
+    mapInsets: [],
+    insetMargin: 0,
+    mainMapPlacement: null,
+    legendPlacement: null,
     legendTitle: "Légende",
     legendPosition: "right",
     legendMapPosition: { x: 0, y: 0.84 },
@@ -307,6 +330,8 @@ function getDefaultLocalExportSettings(): LocalExportSettings {
     showBasemapLabels: true,
     mapTitle: "",
     mapTitlePosition: { x: 0.5, y: 0.08 },
+    mapTitlePlacement: "map",
+    mapTitlePageAlignment: "composition",
     mapTitleFontSize: 44,
     mapTitleColor: "#0f172a",
     legendBackgroundColor: "#ffffff",
@@ -351,6 +376,10 @@ function createLocalExportSettingsSnapshot(): LocalExportSettings {
   const exportState = useEditorExportStore.getState();
 
   return {
+    mapInsets: exportState.mapInsets,
+    insetMargin: exportState.insetMargin,
+    mainMapPlacement: exportState.mainMapPlacement ? { ...exportState.mainMapPlacement } : null,
+    legendPlacement: exportState.legendPlacement ? { ...exportState.legendPlacement } : null,
     legendTitle: exportState.legendTitle,
     legendPosition: exportState.legendPosition,
     legendMapPosition: { ...exportState.legendMapPosition },
@@ -359,6 +388,8 @@ function createLocalExportSettingsSnapshot(): LocalExportSettings {
     showBasemapLabels: exportState.showBasemapLabels,
     mapTitle: exportState.mapTitle,
     mapTitlePosition: { ...exportState.mapTitlePosition },
+    mapTitlePlacement: exportState.mapTitlePlacement,
+    mapTitlePageAlignment: exportState.mapTitlePageAlignment,
     mapTitleFontSize: exportState.mapTitleFontSize,
     mapTitleColor: exportState.mapTitleColor,
     legendBackgroundColor: exportState.legendBackgroundColor,
@@ -419,6 +450,10 @@ function normalizeLocalExportSettings(value: unknown): LocalExportSettings {
   }
 
   return {
+    mapInsets: normalizeMapInsets(value.mapInsets),
+    insetMargin: normalizeInsetMargin(value.insetMargin),
+    mainMapPlacement: normalizeMainMapPlacement(value.mainMapPlacement),
+    legendPlacement: normalizeMainMapPlacement(value.legendPlacement),
     legendTitle:
       typeof value.legendTitle === "string"
         ? value.legendTitle
@@ -445,6 +480,8 @@ function normalizeLocalExportSettings(value: unknown): LocalExportSettings {
       value.mapTitlePosition,
       defaults.mapTitlePosition,
     ),
+    mapTitlePlacement: value.mapTitlePlacement === "page" ? "page" : defaults.mapTitlePlacement,
+    mapTitlePageAlignment: value.mapTitlePageAlignment === "map" ? "map" : defaults.mapTitlePageAlignment,
     mapTitleFontSize: clampNumber(
       value.mapTitleFontSize,
       defaults.mapTitleFontSize,
@@ -719,6 +756,7 @@ function LegacySaveLoadControls() {
   }
 
   function handleSave() {
+    activateDromapEditorMap(null);
     if (saveTimeoutRef.current) {
       window.clearTimeout(saveTimeoutRef.current);
     }
@@ -787,6 +825,7 @@ function LegacySaveLoadControls() {
   }
 
   function handleLoad() {
+    activateDromapEditorMap(null);
     const rawSave = localStorage.getItem(LOCAL_SAVE_KEY);
 
     if (!rawSave) {

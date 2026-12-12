@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { DromapMapInset, MainMapPlacement } from "@/lib/dromap/map-insets";
 import { registerEditorHistoryParticipant } from "@/stores/editor-history-coordinator";
 
 export type ExportLegendPosition = "right" | "left" | "top" | "bottom" | "map";
@@ -9,9 +10,15 @@ export type ExportLegendMapPosition = {
 };
 
 /** Position libre normalisée dans le rectangle de carte (centre de l’élément). */
-export type ExportMapElementCustomPosition = ExportLegendMapPosition;
-export type ExportScaleBarStyle = "bar" | "alternating" | "line" | "boxed";
-export type ExportNorthArrowStyle = "classic" | "simple" | "compass" | "needle";
+export type ExportMapElementCustomPosition = ExportLegendMapPosition & { space?: "page" };
+export type ExportMapTitlePlacement = "map" | "page";
+export type ExportPageTitleAlignment = "map" | "composition";
+export type ExportScaleBarStyle =
+  | "bar" | "alternating" | "line" | "boxed"
+  | "ruler" | "double" | "dotted" | "stepped";
+export type ExportNorthArrowStyle =
+  | "classic" | "simple" | "compass" | "needle"
+  | "chevron" | "spear" | "pennant" | "target";
 
 export type ExportLegendCustomSymbol =
   "marker" | "line" | "arrow" | "zone" | "text";
@@ -66,12 +73,18 @@ type EditorExportState = {
   isImportPanelOpen: boolean;
   legendTitle: string;
   legendPosition: ExportLegendPosition;
+  mapInsets: DromapMapInset[];
+  insetMargin: number;
+  mainMapPlacement: MainMapPlacement | null;
+  legendPlacement: MainMapPlacement | null;
   legendMapPosition: ExportLegendMapPosition;
   legendMapTitlePosition: ExportLegendMapPosition;
   exportFormat: ExportFormat;
   showBasemapLabels: boolean;
   mapTitle: string;
   mapTitlePosition: ExportMapElementCustomPosition;
+  mapTitlePlacement: ExportMapTitlePlacement;
+  mapTitlePageAlignment: ExportPageTitleAlignment;
   mapTitleFontSize: number;
   mapTitleColor: string;
   guestWatermarkMapPosition: ExportMapElementCustomPosition;
@@ -128,6 +141,8 @@ type EditorExportState = {
   setShowBasemapLabels: (visible: boolean) => void;
   setMapTitle: (title: string) => void;
   setMapTitlePosition: (position: ExportMapElementCustomPosition) => void;
+  setMapTitlePlacement: (placement: ExportMapTitlePlacement) => void;
+  setMapTitlePageAlignment: (alignment: ExportPageTitleAlignment) => void;
   setMapTitleFontSize: (fontSize: number) => void;
   setMapTitleColor: (color: string) => void;
   setGuestWatermarkMapPosition: (
@@ -274,6 +289,10 @@ export const useEditorExportStore = create<EditorExportState>(
   (set) => ({
     isExportPanelOpen: false,
     isImportPanelOpen: false,
+    mapInsets: [],
+    insetMargin: 0,
+    mainMapPlacement: null,
+    legendPlacement: null,
     legendTitle: "Légende",
     legendPosition: "right",
     legendMapPosition: { x: 0, y: 0.84 },
@@ -282,6 +301,8 @@ export const useEditorExportStore = create<EditorExportState>(
     showBasemapLabels: true,
     mapTitle: "",
     mapTitlePosition: { x: 0.5, y: 0.08 },
+    mapTitlePlacement: "map",
+    mapTitlePageAlignment: "composition",
     mapTitleFontSize: 44,
     mapTitleColor: "#0f172a",
     guestWatermarkMapPosition: { x: 0.5, y: 0.95 },
@@ -384,6 +405,14 @@ export const useEditorExportStore = create<EditorExportState>(
 
     setMapTitle: (title) => {
       set({ mapTitle: title.slice(0, 240) });
+    },
+
+    setMapTitlePlacement: (mapTitlePlacement) => {
+      set({ mapTitlePlacement });
+    },
+
+    setMapTitlePageAlignment: (mapTitlePageAlignment) => {
+      set({ mapTitlePageAlignment });
     },
 
     setMapTitlePosition: (position) => {
@@ -632,6 +661,7 @@ export const useEditorExportStore = create<EditorExportState>(
       set({
         scaleBarMapPosition: position
           ? {
+              ...(position.space === "page" && { space: "page" as const }),
               x: Math.min(1, Math.max(0, position.x)),
               y: Math.min(1, Math.max(0, position.y)),
             }
@@ -659,6 +689,7 @@ export const useEditorExportStore = create<EditorExportState>(
       set({
         northArrowMapPosition: position
           ? {
+              ...(position.space === "page" && { space: "page" as const }),
               x: Math.min(1, Math.max(0, position.x)),
               y: Math.min(1, Math.max(0, position.y)),
             }

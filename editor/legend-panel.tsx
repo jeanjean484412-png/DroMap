@@ -2,7 +2,8 @@
 
 import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-line";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { SegmentedRadioGroup } from "./segmented-radio-group";
 import controlStyles from "./settings-controls.module.css";
 
 import {
@@ -30,6 +31,8 @@ import {
   MIN_DASH_LENGTH,
   getFeatureMarkerSize,
   getFeatureMarkerSizeLimits,
+  isGeoJsonPointMarker,
+  MAX_GEOJSON_STROKE_WEIGHT,
   MAX_CUSTOM_MARKER_SIZE,
   MIN_CUSTOM_MARKER_SIZE,
   type DroMapDashStyle,
@@ -321,6 +324,9 @@ function getFeatureWeight(feature: LegendFeature) {
 
 function getMarkerStrokeWeight(feature: LegendFeature) {
   const rawValue = Number(feature.properties?.style?.weight);
+  if (isGeoJsonPointMarker(feature)) {
+    return clamp(Number.isFinite(rawValue) ? rawValue : 2, 1, MAX_GEOJSON_STROKE_WEIGHT);
+  }
   const nato = isNatoLibrarySymbol(getFeatureMarkerSymbol(feature).id);
 
   if (!Number.isFinite(rawValue)) {
@@ -331,6 +337,7 @@ function getMarkerStrokeWeight(feature: LegendFeature) {
 }
 
 function markerFeatureSupportsStrokeWeight(feature: LegendFeature) {
+  if (isGeoJsonPointMarker(feature)) return true;
   const symbol = getFeatureMarkerSymbol(feature);
 
   return symbol.type === "builtin" && markerSymbolSupportsStrokeWeight(symbol.id) &&
@@ -687,47 +694,15 @@ function MapLabelVisibilityControl({
   visible: boolean;
   onChange: (value: DroMapFeatureMapLabelVisibility) => void;
 }) {
-  const groupId = useId();
-  const activeIndex = MAP_LABEL_VISIBILITY_OPTIONS.findIndex((option) => option.value === value);
-
   return (
-    <div className="col-span-2 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-2">
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span id={groupId} className="font-semibold text-emerald-900">
-          Étiquette du nom sur la carte
-        </span>
-        <span className="text-[10px] font-medium text-emerald-700">
-          {visible ? "visible" : "masquée"}
-        </span>
-      </div>
-      <div
-        role="radiogroup"
-        aria-labelledby={groupId}
-        className="relative grid grid-cols-3 rounded-full border border-emerald-200 bg-emerald-100/70 p-0.5"
-      >
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0.5">
-          <div
-            className="h-full w-1/3 rounded-full border border-emerald-500 bg-white shadow-sm motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out"
-            style={{ transform: `translateX(${activeIndex * 100}%)` }}
-          />
-        </div>
-        {MAP_LABEL_VISIBILITY_OPTIONS.map((option) => (
-          <label key={option.value} className="relative min-w-0 cursor-pointer">
-            <input
-              type="radio"
-              name={groupId}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="peer sr-only"
-            />
-            <span className="grid min-h-9 place-items-center rounded-full px-1.5 py-1 text-center text-[11px] leading-tight text-emerald-900 peer-checked:font-semibold peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-teal-700">
-              {option.label}
-            </span>
-          </label>
-        ))}
-      </div>
-    </div>
+    <SegmentedRadioGroup
+      className="col-span-2"
+      label="Étiquette du nom sur la carte"
+      status={visible ? "visible" : "masquée"}
+      options={MAP_LABEL_VISIBILITY_OPTIONS}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
@@ -1975,9 +1950,9 @@ export function LegendPanel({
                       </div>
                       <input
                         type="range"
-                        min={selectedLines.length > 0 ? "1" : "0.25"}
-                        max="18"
-                        step={selectedLines.length > 0 ? "0.5" : "0.25"}
+                        min="0.25"
+                        max={MAX_GEOJSON_STROKE_WEIGHT}
+                        step="0.25"
                         value={getFeatureWeight((selectedLines[0] ?? selectedZones[0]) as LegendFeature)}
                         onChange={(event) => {
                           const weight = Number(event.target.value);
@@ -2986,8 +2961,8 @@ export function LegendPanel({
                       </div>
                       <input
                         type="range"
-                        min={isNatoLibrarySymbol(getFeatureMarkerSymbol(feature).id) ? MIN_NATO_SYMBOL_STROKE_WIDTH : MIN_MARKER_STROKE_WIDTH}
-                        max={MAX_MARKER_STROKE_WIDTH}
+                        min={isGeoJsonPointMarker(feature) ? 1 : isNatoLibrarySymbol(getFeatureMarkerSymbol(feature).id) ? MIN_NATO_SYMBOL_STROKE_WIDTH : MIN_MARKER_STROKE_WIDTH}
+                        max={isGeoJsonPointMarker(feature) ? MAX_GEOJSON_STROKE_WEIGHT : MAX_MARKER_STROKE_WIDTH}
                         step="0.5"
                         value={getMarkerStrokeWeight(feature)}
                         aria-label="Épaisseur du trait"
@@ -3010,9 +2985,11 @@ export function LegendPanel({
                         }}
                         className="w-full"
                       />
-                      <p className="mt-1 text-[10px] leading-snug text-slate-500">
-                        S’applique aux pictogrammes dessinés au trait.
-                      </p>
+                      {!isGeoJsonPointMarker(feature) ? (
+                        <p className="mt-1 text-[10px] leading-snug text-slate-500">
+                          S’applique aux pictogrammes dessinés au trait.
+                        </p>
+                      ) : null}
                     </label>
                   )}
                   {isZone(feature) && (
@@ -3414,9 +3391,9 @@ export function LegendPanel({
                       </div>
                       <input
                         type="range"
-                        min={isZone(feature) ? "0.25" : "1"}
-                        max="12"
-                        step={isZone(feature) ? "0.25" : "0.5"}
+                        min="0.25"
+                        max={MAX_GEOJSON_STROKE_WEIGHT}
+                        step="0.25"
                         value={getFeatureWeight(feature)}
                         onChange={(event) => {
                           const nextWeight = Number(event.target.value);

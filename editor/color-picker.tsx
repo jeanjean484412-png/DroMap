@@ -14,6 +14,7 @@ import { useViewportPopover } from "./use-viewport-popover";
 type ColorPickerProps = {
   value: string;
   onChange: (value: string) => void;
+  onPreviewChange?: (value: string | null) => void;
   disabled?: boolean;
   ariaLabel?: string;
   className?: string;
@@ -171,6 +172,7 @@ function saveRecentColors(colors: string[]) {
 export function ColorPicker({
   value,
   onChange,
+  onPreviewChange,
   disabled = false,
   ariaLabel = "Choisir une couleur",
   className = "",
@@ -207,10 +209,11 @@ export function ColorPicker({
 
   const closeWithoutApplying = useCallback(() => {
     endInteraction();
+    onPreviewChange?.(null);
     setDraftColor(normalizedValue);
     setHexDraft(normalizedValue);
     setOpen(false);
-  }, [endInteraction, normalizedValue]);
+  }, [endInteraction, normalizedValue, onPreviewChange]);
 
   useEffect(() => {
     if (open) return;
@@ -252,6 +255,7 @@ export function ColorPicker({
     const normalized = normalizeHex(nextColor, draftColor);
     setDraftColor(normalized);
     setHexDraft(normalized);
+    onPreviewChange?.(normalized);
   }
 
   function applyHsv(next: HsvColor) {
@@ -289,6 +293,7 @@ export function ColorPicker({
     const nextColor = normalizeHex(draftColor);
     beginInteraction();
     onChange(nextColor);
+    onPreviewChange?.(null);
     endInteraction();
 
     const nextRecentColors = [

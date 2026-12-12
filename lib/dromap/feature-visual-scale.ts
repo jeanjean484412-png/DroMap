@@ -111,16 +111,7 @@ export function getFeatureVisualScale(
     return 1;
   }
 
-  if (!isFiniteNumber(currentZoom)) {
-    return 1;
-  }
-
-  const referenceZoom = getFeatureVisualReferenceZoom(
-    feature,
-    fallbackReferenceZoom,
-  );
-
-  return getVisualZoomScale(currentZoom, referenceZoom);
+  return getFeatureVisualScaleForStaticRender(feature, currentZoom, fallbackReferenceZoom);
 }
 
 export function ensureFeatureVisualReferenceZoom(
@@ -156,13 +147,10 @@ export function scaleFeatureForVisualZoom(
   feature: DroMapFeature,
   currentZoom: number,
   fallbackReferenceZoom: number,
-  options: { scaleText?: boolean } = {},
+  options: { scaleText?: boolean; useStoredReference?: boolean } = {},
 ): DroMapFeature {
-  const scale = getFeatureVisualScale(
-    feature,
-    currentZoom,
-    fallbackReferenceZoom,
-  );
+  const readScale = options.useStoredReference ? getFeatureVisualScaleForStaticRender : getFeatureVisualScale;
+  const scale = readScale(feature, currentZoom, fallbackReferenceZoom);
 
   if (Math.abs(scale - 1) < 0.0001) {
     return {

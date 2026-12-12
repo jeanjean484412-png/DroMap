@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 
 import {
   parseGeoJsonTextToDromapGeoJsonLayer,
+  type DromapGeoJsonLayer,
   type DromapGeoJsonPrecisionMode,
   useEditorGeoJsonLayersStore,
 } from "@/stores/editor-geojson-layers";
@@ -12,6 +13,7 @@ import { useEditorSelectionStore } from "@/stores/editor-selection";
 import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useDromapProductRuntime } from "@/components/dromap-product/product-runtime";
+import { DromapDialog } from "@/components/dromap-ui/dialog";
 
 import {
   DROMAP_GEOJSON_CATALOG,
@@ -27,6 +29,7 @@ type GeoJsonLibraryBrowserProps = {
 };
 
 type CatalogCategoryFilter = "all" | DromapGeoJsonCatalogCategory;
+type TransferProgress = { receivedBytes: number; totalBytes: number | null };
 type GeoBoundariesAdmLevel =
   | "ADM0"
   | "ADM1"
@@ -80,6 +83,59 @@ type PendingGeoBoundariesDownload = {
   downloadUrl: string;
   metadata: GeoBoundariesMetadata;
 };
+
+const downloadSizeFormatter = new Intl.NumberFormat("fr-FR", {
+  maximumFractionDigits: 1,
+});
+
+function formatReceivedBytes(bytes: number) {
+  if (bytes >= 1_000_000) return `${downloadSizeFormatter.format(bytes / 1_000_000)} Mo`;
+  if (bytes >= 1_000) return `${downloadSizeFormatter.format(bytes / 1_000)} ko`;
+  return `${bytes} octets`;
+}
+
+async function readGeoJsonDownload(
+  response: Response,
+  onProgress: (progress: TransferProgress) => void,
+) {
+  if (!response.body) return response.text();
+
+  const declaredLength = Number(response.headers.get("content-length"));
+  const encoding = response.headers.get("content-encoding");
+  // Fetch exposes decoded bytes. A cross-origin server can hide Content-Encoding.
+  const hasUncompressedLength = encoding === "identity" ||
+    (response.type === "basic" && encoding === null);
+  let totalBytes = hasUncompressedLength && Number.isSafeInteger(declaredLength) && declaredLength > 0
+    ? declaredLength
+    : null;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let receivedBytes = 0;
+  let lastUpdate = -Infinity;
+
+  onProgress({ receivedBytes, totalBytes });
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      chunks.push(decoder.decode(value, { stream: true }));
+      receivedBytes += value.byteLength;
+      if (totalBytes !== null && receivedBytes > totalBytes) totalBytes = null;
+      const now = performance.now();
+      if (now - lastUpdate >= 100) {
+        onProgress({ receivedBytes, totalBytes });
+        lastUpdate = now;
+      }
+    }
+
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 function LockIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -283,7 +339,7 @@ function filterGeoJsonTextToWorkspace(
   } | null,
 ) {
   if (!workspaceBounds) {
-    return { text, keptCount: null as number | null, originalCount: null as number | null };
+    return { text, keptCount: null };
   }
 
   const parsed = JSON.parse(text) as {
@@ -292,10 +348,9 @@ function filterGeoJsonTextToWorkspace(
   };
 
   if (parsed.type !== "FeatureCollection" || !Array.isArray(parsed.features)) {
-    return { text, keptCount: null as number | null, originalCount: null as number | null };
+    return { text, keptCount: null };
   }
 
-  const originalCount = parsed.features.length;
   const features = parsed.features.filter((feature) => {
     if (!feature || typeof feature !== "object") {
       return false;
@@ -310,7 +365,6 @@ function filterGeoJsonTextToWorkspace(
   return {
     text: JSON.stringify({ ...parsed, features }),
     keptCount: features.length,
-    originalCount,
   };
 }
 
@@ -327,6 +381,8 @@ export function GeoJsonLibraryBrowser({
   const [visibleCatalogCount, setVisibleCatalogCount] =
     useState(CATALOG_PAGE_SIZE);
   const [loadingDatasetId, setLoadingDatasetId] = useState<string | null>(null);
+  const [transferProgress, setTransferProgress] = useState<TransferProgress | null>(null);
+  const [pendingLayer, setPendingLayer] = useState<DromapGeoJsonLayer | null>(null);
   const [confirmedHeavyDatasetId, setConfirmedHeavyDatasetId] = useState<
     string | null
   >(null);
@@ -458,7 +514,7 @@ export function GeoJsonLibraryBrowser({
         );
       }
 
-      return await response.text();
+      return await readGeoJsonDownload(response, setTransferProgress);
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") {
         throw new Error(
@@ -475,6 +531,7 @@ export function GeoJsonLibraryBrowser({
       throw error;
     } finally {
       window.clearTimeout(timeoutId);
+      setTransferProgress(null);
     }
   }
 
@@ -554,6 +611,8 @@ export function GeoJsonLibraryBrowser({
       180_000,
       "La source GeoJSON",
     );
+    setStatus(`Analyse de « ${options.title} » et préparation du calque…`);
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
     const filtered = filterGeoJsonTextToWorkspace(downloadedText, workspaceBounds);
 
     if (workspaceBounds && filtered.keptCount === 0) {
@@ -575,30 +634,37 @@ export function GeoJsonLibraryBrowser({
       sourceVersion: options.sourceVersion,
     });
 
-    clearSelectedFeatureId();
-    addGeoJsonLayer(importedLayer);
+    setPendingLayer(importedLayer);
+    setStatus(null);
+  }
 
-    if (!workspaceBounds && importedLayer.bounds) {
-      requestMapFitToBounds(importedLayer.bounds);
+  function dismissPendingLayer() {
+    setPendingLayer(null);
+    setStatus("Le calque téléchargé n’a pas été ajouté à la carte.");
+  }
+
+  function confirmPendingLayer() {
+    if (!pendingLayer) return;
+    setPendingLayer(null);
+    if (useEditorGeoJsonLayersStore.getState().geoJsonLayers.some(
+      (layer) => layer.catalogDatasetId === pendingLayer.catalogDatasetId,
+    )) {
+      setStatus(`« ${pendingLayer.name} » est déjà présent sur la carte.`);
+      return;
     }
 
-    const zoneMessage = workspaceBounds
-      ? ` Seules les ${importedLayer.featureCount.toLocaleString("fr-FR")} entités qui croisent la zone de travail ont été conservées dans DroMap${
-          filtered.originalCount !== null
-            ? ` sur ${filtered.originalCount.toLocaleString("fr-FR")} entités distantes`
-            : ""
-        }. La zone et la vue ont été conservées.`
-      : " La vue a été recentrée sur les données.";
+    clearSelectedFeatureId();
+    addGeoJsonLayer(pendingLayer);
 
-    setStatus(
-      `« ${options.title} » ajouté comme calque GeoJSON léger : ${importedLayer.featureCount.toLocaleString("fr-FR")} entité${
-        importedLayer.featureCount > 1 ? "s" : ""
-      }, précision ${getPrecisionLabel(importedLayer.precisionMode)}. Le fichier a été récupéré uniquement après ton clic.${zoneMessage}`,
-    );
+    if (!workspaceBounds && pendingLayer.bounds) {
+      requestMapFitToBounds(pendingLayer.bounds);
+    }
+
+    setStatus(`« ${pendingLayer.name} » a été ajouté à la carte.`);
   }
 
   async function handleAddCatalogDataset(entry: DromapGeoJsonCatalogEntry) {
-    if (loadingDatasetId || appliedDatasetIds.has(entry.id)) {
+    if (loadingDatasetId || pendingLayer || appliedDatasetIds.has(entry.id)) {
       return;
     }
 
@@ -693,6 +759,7 @@ export function GeoJsonLibraryBrowser({
   async function handleAddGeoBoundariesDataset() {
     if (
       loadingDatasetId ||
+      pendingLayer ||
       !selectedGeoBoundariesCountry ||
       isGeoBoundariesAlreadyApplied
     ) {
@@ -848,8 +915,32 @@ export function GeoJsonLibraryBrowser({
     );
   }
 
+  const downloadPercent = transferProgress?.totalBytes
+    ? Math.min(100, Math.floor(100 * transferProgress.receivedBytes / transferProgress.totalBytes))
+    : undefined;
+
   return (
     <section className="rounded-2xl border border-teal-200 bg-white p-4 shadow-sm">
+      {status ? (
+        <div className="sticky top-0 z-10 mb-4 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs leading-relaxed text-teal-950 shadow-sm">
+          <p role="status">{status}</p>
+          {loadingDatasetId ? (
+            <div className="mt-1.5">
+              <progress
+                className="block h-2 w-full accent-teal-600"
+                aria-label="Progression du téléchargement GeoJSON"
+                value={downloadPercent}
+                max={100}
+              />
+              {downloadPercent !== undefined ? (
+                <p className="mt-1 tabular-nums">{downloadPercent} %</p>
+              ) : transferProgress && transferProgress.receivedBytes > 0 ? (
+                <p className="mt-1 tabular-nums">{formatReceivedBytes(transferProgress.receivedBytes)} reçus</p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -1309,10 +1400,36 @@ export function GeoJsonLibraryBrowser({
           )
         : null}
 
-      {status ? (
-        <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50 px-3 py-2.5 text-xs leading-relaxed text-teal-950">
-          {status}
-        </div>
+      {pendingLayer ? (
+        <DromapDialog
+          open
+          title="Téléchargement terminé"
+          onClose={dismissPendingLayer}
+          footer={(
+            <>
+              <button
+                type="button"
+                onClick={dismissPendingLayer}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Ne pas ajouter
+              </button>
+              <button
+                type="button"
+                onClick={confirmPendingLayer}
+                className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+              >
+                Ajouter à la carte
+              </button>
+            </>
+          )}
+        >
+          <p className="break-words text-sm text-slate-700">
+            Le calque « {pendingLayer.name} » contient{" "}
+            <strong>{pendingLayer.featureCount.toLocaleString("fr-FR")} élément{pendingLayer.featureCount > 1 ? "s" : ""}</strong>
+            {workspaceBounds ? ` retenu${pendingLayer.featureCount > 1 ? "s" : ""} dans la zone de travail` : ""}.
+          </p>
+        </DromapDialog>
       ) : null}
     </section>
   );

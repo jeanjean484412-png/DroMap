@@ -6,6 +6,7 @@ import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } f
 import { useRouter } from "next/navigation";
 
 import type { DroMapFeature } from "@/lib/dromap/feature";
+import { getCurrentEditorMapZoom } from "@/lib/dromap/feature-visual-scale";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import type {
   ExportFormat,
@@ -47,6 +48,7 @@ import {
   downloadProjectAsJson,
 } from "./export-download";
 import { ExportPreviewScene } from "./export-preview-scene";
+import { disposeExportPreviewLayers } from "./export-preview-disposal";
 import { ExportProgress } from "@/components/dromap-ui/export-progress";
 import {
   convertGeoJsonLayerToDromapFeatures,
@@ -425,34 +427,32 @@ export function ExportSetupPanel() {
   );
   const isPanelOpen = isExportPanelOpen || isImportPanelOpen;
   const [retainExportPreview, setRetainExportPreview] = useState(isExportPanelOpen);
+  const [retiringPreview, setRetiringPreview] = useState(false);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const previewMapRef = useRef<import("leaflet").Map | null>(null);
   useEffect(() => {
     if (isExportPanelOpen) {
       setRetainExportPreview(true);
       return;
     }
 
-    // L'écran est déjà masqué. Laisser le navigateur afficher l'éditeur avant
-    // de démonter des milliers de calques Leaflet et les canvas vectoriels.
     if (!retainExportPreview) return;
 
-    let disposeFrame: number | undefined;
-    let disposeIdle: number | undefined;
-    const paintFrame = window.requestAnimationFrame(() => {
-      disposeFrame = window.requestAnimationFrame(() => {
-        const dispose = () => setRetainExportPreview(false);
-        if (typeof window.requestIdleCallback === "function") {
-          disposeIdle = window.requestIdleCallback(dispose, { timeout: 500 });
-        } else {
-          dispose();
-        }
-      });
-    });
-    return () => {
-      window.cancelAnimationFrame(paintFrame);
-      if (disposeFrame !== undefined) window.cancelAnimationFrame(disposeFrame);
-      if (disposeIdle !== undefined) window.cancelIdleCallback(disposeIdle);
-    };
+    const timer = window.setTimeout(() => setRetiringPreview(true), 120);
+    return () => window.clearTimeout(timer);
   }, [isExportPanelOpen, retainExportPreview]);
+
+  useEffect(() => {
+    if (!retiringPreview) return;
+    const complete = () => {
+      setPreviewVersion((version) => version + 1);
+      setRetainExportPreview(useEditorExportStore.getState().isExportPanelOpen);
+      setRetiringPreview(false);
+    };
+    const map = previewMapRef.current;
+    if (map) return disposeExportPreviewLayers(map, complete);
+    complete();
+  }, [retiringPreview]);
 
   const legendTitle = useEditorExportStore((state) => state.legendTitle);
 
@@ -636,6 +636,7 @@ export function ExportSetupPanel() {
 
   const hasPanelContent = isPanelOpen || retainExportPreview;
   const features = useEditorFeaturesStore((state) => hasPanelContent ? state.features : CLOSED_PANEL_ITEMS);
+  const mapInsets = useEditorExportStore((state) => hasPanelContent ? state.mapInsets : CLOSED_PANEL_ITEMS);
   const addFeaturesWithHistory = useEditorFeaturesStore(
     (state) => state.addFeaturesWithHistory,
   );
@@ -770,6 +771,10 @@ export function ExportSetupPanel() {
 
     return {
       features: options.includeHiddenLayers ? features : renderableFeatures,
+      mapInsets: useEditorExportStore.getState().mapInsets,
+      insetMargin: useEditorExportStore.getState().insetMargin,
+      mainMapPlacement: useEditorExportStore.getState().mainMapPlacement,
+      legendPlacement: useEditorExportStore.getState().legendPlacement,
       layers,
       geoJsonLayers: options.includeHiddenLayers
         ? geoJsonLayers
@@ -782,6 +787,8 @@ export function ExportSetupPanel() {
       showBasemapLabels,
       mapTitle,
       mapTitlePosition,
+      mapTitlePlacement: useEditorExportStore.getState().mapTitlePlacement,
+      mapTitlePageAlignment: useEditorExportStore.getState().mapTitlePageAlignment,
       mapTitleFontSize,
       mapTitleColor,
       guestWatermarkMapPosition:
@@ -802,6 +809,7 @@ export function ExportSetupPanel() {
         !(sourceAttribution.allowRemoval && sourceAttribution.hidden)
           ? {
               label: sourceAttribution.creatorName,
+              required: !sourceAttribution.allowRemoval,
               position: sourceAttribution.position,
               mapPosition: sourceAttribution.mapPosition ?? null,
             }
@@ -1175,7 +1183,7 @@ export function ExportSetupPanel() {
       setIsDownloadingCsv(true);
       setDownloadStatus("Préparation du CSV...");
 
-      downloadFeaturesAsCsv(renderableFeatures);
+      downloadFeaturesAsCsv(renderableFeatures, useEditorExportStore.getState().mapInsets);
 
       setDownloadStatus("CSV téléchargé.");
     } catch (error) {
@@ -1393,6 +1401,13 @@ export function ExportSetupPanel() {
     }));
     const uniqueStrings = (values: string[]) => Array.from(new Set(values));
     useEditorExportStore.setState({
+      insetMargin: Math.max(exportState.insetMargin, importedProject.insetMargin),
+      mainMapPlacement: exportState.mainMapPlacement ?? importedProject.mainMapPlacement,
+      legendPlacement: exportState.legendPlacement ?? importedProject.legendPlacement,
+      mapInsets: [
+        ...exportState.mapInsets,
+        ...importedProject.mapInsets.map((inset) => ({ ...inset, id: crypto.randomUUID() })),
+      ],
       customLegendEntries: [...exportState.customLegendEntries, ...importedCustomEntries],
       hiddenLegendFeatureIds: uniqueStrings([
         ...exportState.hiddenLegendFeatureIds,
@@ -1557,6 +1572,7 @@ export function ExportSetupPanel() {
       const convertedFeatures = convertGeoJsonLayerToDromapFeatures(
         importedLayer,
         layerId,
+        getCurrentEditorMapZoom(),
       ).map((feature) => {
         const { lockOverride: _lockOverride, ...nextProperties } =
           feature.properties;
@@ -1657,8 +1673,7 @@ export function ExportSetupPanel() {
     router.push(`/signup?returnTo=${encodeURIComponent(pricingPath)}`);
   }
 
-  if (isImportPanelOpen) {
-    return (
+  const importPanel = isImportPanelOpen ? (
       <div
         className="absolute inset-0 bg-slate-950/60 p-3"
         style={{ zIndex: panelZIndex }}
@@ -2026,10 +2041,9 @@ export function ExportSetupPanel() {
           </div>
         ) : null}
       </div>
-    );
-  }
+  ) : null;
 
-  return (
+  const exportPanel = isExportPanelOpen || retainExportPreview ? (
     <div
       className="dromap-export-page fixed inset-0 bg-slate-100"
       style={{ zIndex: Math.max(panelZIndex, 4000), visibility: isExportPanelOpen ? undefined : "hidden" }}
@@ -2364,7 +2378,8 @@ export function ExportSetupPanel() {
                         type="button"
                         onClick={handleDownloadCsv}
                         disabled={
-                          renderableFeatures.length === 0 || isDownloadingCsv
+                          (renderableFeatures.length === 0 && !mapInsets.some((inset) => inset.map.features.length > 0)) ||
+                          isDownloadingCsv
                         }
                         className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:bg-slate-100 disabled:text-slate-400"
                       >
@@ -2376,7 +2391,7 @@ export function ExportSetupPanel() {
                         disabled={
                           !workspaceBounds ||
                           (renderableFeatures.length === 0 &&
-                            renderableGeoJsonLayers.length === 0) ||
+                            renderableGeoJsonLayers.length === 0 && mapInsets.length === 0) ||
                           isDownloadingGeoJson
                         }
                         className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:bg-slate-100 disabled:text-slate-400"
@@ -2669,12 +2684,21 @@ export function ExportSetupPanel() {
             </div>
           </aside>
 
-          <main className="min-h-0 min-w-0 bg-slate-100 p-2">
-            <ExportPreviewScene
-              features={renderableFeatures}
-              showDromapGuestWatermark={showDromapGuestWatermark}
-              onGuestWatermarkClick={openGuestWatermarkOffer}
-            />
+          <main className="relative min-h-0 min-w-0 bg-slate-100 p-2">
+            {isExportPanelOpen && retiringPreview ? (
+              <p role="status" className="absolute inset-0 grid place-items-center text-sm text-slate-600">
+                Préparation de l’aperçu…
+              </p>
+            ) : null}
+            <div className="h-full" style={retiringPreview ? { visibility: "hidden" } : undefined} inert={retiringPreview}>
+              <ExportPreviewScene
+                key={previewVersion}
+                previewMapRef={previewMapRef}
+                features={renderableFeatures}
+                showDromapGuestWatermark={showDromapGuestWatermark}
+                onGuestWatermarkClick={openGuestWatermarkOffer}
+              />
+            </div>
           </main>
         </div>
 
@@ -2798,5 +2822,12 @@ export function ExportSetupPanel() {
         </DromapDialog>
       </section>
     </div>
+  ) : null;
+
+  return (
+    <>
+      {importPanel}
+      {exportPanel}
+    </>
   );
 }

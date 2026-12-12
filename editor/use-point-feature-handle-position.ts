@@ -3,7 +3,7 @@ import L from "leaflet";
 import { getLayerFeatureId } from "@/lib/dromap/layer-id";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 
-export function usePointFeatureHandlePosition(map: L.Map, featureId: string | null) {
+export function usePointFeatureHandlePosition(map: L.Map, featureId: string | null, animateZoom = false) {
   const overlayRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -11,7 +11,7 @@ export function usePointFeatureHandlePosition(map: L.Map, featureId: string | nu
     if (!overlay || !featureId) return;
 
     let marker: L.Marker | null = null;
-    const positionOverlay = () => {
+    const positionOverlay = (event?: L.LeafletEvent) => {
       let latLng: L.LatLngExpression | undefined = marker?.getLatLng();
       if (!latLng) {
         const feature = useEditorFeaturesStore.getState().features.find(({ id }) => id === featureId);
@@ -19,7 +19,10 @@ export function usePointFeatureHandlePosition(map: L.Map, featureId: string | nu
         const [lng, lat] = feature.geometry.coordinates;
         latLng = [lat, lng];
       }
-      const { x, y } = map.latLngToContainerPoint(latLng);
+      const animation = event?.type === "zoomanim" ? (event as L.ZoomAnimEvent) : null;
+      const { x, y } = animation
+        ? map.project(latLng, animation.zoom).subtract(map.project(animation.center, animation.zoom)).add(map.getSize().divideBy(2))
+        : map.latLngToContainerPoint(latLng);
       overlay.style.left = `${x}px`;
       overlay.style.top = `${y}px`;
     };
@@ -44,14 +47,16 @@ export function usePointFeatureHandlePosition(map: L.Map, featureId: string | nu
     map.on("layeradd", onLayerAdd);
     map.on("layerremove", onLayerRemove);
     map.on("zoom move resize", positionOverlay);
+    if (animateZoom) map.on("zoomanim", positionOverlay);
 
     return () => {
       marker?.off("move", positionOverlay);
       map.off("layeradd", onLayerAdd);
       map.off("layerremove", onLayerRemove);
       map.off("zoom move resize", positionOverlay);
+      if (animateZoom) map.off("zoomanim", positionOverlay);
     };
-  }, [featureId, map]);
+  }, [featureId, map, animateZoom]);
 
   return overlayRef;
 }

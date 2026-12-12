@@ -9,23 +9,29 @@ import {
 } from "@/lib/dromap/feature";
 import { getFeaturesByDrawOrder } from "@/lib/dromap/feature-order";
 import {
-  getFeatureVisualScale,
   getFeatureVisualScaleForStaticRender,
+  getMarkerSizeForVisualScale,
 } from "@/lib/dromap/feature-visual-scale";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
+import { drawInsetDelimitations, drawInsetFrame, drawInsetTitle, getInsetRect, type DromapMapInset } from "@/lib/dromap/map-insets";
+import { getDefaultDromapEditorExportSettings } from "@/lib/dromap/editor-project-persistence";
 import type { DromapCreatorCreditPosition } from "@/lib/dromap/publications";
 import type {
   ExportFormat,
   ExportLegendMapPosition,
+  ExportMapElementCustomPosition,
   ExportLegendPosition,
   ExportLegendCustomEntry,
   ExportLegendSymbolStyle,
   ExportMapElementPosition,
+  ExportMapTitlePlacement,
+  ExportPageTitleAlignment,
   ExportNorthArrowStyle,
   ExportScaleBarStyle,
 } from "@/stores/editor-export";
-import type { DroMapLayer } from "@/stores/editor-layers";
+import { getRenderableFeaturesForLayers, type DroMapLayer } from "@/stores/editor-layers";
 import {
+  setTransientCustomMarkers,
   useEditorCustomMarkersStore,
   type DroMapCustomMarkerDefinition,
 } from "@/stores/editor-custom-markers";
@@ -37,7 +43,7 @@ import {
   type DromapGeoJsonLayer,
 } from "@/stores/editor-geojson-layers";
 
-import { getDromapExportDataAttributionText } from "./export-attribution";
+import { drawCompositionCredits, getCompositionCredits } from "./export-attribution";
 import { getFeatureDashGap, getFeatureDashLength, getFeatureDashStyle, getFeatureMarkerSize } from "./feature-style";
 import {
   FEATURE_MAP_LABEL_MAX_WIDTH_PX,
@@ -92,12 +98,14 @@ import {
   getSafeLegendTitle,
   getVisibleLegendFeatures,
   getWorkspaceBoundsPoints,
+  normalizeExportHexColor,
   normalizeLegendAppearance,
   projectLatLng,
 } from "./export-layout";
 import type {
   ExportCanvasRect,
   ExportLatLngPoint,
+  ExportLayout,
   ExportLegendAppearance,
 } from "./export-layout";
 import {
@@ -155,10 +163,6 @@ import {
   type DromapBasemapId,
 } from "@/lib/dromap/basemap";
 import {
-  attributionHtmlToPlainText,
-  getDromapExportAttributionHtml,
-} from "@/lib/dromap/credits";
-import {
   getDromapBoundaryRenderableLineStrings,
   getRenderableBasemapPolygons,
   loadDromapBoundaryFeatureCollection,
@@ -181,6 +185,10 @@ type FeatureStyle = {
 };
 
 export type DownloadCanvasExportInput = {
+  mapInsets?: DromapMapInset[];
+  insetMargin?: number;
+  mainMapPlacement?: import("@/lib/dromap/map-insets").MainMapPlacement | null;
+  legendPlacement?: import("@/lib/dromap/map-insets").MainMapPlacement | null;
   features: DroMapFeature[];
   layers?: DroMapLayer[];
   geoJsonLayers?: DromapGeoJsonLayer[];
@@ -192,6 +200,8 @@ export type DownloadCanvasExportInput = {
   showBasemapLabels?: boolean;
   mapTitle?: string;
   mapTitlePosition?: ExportLegendMapPosition;
+  mapTitlePlacement?: ExportMapTitlePlacement;
+  mapTitlePageAlignment?: ExportPageTitleAlignment;
   mapTitleFontSize?: number;
   mapTitleColor?: string;
   guestWatermarkMapPosition?: ExportLegendMapPosition;
@@ -209,9 +219,9 @@ export type DownloadCanvasExportInput = {
    * enregistré sur chaque objet, sans dépendre du mode courant de l’éditeur.
    * La preview finale et les exports normaux laissent cette option absente.
    */
-  useStoredFeatureVisualScale?: boolean;
   creatorAttribution?: {
     label: string;
+    required?: boolean;
     position: DromapCreatorCreditPosition;
     mapPosition?: { x: number; y: number } | null;
   } | null;
@@ -244,12 +254,12 @@ export type DownloadCanvasExportInput = {
   scaleUnits?: ExportScaleUnits;
   scaleBarStyle?: ExportScaleBarStyle;
   scaleBarPosition?: ExportMapElementPosition;
-  scaleBarMapPosition?: ExportLegendMapPosition | null;
+  scaleBarMapPosition?: ExportMapElementCustomPosition | null;
   scaleBarSize?: number;
   northArrowEnabled?: boolean;
   northArrowStyle?: ExportNorthArrowStyle;
   northArrowPosition?: ExportMapElementPosition;
-  northArrowMapPosition?: ExportLegendMapPosition | null;
+  northArrowMapPosition?: ExportMapElementCustomPosition | null;
   northArrowSize?: number;
 
   hiddenLegendFeatureIds: string[];
@@ -1047,15 +1057,17 @@ async function drawMapLibreBasemap(
         throw new Error("Impossible de charger le fond sans écritures.", { cause: error });
       }
 
+      const fallbackBasemap = basemap.fallbackTileBasemapId
+        ? getDromapBasemapConfig(basemap.fallbackTileBasemapId)
+        : null;
+      if (fallbackBasemap?.kind !== "tile") {
+        throw new Error(`Impossible de charger le fond « ${basemap.label} » pour le rendu.`, { cause: error });
+      }
+
       console.warn(
         "Fond vectoriel impossible à rendre dans l’export, fallback raster.",
         error,
       );
-
-      const fallbackBasemap =
-        basemap.kind === "maplibre" && basemap.fallbackTileBasemapId
-          ? getDromapBasemapConfig(basemap.fallbackTileBasemapId)
-          : getDromapBasemapConfig("carto-light");
 
       return drawTiles(
         ctx,
@@ -1128,101 +1140,6 @@ async function drawBasemap(
   );
 }
 
-function getBasemapAttributionText(basemap: DromapBasemapConfig) {
-  return attributionHtmlToPlainText(getDromapExportAttributionHtml(basemap));
-}
-
-function wrapAttributionText(
-  ctx: CanvasRenderingContext2D,
-  attributionText: string,
-  maxLineWidth: number,
-) {
-  const parts = attributionText.split(/\s+·\s+/g).filter(Boolean);
-  const lines: string[] = [];
-
-  let currentLine = "";
-
-  for (const part of parts) {
-    const nextLine = currentLine ? `${currentLine} · ${part}` : part;
-
-    if (ctx.measureText(nextLine).width <= maxLineWidth || !currentLine) {
-      currentLine = nextLine;
-      continue;
-    }
-
-    lines.push(currentLine);
-    currentLine = part;
-  }
-
-  if (currentLine) {
-    lines.push(currentLine);
-  }
-
-  return lines.length > 0 ? lines : [attributionText];
-}
-
-function drawBasemapAttribution(
-  ctx: CanvasRenderingContext2D,
-  basemap: DromapBasemapConfig,
-  mapRect: ExportCanvasRect,
-  dataAttributionText = "",
-) {
-  const basemapAttributionText = getBasemapAttributionText(basemap);
-  const attributionText = [basemapAttributionText, dataAttributionText]
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .filter((value, index, values) => values.indexOf(value) === index)
-    .join(" · ");
-
-  if (!attributionText) {
-    return;
-  }
-
-  const fontSize = Math.max(8, Math.min(11, Math.round(mapRect.width / 190)));
-  const lineHeight = fontSize + 2;
-  const maxLineWidth = Math.max(
-    80,
-    Math.min(mapRect.width * 0.62, mapRect.width - 12),
-  );
-
-  ctx.save();
-  ctx.font = `${fontSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-  ctx.textBaseline = "bottom";
-
-  const lines = wrapAttributionText(ctx, attributionText, maxLineWidth);
-  const textWidth = Math.min(
-    maxLineWidth,
-    Math.max(...lines.map((line) => ctx.measureText(line).width)),
-  );
-  const textBlockHeight = lines.length * lineHeight;
-  const x = mapRect.x + mapRect.width - textWidth - 4;
-  const y = mapRect.y + mapRect.height - textBlockHeight - 3;
-
-  // Aucun cartouche, aucun halo et aucune ombre portée : uniquement le
-  // texte d'attribution obligatoire. Sur les très grands canvas (notamment
-  // l'export satellite haute définition), une ombre Canvas peut forcer une
-  // surface intermédiaire supplémentaire et augmenter fortement la mémoire.
-  // On l'interdit explicitement ici.
-  ctx.fillStyle =
-    basemap.id === "ign-satellite"
-      ? "rgba(15, 23, 42, 1)"
-      : "rgba(15, 23, 42, 0.50)";
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 0;
-
-  lines.forEach((line, index) => {
-    ctx.fillText(
-      line,
-      x,
-      y + fontSize + index * lineHeight,
-    );
-  });
-
-  ctx.restore();
-}
-
 function drawCreatorAttribution(
   ctx: CanvasRenderingContext2D,
   mapRect: ExportCanvasRect,
@@ -1277,46 +1194,6 @@ function drawCreatorAttribution(
   ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, width - 1), Math.max(0, height - 1));
   ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
   ctx.fillText(label, x + paddingX, y + height / 2);
-  ctx.restore();
-}
-
-function drawDromapGuestWatermark(
-  ctx: CanvasRenderingContext2D,
-  mapRect: ExportCanvasRect,
-  position: ExportLegendMapPosition | undefined,
-) {
-  const fontSize = Math.max(20, Math.min(34, Math.round(mapRect.width / 33)));
-  const label = "Créé avec DroMap";
-
-  ctx.save();
-  ctx.font = `800 ${fontSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
-  ctx.lineWidth = Math.max(1.25, fontSize * 0.07);
-
-  // Watermark volontairement visible pour l'export sans compte, sans
-  // cartouche ni flou coûteux. Le contour clair garantit la lisibilité sur
-  // les fonds clairs comme sombres sans modifier le rendu cartographique.
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-  ctx.fillStyle = "rgba(15, 23, 42, 0.56)";
-
-  const safePosition = position ?? { x: 0.5, y: 0.95 };
-  const textWidth = ctx.measureText(label).width;
-  const horizontalMargin = textWidth / 2 + Math.max(8, fontSize * 0.3);
-  const verticalMargin = fontSize / 2 + Math.max(8, fontSize * 0.3);
-  const x = clamp(
-    mapRect.x + clamp(safePosition.x, 0, 1) * mapRect.width,
-    mapRect.x + horizontalMargin,
-    mapRect.x + mapRect.width - horizontalMargin,
-  );
-  const y = clamp(
-    mapRect.y + clamp(safePosition.y, 0, 1) * mapRect.height,
-    mapRect.y + verticalMargin,
-    mapRect.y + mapRect.height - verticalMargin,
-  );
-  ctx.strokeText(label, x, y);
-  ctx.fillText(label, x, y);
   ctx.restore();
 }
 
@@ -2205,25 +2082,6 @@ function getProjectionVisualZoom(projection: {
   return projection.zoom + Math.log2(uniformScale);
 }
 
-function getCanvasFeatureVisualScale(
-  input: DownloadCanvasExportInput,
-  feature: DroMapFeature,
-  currentZoom: number,
-  fallbackReferenceZoom: number,
-) {
-  return input.useStoredFeatureVisualScale === true
-    ? getFeatureVisualScaleForStaticRender(
-        feature,
-        currentZoom,
-        fallbackReferenceZoom,
-      )
-    : getFeatureVisualScale(
-        feature,
-        currentZoom,
-        fallbackReferenceZoom,
-      );
-}
-
 function drawFeature(
   ctx: CanvasRenderingContext2D,
   feature: DroMapFeature,
@@ -2246,10 +2104,7 @@ function drawFeature(
   }
 
   const style = getFeatureStyle(feature);
-  const lineWidth = Math.max(
-    feature.properties.type === "zone" ? 0.25 : 1,
-    style.weight * graphicScale,
-  );
+  const lineWidth = Math.max(0.25, style.weight * graphicScale);
 
   ctx.save();
   ctx.beginPath();
@@ -2285,7 +2140,7 @@ function drawFeature(
       feature,
       canvasPoint.x,
       canvasPoint.y,
-      getFeatureMarkerSize(feature) * graphicScale,
+      getMarkerSizeForVisualScale(feature, graphicScale),
     );
 
     ctx.restore();
@@ -2532,7 +2387,7 @@ function createCanvasFeatureMapLabelLayouts(
         markerRadius:
           feature.geometry.type === "Point" &&
           feature.properties.type === "marker"
-            ? (getFeatureMarkerSize(feature) * graphicScale) / 2
+            ? getMarkerSizeForVisualScale(feature, graphicScale) / 2
             : 0,
         preferredPlacement: labelAnchor.placement,
         ...(manualOffset
@@ -2567,7 +2422,7 @@ function createCanvasFeatureMapLabelLayouts(
         featureId: feature.id,
         centerX: anchor.x,
         centerY: anchor.y,
-        radius: (getFeatureMarkerSize(feature) * getGraphicScale(feature)) / 2,
+        radius: getMarkerSizeForVisualScale(feature, getGraphicScale(feature)) / 2,
       },
     ];
   });
@@ -2674,6 +2529,28 @@ function drawMapTitleOnCanvas(
     const y = firstLineY + index * lineHeight;
     ctx.strokeText(line, centerX, y, maxWidth);
     ctx.fillText(line, centerX, y, maxWidth);
+  });
+  ctx.restore();
+}
+
+function drawPageTitleOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  title: NonNullable<ExportLayout["pageTitle"]>,
+  color: string | undefined,
+) {
+  const { rect, lines, fontSize, lineHeight } = title;
+  ctx.save();
+  ctx.font = `800 ${fontSize}px ${getExportCanvasFontFamily()}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = normalizeExportHexColor(color ?? "", "#0f172a");
+  lines.forEach((line, index) => {
+    ctx.fillText(
+      line,
+      rect.x + rect.width / 2,
+      rect.y + (index + 0.5) * lineHeight,
+      Math.max(1, rect.width - 16),
+    );
   });
   ctx.restore();
 }
@@ -3554,7 +3431,7 @@ function getPointCoordinates(feature: DroMapFeature) {
   return { longitude, latitude };
 }
 
-function createFeaturesCsv(features: DroMapFeature[]) {
+function createFeaturesCsv(features: DroMapFeature[], insets: DromapMapInset[]) {
   const headers = [
     "id",
     "type",
@@ -3593,8 +3470,9 @@ function createFeaturesCsv(features: DroMapFeature[]) {
     "arrow_end",
     "coordinates_json",
   ];
+  if (insets.length) headers.push("inset_id", "inset_title");
 
-  const rows = features.map((feature) => {
+  function featureRow(feature: DroMapFeature, inset?: DromapMapInset) {
     const style = feature.properties.style ?? {};
     const point = getPointCoordinates(feature);
 
@@ -3635,16 +3513,21 @@ function createFeaturesCsv(features: DroMapFeature[]) {
       style.arrowStart ?? "",
       style.arrowEnd ?? "",
       feature.geometry.coordinates,
+      ...(insets.length ? [inset?.id ?? "", inset?.title ?? ""] : []),
     ];
-  });
+  }
+  const rows = [
+    ...features.map((feature) => featureRow(feature)),
+    ...insets.flatMap((inset) => getInsetExportInput(inset).features.map((feature) => featureRow(feature, inset))),
+  ];
 
   return [headers, ...rows]
     .map((row) => row.map(escapeCsvValue).join(";"))
     .join("\n");
 }
 
-export function downloadFeaturesAsCsv(features: DroMapFeature[]) {
-  const csvContent = createFeaturesCsv(features);
+export function downloadFeaturesAsCsv(features: DroMapFeature[], insets: DromapMapInset[] = []) {
+  const csvContent = createFeaturesCsv(features, insets);
   const blob = new Blob([`\ufeff${csvContent}`], {
     type: "text/csv;charset=utf-8",
   });
@@ -3681,10 +3564,16 @@ function createProjectJson(input: DownloadCanvasExportInput) {
     },
     export: {
       format: input.exportFormat,
+      mapInsets: input.mapInsets ?? [],
+      insetMargin: input.insetMargin ?? 0,
+      mainMapPlacement: input.mainMapPlacement ?? null,
+      legendPlacement: input.legendPlacement ?? null,
       showBasemapLabels: input.showBasemapLabels !== false,
       mapTitle: {
         text: input.mapTitle ?? "",
         position: input.mapTitlePosition ?? { x: 0.5, y: 0.08 },
+        placement: input.mapTitlePlacement ?? "map",
+        pageAlignment: input.mapTitlePageAlignment ?? "composition",
         fontSize: input.mapTitleFontSize ?? 44,
         color: input.mapTitleColor ?? "#0f172a",
       },
@@ -3805,11 +3694,41 @@ function createGeoJsonFeatureProperties(feature: DroMapFeature) {
   };
 }
 
-function createFeaturesGeoJson(input: DownloadCanvasExportInput) {
-  const basemap = getDromapBasemapConfig(
-    input.basemapId ?? DEFAULT_DROMAP_BASEMAP_ID,
-  );
+function getGeoJsonExportFeatures(input: DownloadCanvasExportInput) {
+  return [
+    ...input.features.map((feature) => ({
+      type: "Feature",
+      id: feature.id,
+      geometry: cloneJsonValue(feature.geometry),
+      properties: createGeoJsonFeatureProperties(feature),
+    })),
+    ...getRenderableGeoJsonLayers(input.geoJsonLayers ?? []).flatMap(
+      (layer) =>
+        layer.data.features.map((feature, index) => ({
+          type: "Feature",
+          id: feature.id ?? `${layer.id}-${index + 1}`,
+          geometry: cloneJsonValue(feature.geometry),
+          properties: {
+            ...cloneJsonValue(feature.properties ?? {}),
+            dromap_geojson_layer_id: layer.id,
+            dromap_geojson_layer_name: layer.name,
+            dromap_geojson_layer_style: cloneJsonValue(layer.style),
+            dromap: {
+              schema: "dromap.geojson-layer-feature",
+              schemaVersion: 1,
+              layerId: layer.id,
+              layerName: layer.name,
+              layerStyle: cloneJsonValue(layer.style),
+            },
+          },
+        })),
+    ),
+  ];
+}
 
+function createFeaturesGeoJson(input: DownloadCanvasExportInput) {
+  const basemap = getDromapBasemapConfig(input.basemapId ?? DEFAULT_DROMAP_BASEMAP_ID);
+  const insets = input.mapInsets ?? [];
   return {
     type: "FeatureCollection",
     name: "DroMap export",
@@ -3842,35 +3761,19 @@ function createFeaturesGeoJson(input: DownloadCanvasExportInput) {
         groupLabels: input.legendGroupLabels,
         groupSections: input.legendGroupSections,
       },
+      ...(insets.length ? {
+        mapInsets: insets.map(({ id, title, x, y, width, map }) => ({
+          id, title, x, y, width, bounds: map.workspaceBounds, basemapId: map.basemapId,
+        })),
+      } : {}),
     },
     features: [
-      ...input.features.map((feature) => ({
-        type: "Feature",
-        id: feature.id,
-        geometry: cloneJsonValue(feature.geometry),
-        properties: createGeoJsonFeatureProperties(feature),
-      })),
-      ...getRenderableGeoJsonLayers(input.geoJsonLayers ?? []).flatMap(
-        (layer) =>
-          layer.data.features.map((feature, index) => ({
-            type: "Feature",
-            id: feature.id ?? `${layer.id}-${index + 1}`,
-            geometry: cloneJsonValue(feature.geometry),
-            properties: {
-              ...cloneJsonValue(feature.properties ?? {}),
-              dromap_geojson_layer_id: layer.id,
-              dromap_geojson_layer_name: layer.name,
-              dromap_geojson_layer_style: cloneJsonValue(layer.style),
-              dromap: {
-                schema: "dromap.geojson-layer-feature",
-                schemaVersion: 1,
-                layerId: layer.id,
-                layerName: layer.name,
-                layerStyle: cloneJsonValue(layer.style),
-              },
-            },
-          })),
-      ),
+      ...getGeoJsonExportFeatures(input),
+      ...insets.flatMap((inset) => getGeoJsonExportFeatures(getInsetExportInput(inset)).map((feature) => ({
+        ...feature,
+        id: `${inset.id}/${feature.id}`,
+        properties: { ...feature.properties, dromap_inset_id: inset.id, dromap_inset_title: inset.title },
+      }))),
     ],
   };
 }
@@ -4953,6 +4856,301 @@ export function downloadFeaturesAsGeoJson(input: DownloadCanvasExportInput) {
   downloadBlob(blob, getExportFileName("geojson"));
 }
 
+function drawMapFurniture(ctx: CanvasRenderingContext2D, input: DownloadCanvasExportInput, rect: ExportCanvasRect, pageRect?: ExportCanvasRect) {
+  const scaleBarPosition = input.scaleBarPosition ?? "bottom-left";
+  const northArrowPosition = input.northArrowPosition ?? "top-right";
+  const scaleBarEnabled = input.scaleBarEnabled !== false;
+  const northArrowEnabled = input.northArrowEnabled !== false;
+  const scaleBarSize = Math.min(2, Math.max(0.5, input.scaleBarSize ?? 1));
+  const northArrowSize = Math.min(2, Math.max(0.5, input.northArrowSize ?? 1));
+  const mapElementsSharePosition =
+    scaleBarEnabled &&
+    northArrowEnabled &&
+    !input.scaleBarMapPosition &&
+    !input.northArrowMapPosition &&
+    scaleBarPosition === northArrowPosition;
+
+  drawExportScaleBarOnCanvas(ctx, {
+    enabled: scaleBarEnabled,
+    style: input.scaleBarStyle ?? "alternating",
+    position: scaleBarPosition,
+    mapPosition: input.scaleBarMapPosition ?? null,
+    workspaceBounds: input.workspaceBounds,
+    mapRect: rect,
+    pageRect,
+    units: input.scaleUnits,
+    size: scaleBarSize,
+  });
+
+  drawExportNorthArrowOnCanvas(ctx, {
+    enabled: northArrowEnabled,
+    style: input.northArrowStyle ?? "classic",
+    position: northArrowPosition,
+    mapPosition: input.northArrowMapPosition ?? null,
+    collisionOffset:
+      mapElementsSharePosition ? 56 * Math.max(scaleBarSize, northArrowSize) : 0,
+    mapRect: rect,
+    pageRect,
+    size: northArrowSize,
+  });
+}
+
+async function drawMapArtwork(
+  ctx: CanvasRenderingContext2D,
+  input: DownloadCanvasExportInput,
+  points: WorkspaceBoundsPoints,
+  basemap: DromapBasemapConfig,
+  layout: Pick<ExportLayout, "canvasWidth" | "canvasHeight" | "mapRect" | "logicalMapSize" | "mapRenderScale">,
+  safePixelRatio: number,
+  quality: ExportVisualQuality,
+  onProgress?: VisualExportProgressCallback,
+  isolatedMarkers = false,
+  deferFurniture = false,
+) {
+  const featuresByDrawOrder = getFeaturesByDrawOrder(input.features);
+  const featuresBelowBasemapLabels = featuresByDrawOrder.filter(
+    (feature) => feature.properties.belowBasemapLabels === true,
+  );
+  const foregroundFeatures = featuresByDrawOrder.filter(
+    (feature) => feature.properties.belowBasemapLabels !== true,
+  );
+  const hasVisibleGeoJson = getRenderableGeoJsonLayers(input.geoJsonLayers ?? []).length > 0;
+  onProgress?.({ percent: 10, label: "Chargement du fond de carte…" });
+  const projection = await drawBasemap(
+    ctx,
+    points,
+    layout.mapRect,
+    layout.logicalMapSize,
+    input.workspaceBasemapZoom,
+    basemap,
+    safePixelRatio,
+    quality,
+    input.showBasemapLabels !== false,
+    hasVisibleGeoJson || featuresBelowBasemapLabels.length > 0,
+    onProgress,
+  );
+
+  onProgress?.({ percent: 86, label: "Composition de la carte et de la légende…" });
+  await drawBasemapBoundaryOverlay(
+    ctx,
+    basemap,
+    input.showCountryNeighborContext !== false,
+    normalizeBasemapZoneColor(input.basemapZoneColor),
+    featuresByDrawOrder,
+    layout.mapRect,
+    projection,
+  );
+  drawGeoJsonLayersOnCanvas(
+    ctx,
+    input.geoJsonLayers,
+    layout.mapRect,
+    projection,
+    layout.mapRenderScale,
+    input.workspaceBounds,
+  );
+
+  clearOutsideMapRect(
+    ctx,
+    {
+      width: layout.canvasWidth,
+      height: layout.canvasHeight,
+    },
+    layout.mapRect,
+  );
+
+  const projectionVisualZoom = getProjectionVisualZoom(projection);
+  const fallbackReferenceZoom = input.workspaceBasemapBaseZoom ?? input.workspaceBasemapZoom ?? projectionVisualZoom;
+
+  const drawMapFeature = (feature: DroMapFeature) => {
+    const graphicScale = getFeatureVisualScaleForStaticRender(feature, projectionVisualZoom, fallbackReferenceZoom);
+    drawFeature(
+      ctx,
+      feature,
+      layout.mapRect,
+      projection,
+      graphicScale,
+    );
+    for (const branch of getAttachedFeatures(feature)) {
+      if (branch.properties.type === "zone" || branch.properties.style.opacity !== 0) {
+        drawFeature(ctx, branch, layout.mapRect, projection, graphicScale);
+      }
+    }
+  };
+
+  const restoreMarkers = isolatedMarkers
+    ? setTransientCustomMarkers(input.customMarkers ?? [])
+    : undefined;
+  try {
+    featuresBelowBasemapLabels.forEach(drawMapFeature);
+
+    if (projection.basemapSymbols) {
+      const { x, y, width, height } = layout.mapRect;
+      ctx.drawImage(projection.basemapSymbols, x, y, width, height);
+      projection.basemapSymbols.width = 0;
+    }
+
+    foregroundFeatures.forEach(drawMapFeature);
+
+    if (!deferFurniture) drawMapFurniture(ctx, input, layout.mapRect);
+
+    if (!isolatedMarkers) drawMapBorder(ctx, layout.mapRect);
+
+    // Les étiquettes reprennent la taille et le décalage résolus dans
+    // l'éditeur, puis appliquent uniquement l'écart d'échelle cartographique
+    // propre au rendu export. La qualité augmente la définition, jamais les
+    // proportions relatives de la carte.
+    const hasEditorFeatureMapLabelContext =
+      typeof input.featureMapLabelRenderScale === "number" &&
+      Number.isFinite(input.featureMapLabelRenderScale) &&
+      typeof input.featureMapLabelEditorVisualZoom === "number" &&
+      Number.isFinite(input.featureMapLabelEditorVisualZoom);
+    const featureMapLabelEditorOffsetScale = hasEditorFeatureMapLabelContext
+      ? 2 **
+        (projectionVisualZoom -
+          (input.featureMapLabelEditorVisualZoom as number))
+      : 1;
+    const exportFeatureMapLabelRenderScale = hasEditorFeatureMapLabelContext
+      ? (input.featureMapLabelRenderScale as number) *
+        featureMapLabelEditorOffsetScale
+      : layout.mapRenderScale * (input.featureMapLabelScale ?? 1);
+
+    // Les étiquettes sont calculées ensemble afin d'éviter les chevauchements.
+    // Si l'éditeur a déjà résolu leur placement, ce décalage devient la source
+    // de vérité pour la preview et le fichier final.
+    const featureMapLabelLayouts = createCanvasFeatureMapLabelLayouts(
+      ctx,
+      featuresByDrawOrder,
+      points,
+      layout.mapRect,
+      projection,
+      (feature) =>
+        getFeatureVisualScaleForStaticRender(
+          feature,
+          projectionVisualZoom,
+          fallbackReferenceZoom,
+        ),
+      input.showAllGeoJsonFeatureLabels === true,
+      input.showAllFeatureLabels === true,
+      input.featureMapLabelScale ?? 1,
+      exportFeatureMapLabelRenderScale,
+      input.featureMapLabelEditorOffsets,
+      featureMapLabelEditorOffsetScale,
+      projectionVisualZoom,
+    );
+
+    for (const feature of featuresByDrawOrder) {
+      drawFeatureMapLabel(
+        ctx,
+        featureMapLabelLayouts.get(feature.id),
+        (input.featureMapLabelOutlineWidth ?? 1.5) *
+          featureMapLabelEditorOffsetScale,
+      );
+    }
+  } finally {
+    restoreMarkers?.();
+  }
+}
+
+function getInsetExportInput(inset: DromapMapInset): DownloadCanvasExportInput {
+  const { map } = inset;
+  return {
+    ...getDefaultDromapEditorExportSettings(),
+    ...map,
+    features: getRenderableFeaturesForLayers(map.features, map.layers ?? [], {
+      workspaceBounds: map.workspaceBounds,
+    }),
+    workspaceBasemapZoom: map.workspaceBasemapZoom ?? map.workspaceBasemapBaseZoom ?? null,
+    scaleBarEnabled: false,
+    northArrowEnabled: false,
+  };
+}
+
+async function drawInsetArtwork(
+  ctx: CanvasRenderingContext2D,
+  inset: DromapMapInset,
+  rect: ExportCanvasRect,
+) {
+  const input = getInsetExportInput(inset);
+  const points = getWorkspaceBoundsPoints(input.workspaceBounds);
+  if (!points) throw new Error("La zone de l’encart est invalide.");
+  validateExportGeometry(input);
+
+  const basemap = getDromapBasemapConfig(input.basemapId ?? DEFAULT_DROMAP_BASEMAP_ID);
+  const restoreMarkers = setTransientCustomMarkers(input.customMarkers ?? []);
+  let preloadImages: Promise<void>;
+  try {
+    // Les définitions sont résolues avant que le préchargement attende les images.
+    preloadImages = preloadCustomMarkerImagesForFeatures(input.features);
+  } finally {
+    restoreMarkers();
+  }
+  await Promise.all([
+    preloadImages,
+    input.features.some(featureNeedsMarkerSymbolCatalog) ? loadMarkerSymbolCatalog() : undefined,
+  ]);
+
+  ctx.save();
+  try {
+    ctx.beginPath();
+    ctx.rect(rect.x, rect.y, rect.width, rect.height);
+    ctx.clip();
+    await drawMapArtwork(ctx, input, points, basemap, {
+      mapRect: rect,
+      canvasWidth: rect.x + rect.width,
+      canvasHeight: rect.y + rect.height,
+      logicalMapSize: { width: rect.width, height: rect.height },
+      mapRenderScale: 1,
+    }, INSET_ARTWORK_PIXEL_RATIO, "standard", undefined, true);
+
+
+  } finally {
+    ctx.restore();
+  }
+}
+
+const insetArtworkCache = new Map<string, { signature: string; artwork: Promise<HTMLCanvasElement> }>();
+const INSET_ARTWORK_PIXEL_RATIO = 2;
+
+function getInsetArtwork(inset: DromapMapInset, size: { width: number; height: number }) {
+  const { savedAt, mapView, toolShortcuts, activeLayerId, ...cartography } = inset.map;
+  // La vue de navigation et l'heure de sauvegarde ne font pas partie du rendu.
+  void savedAt;
+  void mapView;
+  void toolShortcuts;
+  void activeLayerId;
+  const signature = JSON.stringify([cartography, size]);
+  const cached = insetArtworkCache.get(inset.id);
+  if (cached?.signature === signature) return cached.artwork;
+
+  const artwork = renderInsetArtwork(inset, size);
+  insetArtworkCache.delete(inset.id);
+  insetArtworkCache.set(inset.id, { signature, artwork });
+  if (insetArtworkCache.size > 8) {
+    const oldest = insetArtworkCache.keys().next().value;
+    if (oldest !== undefined) insetArtworkCache.delete(oldest);
+  }
+  void artwork.catch(() => {
+    if (insetArtworkCache.get(inset.id)?.artwork === artwork) insetArtworkCache.delete(inset.id);
+  });
+  return artwork;
+}
+
+async function renderInsetArtwork(inset: DromapMapInset, { width, height }: { width: number; height: number }) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(width * INSET_ARTWORK_PIXEL_RATIO);
+  canvas.height = Math.ceil(height * INSET_ARTWORK_PIXEL_RATIO);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Impossible de créer l’aperçu de l’encart.");
+  ctx.scale(canvas.width / width, canvas.height / height);
+  await drawInsetArtwork(ctx, inset, { x: 0, y: 0, width, height });
+  return canvas;
+}
+
+export async function createInsetPreview(inset: DromapMapInset, size: { width: number; height: number }) {
+  const canvas = await getInsetArtwork(inset, size);
+  return canvas.toDataURL("image/png");
+}
+
 async function renderCanvasExportToCanvas(
   input: DownloadCanvasExportInput,
   pixelRatio: number,
@@ -5080,6 +5278,9 @@ async function renderCanvasExportToCanvas(
   );
 
   const layout = createExportLayout({
+    insetMargin: input.insetMargin,
+    mainMapPlacement: input.mapInsets?.some((inset) => inset.visible !== false) ? input.mainMapPlacement : null,
+    legendPlacement: input.mapInsets?.some((inset) => inset.visible !== false) ? input.legendPlacement : null,
     workspaceBounds: input.workspaceBounds,
     legendPosition: effectiveLegendPosition,
     legendMapPosition: input.legendMapPosition,
@@ -5088,6 +5289,13 @@ async function renderCanvasExportToCanvas(
       ? visibleLegendDisplayItems.length
       : 0,
     appearance,
+    pageTitle: input.mapTitlePlacement === "page"
+      ? {
+          text: input.mapTitle ?? "",
+          fontSize: input.mapTitleFontSize,
+          alignment: input.mapTitlePageAlignment,
+        }
+      : undefined,
     mapLegendContent: hasVisibleLegend
       ? {
           title: safeLegendTitle,
@@ -5161,222 +5369,68 @@ async function renderCanvasExportToCanvas(
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, layout.canvasWidth, layout.canvasHeight);
 
-  const featuresByDrawOrder = getFeaturesByDrawOrder(input.features);
-  const featuresBelowBasemapLabels = featuresByDrawOrder.filter(
-    (feature) => feature.properties.belowBasemapLabels === true,
-  );
-  const foregroundFeatures = featuresByDrawOrder.filter(
-    (feature) => feature.properties.belowBasemapLabels !== true,
-  );
-  const hasVisibleGeoJson = getRenderableGeoJsonLayers(input.geoJsonLayers ?? []).length > 0;
-  onProgress?.({ percent: 10, label: "Chargement du fond de carte…" });
-  const projection = await drawBasemap(
-    ctx,
-    points,
-    layout.mapRect,
-    layout.logicalMapSize,
-    input.workspaceBasemapZoom,
-    basemap,
-    safePixelRatio,
-    quality,
-    input.showBasemapLabels !== false,
-    hasVisibleGeoJson || featuresBelowBasemapLabels.length > 0,
-    onProgress,
-  );
-
-  onProgress?.({ percent: 86, label: "Composition de la carte et de la légende…" });
-  await drawBasemapBoundaryOverlay(
-    ctx,
-    basemap,
-    input.showCountryNeighborContext !== false,
-    normalizeBasemapZoneColor(input.basemapZoneColor),
-    featuresByDrawOrder,
-    layout.mapRect,
-    projection,
-  );
-  drawGeoJsonLayersOnCanvas(
-    ctx,
-    input.geoJsonLayers,
-    layout.mapRect,
-    projection,
-    layout.mapRenderScale,
-    input.workspaceBounds,
-  );
-
-  clearOutsideMapRect(
-    ctx,
-    {
-      width: layout.canvasWidth,
-      height: layout.canvasHeight,
-    },
-    layout.mapRect,
-  );
-
-  const projectionVisualZoom = getProjectionVisualZoom(projection);
-  const fallbackReferenceZoom =
-    typeof input.workspaceBasemapZoom === "number" &&
-    Number.isFinite(input.workspaceBasemapZoom)
-      ? input.workspaceBasemapZoom
-      : projectionVisualZoom;
-
-  const drawMapFeature = (feature: DroMapFeature) => {
-    const graphicScale = getCanvasFeatureVisualScale(input, feature, projectionVisualZoom, fallbackReferenceZoom);
-    drawFeature(
-      ctx,
-      feature,
-      layout.mapRect,
-      projection,
-      graphicScale,
-    );
-    for (const branch of getAttachedFeatures(feature)) {
-      if (branch.properties.type === "zone" || branch.properties.style.opacity !== 0) {
-        drawFeature(ctx, branch, layout.mapRect, projection, graphicScale);
-      }
-    }
-  };
-
-  featuresBelowBasemapLabels.forEach(drawMapFeature);
-
-  if (projection.basemapSymbols) {
-    const { x, y, width, height } = layout.mapRect;
-    ctx.drawImage(projection.basemapSymbols, x, y, width, height);
-    projection.basemapSymbols.width = 0;
+  const page = { width: layout.canvasWidth, height: layout.canvasHeight, reference: layout.insetReference };
+  const visibleInsets = (input.mapInsets ?? []).filter((inset) => inset.visible !== false);
+  const pageRect = { x: 0, y: 0, width: page.width, height: page.height };
+  const placeFurnitureOnPage = visibleInsets.length > 0 ||
+    input.scaleBarMapPosition?.space === "page" || input.northArrowMapPosition?.space === "page";
+  await drawMapArtwork(ctx, input, points, basemap, layout, safePixelRatio, quality, onProgress, false, placeFurnitureOnPage);
+  for (const inset of visibleInsets) {
+    drawInsetDelimitations(ctx, inset, getInsetRect(inset, page), input.workspaceBounds, layout.mapRect);
+  }
+  for (const [index, inset] of visibleInsets.entries()) {
+    onProgress?.({ percent: 89, label: `Rendu de l’encart ${index + 1}…` });
+    const rect = getInsetRect(inset, page);
+    const artwork = await getInsetArtwork(inset, { width: rect.width, height: rect.height });
+    ctx.drawImage(artwork, rect.x, rect.y, rect.width, rect.height);
+    drawInsetFrame(ctx, inset, rect, layout.mapRect);
+    drawInsetTitle(ctx, inset, rect);
   }
 
-  foregroundFeatures.forEach(drawMapFeature);
+  if (placeFurnitureOnPage) drawMapFurniture(ctx, input, layout.mapRect, pageRect);
 
-  const scaleBarPosition = input.scaleBarPosition ?? "bottom-left";
-  const northArrowPosition = input.northArrowPosition ?? "top-right";
-  const scaleBarEnabled = input.scaleBarEnabled !== false;
-  const northArrowEnabled = input.northArrowEnabled !== false;
-  const scaleBarSize = Math.min(2, Math.max(0.5, input.scaleBarSize ?? 1));
-  const northArrowSize = Math.min(2, Math.max(0.5, input.northArrowSize ?? 1));
-  const mapElementsSharePosition =
-    scaleBarEnabled &&
-    northArrowEnabled &&
-    !input.scaleBarMapPosition &&
-    !input.northArrowMapPosition &&
-    scaleBarPosition === northArrowPosition;
-
-  drawExportScaleBarOnCanvas(ctx, {
-    enabled: scaleBarEnabled,
-    style: input.scaleBarStyle ?? "alternating",
-    position: scaleBarPosition,
-    mapPosition: input.scaleBarMapPosition ?? null,
-    workspaceBounds: input.workspaceBounds,
-    mapRect: layout.mapRect,
-    units: input.scaleUnits,
-    size: scaleBarSize,
-  });
-
-  drawExportNorthArrowOnCanvas(ctx, {
-    enabled: northArrowEnabled,
-    style: input.northArrowStyle ?? "classic",
-    position: northArrowPosition,
-    mapPosition: input.northArrowMapPosition ?? null,
-    collisionOffset:
-      mapElementsSharePosition ? 56 * Math.max(scaleBarSize, northArrowSize) : 0,
-    mapRect: layout.mapRect,
-    size: northArrowSize,
-  });
-
-  drawMapBorder(ctx, layout.mapRect);
-
-  // Les étiquettes reprennent la taille et le décalage résolus dans
-  // l'éditeur, puis appliquent uniquement l'écart d'échelle cartographique
-  // propre au rendu export. La qualité augmente la définition, jamais les
-  // proportions relatives de la carte.
-  const hasEditorFeatureMapLabelContext =
-    typeof input.featureMapLabelRenderScale === "number" &&
-    Number.isFinite(input.featureMapLabelRenderScale) &&
-    typeof input.featureMapLabelEditorVisualZoom === "number" &&
-    Number.isFinite(input.featureMapLabelEditorVisualZoom);
-  const featureMapLabelEditorOffsetScale = hasEditorFeatureMapLabelContext
-    ? 2 **
-      (projectionVisualZoom -
-        (input.featureMapLabelEditorVisualZoom as number))
-    : 1;
-  const exportFeatureMapLabelRenderScale = hasEditorFeatureMapLabelContext
-    ? (input.featureMapLabelRenderScale as number) *
-      featureMapLabelEditorOffsetScale
-    : layout.mapRenderScale * (input.featureMapLabelScale ?? 1);
-
-  // Les étiquettes sont calculées ensemble afin d'éviter les chevauchements.
-  // Si l'éditeur a déjà résolu leur placement, ce décalage devient la source
-  // de vérité pour la preview et le fichier final.
-  const featureMapLabelLayouts = createCanvasFeatureMapLabelLayouts(
-    ctx,
-    featuresByDrawOrder,
-    points,
-    layout.mapRect,
-    projection,
-    (feature) =>
-      getCanvasFeatureVisualScale(
-        input,
-        feature,
-        projectionVisualZoom,
-        fallbackReferenceZoom,
-      ),
-    input.showAllGeoJsonFeatureLabels === true,
-    input.showAllFeatureLabels === true,
-    input.featureMapLabelScale ?? 1,
-    exportFeatureMapLabelRenderScale,
-    input.featureMapLabelEditorOffsets,
-    featureMapLabelEditorOffsetScale,
-    projectionVisualZoom,
-  );
-
-  for (const feature of featuresByDrawOrder) {
-    drawFeatureMapLabel(
-      ctx,
-      featureMapLabelLayouts.get(feature.id),
-      (input.featureMapLabelOutlineWidth ?? 1.5) *
-        featureMapLabelEditorOffsetScale,
-    );
-  }
-
-  drawMapTitleOnCanvas(
-    ctx,
-    layout.mapRect,
-    input.mapTitle,
-    input.mapTitlePosition,
-    input.mapTitleFontSize,
-    input.mapTitleColor,
-  );
-
-  if (showDromapGuestWatermark) {
-    drawDromapGuestWatermark(
+  if (layout.pageTitle) {
+    drawPageTitleOnCanvas(ctx, layout.pageTitle, input.mapTitleColor);
+  } else if (input.mapTitlePlacement !== "page") {
+    drawMapTitleOnCanvas(
       ctx,
       layout.mapRect,
-      input.guestWatermarkMapPosition,
+      input.mapTitle,
+      input.mapTitlePosition,
+      input.mapTitleFontSize,
+      input.mapTitleColor,
     );
   }
-
-  // Les crédits du fond ET des jeux de données visibles restent la toute
-  // dernière couche de l'export afin de ne jamais être masqués par un objet.
-  drawBasemapAttribution(
-    ctx,
-    basemap,
-    layout.mapRect,
-    getDromapExportDataAttributionText(input.features, input.geoJsonLayers ?? []),
-  );
 
   if (shouldDrawLegendPanel) {
-    await drawLegend(
-      ctx,
-      layout.legendRect,
-      input.legendTitle,
-      visibleLegendEntries,
-      visibleLegendDisplayItems,
-      appearance,
-      input.legendPosition,
-    );
+    const legendScale = layout.legendRenderScale ?? 1;
+    const { x, y, width, height } = layout.legendRect;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(legendScale, legendScale);
+    try {
+      await drawLegend(
+        ctx,
+        { x: 0, y: 0, width: width / legendScale, height: height / legendScale },
+        input.legendTitle,
+        visibleLegendEntries,
+        visibleLegendDisplayItems,
+        appearance,
+        input.legendPosition,
+      );
+    } finally {
+      ctx.restore();
+    }
   }
 
 
   // Le crédit d'une carte publique copiée est la dernière couche visuelle.
   // S'il est obligatoire, son absence n'est jamais proposée par l'interface.
-  drawCreatorAttribution(ctx, layout.mapRect, input.creatorAttribution);
+  if (!input.creatorAttribution?.required) drawCreatorAttribution(ctx, layout.mapRect, input.creatorAttribution);
+  drawCompositionCredits(ctx, page, getCompositionCredits(
+    input.basemapId, input.features, input.geoJsonLayers ?? [], visibleInsets,
+    input.creatorAttribution?.required ? input.creatorAttribution.label : undefined,
+  ), showDromapGuestWatermark);
 
   return canvas;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMap } from "react-leaflet";
 
@@ -22,6 +22,7 @@ import { useEditorToolStore } from "@/stores/editor-tool";
 import { clampMarkerSizeForSymbol, getFeatureMarkerSize } from "./feature-style";
 import { getCachedMarkerHitArea, loadMarkerHitArea } from "./custom-marker-hit-area";
 import { usePointFeatureHandlePosition } from "./use-point-feature-handle-position";
+import { getLeafletEventZoom } from "./leaflet-feature-zoom";
 import { getNatoMissionBounds, getNatoMissionGeometry } from "./nato-marker-symbols";
 import {
   getFeatureMarkerRotation,
@@ -36,6 +37,15 @@ const SAFE_PADDING = 32;
 const SELECTION_RING_OFFSET = 3.5;
 const RESIZE_CORNERS = [["left", "top"], ["right", "top"], ["right", "bottom"], ["left", "bottom"]] as const;
 const FULL_BOUNDS = { left: 0, top: 0, right: 1, bottom: 1 };
+const OVERLAY_PADDING = SAFE_PADDING + HANDLE_STEM + HANDLE_SIZE;
+
+function markerLength(factor: number, offset = 0) {
+  return `calc(var(--dromap-handle-marker-size) * ${factor} + ${offset}px)`;
+}
+
+function getHandleMarkerSize(marker: DroMapFeature, zoom: number, referenceZoom: number) {
+  return getFeatureMarkerSize(scaleFeatureForVisualZoom(marker, zoom, referenceZoom, { scaleText: false }));
+}
 
 type MarkerPointFeature = DroMapFeature & {
   geometry: { type: "Point"; coordinates: [number, number] };
@@ -123,9 +133,9 @@ export function SelectedMarkerRotationHandle({
 
   useEffect(() => {
     const refresh = () => setViewportVersion((value) => value + 1);
-    map.on("zoom move zoomend moveend resize", refresh);
+    map.on("zoomend", refresh);
     return () => {
-      map.off("zoom move zoomend moveend resize", refresh);
+      map.off("zoomend", refresh);
     };
   }, [map]);
 
@@ -145,7 +155,20 @@ export function SelectedMarkerRotationHandle({
     marker &&
     isFeatureLayerVisible(marker, layers) &&
     !isFeatureEffectivelyLocked(marker, layers);
-  const overlayRef = usePointFeatureHandlePosition(map, shouldShow ? effectiveFeatureId : null);
+  const overlayRef = usePointFeatureHandlePosition(map, shouldShow ? effectiveFeatureId : null, true);
+
+  useLayoutEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay || !marker || !shouldShow) return;
+    const syncSize = (event?: L.LeafletEvent) => {
+      const zoom = event ? getLeafletEventZoom(map, event) : map.getZoom();
+      const size = getHandleMarkerSize(marker, zoom, workspaceBasemapBaseZoom ?? map.getZoom());
+      overlay.style.setProperty("--dromap-handle-marker-size", `${size}px`);
+    };
+    syncSize();
+    map.on("zoom zoomanim", syncSize);
+    return () => { map.off("zoom zoomanim", syncSize); };
+  }, [map, marker, overlayRef, shouldShow, workspaceBasemapBaseZoom]);
 
   if (!shouldShow || !marker || !symbol) {
     return null;
@@ -159,16 +182,11 @@ export function SelectedMarkerRotationHandle({
     Number.isFinite(workspaceBasemapBaseZoom)
       ? workspaceBasemapBaseZoom
       : map.getZoom();
-  const markerSize = getFeatureMarkerSize(scaleFeatureForVisualZoom(
-    selectedMarker, map.getZoom(), fallbackReferenceZoom, { scaleText: false },
-  ));
+  const markerSize = getHandleMarkerSize(selectedMarker, map.getZoom(), fallbackReferenceZoom);
   const rotation = getFeatureMarkerRotation(selectedMarker);
   const missionHandles = symbol?.type === "builtin"
     ? getNatoMissionGeometry(symbol.id, selectedMarker.properties.style)?.handles ?? []
     : [];
-  const overlaySize =
-    markerSize + (SAFE_PADDING + HANDLE_STEM + HANDLE_SIZE) * 2;
-  const overlayCenter = overlaySize / 2;
   const missionId = symbol?.type === "builtin" && isNatoMissionSymbol(symbol.id) ? symbol.id : null;
   const area = missionId
     ? getNatoMissionBounds(missionId, selectedMarker.properties.style)
@@ -179,13 +197,13 @@ export function SelectedMarkerRotationHandle({
   const horizontalResizeGap = missionHandles.some(({ dimension }) => dimension === "natoMissionSpacing") ? 26 : resizeGap;
   const resizeHandles = hasCornerHandles
     ? RESIZE_CORNERS.map(([horizontal, vertical]) => ({
-        x: markerSize * (area[horizontal] - 0.5) + (horizontal === "left" ? -horizontalResizeGap : horizontalResizeGap),
-        y: markerSize * (area[vertical] - 0.5) + (vertical === "top" ? -resizeGap : resizeGap),
+        xFactor: area[horizontal] - 0.5,
+        yFactor: area[vertical] - 0.5,
+        xOffset: horizontal === "left" ? -horizontalResizeGap : horizontalResizeGap,
+        yOffset: vertical === "top" ? -resizeGap : resizeGap,
       }))
-    : [{ x: markerSize / 2 + SELECTION_RING_OFFSET, y: 0 }];
-  const markerTop = overlayCenter + markerSize * (area.top - 0.5);
-  const stemBottom = markerTop - HANDLE_GAP;
-  const handleY = stemBottom - HANDLE_STEM;
+    : [{ xFactor: 0.5, yFactor: 0, xOffset: SELECTION_RING_OFFSET, yOffset: 0 }];
+  const handleOffset = OVERLAY_PADDING - HANDLE_GAP - HANDLE_STEM;
 
   const updateRotation = (
     event: PointerEvent | React.PointerEvent<HTMLButtonElement>,
@@ -347,10 +365,11 @@ export function SelectedMarkerRotationHandle({
   return createPortal(
     <div
       ref={overlayRef}
+      className="dromap-marker-handles"
       style={{
         position: "absolute",
-        width: `${overlaySize}px`,
-        height: `${overlaySize}px`,
+        width: markerLength(1, OVERLAY_PADDING * 2),
+        height: markerLength(1, OVERLAY_PADDING * 2),
         zIndex: 10000,
         pointerEvents: "none",
         transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
@@ -363,10 +382,10 @@ export function SelectedMarkerRotationHandle({
           aria-hidden="true"
           className="absolute rounded-xs border border-dashed border-blue-600"
           style={{
-            left: overlayCenter + markerSize * (area.left - 0.5) - horizontalResizeGap,
-            top: overlayCenter + markerSize * (area.top - 0.5) - resizeGap,
-            width: markerSize * (area.right - area.left) + 2 * horizontalResizeGap,
-            height: markerSize * (area.bottom - area.top) + 2 * resizeGap,
+            left: markerLength(area.left, OVERLAY_PADDING - horizontalResizeGap),
+            top: markerLength(area.top, OVERLAY_PADDING - resizeGap),
+            width: markerLength(area.right - area.left, 2 * horizontalResizeGap),
+            height: markerLength(area.bottom - area.top, 2 * resizeGap),
           }}
         />
       )}
@@ -376,8 +395,8 @@ export function SelectedMarkerRotationHandle({
             aria-hidden="true"
             style={{
               position: "absolute",
-              left: `${overlayCenter - 1}px`,
-              top: `${handleY}px`,
+              left: markerLength(0.5, OVERLAY_PADDING - 1),
+              top: markerLength(area.top, handleOffset),
               width: "2px",
               height: `${HANDLE_STEM}px`,
               borderRadius: "999px",
@@ -397,8 +416,8 @@ export function SelectedMarkerRotationHandle({
             }}
             style={{
               position: "absolute",
-              left: `${overlayCenter - HANDLE_SIZE / 2}px`,
-              top: `${handleY - HANDLE_SIZE / 2}px`,
+              left: markerLength(0.5, OVERLAY_PADDING - HANDLE_SIZE / 2),
+              top: markerLength(area.top, handleOffset - HANDLE_SIZE / 2),
               display: "flex",
               width: `${HANDLE_SIZE}px`,
               height: `${HANDLE_SIZE}px`,
@@ -464,8 +483,8 @@ export function SelectedMarkerRotationHandle({
             }}
             className="pointer-events-auto absolute grid h-5 w-5 touch-none place-items-center rounded-sm"
             style={{
-              left: overlayCenter + markerSize * (x / 24 - 0.5) + direction * 5,
-              top: overlayCenter + markerSize * (y / 24 - 0.5) + slope * 5,
+              left: markerLength(x / 24, OVERLAY_PADDING + direction * 5),
+              top: markerLength(y / 24, OVERLAY_PADDING + slope * 5),
               transform: "translate(-50%, -50%)",
               cursor,
             }}
@@ -474,7 +493,9 @@ export function SelectedMarkerRotationHandle({
           </button>
         );
       })}
-      {resizeHandles.map(({ x, y }, index) => {
+      {resizeHandles.map(({ xFactor, yFactor, xOffset, yOffset }, index) => {
+        const x = markerSize * xFactor + xOffset;
+        const y = markerSize * yFactor + yOffset;
         const angle = Math.atan2(y, x) * 180 / Math.PI + rotation;
         const cursor = ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][((Math.round(angle / 45) % 4) + 4) % 4];
         return (
@@ -494,7 +515,7 @@ export function SelectedMarkerRotationHandle({
               resizeMarker(getFeatureMarkerSize(selectedMarker) + direction * (event.shiftKey ? 5 : 1), true);
             }}
             className={`pointer-events-auto absolute grid touch-none place-items-center rounded-sm ${hasCornerHandles ? "h-4 w-4" : "h-5 w-5"}`}
-            style={{ left: overlayCenter + x, top: overlayCenter + y, transform: "translate(-50%, -50%)", cursor }}
+            style={{ left: markerLength(0.5 + xFactor, OVERLAY_PADDING + xOffset), top: markerLength(0.5 + yFactor, OVERLAY_PADDING + yOffset), transform: "translate(-50%, -50%)", cursor }}
           >
             <span
               aria-hidden="true"

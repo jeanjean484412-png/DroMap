@@ -31,7 +31,7 @@ const MAPLIBRE_GL_CSS_ID = "dromap-maplibre-gl-css";
 const MAPLIBRE_GL_JS_ID = "dromap-maplibre-gl-js";
 const MAPLIBRE_GL_LEAFLET_JS_ID = "dromap-maplibre-gl-leaflet-js";
 
-const MAPLIBRE_EXPORT_TIMEOUT_MS = 16000;
+const MAPLIBRE_EXPORT_TIMEOUT_MS = 45000;
 const TILE_SIZE = 256;
 const MAPLIBRE_LEAFLET_ZOOM_OFFSET = -1;
 const MAX_EXPORT_PIXEL_RATIO = 4;
@@ -142,17 +142,18 @@ function resolveStyleResourceUrl(value: string, styleUrl: string) {
   }
 }
 
-function normalizeIgnPlanVectorStyle(
+function normalizeMapLibreStyle(
   style: MapLibreStyleDocument,
   styleUrl: string,
 ) {
+  const isIgnPlan = isIgnPlanVectorStyleUrl(styleUrl);
   if (typeof style.glyphs === "string") {
     const resolvedGlyphsUrl = resolveStyleResourceUrl(style.glyphs, styleUrl);
 
-    style.glyphs = hasMapLibreGlyphTokens(resolvedGlyphsUrl)
-      ? resolvedGlyphsUrl
-      : IGN_VECTOR_GLYPHS_URL;
-  } else {
+    style.glyphs = isIgnPlan && !hasMapLibreGlyphTokens(resolvedGlyphsUrl)
+      ? IGN_VECTOR_GLYPHS_URL
+      : resolvedGlyphsUrl;
+  } else if (isIgnPlan) {
     // Le style PLAN.IGN utilise des couches symboles. On fournit donc toujours
     // une URL de glyphes valide, même si une version du style omet ce champ.
     style.glyphs = IGN_VECTOR_GLYPHS_URL;
@@ -198,23 +199,24 @@ function normalizeIgnPlanVectorStyle(
   return style;
 }
 
-export function resolveDromapMapLibreStyle(
+export async function resolveDromapMapLibreStyle(
   styleUrl: string,
 ): Promise<string | MapLibreStyleDocument> {
-  if (!isIgnPlanVectorStyleUrl(styleUrl)) {
-    return Promise.resolve(styleUrl);
+  if (!isIgnPlanVectorStyleUrl(styleUrl) && !styleUrl.startsWith("https://tiles.openfreemap.org/styles/")) {
+    return styleUrl;
   }
 
   const existingPromise = mapLibreStylePromiseByUrl.get(styleUrl);
 
   if (existingPromise) {
-    return existingPromise;
+    return structuredClone(await existingPromise);
   }
 
   const stylePromise = fetch(styleUrl, {
     mode: "cors",
     credentials: "omit",
     cache: "force-cache",
+    signal: AbortSignal.timeout(MAPLIBRE_EXPORT_TIMEOUT_MS),
   })
     .then(async (response) => {
       if (!response.ok) {
@@ -224,22 +226,20 @@ export function resolveDromapMapLibreStyle(
       const style = (await response.json()) as MapLibreStyleDocument;
 
       if (!style || typeof style !== "object" || style.version !== 8) {
-        throw new Error("Le style Plan IGN reçu est invalide.");
+        throw new Error("Le style vectoriel reçu est invalide.");
       }
 
-      return normalizeIgnPlanVectorStyle(style, styleUrl);
+      return normalizeMapLibreStyle(style, response.url || styleUrl);
     })
     .catch((error) => {
-      console.warn(
-        "Normalisation du style Plan IGN impossible, utilisation de l’URL directe.",
-        error,
-      );
+      mapLibreStylePromiseByUrl.delete(styleUrl);
+      console.warn("Style vectoriel indisponible, utilisation de l’URL directe.", error);
       return styleUrl;
     });
 
   mapLibreStylePromiseByUrl.set(styleUrl, stylePromise);
 
-  return stylePromise;
+  return structuredClone(await stylePromise);
 }
 
 function ensureStylesheet(urls: readonly string[], id: string) {
@@ -710,10 +710,14 @@ export async function renderMapLibreStyleToCanvas(input: {
 
   const map = new maplibregl.Map({
     container,
-    style: resolvedStyle,
     interactive: false,
     attributionControl: false,
     renderWorldCopies: input.renderWorldCopies ?? true,
+    pixelRatio: renderPixelRatio,
+    transformRequest: (url: string) => ({
+      url,
+      ...(url.startsWith("https://tiles.openfreemap.org/planet/") && { cache: "force-cache" }),
+    }),
     preserveDrawingBuffer: true,
     canvasContextAttributes: {
       preserveDrawingBuffer: true,
@@ -727,33 +731,26 @@ export async function renderMapLibreStyleToCanvas(input: {
   const errorMonitor = createMapLibreErrorMonitor(map, input.styleUrl);
 
   try {
-    if (typeof map.setPixelRatio === "function") {
-      map.setPixelRatio(renderPixelRatio);
-    }
-
-    await waitForMapEvent(
+    // Apply the pass before waiting for tiles, glyphs and sprites to finish.
+    const styleLoaded = waitForMapEvent(
       map,
-      "load",
+      "style.load",
       MAPLIBRE_EXPORT_TIMEOUT_MS,
       errorMonitor,
     );
+    map.setStyle(resolvedStyle);
+    await styleLoaded;
 
     applyMapLibreBasemapPass(map, input.pass ?? "full");
 
-    map.resize();
-    map.jumpTo({
-      center: [renderGeometry.center.lng, renderGeometry.center.lat],
-      zoom: getMapLibreZoomFromLeafletZoom(renderLeafletZoom),
-      bearing: 0,
-      pitch: 0,
-    });
-
-    await waitForMapEvent(
+    const tilesRendered = waitForMapEvent(
       map,
       "idle",
       MAPLIBRE_EXPORT_TIMEOUT_MS,
       errorMonitor,
     );
+    map.triggerRepaint();
+    await tilesRendered;
     map.triggerRepaint?.();
     await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
 

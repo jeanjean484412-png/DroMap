@@ -26,6 +26,7 @@ import {
 import { getBasemapZoneColorOverrides } from "./zone-style";
 
 type BasemapBoundariesLayerProps = {
+  source?: import("@/lib/dromap/editor-project-persistence").DromapEditorProjectSnapshot;
   boundaryOverlay?: DromapBasemapBoundaryOverlay;
   renderBounds?: L.LatLngBoundsExpression;
 };
@@ -138,17 +139,18 @@ function createLeafletBoundaryLayer(
 export function BasemapBoundariesLayer({
   boundaryOverlay,
   renderBounds,
+  source,
 }: BasemapBoundariesLayerProps) {
   const map = useMap();
-  const basemapId = useEditorBasemapStore((state) => state.basemapId);
-  const zoneColor = useEditorBasemapStore((state) => state.basemapZoneColor);
+  const basemapId = useEditorBasemapStore((state) => source?.basemapId ?? state.basemapId);
+  const zoneColor = useEditorBasemapStore((state) => source ? source.basemapZoneColor ?? DEFAULT_BASEMAP_ZONE_COLOR : state.basemapZoneColor);
   const showZoneColor = zoneColor !== DEFAULT_BASEMAP_ZONE_COLOR &&
     supportsDromapBasemapZoneColor(getDromapBasemapConfig(basemapId));
-  const features = useEditorFeaturesStore((state) => showZoneColor ? state.features : null);
-  const layers = useEditorLayersStore((state) => showZoneColor ? state.layers : null);
-  const workspaceBounds = useEditorWorkspaceStore((state) => showZoneColor ? state.workspaceBounds : null);
+  const features = useEditorFeaturesStore((state) => showZoneColor ? source?.features ?? state.features : null);
+  const layers = useEditorLayersStore((state) => showZoneColor ? source ? source.layers ?? null : state.layers : null);
+  const workspaceBounds = useEditorWorkspaceStore((state) => showZoneColor ? source ? source.workspaceBounds : state.workspaceBounds : null);
   const showCountryNeighborContext = useEditorBasemapStore(
-    (state) => state.showCountryNeighborContext,
+    (state) => source ? source.showCountryNeighborContext !== false : state.showCountryNeighborContext,
   );
   const leafletRenderBounds = useMemo(
     () => normalizeLeafletBounds(renderBounds),

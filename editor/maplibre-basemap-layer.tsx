@@ -822,7 +822,7 @@ function MapLibreBasemapPassLayer({
     };
 
     const handleMove = () => {
-      if (isLeafletZooming && hasLockedDetail) {
+      if (isLeafletZooming && (animateLeafletZoom || hasLockedDetail)) {
         applyTransientZoomView();
         return;
       }

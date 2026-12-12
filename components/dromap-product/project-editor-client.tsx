@@ -19,6 +19,7 @@ import {
   type DromapEditorProjectSnapshot,
 } from "@/lib/dromap/editor-project-persistence";
 import { getDromapCapabilities, type DromapProject } from "@/lib/dromap/product";
+import { normalizeBasemapZoneColor } from "@/lib/dromap/basemap";
 import { SHOW_BETA_EDITOR_INTRO } from "@/lib/dromap/release-mode";
 import { createDromapLayer } from "@/stores/editor-layers";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
@@ -88,6 +89,7 @@ function createFeatureId() {
 function createSnapshotFromSetup(project: DromapProject): DromapEditorProjectSnapshot {
   const snapshot = createBlankDromapEditorProjectSnapshot(project.setup.basemapId);
   snapshot.showCountryNeighborContext = project.setup.showCountryNeighborContext !== false;
+  snapshot.basemapZoneColor = normalizeBasemapZoneColor(project.setup.basemapZoneColor);
   snapshot.workspaceBounds = project.setup.workspaceBounds
     ? cloneValue(project.setup.workspaceBounds)
     : null;

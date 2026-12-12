@@ -2,16 +2,16 @@
 
 import { getDromapRuntimeFontFamily } from "@/lib/dromap/font-family";
 
-import { memo, useEffect, useMemo } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
-import { MapContainer, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, Rectangle, TileLayer, useMap } from "react-leaflet";
 
 import "leaflet/dist/leaflet.css";
 
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import { getFeaturesByDrawOrder } from "@/lib/dromap/feature-order";
 import {
-  getFeatureVisualScale,
+  getFeatureVisualScaleForStaticRender,
   scaleFeatureForVisualZoom,
 } from "@/lib/dromap/feature-visual-scale";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
@@ -19,8 +19,10 @@ import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorMapLabelsStore } from "@/stores/editor-map-labels";
+import { setTransientCustomMarkers, type DroMapCustomMarkerDefinition } from "@/stores/editor-custom-markers";
 import {
   getRenderableGeoJsonLayers,
+  type DromapGeoJsonLayer,
   useEditorGeoJsonLayersStore,
 } from "@/stores/editor-geojson-layers";
 
@@ -36,12 +38,16 @@ import {
   getWorkspaceLabelViewport,
   shouldShowFeatureMapLabel,
 } from "./feature-map-labels";
-import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
+import { DEFAULT_DROMAP_BASEMAP_ID, getDromapBasemapConfig, type DromapBasemapConfig } from "@/lib/dromap/basemap";
+import { EDIT_MAP_ZOOM_OPTIONS, getLockedMaxZoom, getLockedMinZoom } from "@/lib/dromap/workspace-zoom";
 import { getDromapExportAttributionHtml } from "@/lib/dromap/credits";
 import { getDromapExportDataAttributionText } from "./export-attribution";
 import { BasemapBoundariesLayer } from "./basemap-boundaries-layer";
 import { FullGeoJsonLayersRenderer } from "./geojson-layers-renderer";
+import { WorkspaceMaskLayer } from "./workspace-mask-layer";
+import { isExportPreviewRetiring } from "./export-preview-disposal";
 import { MapLibreBasemapLayer } from "./maplibre-basemap-layer";
+import { getLeafletEventZoom, scaleLeafletPointArtwork } from "./leaflet-feature-zoom";
 import { placeFeaturePane } from "./basemap-symbol-panes";
 import {
   createLineArrowBodyLeafletLayer,
@@ -94,9 +100,19 @@ type FeatureStyle = {
   zoneDotsSpacing?: number;
 };
 
+const EMPTY_GEOJSON_LAYERS: DromapGeoJsonLayer[] = [];
+const EMPTY_OFFSETS = {};
+
 type ExportLeafletPreviewProps = {
+  hideAttribution?: boolean;
   features: DroMapFeature[];
+  mapRef: React.RefObject<L.Map | null>;
   symbolScale?: number;
+  source?: import("@/lib/dromap/editor-project-persistence").DromapEditorProjectSnapshot;
+  navigation?: {
+    view: import("@/lib/dromap/map-view").DromapMapView | null;
+    onMove: (view: import("@/lib/dromap/map-view").DromapMapView) => void;
+  };
 };
 
 const EXPORT_FEATURE_PANE_PREFIX = "dromap-export-feature-pane-";
@@ -486,6 +502,42 @@ function ExportMapController({ bounds }: { bounds: L.LatLngBounds }) {
   return null;
 }
 
+function NavigableMapController({ navigation, basemap, lockedZoom }: {
+  navigation: NonNullable<ExportLeafletPreviewProps["navigation"]>;
+  basemap: DromapBasemapConfig;
+  lockedZoom: number | null;
+}) {
+  const map = useMap();
+  const initialView = useRef(navigation.view);
+  const onMove = navigation.onMove;
+  useEffect(() => {
+    const referenceZoom = lockedZoom ?? initialView.current?.zoom ?? map.getZoom();
+    const maximum = getLockedMaxZoom(basemap, referenceZoom, map.getMaxZoom());
+    const minimum = Math.min(maximum, getLockedMinZoom(referenceZoom, map.getMinZoom()));
+    map.setMaxZoom(maximum);
+    map.setMinZoom(minimum);
+
+    if (initialView.current) {
+      const { center, zoom } = initialView.current;
+      map.setView(center, zoom, { animate: false });
+    }
+  }, [basemap, lockedZoom, map]);
+  useEffect(() => {
+    const reportView = () => {
+      const center = map.getCenter();
+      onMove({ center: { lat: center.lat, lng: center.lng }, zoom: map.getZoom() });
+    };
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    map.on("moveend", reportView);
+    return () => {
+      observer.disconnect();
+      map.off("moveend", reportView);
+    };
+  }, [map, onMove]);
+  return null;
+}
+
 function ExportFeatureLayers({
   features,
   workspaceBounds,
@@ -497,6 +549,8 @@ function ExportFeatureLayers({
   editorFeatureMapLabelVisualZoom,
   editorFeatureMapLabelOffsets,
   featureMapLabelOutlineWidth,
+  navigable = false,
+  customMarkers,
 }: {
   features: DroMapFeature[];
   workspaceBounds: WorkspaceBounds | null;
@@ -508,6 +562,8 @@ function ExportFeatureLayers({
   editorFeatureMapLabelVisualZoom: number | null;
   editorFeatureMapLabelOffsets: Record<string, { x: number; y: number }>;
   featureMapLabelOutlineWidth: number;
+  navigable?: boolean;
+  customMarkers?: DroMapCustomMarkerDefinition[];
 }) {
   const map = useMap();
 
@@ -518,8 +574,10 @@ function ExportFeatureLayers({
     const featuresByDrawOrder = getFeaturesByDrawOrder(features);
     let drawFrame: number | null = null;
     let lastViewKey = "";
+    const pointLayers = new Map<L.Marker, { feature: DroMapFeature; initialVisualScale: number }>();
 
     const renderFeatures = () => {
+      if (isExportPreviewRetiring(map)) return;
       const currentZoom = map.getZoom();
       const { min, max } = map.getPixelBounds();
       const viewKey = `${currentZoom}:${min?.x}:${min?.y}:${max?.x}:${max?.y}`;
@@ -528,6 +586,7 @@ function ExportFeatureLayers({
       if (drawFrame !== null) window.cancelAnimationFrame(drawFrame);
       drawFrame = null;
       group.clearLayers();
+      pointLayers.clear();
 
       const labelPaneName = ensureExportFeatureLabelPane(
         map,
@@ -544,13 +603,9 @@ function ExportFeatureLayers({
           feature,
           currentZoom,
           safeFallbackReferenceZoom,
-          { scaleText: false },
+          { scaleText: false, useStoredReference: true },
         );
-        const featureVisualScale = getFeatureVisualScale(
-          feature,
-          currentZoom,
-          safeFallbackReferenceZoom,
-        );
+        const featureVisualScale = getFeatureVisualScaleForStaticRender(feature, currentZoom, safeFallbackReferenceZoom);
 
         return { feature, previewFeature, featureVisualScale };
       });
@@ -681,6 +736,9 @@ function ExportFeatureLayers({
 
         if (layer) {
           group.addLayer(layer);
+          if (navigable && layer instanceof L.Marker) {
+            pointLayers.set(layer, { feature, initialVisualScale: featureVisualScale });
+          }
         }
 
         const labelLayout = labelLayouts.get(previewFeature.id);
@@ -734,22 +792,34 @@ function ExportFeatureLayers({
         }
       }
 
+      function withMapMarkers(draw: () => void) {
+        const restore = customMarkers ? setTransientCustomMarkers(customMarkers) : undefined;
+        try {
+          draw();
+        } finally {
+          restore?.();
+        }
+      }
+
       if (preparedFeatures.length < 150) {
-        preparedFeatures.forEach(drawFeature);
+        withMapMarkers(() => preparedFeatures.forEach(drawFeature));
         return;
       }
 
       let nextIndex = 0;
       const drawBatch = () => {
-        if (!useEditorExportStore.getState().isExportPanelOpen) {
+        if (isExportPreviewRetiring(map)) return;
+        if (!navigable && !useEditorExportStore.getState().isExportPanelOpen) {
           drawFrame = window.requestAnimationFrame(drawBatch);
           return;
         }
         const deadline = performance.now() + 7;
-        do {
-          drawFeature(preparedFeatures[nextIndex], nextIndex);
-          nextIndex += 1;
-        } while (nextIndex < preparedFeatures.length && performance.now() < deadline);
+        withMapMarkers(() => {
+          do {
+            drawFeature(preparedFeatures[nextIndex], nextIndex);
+            nextIndex += 1;
+          } while (nextIndex < preparedFeatures.length && performance.now() < deadline);
+        });
         drawFrame = nextIndex < preparedFeatures.length ? window.requestAnimationFrame(drawBatch) : null;
       };
       drawFrame = window.requestAnimationFrame(drawBatch);
@@ -763,11 +833,23 @@ function ExportFeatureLayers({
         renderFeatures();
       });
     };
-    map.on("moveend zoomend resize", scheduleRender);
+    const scalePointsDuringZoom = (event: L.LeafletEvent) => {
+      const zoom = getLeafletEventZoom(map, event);
+      for (const [layer, { feature, initialVisualScale }] of pointLayers) {
+        const scale = getFeatureVisualScaleForStaticRender(feature, zoom, fallbackReferenceZoom ?? map.getZoom());
+        scaleLeafletPointArtwork(layer, feature, scale, initialVisualScale);
+      }
+    };
+    const finishZoom = navigable ? renderFeatures : scheduleRender;
+    if (navigable) map.on("zoom zoomanim", scalePointsDuringZoom);
+    map.on("zoomend", finishZoom);
+    map.on("moveend resize", scheduleRender);
     scheduleRender();
 
     return () => {
-      map.off("moveend zoomend resize", scheduleRender);
+      map.off("zoom zoomanim", scalePointsDuringZoom);
+      map.off("zoomend", finishZoom);
+      map.off("moveend resize", scheduleRender);
       if (frame !== null) window.cancelAnimationFrame(frame);
       if (drawFrame !== null) window.cancelAnimationFrame(drawFrame);
       group.removeFrom(map);
@@ -785,6 +867,8 @@ function ExportFeatureLayers({
     editorFeatureMapLabelVisualZoom,
     editorFeatureMapLabelOffsets,
     featureMapLabelOutlineWidth,
+    navigable,
+    customMarkers,
   ]);
 
   return null;
@@ -798,38 +882,47 @@ function getPreviewAttributionHtml(
 
 export const ExportLeafletPreview = memo(function ExportLeafletPreview({
   features,
+  mapRef,
   symbolScale = 1,
+  source,
+  navigation,
+  hideAttribution = false,
 }: ExportLeafletPreviewProps) {
   const workspaceBounds = useEditorWorkspaceStore(
-    (state) => state.workspaceBounds,
+    (state) => source ? source.workspaceBounds : state.workspaceBounds,
   );
   const workspaceBasemapZoom = useEditorWorkspaceStore(
-    (state) => state.workspaceBasemapZoom,
+    (state) => source ? source.workspaceBasemapZoom ?? null : state.workspaceBasemapZoom,
   );
-  const basemapId = useEditorBasemapStore((state) => state.basemapId);
+  const workspaceReferenceZoom = useEditorWorkspaceStore(
+    (state) => source
+      ? source.workspaceBasemapBaseZoom ?? source.workspaceBasemapZoom ?? null
+      : state.workspaceBasemapBaseZoom ?? state.workspaceBasemapZoom,
+  );
+  const basemapId = useEditorBasemapStore((state) => source ? source.basemapId ?? DEFAULT_DROMAP_BASEMAP_ID : state.basemapId);
   const showBasemapLabels = useEditorExportStore(
-    (state) => state.showBasemapLabels,
+    (state) => source ? source.showBasemapLabels !== false : state.showBasemapLabels,
   );
   const showAllFeatureLabels = useEditorMapLabelsStore(
-    (state) => state.showAllFeatureLabels,
+    (state) => source ? source.showAllFeatureLabels === true : state.showAllFeatureLabels,
   );
   const showAllGeoJsonFeatureLabels = useEditorMapLabelsStore(
-    (state) => state.showAllGeoJsonFeatureLabels,
+    (state) => source ? source.showAllGeoJsonFeatureLabels === true : state.showAllGeoJsonFeatureLabels,
   );
   const featureMapLabelScale = useEditorMapLabelsStore(
-    (state) => state.featureMapLabelScale,
+    (state) => source ? source.featureMapLabelScale ?? 1 : state.featureMapLabelScale,
   );
   const featureMapLabelOutlineWidth = useEditorMapLabelsStore(
-    (state) => state.featureMapLabelOutlineWidth,
+    (state) => source ? source.featureMapLabelOutlineWidth ?? 1.5 : state.featureMapLabelOutlineWidth,
   );
   const editorFeatureMapLabelRenderScale = useEditorMapLabelsStore(
-    (state) => state.editorFeatureMapLabelRenderScale,
+    (state) => source ? null : state.editorFeatureMapLabelRenderScale,
   );
   const editorFeatureMapLabelVisualZoom = useEditorMapLabelsStore(
-    (state) => state.editorFeatureMapLabelVisualZoom,
+    (state) => source ? null : state.editorFeatureMapLabelVisualZoom,
   );
   const editorFeatureMapLabelOffsets = useEditorMapLabelsStore(
-    (state) => state.editorFeatureMapLabelOffsets,
+    (state) => source ? EMPTY_OFFSETS : state.editorFeatureMapLabelOffsets,
   );
   const basemap = getDromapBasemapConfig(basemapId);
   const mapLibreFallbackBasemap =
@@ -841,7 +934,7 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
       ? mapLibreFallbackBasemap.tileUrl
       : undefined;
   const rawGeoJsonLayers = useEditorGeoJsonLayersStore(
-    (state) => state.geoJsonLayers,
+    (state) => source ? source.geoJsonLayers ?? EMPTY_GEOJSON_LAYERS : state.geoJsonLayers,
   );
   const renderableGeoJsonLayers = useMemo(
     () => getRenderableGeoJsonLayers(rawGeoJsonLayers),
@@ -958,17 +1051,17 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
       `}</style>
 
       <MapContainer
+        ref={mapRef}
         key={mapKey}
         bounds={leafletBounds}
         zoomControl={false}
         attributionControl={false}
-        dragging={false}
-        scrollWheelZoom={false}
-        doubleClickZoom={false}
+        dragging={Boolean(navigation)}
+        scrollWheelZoom={Boolean(navigation)}
+        doubleClickZoom={Boolean(navigation)}
         boxZoom={false}
-        keyboard={false}
-        zoomSnap={0}
-        zoomDelta={0.1}
+        keyboard={Boolean(navigation)}
+        {...(navigation ? EDIT_MAP_ZOOM_OPTIONS : { zoomSnap: 0, zoomDelta: 0.1 })}
         className="h-full w-full"
         style={{
           height: "100%",
@@ -1001,6 +1094,7 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
             attribution={basemap.attribution}
             lockedNativeZoom={forcedMapLibreDetailZoom}
             maxCanvasPixels={1_250_000}
+            animateLeafletZoom={Boolean(navigation)}
             deferDisposal
             showTextLabels={showBasemapLabels}
             stackBasemapSymbols={renderableGeoJsonLayers.length > 0 || features.some(
@@ -1020,14 +1114,19 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
           />
         ) : null}
 
-        <BasemapBoundariesLayer boundaryOverlay={basemap.boundaryOverlay} />
+        <BasemapBoundariesLayer boundaryOverlay={basemap.boundaryOverlay} source={source} />
 
-        <ExportMapController bounds={leafletBounds} />
-        <FullGeoJsonLayersRenderer graphicScale={symbolScale} />
+        {navigation ? <>
+          <NavigableMapController navigation={navigation} basemap={basemap} lockedZoom={workspaceBasemapZoom ?? workspaceReferenceZoom} />
+          {workspaceBounds ? <WorkspaceMaskLayer fixedBounds={workspaceBounds} /> : null}
+          <Rectangle bounds={leafletBounds} interactive={false} pathOptions={{ color: "#0f766e", weight: 2, fill: false }} />
+        </> : <ExportMapController bounds={leafletBounds} />}
+        <FullGeoJsonLayersRenderer graphicScale={symbolScale}
+          source={source ? { layers: rawGeoJsonLayers, workspaceBounds } : undefined} />
         <ExportFeatureLayers
           features={features}
           workspaceBounds={workspaceBounds}
-          fallbackReferenceZoom={workspaceBasemapZoom}
+          fallbackReferenceZoom={workspaceReferenceZoom}
           showAllGeoJsonFeatureLabels={showAllGeoJsonFeatureLabels}
           showAllFeatureLabels={showAllFeatureLabels}
           featureMapLabelScale={featureMapLabelScale}
@@ -1037,10 +1136,12 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
           editorFeatureMapLabelVisualZoom={editorFeatureMapLabelVisualZoom}
           editorFeatureMapLabelOffsets={editorFeatureMapLabelOffsets}
           featureMapLabelOutlineWidth={featureMapLabelOutlineWidth}
+          navigable={Boolean(navigation)}
+          customMarkers={source?.customMarkers}
         />
       </MapContainer>
 
-      {previewAttributionHtml || dataAttributionText ? (
+      {!hideAttribution && (previewAttributionHtml || dataAttributionText) ? (
         <div
           className={[
             "pointer-events-auto absolute bottom-1 right-1 max-w-[70%] px-1 py-px text-right text-[7px] leading-tight",
