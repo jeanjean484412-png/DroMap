@@ -3,7 +3,15 @@
 import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-line";
 
 import dynamic from "next/dynamic";
-import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  getGuestWatermarkFontSize,
+  getGuestWatermarkLabel,
+  GUEST_WATERMARK_FILL,
+  GUEST_WATERMARK_FONT_FAMILY,
+  GUEST_WATERMARK_FONT_WEIGHT,
+  GUEST_WATERMARK_STROKE,
+} from "@/lib/dromap/guest-watermark";
 import { useViewportPopover } from "./use-viewport-popover";
 import type {
   CSSProperties,
@@ -2427,35 +2435,53 @@ function ExportGuestWatermarkPreview(input: {
   position: ExportMapElementCustomPosition;
   mapRect: ExportCanvasRect;
   onPositionChange: (position: ExportMapElementCustomPosition) => void;
-  onRemovalRequest?: () => void;
+  onEdit?: () => void;
 }) {
   const drag = useMapElementPointerDrag(input.onPositionChange);
-  const fontSize = Math.max(
-    20,
-    Math.min(34, Math.round(input.mapRect.width / 33)),
-  );
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const text = useEditorExportStore((state) => state.guestWatermarkText);
+  const label = getGuestWatermarkLabel(text);
+  const { width, height } = input.mapRect;
+  const { x, y } = input.position;
+  const fontSize = getGuestWatermarkFontSize(width);
+
+  useLayoutEffect(() => {
+    const button = buttonRef.current;
+    if (!button) return;
+
+    const fit = Math.min(1, Math.max(1, width - 8) / Math.max(1, button.offsetWidth));
+    const insetX = Math.min(width / 2, button.offsetWidth * fit / 2 + 4);
+    const insetY = Math.min(height / 2, button.offsetHeight / 2 + 4);
+    button.style.left = `${clampExportNumber(x * width, insetX, width - insetX)}px`;
+    button.style.top = `${clampExportNumber(y * height, insetY, height - insetY)}px`;
+    button.style.transform = `translate(-50%, -50%) scaleX(${fit})`;
+  }, [label, width, height, x, y]);
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       onPointerDown={drag.onPointerDown}
       onPointerMove={drag.onPointerMove}
       onPointerUp={drag.onPointerUp}
       onPointerCancel={drag.onPointerCancel}
       onClick={(event) => {
-        if (!drag.consumeClickAfterDrag(event)) input.onRemovalRequest?.();
+        if (!drag.consumeClickAfterDrag(event)) input.onEdit?.();
       }}
-      className="absolute z-[1150] cursor-grab touch-none select-none whitespace-nowrap rounded-md border-0 bg-transparent px-2 py-1 font-extrabold leading-none text-slate-900/60 transition active:cursor-grabbing hover:bg-white/45 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200"
+      className="absolute z-[1150] w-max cursor-grab touch-none select-none whitespace-nowrap rounded-md border-0 bg-transparent px-1 py-0.5 leading-none active:cursor-grabbing hover:bg-white/45 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200"
       style={{
-        ...getFreeMapElementPositionStyle(input.position),
         fontSize,
-        textShadow:
-          "-1px -1px 0 rgba(255,255,255,.72), 1px -1px 0 rgba(255,255,255,.72), -1px 1px 0 rgba(255,255,255,.72), 1px 1px 0 rgba(255,255,255,.72)",
+        fontFamily: GUEST_WATERMARK_FONT_FAMILY,
+        fontWeight: GUEST_WATERMARK_FONT_WEIGHT,
+        color: GUEST_WATERMARK_FILL,
+        WebkitTextStroke: `1.5px ${GUEST_WATERMARK_STROKE}`,
+        paintOrder: "stroke fill",
       }}
-      title="Glisser pour déplacer la mention. Cliquer pour la retirer."
-      aria-label="Déplacer la mention Créé avec DroMap"
+      dir="ltr"
+      title="Glisser pour déplacer la mention. Cliquer pour modifier son texte."
+      aria-label="Modifier la mention DroMap sur la carte"
     >
-      Créé avec DroMap
+      {label}
     </button>
   );
 }
@@ -4383,7 +4409,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                     position={guestWatermarkMapPosition}
                     mapRect={layout.mapRect}
                     onPositionChange={setGuestWatermarkMapPosition}
-                    onRemovalRequest={onGuestWatermarkClick}
+                    onEdit={onGuestWatermarkClick}
                   />
                 ) : null}
               </div>

@@ -38,6 +38,16 @@ import {
 } from "@/stores/editor-geojson-layers";
 
 import { getDromapExportDataAttributionText } from "./export-attribution";
+import {
+  getGuestWatermarkFontSize,
+  getGuestWatermarkLabel,
+  GUEST_WATERMARK_FILL,
+  GUEST_WATERMARK_FONT_FAMILY,
+  GUEST_WATERMARK_FONT_WEIGHT,
+  GUEST_WATERMARK_STROKE,
+  normalizeGuestWatermarkText,
+  type GuestWatermarkText,
+} from "@/lib/dromap/guest-watermark";
 import { getFeatureDashGap, getFeatureDashLength, getFeatureDashStyle, getFeatureMarkerSize } from "./feature-style";
 import {
   FEATURE_MAP_LABEL_MAX_WIDTH_PX,
@@ -195,6 +205,7 @@ export type DownloadCanvasExportInput = {
   mapTitleFontSize?: number;
   mapTitleColor?: string;
   guestWatermarkMapPosition?: ExportLegendMapPosition;
+  guestWatermarkText?: GuestWatermarkText;
   showCountryNeighborContext?: boolean;
   basemapZoneColor?: string;
   showAllFeatureLabels?: boolean;
@@ -1284,27 +1295,26 @@ function drawDromapGuestWatermark(
   ctx: CanvasRenderingContext2D,
   mapRect: ExportCanvasRect,
   position: ExportLegendMapPosition | undefined,
+  text: GuestWatermarkText | undefined,
 ) {
-  const fontSize = Math.max(20, Math.min(34, Math.round(mapRect.width / 33)));
-  const label = "Créé avec DroMap";
+  const fontSize = getGuestWatermarkFontSize(mapRect.width);
+  const label = getGuestWatermarkLabel(text);
 
   ctx.save();
-  ctx.font = `800 ${fontSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  ctx.font = `${GUEST_WATERMARK_FONT_WEIGHT} ${fontSize}px ${GUEST_WATERMARK_FONT_FAMILY}`;
+  ctx.direction = "ltr";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
-  ctx.lineWidth = Math.max(1.25, fontSize * 0.07);
-
-  // Watermark volontairement visible pour l'export sans compte, sans
-  // cartouche ni flou coûteux. Le contour clair garantit la lisibilité sur
-  // les fonds clairs comme sombres sans modifier le rendu cartographique.
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-  ctx.fillStyle = "rgba(15, 23, 42, 0.56)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = GUEST_WATERMARK_STROKE;
+  ctx.fillStyle = GUEST_WATERMARK_FILL;
 
   const safePosition = position ?? { x: 0.5, y: 0.95 };
-  const textWidth = ctx.measureText(label).width;
-  const horizontalMargin = textWidth / 2 + Math.max(8, fontSize * 0.3);
-  const verticalMargin = fontSize / 2 + Math.max(8, fontSize * 0.3);
+  const maxTextWidth = Math.max(1, mapRect.width - 16);
+  const textWidth = Math.min(maxTextWidth, ctx.measureText(label).width);
+  const horizontalMargin = Math.min(mapRect.width / 2, textWidth / 2 + 8);
+  const verticalMargin = Math.min(mapRect.height / 2, fontSize / 2 + 6);
   const x = clamp(
     mapRect.x + clamp(safePosition.x, 0, 1) * mapRect.width,
     mapRect.x + horizontalMargin,
@@ -1315,8 +1325,8 @@ function drawDromapGuestWatermark(
     mapRect.y + verticalMargin,
     mapRect.y + mapRect.height - verticalMargin,
   );
-  ctx.strokeText(label, x, y);
-  ctx.fillText(label, x, y);
+  ctx.strokeText(label, x, y, maxTextWidth);
+  ctx.fillText(label, x, y, maxTextWidth);
   ctx.restore();
 }
 
@@ -3690,6 +3700,7 @@ function createProjectJson(input: DownloadCanvasExportInput) {
       },
       guestWatermarkMapPosition:
         input.guestWatermarkMapPosition ?? { x: 0.5, y: 0.95 },
+      guestWatermarkText: normalizeGuestWatermarkText(input.guestWatermarkText),
       legendPosition: input.legendPosition,
       legendMapPosition: input.legendMapPosition ?? { x: 0, y: 0.84 },
       legendMapTitlePosition: input.legendMapTitlePosition ?? { x: 0.5, y: 0 },
@@ -5349,6 +5360,7 @@ async function renderCanvasExportToCanvas(
       ctx,
       layout.mapRect,
       input.guestWatermarkMapPosition,
+      input.guestWatermarkText,
     );
   }
 

@@ -1,5 +1,10 @@
 import { create } from "zustand";
 import { registerEditorHistoryParticipant } from "@/stores/editor-history-coordinator";
+import {
+  DEFAULT_GUEST_WATERMARK_TEXT,
+  normalizeGuestWatermarkText,
+  type GuestWatermarkText,
+} from "@/lib/dromap/guest-watermark";
 
 export type ExportLegendPosition = "right" | "left" | "top" | "bottom" | "map";
 
@@ -75,6 +80,7 @@ type EditorExportState = {
   mapTitleFontSize: number;
   mapTitleColor: string;
   guestWatermarkMapPosition: ExportMapElementCustomPosition;
+  guestWatermarkText: GuestWatermarkText;
 
   legendBackgroundColor: string;
   legendSideWidth: number;
@@ -133,6 +139,7 @@ type EditorExportState = {
   setGuestWatermarkMapPosition: (
     position: ExportMapElementCustomPosition,
   ) => void;
+  setGuestWatermarkText: (text: GuestWatermarkText) => void;
 
   setLegendBackgroundColor: (color: string) => void;
   setLegendSideWidth: (width: number) => void;
@@ -285,6 +292,7 @@ export const useEditorExportStore = create<EditorExportState>(
     mapTitleFontSize: 44,
     mapTitleColor: "#0f172a",
     guestWatermarkMapPosition: { x: 0.5, y: 0.95 },
+    guestWatermarkText: { ...DEFAULT_GUEST_WATERMARK_TEXT },
 
     legendBackgroundColor: "#ffffff",
     legendSideWidth: 420,
@@ -410,6 +418,10 @@ export const useEditorExportStore = create<EditorExportState>(
           y: Math.min(1, Math.max(0, position.y)),
         },
       });
+    },
+
+    setGuestWatermarkText: (text) => {
+      set({ guestWatermarkText: normalizeGuestWatermarkText(text) });
     },
 
     setLegendBackgroundColor: (color) => {

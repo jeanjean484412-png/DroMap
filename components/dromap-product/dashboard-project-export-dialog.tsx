@@ -80,6 +80,7 @@ export function createDashboardExportInput(
     guestWatermarkMapPosition:
       settings?.guestWatermarkMapPosition ??
       defaults.guestWatermarkMapPosition,
+    guestWatermarkText: settings?.guestWatermarkText ?? defaults.guestWatermarkText,
     showCountryNeighborContext: snapshot.showCountryNeighborContext !== false,
     basemapZoneColor: snapshot.basemapZoneColor,
     showAllFeatureLabels: snapshot.showAllFeatureLabels === true,

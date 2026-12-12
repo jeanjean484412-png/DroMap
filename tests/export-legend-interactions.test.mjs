@@ -2,6 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadSource } from "./security/load-source.mjs";
 
+test("la mention applique le texte personnalisé tout en conservant DroMap", () => {
+  const { getGuestWatermarkLabel } = loadSource("lib/dromap/guest-watermark.ts");
+  const { useEditorExportStore: store } = loadSource("stores/editor-export.ts");
+
+  assert.equal(getGuestWatermarkLabel(), "Cartographie réalisée avec DroMap");
+  store.getState().setGuestWatermarkText({ prefix: "", suffix: "" });
+  assert.equal(getGuestWatermarkLabel(store.getState().guestWatermarkText), "DroMap");
+
+  store.getState().setGuestWatermarkText({ prefix: "  Atlas avec", suffix: " · Édition 2026 " });
+  store.getState().resetExportLegendConfig();
+  assert.equal(getGuestWatermarkLabel(store.getState().guestWatermarkText), "Atlas avec DroMap · Édition 2026");
+});
+
 test("un dépôt dans un sous-titre enregistre la section et l'ordre ensemble", () => {
   const { useEditorExportStore: store } = loadSource("stores/editor-export.ts");
   const id = store.getState().addCustomLegendEntry({

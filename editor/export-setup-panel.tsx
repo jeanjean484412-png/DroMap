@@ -7,6 +7,11 @@ import { useRouter } from "next/navigation";
 
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
+import {
+  getGuestWatermarkLabel,
+  GUEST_WATERMARK_PART_MAX_LENGTH,
+  type GuestWatermarkText,
+} from "@/lib/dromap/guest-watermark";
 import type {
   ExportFormat,
   ExportLegendPosition,
@@ -401,7 +406,11 @@ export function ExportSetupPanel() {
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
   const [renderPreviewUrl, setRenderPreviewUrl] = useState<string | null>(null);
   const [guestWatermarkOfferOpen, setGuestWatermarkOfferOpen] = useState(false);
-  const openGuestWatermarkOffer = useCallback(() => setGuestWatermarkOfferOpen(true), []);
+  const [guestWatermarkDraft, setGuestWatermarkDraft] =
+    useState<GuestWatermarkText | null>(null);
+  const editGuestWatermark = useCallback(() => {
+    setGuestWatermarkDraft(useEditorExportStore.getState().guestWatermarkText);
+  }, []);
   const [publicationDialogOpen, setPublicationDialogOpen] = useState(false);
   const [publicationPreparing, setPublicationPreparing] = useState(false);
   const [pendingVisualExportFormat, setPendingVisualExportFormat] =
@@ -747,10 +756,10 @@ export function ExportSetupPanel() {
   const supportsHighQualityBasemapExport =
     supportsDromapHighQualityExport(basemap);
   const highQualityBasemapExplanation =
-    basemapExportQualityMode === "vector"
-      ? "Les qualités supérieures rerendent ce fond vectoriel directement à la résolution de sortie."
-      : basemapExportQualityMode === "raster-native-detail"
-        ? "Les qualités supérieures chargent des orthophotographies IGN plus précises, sans modifier l’emprise ni la position des objets."
+    basemapExportQualityMode === "raster-native-detail"
+      ? "Les qualités supérieures chargent des orthophotographies IGN plus précises, sans modifier l’emprise ni la position des objets."
+      : basemapExportQualityMode === "vector"
+        ? null
         : "Ce fond ne possède pas de source plus détaillée utilisable sans modifier son contenu cartographique.";
   const isVisualExportBusy =
     isDownloadingPng ||
@@ -786,6 +795,7 @@ export function ExportSetupPanel() {
       mapTitleColor,
       guestWatermarkMapPosition:
         useEditorExportStore.getState().guestWatermarkMapPosition,
+      guestWatermarkText: useEditorExportStore.getState().guestWatermarkText,
       showCountryNeighborContext,
       basemapZoneColor: useEditorBasemapStore.getState().basemapZoneColor,
       showAllFeatureLabels,
@@ -2092,25 +2102,22 @@ export function ExportSetupPanel() {
 
         {pendingVisualExportFormat ? (
           <div className="absolute inset-0 z-[2200] flex items-center justify-center bg-slate-950/55 p-4">
-            <div className="dromap-dialog-surface w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-lg">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-base font-semibold text-slate-950">
-                    Qualité de l’export{" "}
-                    {getVisualExportFormatLabel(pendingVisualExportFormat)}
-                  </h3>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                    Les qualités supérieures gardent exactement la même emprise,
-                    les mêmes proportions et la même position des objets. Le
-                    fond est amélioré seulement lorsque sa source le permet.
-                  </p>
-                </div>
-
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="dromap-export-quality-title"
+              className="dromap-dialog-surface w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-lg"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 id="dromap-export-quality-title" className="text-base font-semibold text-slate-950">
+                  Qualité de l’export{" "}
+                  {getVisualExportFormatLabel(pendingVisualExportFormat)}
+                </h3>
                 <button
                   type="button"
                   onClick={() => setPendingVisualExportFormat(null)}
                   disabled={isVisualExportBusy}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="shrink-0 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Annuler
                 </button>
@@ -2121,7 +2128,7 @@ export function ExportSetupPanel() {
                 <span className="font-semibold text-slate-900">
                   {basemap.label}
                 </span>
-                . {highQualityBasemapExplanation}
+                {highQualityBasemapExplanation ? `. ${highQualityBasemapExplanation}` : null}
               </div>
 
               <div className="mt-3 grid gap-2">
@@ -2178,7 +2185,7 @@ export function ExportSetupPanel() {
                   );
                 })}
               </div>
-            </div>
+            </section>
           </div>
         ) : null}
 
@@ -2268,6 +2275,12 @@ export function ExportSetupPanel() {
                     ? "Génération du rendu..."
                     : "Voir le rendu"}
                 </button>
+
+                {showDromapGuestWatermark ? (
+                  <DromapButton fullWidth onClick={editGuestWatermark}>
+                    Modifier la mention DroMap
+                  </DromapButton>
+                ) : null}
 
                 <div className="relative">
                   <button
@@ -2673,7 +2686,7 @@ export function ExportSetupPanel() {
             <ExportPreviewScene
               features={renderableFeatures}
               showDromapGuestWatermark={showDromapGuestWatermark}
-              onGuestWatermarkClick={openGuestWatermarkOffer}
+              onGuestWatermarkClick={editGuestWatermark}
             />
           </main>
         </div>
@@ -2752,6 +2765,67 @@ export function ExportSetupPanel() {
             <strong>Important :</strong> le verrouillage n’est appliqué qu’après la réussite du premier téléchargement. Si tu annules maintenant, la zone reste modifiable.
           </div>
         </DromapDialog>
+
+        {isExportPanelOpen && guestWatermarkDraft ? (
+          <DromapDialog
+            open
+            title="Modifier la mention DroMap"
+            description="Personnalise le texte autour de DroMap. Tu peux laisser les deux champs vides."
+            onClose={() => setGuestWatermarkDraft(null)}
+            footer={
+              <>
+                <DromapButton
+                  onClick={() => {
+                    setGuestWatermarkDraft(null);
+                    setGuestWatermarkOfferOpen(true);
+                  }}
+                >
+                  Retirer la mention
+                </DromapButton>
+                <DromapButton
+                  variant="primary"
+                  onClick={() => {
+                    useEditorExportStore.getState().setGuestWatermarkText(guestWatermarkDraft);
+                    setRenderPreviewUrl(null);
+                    setGuestWatermarkDraft(null);
+                  }}
+                >
+                  Appliquer
+                </DromapButton>
+              </>
+            }
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                Texte avant DroMap
+                <input
+                  type="text"
+                  className="min-w-0 rounded-lg border border-slate-300 px-3 py-2"
+                  maxLength={GUEST_WATERMARK_PART_MAX_LENGTH}
+                  value={guestWatermarkDraft.prefix}
+                  onChange={(event) =>
+                    setGuestWatermarkDraft({ ...guestWatermarkDraft, prefix: event.currentTarget.value })
+                  }
+                />
+              </label>
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                Texte après DroMap
+                <input
+                  type="text"
+                  className="min-w-0 rounded-lg border border-slate-300 px-3 py-2"
+                  maxLength={GUEST_WATERMARK_PART_MAX_LENGTH}
+                  value={guestWatermarkDraft.suffix}
+                  onChange={(event) =>
+                    setGuestWatermarkDraft({ ...guestWatermarkDraft, suffix: event.currentTarget.value })
+                  }
+                />
+              </label>
+            </div>
+            <p className="mt-4 rounded-lg bg-slate-100 p-3 text-center text-sm font-semibold text-slate-800 break-words">
+              {getGuestWatermarkLabel(guestWatermarkDraft)}
+            </p>
+          </DromapDialog>
+        ) : null}
 
         <DromapDialog
           open={isExportPanelOpen && guestWatermarkOfferOpen}

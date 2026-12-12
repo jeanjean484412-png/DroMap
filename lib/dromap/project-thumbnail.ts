@@ -102,6 +102,7 @@ export async function createDromapProjectThumbnailDataUrl(
     mapTitleFontSize: exportSettings.mapTitleFontSize,
     mapTitleColor: exportSettings.mapTitleColor,
     guestWatermarkMapPosition: exportSettings.guestWatermarkMapPosition,
+    guestWatermarkText: exportSettings.guestWatermarkText,
     showCountryNeighborContext:
       snapshot.showCountryNeighborContext !== false,
     basemapZoneColor: snapshot.basemapZoneColor,

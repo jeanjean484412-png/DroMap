@@ -1,4 +1,5 @@
 import { readCurveHandleIndices } from "@/lib/dromap/curved-line";
+import { normalizeGuestWatermarkText, type GuestWatermarkText } from "@/lib/dromap/guest-watermark";
 import { readCompositionLegend, readLineAttachmentFrame, readLineAttachments } from "@/lib/dromap/line-attachments";
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
@@ -38,6 +39,7 @@ export type ImportedDromapProject = {
   mapTitleFontSize: number;
   mapTitleColor: string;
   guestWatermarkMapPosition: ExportLegendMapPosition;
+  guestWatermarkText: GuestWatermarkText;
   exportFormat: ExportFormat;
   legendPosition: ExportLegendPosition;
   legendMapPosition: ExportLegendMapPosition;
@@ -769,6 +771,9 @@ export function parseDromapProjectJson(
     guestWatermarkMapPosition: parseLegendMapPosition(
       getRecordValue(exportSettings, "guestWatermarkMapPosition"),
       { x: 0.5, y: 0.95 },
+    ),
+    guestWatermarkText: normalizeGuestWatermarkText(
+      getRecordValue(exportSettings, "guestWatermarkText"),
     ),
     exportFormat: parseExportFormat(getRecordValue(exportSettings, "format")),
     legendPosition: parseLegendPosition(

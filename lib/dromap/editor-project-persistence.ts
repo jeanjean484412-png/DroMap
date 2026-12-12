@@ -2,6 +2,11 @@
 
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import { normalizeFeatureDrawOrdersForPersistence } from "@/lib/dromap/feature-order";
+import {
+  DEFAULT_GUEST_WATERMARK_TEXT,
+  normalizeGuestWatermarkText,
+  type GuestWatermarkText,
+} from "@/lib/dromap/guest-watermark";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import { normalizeDromapMapView, type DromapMapView } from "@/lib/dromap/map-view";
 import {
@@ -57,6 +62,7 @@ export type DromapEditorExportSettings = {
   mapTitleFontSize: number;
   mapTitleColor: string;
   guestWatermarkMapPosition: ExportLegendMapPosition;
+  guestWatermarkText: GuestWatermarkText;
   legendBackgroundColor: string;
   legendSideWidth: number;
   legendBottomHeight: number;
@@ -294,6 +300,7 @@ export function getDefaultDromapEditorExportSettings(): DromapEditorExportSettin
     mapTitleFontSize: 44,
     mapTitleColor: "#0f172a",
     guestWatermarkMapPosition: { x: 0.5, y: 0.95 },
+    guestWatermarkText: { ...DEFAULT_GUEST_WATERMARK_TEXT },
     legendBackgroundColor: "#ffffff",
     legendSideWidth: 420,
     legendBottomHeight: 0,
@@ -349,6 +356,7 @@ export function createDromapEditorExportSettingsSnapshot(): DromapEditorExportSe
     guestWatermarkMapPosition: {
       ...exportState.guestWatermarkMapPosition,
     },
+    guestWatermarkText: { ...exportState.guestWatermarkText },
     legendBackgroundColor: exportState.legendBackgroundColor,
     legendSideWidth: exportState.legendSideWidth,
     legendBottomHeight: exportState.legendBottomHeight,
@@ -444,6 +452,7 @@ export function normalizeDromapEditorExportSettings(
       value.guestWatermarkMapPosition,
       defaults.guestWatermarkMapPosition,
     ),
+    guestWatermarkText: normalizeGuestWatermarkText(value.guestWatermarkText),
     legendBackgroundColor:
       typeof value.legendBackgroundColor === "string"
         ? value.legendBackgroundColor
@@ -690,6 +699,7 @@ export function createDromapEditorSnapshotFromImportedProject(
       guestWatermarkMapPosition: cloneValue(
         imported.guestWatermarkMapPosition,
       ),
+      guestWatermarkText: { ...imported.guestWatermarkText },
       legendBackgroundColor: imported.legendBackgroundColor,
       legendSideWidth: imported.legendSideWidth,
       legendBottomHeight: imported.legendBottomHeight,
