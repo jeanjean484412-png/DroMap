@@ -5,6 +5,7 @@ import type {
   ExportNorthArrowStyle,
 } from "@/stores/editor-export";
 import type { ExportCanvasRect } from "./export-layout";
+import { NORTH_ARROW_ARTWORK } from "./export-map-element-artwork";
 
 export type ExportNorthArrowPlacement = {
   x: number;
@@ -274,6 +275,7 @@ export function drawExportNorthArrowOnCanvas(
     collisionOffset?: number;
     mapPosition?: ExportMapElementCustomPosition | null;
     mapRect: ExportCanvasRect;
+    pageRect?: ExportCanvasRect;
     size?: number;
   },
 ) {
@@ -282,7 +284,7 @@ export function drawExportNorthArrowOnCanvas(
   }
 
   const placement = createExportNorthArrowPlacement(
-    input.mapRect,
+    input.mapPosition?.space === "page" ? input.pageRect ?? input.mapRect : input.mapRect,
     input.position,
     input.collisionOffset ?? 0,
     input.mapPosition ?? null,
@@ -303,7 +305,28 @@ export function drawExportNorthArrowOnCanvas(
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
-  if (style === "simple") {
+  const artwork = NORTH_ARROW_ARTWORK[style];
+  if (artwork) {
+    ctx.scale(NORTH_ARROW_WIDTH / 44, NORTH_ARROW_HEIGHT / 58);
+    ctx.font = `800 13px ${getDromapRuntimeFontFamily()}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 2;
+    ctx.strokeText("N", 22, 13);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText("N", 22, 13);
+    const outline = new Path2D(artwork.path);
+    ctx.fillStyle = artwork.filled ? "#0f172a" : "white";
+    ctx.fill(outline);
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.5;
+    ctx.stroke(outline);
+    if (artwork.accent) {
+      ctx.fillStyle = "#0f172a";
+      ctx.fill(new Path2D(artwork.accent));
+    }
+  } else if (style === "simple") {
     drawSimpleNorthArrow(ctx, 0, 0, NORTH_ARROW_WIDTH);
   } else if (style === "compass") {
     drawCompassNorthArrow(ctx, 0, 0, NORTH_ARROW_WIDTH);

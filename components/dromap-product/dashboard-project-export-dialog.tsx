@@ -24,6 +24,7 @@ import {
   type VisualExportProgress,
 } from "@/editor/export-download";
 import { getDromapCapabilities, type DromapProject } from "@/lib/dromap/product";
+import { normalizeInsetMargin, normalizeMainMapPlacement, normalizeMapInsets } from "@/lib/dromap/map-insets";
 import {
   getRenderableFeaturesForLayers,
 } from "@/stores/editor-layers";
@@ -62,6 +63,10 @@ export function createDashboardExportInput(
 
   return {
     features,
+    mapInsets: normalizeMapInsets(settings?.mapInsets),
+    insetMargin: normalizeInsetMargin(settings?.insetMargin),
+    mainMapPlacement: normalizeMainMapPlacement(settings?.mainMapPlacement),
+    legendPlacement: normalizeMainMapPlacement(settings?.legendPlacement),
     layers,
     geoJsonLayers: visibleGeoJsonLayers,
     customMarkers: snapshot.customMarkers ?? [],
@@ -75,6 +80,8 @@ export function createDashboardExportInput(
       settings?.showBasemapLabels ?? snapshot.showBasemapLabels ?? true,
     mapTitle: settings?.mapTitle ?? defaults.mapTitle,
     mapTitlePosition: settings?.mapTitlePosition ?? defaults.mapTitlePosition,
+    mapTitlePlacement: settings?.mapTitlePlacement ?? defaults.mapTitlePlacement,
+    mapTitlePageAlignment: settings?.mapTitlePageAlignment ?? defaults.mapTitlePageAlignment,
     mapTitleFontSize: settings?.mapTitleFontSize ?? defaults.mapTitleFontSize,
     mapTitleColor: settings?.mapTitleColor ?? defaults.mapTitleColor,
     guestWatermarkMapPosition:
@@ -96,6 +103,7 @@ export function createDashboardExportInput(
       !(project.sourceAttribution.allowRemoval && project.sourceAttribution.hidden)
         ? {
             label: project.sourceAttribution.creatorName,
+            required: !project.sourceAttribution.allowRemoval,
             position: project.sourceAttribution.position,
             mapPosition: project.sourceAttribution.mapPosition ?? null,
           }
@@ -382,7 +390,7 @@ export function DashboardProjectExportDialog({
       try {
         if (format === "project") downloadProjectAsJson(input);
         if (format === "geojson") downloadFeaturesAsGeoJson(input);
-        if (format === "csv") downloadFeaturesAsCsv(input.features);
+        if (format === "csv") downloadFeaturesAsCsv(input.features, input.mapInsets);
       } finally {
         clearTransientMarkers();
       }

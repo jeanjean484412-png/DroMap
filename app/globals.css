@@ -1,6 +1,43 @@
 @import "tailwindcss";
 @import "./dromap-select.css";
 
+@property --dromap-handle-marker-size {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 18px;
+}
+
+.leaflet-zoom-anim :is(.dromap-marker-icon, .dromap-export-text-icon) > :first-child {
+  transition: scale 250ms cubic-bezier(0, 0, 0.25, 1);
+}
+
+.leaflet-container:has(> .leaflet-zoom-anim) > .dromap-marker-handles {
+  transition: left 250ms cubic-bezier(0, 0, 0.25, 1),
+    top 250ms cubic-bezier(0, 0, 0.25, 1),
+    --dromap-handle-marker-size 250ms cubic-bezier(0, 0, 0.25, 1);
+}
+
+.leaflet-marker-icon[data-dromap-selection-outline] {
+  z-index: 1000 !important;
+}
+
+.dromap-marker-icon[data-dromap-selection-outline="round"] > :first-child,
+[data-dromap-selection-outline="round"] [data-dromap-text-frame="true"] {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.22);
+}
+
+.dromap-marker-icon[data-dromap-selection-outline="round"] > :first-child {
+  border-radius: 9999px;
+}
+
+.dromap-marker-icon[data-dromap-selection-outline="square"] > :first-child {
+  outline: 1px dashed #2563eb;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 :root {
   --background: #f7f9f8;
   --foreground: #171717;

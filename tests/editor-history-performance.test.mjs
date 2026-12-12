@@ -112,6 +112,42 @@ test("les paramètres d’un élément GeoJSON sont isolés, persistants et cons
   assert.equal(returnedParts[1].properties.dromap.style.color, "#987654");
 });
 
+test("une conversion préserve le contour affiché au zoom de conversion", () => {
+  const { parseGeoJsonTextToDromapGeoJsonLayer } = loadSource("stores/editor-geojson-layers.ts");
+  const { convertGeoJsonFeatureAtIndex, convertGeoJsonLayerToDromapFeatures } =
+    loadSource("editor/geojson-layer-conversion.ts");
+  const { scaleFeatureForVisualZoom, setEditorFeatureVisualScalingEnabled } =
+    loadSource("lib/dromap/feature-visual-scale.ts");
+  const { getMarkerSymbolHtml } = loadSource("editor/marker-symbol.ts");
+  const layer = parseGeoJsonTextToDromapGeoJsonLayer(JSON.stringify({
+    type: "FeatureCollection",
+    features: [
+      { type: "Feature", geometry: { type: "Point", coordinates: [0, 0] }, properties: {} },
+      { type: "Feature", geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] }, properties: {} },
+      { type: "Feature", geometry: { type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] }, properties: {} },
+    ],
+  }));
+  layer.style = { ...layer.style, strokeWeight: 1.25, markerSize: 4 };
+
+  const conversionZoom = 11;
+  const workspaceZoom = 8;
+  setEditorFeatureVisualScalingEnabled(true);
+  const converted = convertGeoJsonLayerToDromapFeatures(layer, "dessin", conversionZoom);
+  for (const feature of converted) {
+    assert.equal(feature.properties.style.visualReferenceZoom, conversionZoom);
+    const displayed = scaleFeatureForVisualZoom(feature, conversionZoom, workspaceZoom);
+    assert.equal(displayed.properties.style.weight, 1.25);
+  }
+  const [line] = convertGeoJsonFeatureAtIndex(layer, "dessin", 1, conversionZoom);
+  assert.equal(scaleFeatureForVisualZoom(line, conversionZoom + 1, workspaceZoom).properties.style.weight, 2.5);
+
+  const point = scaleFeatureForVisualZoom(converted[0], conversionZoom, workspaceZoom);
+  assert.match(getMarkerSymbolHtml(point), /r="2"/);
+  assert.match(getMarkerSymbolHtml(point), /stroke-width="1\.25"/);
+  const zoomedPoint = scaleFeatureForVisualZoom(converted[0], conversionZoom + 1, workspaceZoom);
+  assert.match(getMarkerSymbolHtml(zoomedPoint), /stroke-width="2\.5"/);
+});
+
 test("le retour des objets modifiés utilise le calque source et supporte sa restauration", () => {
   const geoJson = loadSource("stores/editor-geojson-layers.ts");
   const {

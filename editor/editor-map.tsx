@@ -16,6 +16,7 @@ import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorWorldSnapshotStore } from "@/stores/editor-world-snapshot";
 import { useEditorMapViewStore } from "@/stores/editor-map-view";
 import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
+import { EDIT_MAP_ZOOM_OPTIONS } from "@/lib/dromap/workspace-zoom";
 import {
   isFullWorldWorkspaceBounds,
   toLatLngBounds,
@@ -25,6 +26,7 @@ import MapViewController from "./map-view-controller";
 import { AdaptiveWheelZoomController } from "./adaptive-wheel-zoom-controller";
 import { FeatureDuplicationMapBridge } from "./feature-duplication-map-bridge";
 import { FeatureVisualScaleBridge } from "./feature-visual-scale-bridge";
+import { useEditorMapScopeStore } from "@/stores/editor-map-scope";
 import { DroMapAiMapBridge } from "./dromap-ai-map-bridge";
 import WorkspaceBoundsLayer from "./workspace-bounds-layer";
 import { FeaturesStyleSync } from "./features-style-sync";
@@ -172,10 +174,21 @@ function MapContainerResizeObserver() {
 
 function PendingMapViewRestore() {
   const map = useMap();
+  const activeMapId = useEditorMapScopeStore((state) => state.activeId);
   const currentMode = useEditorModeStore((state) => state.currentMode);
   const workspaceBounds = useEditorWorkspaceStore((state) => state.workspaceBounds);
 
   useEffect(() => {
+    if (currentMode === "workspace-select") {
+      const view = useEditorMapViewStore.getState().consumePendingRestoreView();
+      if (view?.visibleBounds) {
+        const { southWest, northEast } = view.visibleBounds;
+        map.fitBounds([[southWest.lat, southWest.lng], [northEast.lat, northEast.lng]], { padding: [24, 24], animate: false });
+      } else if (view) {
+        map.setView(view.center, view.zoom, { animate: false });
+      }
+      return;
+    }
     if (currentMode !== "edit" || !workspaceBounds) {
       return;
     }
@@ -236,7 +249,7 @@ function PendingMapViewRestore() {
       window.cancelAnimationFrame(secondFrameId);
       window.clearTimeout(timeoutId);
     };
-  }, [currentMode, map, workspaceBounds]);
+  }, [activeMapId, currentMode, map, workspaceBounds]);
 
   return null;
 }
@@ -509,9 +522,7 @@ export default function EditorMap({ onPresentationReady }: EditorMapProps = {}) 
       <MapContainer
         center={FRANCE_CENTER}
         zoom={6}
-        zoomSnap={0.25}
-        zoomDelta={0.25}
-        wheelPxPerZoomLevel={220}
+        {...EDIT_MAP_ZOOM_OPTIONS}
         zoomControl={false}
         scrollWheelZoom={true}
         touchZoom={true}

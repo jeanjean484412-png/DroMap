@@ -68,6 +68,8 @@ export type DroMapFeatureSource = {
 export type DroMapFeatureStyle = {
   color?: string;
   weight?: number;
+  /** Cercle GeoJSON dont le contour s’exprime en pixels au zoom de référence. */
+  geoJsonPoint?: boolean;
   opacity?: number;
   fillColor?: string;
   fillOpacity?: number;

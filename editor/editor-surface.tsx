@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { DROMAP_BETA } from "@/lib/dromap/release-mode";
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { ActiveToolOutsideWorkspaceClickGuard } from "./active-tool-outside-workspace-click-guard";
 import { BasemapControls } from "./basemap-controls";
@@ -15,6 +15,7 @@ import { CustomMarkersBootstrap } from "./custom-markers-bootstrap";
 import { useEditorExportStore } from "@/stores/editor-export";
 import GraphicZoomViewport from "./graphic-zoom-viewport";
 import { LayersPanel } from "./layers-panel";
+import { InsetEditingWorkspace } from "./inset-editing-workspace";
 import { LegendPanel } from "./legend-panel";
 import ModeToolbar from "./mode-toolbar";
 import { PlaceSearchControl } from "./place-search-control";
@@ -97,20 +98,22 @@ type EditorSurfaceProps = {
 
 function EditorMapCore({
   product = false,
+  renderMaps,
   onMapPresentationReady,
 }: {
   product?: boolean;
+  renderMaps: (activeMap: ReactNode) => ReactNode;
   onMapPresentationReady?: () => void;
-} = {}) {
+}) {
   return (
     <>
       <EditorKeyboardShortcuts />
       <CustomMarkersBootstrap />
       <ActiveToolOutsideWorkspaceClickGuard />
 
-      <GraphicZoomViewport>
+      {renderMaps(<GraphicZoomViewport>
         <EditorMap onPresentationReady={onMapPresentationReady} />
-      </GraphicZoomViewport>
+      </GraphicZoomViewport>)}
 
       {!product ? (
         <>
@@ -338,7 +341,9 @@ export function EditorSurface(props: EditorSurfaceProps = {}) {
 
   return (
     <PlaceSearchNavigationContext.Provider value={navigation}>
-      <EditorSurfaceContent {...props} />
+      <InsetEditingWorkspace renderEditor={(insetDock, renderMaps) => (
+        <EditorSurfaceContent {...props} insetDock={insetDock} renderMaps={renderMaps} />
+      )} />
     </PlaceSearchNavigationContext.Provider>
   );
 }
@@ -346,7 +351,9 @@ export function EditorSurface(props: EditorSurfaceProps = {}) {
 function EditorSurfaceContent({
   variant = "legacy",
   onMapPresentationReady,
-}: EditorSurfaceProps = {}) {
+  insetDock,
+  renderMaps,
+}: EditorSurfaceProps & { insetDock: ReactNode; renderMaps: (activeMap: ReactNode) => ReactNode }) {
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
 
   if (variant === "product") {
@@ -376,6 +383,7 @@ function EditorSurfaceContent({
 
           <EditorMapCore
             product
+            renderMaps={renderMaps}
             onMapPresentationReady={onMapPresentationReady}
           />
 
@@ -404,6 +412,7 @@ function EditorSurfaceContent({
           >
             <BasemapControls />
             <LayersPanel />
+            {insetDock}
           </div>
 
           <div className={`${mobileStyles.workspaceActions} absolute bottom-4 left-4 z-[1050] max-w-[calc(100%-2rem)] rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur`}>
@@ -428,13 +437,14 @@ function EditorSurfaceContent({
   return (
     <div className="relative h-full w-full overflow-hidden">
       <SharedEditorStyles />
-      <EditorMapCore onMapPresentationReady={onMapPresentationReady} />
+      <EditorMapCore renderMaps={renderMaps} onMapPresentationReady={onMapPresentationReady} />
       <ModeToolbar />
       <div className="absolute bottom-4 left-4 z-[1050] max-w-[calc(100%-2rem)] rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur">
         <WorkspaceActions />
       </div>
       <LegendPanel />
       <LayersPanel />
+      {insetDock}
     </div>
   );
 }

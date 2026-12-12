@@ -36,9 +36,12 @@ import {
   type ExportFormat,
   type ExportLegendCustomEntry,
   type ExportLegendMapPosition,
+  type ExportMapElementCustomPosition,
   type ExportLegendPosition,
   type ExportLegendSymbolStyle,
   type ExportMapElementPosition,
+  type ExportMapTitlePlacement,
+  type ExportPageTitleAlignment,
   type ExportNorthArrowStyle,
   type ExportScaleBarStyle,
   useEditorExportStore,
@@ -49,8 +52,14 @@ import { useEditorModeStore } from "@/stores/editor-mode";
 import { useEditorMapViewStore } from "@/stores/editor-map-view";
 import type { ImportedDromapProject } from "@/editor/project-file-import";
 import { normalizeLegendSymbolStyle } from "@/editor/export-custom-legend";
+import { normalizeInsetMap, normalizeInsetMargin, normalizeMainMapPlacement, normalizeMapInsets, type DromapInsetMap, type DromapMapInset, type MainMapPlacement } from "./map-insets";
+import { useEditorMapScopeStore } from "@/stores/editor-map-scope";
 
 export type DromapEditorExportSettings = {
+  mapInsets: DromapMapInset[];
+  insetMargin: number;
+  mainMapPlacement: MainMapPlacement | null;
+  legendPlacement: MainMapPlacement | null;
   legendTitle: string;
   legendPosition: ExportLegendPosition;
   legendMapPosition: ExportLegendMapPosition;
@@ -59,6 +68,8 @@ export type DromapEditorExportSettings = {
   showBasemapLabels: boolean;
   mapTitle: string;
   mapTitlePosition: ExportLegendMapPosition;
+  mapTitlePlacement: ExportMapTitlePlacement;
+  mapTitlePageAlignment: ExportPageTitleAlignment;
   mapTitleFontSize: number;
   mapTitleColor: string;
   guestWatermarkMapPosition: ExportLegendMapPosition;
@@ -84,12 +95,12 @@ export type DromapEditorExportSettings = {
   scaleBarEnabled: boolean;
   scaleBarStyle: ExportScaleBarStyle;
   scaleBarPosition: ExportMapElementPosition;
-  scaleBarMapPosition: ExportLegendMapPosition | null;
+  scaleBarMapPosition: ExportMapElementCustomPosition | null;
   scaleBarSize: number;
   northArrowEnabled: boolean;
   northArrowStyle: ExportNorthArrowStyle;
   northArrowPosition: ExportMapElementPosition;
-  northArrowMapPosition: ExportLegendMapPosition | null;
+  northArrowMapPosition: ExportMapElementCustomPosition | null;
   northArrowSize: number;
   hiddenLegendFeatureIds: string[];
   hiddenLegendGroupKeys: string[];
@@ -241,9 +252,9 @@ function parseLegendMapPosition(
 
 function parseOptionalMapElementPosition(
   value: unknown,
-): ExportLegendMapPosition | null {
+): ExportMapElementCustomPosition | null {
   if (!isRecord(value)) return null;
-  return parseLegendMapPosition(value, { x: 0.5, y: 0.5 });
+  return { ...parseLegendMapPosition(value, { x: 0.5, y: 0.5 }), ...(value.space === "page" && { space: "page" as const }) };
 }
 
 function parseExportFormat(value: unknown): ExportFormat {
@@ -261,7 +272,11 @@ function parseScaleBarStyle(value: unknown): ExportScaleBarStyle {
   return value === "bar" ||
     value === "line" ||
     value === "boxed" ||
-    value === "alternating"
+    value === "alternating" ||
+    value === "ruler" ||
+    value === "double" ||
+    value === "dotted" ||
+    value === "stepped"
     ? value
     : "alternating";
 }
@@ -270,7 +285,11 @@ function parseNorthArrowStyle(value: unknown): ExportNorthArrowStyle {
   return value === "classic" ||
     value === "simple" ||
     value === "compass" ||
-    value === "needle"
+    value === "needle" ||
+    value === "chevron" ||
+    value === "spear" ||
+    value === "pennant" ||
+    value === "target"
     ? value
     : "classic";
 }
@@ -289,6 +308,10 @@ function parseMapElementPosition(
 
 export function getDefaultDromapEditorExportSettings(): DromapEditorExportSettings {
   return {
+    mapInsets: [],
+    insetMargin: 0,
+    mainMapPlacement: null,
+    legendPlacement: null,
     legendTitle: "Légende",
     legendPosition: "right",
     legendMapPosition: { x: 0, y: 0.84 },
@@ -297,6 +320,8 @@ export function getDefaultDromapEditorExportSettings(): DromapEditorExportSettin
     showBasemapLabels: true,
     mapTitle: "",
     mapTitlePosition: { x: 0.5, y: 0.08 },
+    mapTitlePlacement: "map",
+    mapTitlePageAlignment: "composition",
     mapTitleFontSize: 44,
     mapTitleColor: "#0f172a",
     guestWatermarkMapPosition: { x: 0.5, y: 0.95 },
@@ -343,6 +368,10 @@ export function createDromapEditorExportSettingsSnapshot(): DromapEditorExportSe
   const exportState = useEditorExportStore.getState();
 
   return {
+    mapInsets: cloneValue(exportState.mapInsets),
+    insetMargin: exportState.insetMargin,
+    mainMapPlacement: exportState.mainMapPlacement ? { ...exportState.mainMapPlacement } : null,
+    legendPlacement: exportState.legendPlacement ? { ...exportState.legendPlacement } : null,
     legendTitle: exportState.legendTitle,
     legendPosition: exportState.legendPosition,
     legendMapPosition: { ...exportState.legendMapPosition },
@@ -351,6 +380,8 @@ export function createDromapEditorExportSettingsSnapshot(): DromapEditorExportSe
     showBasemapLabels: exportState.showBasemapLabels,
     mapTitle: exportState.mapTitle,
     mapTitlePosition: { ...exportState.mapTitlePosition },
+    mapTitlePlacement: exportState.mapTitlePlacement,
+    mapTitlePageAlignment: exportState.mapTitlePageAlignment,
     mapTitleFontSize: exportState.mapTitleFontSize,
     mapTitleColor: exportState.mapTitleColor,
     guestWatermarkMapPosition: {
@@ -414,6 +445,10 @@ export function normalizeDromapEditorExportSettings(
   if (!isRecord(value)) return defaults;
 
   return {
+    mapInsets: normalizeMapInsets(value.mapInsets),
+    insetMargin: normalizeInsetMargin(value.insetMargin),
+    mainMapPlacement: normalizeMainMapPlacement(value.mainMapPlacement),
+    legendPlacement: normalizeMainMapPlacement(value.legendPlacement),
     legendTitle:
       typeof value.legendTitle === "string"
         ? value.legendTitle
@@ -438,6 +473,8 @@ export function normalizeDromapEditorExportSettings(
       value.mapTitlePosition,
       defaults.mapTitlePosition,
     ),
+    mapTitlePlacement: value.mapTitlePlacement === "page" ? "page" : defaults.mapTitlePlacement,
+    mapTitlePageAlignment: value.mapTitlePageAlignment === "map" ? "map" : defaults.mapTitlePageAlignment,
     mapTitleFontSize: clampNumber(
       value.mapTitleFontSize,
       defaults.mapTitleFontSize,
@@ -592,7 +629,7 @@ export function isDromapEditorProjectSnapshot(
   );
 }
 
-export function createDromapEditorProjectSnapshot(): DromapEditorProjectSnapshot {
+function captureActiveMap(): DromapEditorProjectSnapshot {
   const featuresState = useEditorFeaturesStore.getState();
   const layersState = useEditorLayersStore.getState();
   const geoJsonState = useEditorGeoJsonLayersStore.getState();
@@ -630,6 +667,92 @@ export function createDromapEditorProjectSnapshot(): DromapEditorProjectSnapshot
     toolShortcuts: cloneValue(useEditorToolShortcutsStore.getState().shortcuts),
     exportSettings,
   };
+}
+
+function upsertInset(insets: DromapMapInset[], id: string, map: DromapInsetMap): DromapMapInset[] {
+  if (insets.some((inset) => inset.id === id)) {
+    return insets.map((inset) => inset.id === id ? { ...inset, map } : inset);
+  }
+  const column = insets.length % 3;
+  const row = Math.floor(insets.length / 3) % 3;
+  return [...insets, { id, map, title: "", width: 0.19, x: 0.65 - column * 0.22, y: 0.79 - row * 0.25 }];
+}
+
+export function createDromapEditorProjectSnapshot(): DromapEditorProjectSnapshot {
+  const snapshot = captureActiveMap();
+  const { activeId, primary } = useEditorMapScopeStore.getState();
+  if (!activeId || !primary || !snapshot.exportSettings) return snapshot;
+  const map = normalizeInsetMap(snapshot);
+  return {
+    ...primary,
+    savedAt: snapshot.savedAt,
+    toolShortcuts: snapshot.toolShortcuts,
+    exportSettings: {
+      ...snapshot.exportSettings,
+      showBasemapLabels: primary.showBasemapLabels ?? true,
+      mapInsets: map ? upsertInset(snapshot.exportSettings.mapInsets, activeId, map) : snapshot.exportSettings.mapInsets,
+    },
+  };
+}
+
+type MapHistory = Pick<ReturnType<typeof useEditorFeaturesStore.getState>, "past" | "future">;
+const mapHistories = new Map<string | null, MapHistory>();
+
+export function activateDromapEditorMap(
+  id: string | null,
+  create = false,
+  view?: DromapMapView,
+) {
+  const { activeId, primary } = useEditorMapScopeStore.getState();
+  if (id === activeId) return;
+  const storedInset = useEditorExportStore.getState().mapInsets.find((inset) => inset.id === id);
+  if (id && !storedInset && (!create || useEditorWorkspaceStore.getState().workspaceZoneEditLocked)) return;
+  const current = captureActiveMap();
+  const { past, future } = useEditorFeaturesStore.getState();
+  mapHistories.set(activeId, { past, future });
+  const main = primary ?? current;
+  if (activeId) {
+    const map = normalizeInsetMap(current);
+    if (map) {
+      useEditorExportStore.setState(({ mapInsets }) => ({ mapInsets: upsertInset(mapInsets, activeId, map) }));
+    }
+  }
+  const next = id
+    ? storedInset?.map ?? createBlankDromapEditorProjectSnapshot(current.basemapId)
+    : main;
+  const { workspaceZoneEditLocked } = useEditorWorkspaceStore.getState();
+  if (workspaceZoneEditLocked) useEditorWorkspaceStore.setState({ workspaceZoneEditLocked: false });
+  try {
+    restoreDromapEditorProjectSnapshot(view ? { ...next, mapView: view } : next, { mapOnly: true });
+  } finally {
+    if (workspaceZoneEditLocked) useEditorWorkspaceStore.setState({ workspaceZoneEditLocked: true });
+  }
+  if (id && !next.workspaceBounds) {
+    const bounds = main.workspaceBounds;
+    useEditorMapViewStore.getState().requestRestoreView(bounds?.southWest && bounds.northEast ? {
+      center: { lat: (bounds.southWest.lat + bounds.northEast.lat) / 2, lng: (bounds.southWest.lng + bounds.northEast.lng) / 2 },
+      zoom: main.mapView?.zoom ?? 5,
+      visibleBounds: bounds,
+    } : main.mapView ?? null);
+  }
+  useEditorFeaturesStore.setState(mapHistories.get(id) ?? { past: [], future: [] });
+  useEditorMapScopeStore.setState({ activeId: id, primary: id ? main : null });
+}
+
+export function registerValidatedInset() {
+  const { activeId } = useEditorMapScopeStore.getState();
+  const { mapInsets } = useEditorExportStore.getState();
+  if (!activeId || mapInsets.some((inset) => inset.id === activeId)) return;
+  const map = normalizeInsetMap(captureActiveMap());
+  if (map) useEditorExportStore.setState({ mapInsets: upsertInset(mapInsets, activeId, map) });
+}
+
+export function deleteDromapEditorInset(id: string) {
+  if (useEditorMapScopeStore.getState().activeId === id) activateDromapEditorMap(null);
+  useEditorExportStore.setState(({ mapInsets }) => ({
+    mapInsets: mapInsets.filter((inset) => inset.id !== id),
+  }));
+  mapHistories.delete(id);
 }
 
 export function createBlankDromapEditorProjectSnapshot(
@@ -686,6 +809,10 @@ export function createDromapEditorSnapshotFromImportedProject(
     customMarkers: cloneValue(imported.customMarkers),
     toolShortcuts: [],
     exportSettings: {
+      mapInsets: cloneValue(imported.mapInsets),
+      insetMargin: imported.insetMargin,
+      mainMapPlacement: imported.mainMapPlacement,
+      legendPlacement: imported.legendPlacement,
       legendTitle: imported.legendTitle,
       legendPosition: imported.legendPosition,
       legendMapPosition: cloneValue(imported.legendMapPosition),
@@ -694,6 +821,8 @@ export function createDromapEditorSnapshotFromImportedProject(
       showBasemapLabels: imported.showBasemapLabels,
       mapTitle: imported.mapTitle,
       mapTitlePosition: cloneValue(imported.mapTitlePosition),
+      mapTitlePlacement: imported.mapTitlePlacement,
+      mapTitlePageAlignment: imported.mapTitlePageAlignment,
       mapTitleFontSize: imported.mapTitleFontSize,
       mapTitleColor: imported.mapTitleColor,
       guestWatermarkMapPosition: cloneValue(
@@ -745,17 +874,22 @@ export function createDromapEditorSnapshotFromImportedProject(
 
 export function restoreDromapEditorProjectSnapshot(
   value: unknown,
+  { mapOnly = false }: { mapOnly?: boolean } = {},
 ): RestoreEditorProjectResult {
   if (!isDromapEditorProjectSnapshot(value)) {
     throw new Error("La sauvegarde du projet DroMap est invalide.");
   }
 
   const snapshot = value;
+  if (!mapOnly) {
+    mapHistories.clear();
+    useEditorMapScopeStore.setState({ activeId: null, primary: null });
+  }
   const layers = snapshot.layers ?? [];
   const activeLayerId = snapshot.activeLayerId ?? null;
 
   useEditorToolStore.getState().resetActiveTool();
-  useEditorToolShortcutsStore.getState().restoreShortcuts(snapshot.toolShortcuts);
+  if (!mapOnly) useEditorToolShortcutsStore.getState().restoreShortcuts(snapshot.toolShortcuts);
   useEditorSelectionStore.getState().clearSelectedFeatureId();
   useEditorLayersStore.getState().setLayers(cloneValue(layers), activeLayerId);
   useEditorGeoJsonLayersStore
@@ -801,7 +935,7 @@ export function restoreDromapEditorProjectSnapshot(
   const exportSettings = normalizeDromapEditorExportSettings(
     snapshot.exportSettings,
   );
-  useEditorExportStore.setState(exportSettings);
+  if (!mapOnly) useEditorExportStore.setState(exportSettings);
   useEditorExportStore.getState().setShowBasemapLabels(
     snapshot.showBasemapLabels ?? exportSettings.showBasemapLabels,
   );

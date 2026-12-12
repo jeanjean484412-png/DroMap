@@ -12,7 +12,6 @@ import { placeFeaturePane } from "./basemap-symbol-panes";
 import {
   getFeatureVisualReferenceZoom,
   getFeatureVisualScale,
-  getMarkerSizeForVisualScale,
   scaleFeatureForVisualZoom,
 } from "@/lib/dromap/feature-visual-scale";
 import { getFeatureMarkerSize, getLeafletDashArray } from "./feature-style";
@@ -26,6 +25,7 @@ import {
 import { createAttachedFeatureLeafletLayers } from "./attached-feature-layers";
 import { createMarkerLeafletIcon, featureNeedsMarkerSymbolCatalog } from "./marker-symbol";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
+import { getLeafletEventZoom, scaleLeafletPointArtwork } from "./leaflet-feature-zoom";
 import { consumeSyncedFeatureStyle } from "./features-style-sync";
 import {
   createTextDivIconRender,
@@ -1423,20 +1423,12 @@ export function FeaturesStoreRenderer() {
       feature.geometry.type === "Point" && feature.properties.type === "marker",
     );
     const scaleMarkersDuringZoom = (event: L.LeafletEvent) => {
-      const zoom = event.type === "zoomanim" ? (event as L.ZoomAnimEvent).zoom : map.getZoom();
+      const zoom = getLeafletEventZoom(map, event);
       for (const feature of pointMarkers) {
         const layer = featureLayersById.get(feature.id);
         if (!(layer instanceof L.Marker)) continue;
-        const artwork = layer.getElement()?.firstElementChild;
-        const iconSize = layer.options.icon?.options.iconSize;
-        if (!(artwork instanceof HTMLElement) || !iconSize) continue;
-
-        // Leaflet moves the anchor on the same frame. Scale only the artwork so
-        // the icon and its hit shape follow without rebuilding the SVG.
         const scale = getFeatureVisualScale(feature, zoom, fallbackReferenceZoom);
-        const size = getMarkerSizeForVisualScale(feature, scale);
-        const ratio = String(size / L.point(iconSize).x);
-        if (artwork.style.scale !== ratio) artwork.style.scale = ratio;
+        scaleLeafletPointArtwork(layer, feature, scale);
       }
     };
 
@@ -1448,8 +1440,14 @@ export function FeaturesStoreRenderer() {
         renderAtCurrentZoom();
       });
     };
+    const finishZoom = () => {
+      if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
+      renderFrame = null;
+      renderAtCurrentZoom();
+    };
     map.on("zoom zoomanim", scaleMarkersDuringZoom);
-    map.on("moveend zoomend resize", scheduleRender);
+    map.on("zoomend", finishZoom);
+    map.on("moveend resize", scheduleRender);
     window.addEventListener(
       "dromap:feature-geometry-preview",
       handleFeatureGeometryPreview,
@@ -1461,7 +1459,8 @@ export function FeaturesStoreRenderer() {
 
     return () => {
       map.off("zoom zoomanim", scaleMarkersDuringZoom);
-      map.off("moveend zoomend resize", scheduleRender);
+      map.off("zoomend", finishZoom);
+      map.off("moveend resize", scheduleRender);
       if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
       window.removeEventListener(
         "dromap:feature-geometry-preview",
@@ -1491,10 +1490,6 @@ export function FeaturesStoreRenderer() {
 
   return (
     <style>{`
-      .dromap-editor-map .leaflet-zoom-anim .dromap-marker-icon > span {
-        transition: scale 250ms cubic-bezier(0,0,0.25,1);
-      }
-
       .dromap-editor-map .dromap-marker-outline-hitbox {
         pointer-events: none !important;
       }

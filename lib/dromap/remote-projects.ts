@@ -5,7 +5,7 @@ import {
   type DromapProjectSetup,
   type DromapProjectStatus,
 } from "@/lib/dromap/product";
-import { DEFAULT_DROMAP_BASEMAP_ID } from "@/lib/dromap/basemap";
+import { DEFAULT_DROMAP_BASEMAP_ID, normalizeBasemapZoneColor } from "@/lib/dromap/basemap";
 
 const REMOTE_CHUNK_CHARACTERS = 2_400_000;
 const MAX_PARALLEL_CHUNKS = 2;
@@ -195,6 +195,7 @@ function lightweightSetup(metadata: Record<string, unknown> | undefined): Dromap
         ? (record.workspaceView as typeof fallback.workspaceView)
         : null,
     showCountryNeighborContext: record.showCountryNeighborContext !== false,
+    basemapZoneColor: normalizeBasemapZoneColor(record.basemapZoneColor),
     // Le choix complet peut contenir des milliers d'objets. Il reste dans le contenu chargé à l'ouverture.
     layerChoice: null,
   };
@@ -216,6 +217,7 @@ export function createRemoteProjectMetadata(project: DromapProject) {
       workspaceBounds: project.setup.workspaceBounds,
       workspaceView: project.setup.workspaceView,
       showCountryNeighborContext: project.setup.showCountryNeighborContext !== false,
+      basemapZoneColor: normalizeBasemapZoneColor(project.setup.basemapZoneColor),
     },
     pendingChanges: project.pendingChanges,
     thumbnailDataUrl: project.thumbnailDataUrl,

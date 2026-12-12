@@ -470,9 +470,10 @@ function createMarkerFeature(input: {
         symbol: { type: "builtin", id: "circle" },
         style: {
           color: style.strokeColor,
-          weight: Math.max(3, style.strokeWeight),
+          weight: style.strokeWeight,
+          geoJsonPoint: true,
           opacity: style.strokeOpacity,
-          markerSize: style.markerSize,
+          markerSize: Math.max(4, style.markerSize),
           markerFilled: true,
         },
         locked: false,
@@ -705,22 +706,41 @@ export function convertGeoJsonFeatureAtIndex(
   layer: DromapGeoJsonLayer,
   layerId: string,
   featureIndex: number,
+  referenceZoom?: number | null,
 ) {
   const feature = layer.data.features[featureIndex];
   if (!feature) return [];
 
+  // GeoJSON strokes have a fixed screen width. Anchor editable strokes to the
+  // conversion zoom so their first render uses that same width.
+  const visibleWeight = typeof referenceZoom === "number" && Number.isFinite(referenceZoom)
+    ? getEffectiveGeoJsonFeatureStyle(layer, feature).strokeWeight
+    : undefined;
+
   return convertGeoJsonFeatureToDromapFeatures(layer, feature, layerId, featureIndex)
-    .map((converted) => ({
-      ...converted,
-      properties: { ...converted.properties, belowBasemapLabels: true },
-    }));
+    .map((converted) => {
+      const { properties } = converted;
+      const isPath = properties.type === "line" || properties.type === "zone";
+      const style = visibleWeight !== undefined && (isPath || properties.style.geoJsonPoint)
+        ? {
+            ...properties.style,
+            visualReferenceZoom: referenceZoom ?? undefined,
+            weight: visibleWeight,
+          }
+        : properties.style;
+      return {
+        ...converted,
+        properties: { ...properties, style, belowBasemapLabels: true },
+      };
+    });
 }
 
 export function convertGeoJsonLayerToDromapFeatures(
   layer: DromapGeoJsonLayer,
   layerId: string,
+  referenceZoom?: number | null,
 ) {
   return layer.data.features.flatMap((_, featureIndex) =>
-    convertGeoJsonFeatureAtIndex(layer, layerId, featureIndex),
+    convertGeoJsonFeatureAtIndex(layer, layerId, featureIndex, referenceZoom),
   );
 }

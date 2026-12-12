@@ -1,4 +1,4 @@
-import type { DromapBasemapId } from "@/lib/dromap/basemap";
+import { DEFAULT_BASEMAP_ZONE_COLOR, type DromapBasemapId } from "@/lib/dromap/basemap";
 import { DROMAP_BETA } from "@/lib/dromap/release-mode";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import type { DroMapSavedLayer } from "@/stores/editor-layers";
@@ -34,6 +34,7 @@ export type DromapProjectSetup = {
   workspaceBounds: WorkspaceBounds | null;
   workspaceView: DromapMapView | null;
   showCountryNeighborContext?: boolean;
+  basemapZoneColor?: string;
   layerChoice: DromapInitialLayerChoice | null;
 };
 
@@ -209,6 +210,7 @@ export function createDefaultProjectSetup(
     workspaceBounds: null,
     workspaceView: null,
     showCountryNeighborContext: true,
+    basemapZoneColor: DEFAULT_BASEMAP_ZONE_COLOR,
     layerChoice: null,
   };
 }

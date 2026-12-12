@@ -10,6 +10,7 @@ type FeatureWithStyle = {
       dashGap?: number;
       markerSize?: number;
       renderScale?: number;
+      geoJsonPoint?: boolean;
     };
   };
 };
@@ -28,6 +29,7 @@ export const MIN_MARKER_SIZE = 8;
 export const MAX_MARKER_SIZE = 120;
 export const MIN_CUSTOM_MARKER_SIZE = 2;
 export const MAX_CUSTOM_MARKER_SIZE = 300;
+export const MAX_GEOJSON_STROKE_WEIGHT = 24;
 
 export type MarkerSizeLimits = {
   min: number;
@@ -55,7 +57,15 @@ export function getMarkerSizeLimitsForSymbol(
 export function getFeatureMarkerSizeLimits(
   feature: FeatureWithStyle,
 ): MarkerSizeLimits {
+  if (isGeoJsonPointMarker(feature)) return { min: 4, max: MAX_MARKER_SIZE };
   return getMarkerSizeLimitsForSymbol(feature.properties?.symbol);
+}
+
+export function isGeoJsonPointMarker(feature: FeatureWithStyle) {
+  const symbol = feature.properties?.symbol;
+  return feature.properties?.style?.geoJsonPoint === true &&
+    typeof symbol === "object" && symbol !== null && "type" in symbol &&
+    symbol.type === "builtin" && "id" in symbol && symbol.id === "circle";
 }
 
 export function clampMarkerSizeForSymbol(
@@ -149,5 +159,6 @@ export function getFeatureMarkerSize(feature: FeatureWithStyle): number {
     return Math.min(4096, Math.max(0.5, rawValue));
   }
 
-  return clampMarkerSizeForSymbol(rawValue, feature.properties?.symbol);
+  const { min, max } = getFeatureMarkerSizeLimits(feature);
+  return Math.min(max, Math.max(min, rawValue));
 }

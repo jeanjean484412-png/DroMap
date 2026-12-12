@@ -4,6 +4,7 @@ import type {
   ExportFormat,
   ExportLegendMapPosition,
   ExportLegendPosition,
+  ExportPageTitleAlignment,
 } from "@/stores/editor-export";
 
 import {
@@ -59,12 +60,20 @@ export type ExportLegendMapContent = {
 };
 
 export type ExportLayout = {
+  insetReference?: ExportCanvasRect;
+  legendRenderScale?: number;
   canvasWidth: number;
   canvasHeight: number;
   contentRect: ExportCanvasRect;
   mapAreaRect: ExportCanvasRect;
   mapRect: ExportCanvasRect;
   legendRect: ExportCanvasRect;
+  pageTitle?: {
+    rect: ExportCanvasRect;
+    lines: string[];
+    fontSize: number;
+    lineHeight: number;
+  };
 
   logicalMapSize: {
     width: number;
@@ -80,6 +89,9 @@ type WorkspaceBoundsPoints = {
 };
 
 type CreateExportLayoutInput = {
+  insetMargin?: number;
+  mainMapPlacement?: import("@/lib/dromap/map-insets").MainMapPlacement | null;
+  legendPlacement?: import("@/lib/dromap/map-insets").MainMapPlacement | null;
   workspaceBounds: WorkspaceBounds;
   legendPosition: ExportLegendPosition;
   legendMapPosition?: ExportLegendMapPosition;
@@ -87,6 +99,7 @@ type CreateExportLayoutInput = {
   legendFeaturesCount: number;
   appearance: ExportLegendAppearance;
   mapLegendContent?: ExportLegendMapContent;
+  pageTitle?: { text: string; fontSize?: number; alignment?: ExportPageTitleAlignment };
 };
 
 type OrderLegendFeaturesInput = {
@@ -104,6 +117,7 @@ const TILE_SIZE = 256;
 
 export const EXPORT_PAGE_PADDING = 36;
 export const EXPORT_LAYOUT_GAP = 32;
+const PAGE_TITLE_GAP = 16;
 
 export const DEFAULT_LEGEND_BACKGROUND_COLOR = "#ffffff";
 export const DEFAULT_LEGEND_SIDE_WIDTH = 420;
@@ -1088,6 +1102,7 @@ function createFixedExportLayout(
   exportFormat: Exclude<ExportFormat, "auto">,
   appearance: ExportLegendAppearance,
   mapLegendContent?: ExportLegendMapContent,
+  topInset = 0,
 ): ExportLayout {
   const { width: canvasWidth, height: canvasHeight } =
     FIXED_EXPORT_SIZES[exportFormat];
@@ -1095,9 +1110,9 @@ function createFixedExportLayout(
   const aspectRatio = getProjectedAspectRatio(points);
   const contentRect: ExportCanvasRect = {
     x: EXPORT_PAGE_PADDING,
-    y: EXPORT_PAGE_PADDING,
+    y: EXPORT_PAGE_PADDING + topInset,
     width: canvasWidth - EXPORT_PAGE_PADDING * 2,
-    height: canvasHeight - EXPORT_PAGE_PADDING * 2,
+    height: canvasHeight - EXPORT_PAGE_PADDING * 2 - topInset,
   };
 
   if (legendPosition === "map") {
@@ -1264,7 +1279,58 @@ function createFixedExportLayout(
   );
 }
 
-export function createExportLayout(
+function createPageTitleLayout(
+  title: CreateExportLayoutInput["pageTitle"],
+  width: number,
+  maxHeight: number,
+): NonNullable<ExportLayout["pageTitle"]> | undefined {
+  const text = title?.text.trim();
+  if (!text) return undefined;
+
+  const requestedSize = clampExportNumber(title?.fontSize ?? 44, 12, 120);
+  const maxWidth = Math.max(1, width - 16);
+  const initialLines = wrapExportTextLines(text, maxWidth, requestedSize, 800);
+  const fontSize = Math.min(requestedSize, maxHeight / (1.12 * initialLines.length));
+  const lines = fontSize === requestedSize
+    ? initialLines
+    : wrapExportTextLines(text, maxWidth, fontSize, 800);
+  const lineHeight = fontSize * 1.12;
+  return {
+    rect: {
+      x: EXPORT_PAGE_PADDING,
+      y: EXPORT_PAGE_PADDING,
+      width,
+      height: Math.ceil(lines.length * lineHeight),
+    },
+    lines,
+    fontSize,
+    lineHeight,
+  };
+}
+
+function alignPageTitle(
+  title: NonNullable<ExportLayout["pageTitle"]>,
+  mapRect: ExportCanvasRect,
+  alignment: ExportPageTitleAlignment | undefined,
+): NonNullable<ExportLayout["pageTitle"]> {
+  if (alignment !== "map") return title;
+
+  const { rect, fontSize, lines, lineHeight } = title;
+  const centerX = mapRect.x + mapRect.width / 2;
+  const width = 2 * Math.min(centerX - rect.x, rect.x + rect.width - centerX);
+  const textWidth = Math.max(1, ...lines.map((line) => measureExportTextWidth(line, fontSize, 800)));
+  const scale = Math.min(1, Math.max(1, width - 16) / textWidth);
+  const height = Math.ceil(lines.length * lineHeight * scale);
+
+  return {
+    ...title,
+    rect: { x: centerX - width / 2, y: rect.y + (rect.height - height) / 2, width, height },
+    fontSize: fontSize * scale,
+    lineHeight: lineHeight * scale,
+  };
+}
+
+function createBaseExportLayout(
   input: CreateExportLayoutInput,
 ): ExportLayout | null {
   const points = getWorkspaceBoundsPoints(input.workspaceBounds);
@@ -1276,7 +1342,7 @@ export function createExportLayout(
   const appearance = normalizeLegendAppearance(input.appearance);
 
   if (input.exportFormat === "auto") {
-    return createAutoExportLayout(
+    const layout = createAutoExportLayout(
       points,
       input.legendPosition,
       input.legendMapPosition,
@@ -1284,9 +1350,29 @@ export function createExportLayout(
       appearance,
       input.mapLegendContent,
     );
+    const pageTitle = createPageTitleLayout(input.pageTitle, layout.contentRect.width, 500);
+    if (!pageTitle) return layout;
+
+    const inset = pageTitle.rect.height + PAGE_TITLE_GAP;
+    const moveDown = (rect: ExportCanvasRect) => ({ ...rect, y: rect.y + inset });
+    return {
+      ...layout,
+      canvasHeight: layout.canvasHeight + inset,
+      contentRect: moveDown(layout.contentRect),
+      mapAreaRect: moveDown(layout.mapAreaRect),
+      mapRect: moveDown(layout.mapRect),
+      legendRect: moveDown(layout.legendRect),
+      pageTitle: alignPageTitle(pageTitle, layout.mapRect, input.pageTitle?.alignment),
+    };
   }
 
-  return createFixedExportLayout(
+  const { width, height } = FIXED_EXPORT_SIZES[input.exportFormat];
+  const pageTitle = createPageTitleLayout(
+    input.pageTitle,
+    width - EXPORT_PAGE_PADDING * 2,
+    (height - EXPORT_PAGE_PADDING * 2) / 3,
+  );
+  const layout = createFixedExportLayout(
     points,
     input.legendPosition,
     input.legendMapPosition,
@@ -1294,7 +1380,88 @@ export function createExportLayout(
     input.exportFormat,
     appearance,
     input.mapLegendContent,
+    pageTitle ? pageTitle.rect.height + PAGE_TITLE_GAP : 0,
   );
+  return pageTitle
+    ? { ...layout, pageTitle: alignPageTitle(pageTitle, layout.mapRect, input.pageTitle?.alignment) }
+    : layout;
+}
+
+function createExportLayoutWithMargins(input: CreateExportLayoutInput): ExportLayout | null {
+  const layout = createBaseExportLayout(input);
+  const margin = clampExportNumber(input.insetMargin ?? 0, 0, 0.5);
+  if (!layout || !margin) return layout;
+  const x = Math.round(layout.canvasWidth * margin);
+  const y = Math.round(layout.canvasHeight * margin);
+  const move = (rect: ExportCanvasRect) => ({ ...rect, x: rect.x + x, y: rect.y + y });
+  const canvasWidth = layout.canvasWidth + 2 * x;
+  const canvasHeight = layout.canvasHeight + 2 * y;
+  const mapRect = move(layout.mapRect);
+  const legend = layout.legendRect;
+  const legendRenderScale = Math.min(canvasWidth / layout.canvasWidth, canvasHeight / layout.canvasHeight);
+  const width = legend.width * legendRenderScale;
+  const height = legend.height * legendRenderScale;
+  // Les légendes extérieures gardent leur retrait par rapport au bord de la page.
+  let legendX = legend.x * legendRenderScale;
+  let legendY = legend.y * legendRenderScale;
+  if (input.legendPosition === "right") {
+    legendX = canvasWidth - (layout.canvasWidth - legend.x) * legendRenderScale;
+  }
+  if (input.legendPosition === "bottom") {
+    legendY = canvasHeight - (layout.canvasHeight - legend.y) * legendRenderScale;
+  }
+  if (input.legendPosition === "map") {
+    const position = input.legendMapPosition ?? { x: 0, y: 0.84 };
+    const bleed = input.appearance.mapBorderEnabled ? 0 : input.appearance.mapPadding;
+    legendX = mapRect.x + MAP_LEGEND_MARGIN - bleed +
+      Math.max(0, mapRect.width - width - 2 * MAP_LEGEND_MARGIN + 2 * bleed) * position.x;
+    legendY = mapRect.y + MAP_LEGEND_MARGIN - bleed +
+      Math.max(0, mapRect.height - height - 2 * MAP_LEGEND_MARGIN + 2 * bleed) * position.y;
+  }
+  return {
+    ...layout,
+    insetReference: { x, y, width: layout.canvasWidth, height: layout.canvasHeight },
+    canvasWidth,
+    canvasHeight,
+    contentRect: move(layout.contentRect),
+    mapAreaRect: move(layout.mapAreaRect),
+    mapRect,
+    legendRenderScale,
+    legendRect: {
+      x: clampExportNumber(legendX, 0, Math.max(0, canvasWidth - width)),
+      y: clampExportNumber(legendY, 0, Math.max(0, canvasHeight - height)),
+      width,
+      height,
+    },
+    pageTitle: layout.pageTitle ? { ...layout.pageTitle, rect: move(layout.pageTitle.rect) } : undefined,
+  };
+}
+
+export function createExportLayout(input: CreateExportLayoutInput): ExportLayout | null {
+  const layout = createExportLayoutWithMargins(input);
+  if (!layout) return null;
+  const place = (rect: ExportCanvasRect, placement: NonNullable<CreateExportLayoutInput["mainMapPlacement"]>) => {
+    const reference = placement.reference === "base" && layout.insetReference
+      ? layout.insetReference : { x: 0, y: 0, width: layout.canvasWidth, height: layout.canvasHeight };
+    const aspect = rect.width / rect.height;
+    const width = Math.min(reference.width * placement.width, layout.canvasWidth, placement.height ? Infinity : layout.canvasHeight * aspect);
+    const height = placement.height ? Math.min(layout.canvasHeight, reference.height * placement.height) : width / aspect;
+    return {
+      x: clampExportNumber(reference.x + reference.width * placement.x - width / 2, 0, layout.canvasWidth - width),
+      y: clampExportNumber(reference.y + reference.height * placement.y - height / 2, 0, layout.canvasHeight - height),
+      width,
+      height,
+    };
+  };
+  if (input.mainMapPlacement) layout.mapRect = place(layout.mapRect, input.mainMapPlacement);
+  if (input.legendPlacement && layout.legendRect.width && layout.legendRect.height) {
+    const initialWidth = layout.legendRect.width;
+    layout.legendRect = place(layout.legendRect, input.legendPlacement);
+    if (!input.legendPlacement.height) {
+      layout.legendRenderScale = (layout.legendRenderScale ?? 1) * layout.legendRect.width / initialWidth;
+    }
+  }
+  return layout;
 }
 
 export function getOrderedLegendFeatures(

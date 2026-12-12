@@ -5,7 +5,7 @@ import type L from "leaflet";
 import { createPortal } from "react-dom";
 import { useMap } from "react-leaflet";
 
-import { isFullWorldWorkspaceBounds } from "@/lib/dromap/workspace-bounds";
+import { isFullWorldWorkspaceBounds, type WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import { useEditorModeStore } from "@/stores/editor-mode";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 
@@ -96,12 +96,12 @@ function getWorkspaceBoundsNumbers(bounds: unknown): WorkspaceBoundsNumbers | nu
 }
 
 
-export function WorkspaceMaskLayer() {
+export function WorkspaceMaskLayer({ fixedBounds }: { fixedBounds?: WorkspaceBounds } = {}) {
   const map = useMap();
   const maskId = useId();
   const openingRef = useRef<SVGRectElement>(null);
-  const currentMode = useEditorModeStore((state) => state.currentMode);
-  const workspaceBounds = useEditorWorkspaceStore((state) => state.workspaceBounds);
+  const currentMode = useEditorModeStore((state) => fixedBounds ? "edit" : state.currentMode);
+  const workspaceBounds = useEditorWorkspaceStore((state) => fixedBounds ?? state.workspaceBounds);
   const bounds = useMemo(() => getWorkspaceBoundsNumbers(workspaceBounds), [workspaceBounds]);
 
   useLayoutEffect(() => {

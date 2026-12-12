@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useDromapProductRuntime } from "@/components/dromap-product/product-runtime";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
@@ -16,6 +16,7 @@ import {
 
 import {
   DROMAP_BASEMAP_MENU_SECTIONS,
+  DEFAULT_BASEMAP_ZONE_COLOR,
   dromapBasemapHasCountryNeighborContext,
   getDromapBasemapConfig,
   isDromapBasemapId,
@@ -203,14 +204,12 @@ function shouldAutoWorkspaceForWhiteBasemap(basemapId: DromapBasemapId) {
   );
 }
 
-const IGN_SATELLITE_PREVIEW_URL =
-  "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX=10&TILEROW=352&TILECOL=518";
 const BASEMAP_PREVIEW_IMAGES: Partial<Record<DromapBasemapId, string>> = {
   "openfreemap-liberty": "/basemap-nantes-classic.webp",
   "openfreemap-positron": "/basemap-nantes-light.webp",
   "ign-plan": "/basemap-nantes-ign.webp",
   "ign-plan-raster": "/basemap-nantes-ign.webp",
-  "ign-satellite": IGN_SATELLITE_PREVIEW_URL,
+  "ign-satellite": "/basemap-nantes-satellite.webp",
 };
 
 export function BasemapThumbnailCredits() {
@@ -219,12 +218,22 @@ export function BasemapThumbnailCredits() {
       Captures de Nantes · © <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · ©{" "}
       <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · ©{" "}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · ©{" "}
-      <a href="https://www.ign.fr/" target="_blank" rel="noreferrer">IGN</a> / Géoplateforme
+      <a href="https://www.ign.fr/" target="_blank" rel="noreferrer">IGN</a> / Géoplateforme · Fonds blancs{" "}
+      <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a> et{" "}
+      <a href="https://github.com/gregoiredavid/france-geojson" target="_blank" rel="noreferrer">France GeoJSON</a>
     </p>
   );
 }
 
-function FranceRegionsVectorPreview() {
+function WhiteBasemapVectorPreview({
+  source = "/basemap-france-regions-preview.svg",
+  zoneColor = DEFAULT_BASEMAP_ZONE_COLOR,
+}: {
+  source?: string;
+  zoneColor?: string;
+}) {
+  const filterId = useId();
+
   return (
     <svg
       viewBox="0 0 160 104"
@@ -232,10 +241,23 @@ function FranceRegionsVectorPreview() {
       aria-hidden="true"
       preserveAspectRatio="xMidYMid meet"
     >
+      <defs>
+        <filter id={filterId} colorInterpolationFilters="sRGB">
+          <feColorMatrix in="SourceGraphic" type="luminanceToAlpha" />
+          <feComponentTransfer result="zoneMask">
+            <feFuncA type="linear" slope="2" intercept="-1" />
+          </feComponentTransfer>
+          <feFlood floodColor={zoneColor} />
+          <feComposite in2="zoneMask" operator="in" />
+          <feComposite in2="SourceGraphic" operator="over" />
+        </filter>
+      </defs>
+      <rect width="160" height="104" fill="white" />
       <image
-        href="/basemap-france-regions-preview.svg"
+        href={source}
         width="160"
         height="104"
+        filter={zoneColor === DEFAULT_BASEMAP_ZONE_COLOR ? undefined : `url(#${filterId})`}
       />
     </svg>
   );
@@ -249,7 +271,7 @@ function WhiteBasemapFranceExample() {
           className="relative block h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-slate-300 bg-white shadow-inner"
           aria-hidden="true"
         >
-          <FranceRegionsVectorPreview />
+          <WhiteBasemapVectorPreview />
           <span className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/60" />
         </span>
         <span className="min-w-0">
@@ -269,9 +291,15 @@ function WhiteBasemapFranceExample() {
   );
 }
 
-function BasemapSolidPreview(input: { basemap: DromapBasemapConfig }) {
-  const hasBoundaries = Boolean(input.basemap.boundaryOverlay);
-  if (hasBoundaries) return <FranceRegionsVectorPreview />;
+function BasemapSolidPreview(input: { basemap: DromapBasemapConfig; zoneColor?: string }) {
+  if (supportsDromapBasemapZoneColor(input.basemap)) {
+    return (
+      <WhiteBasemapVectorPreview
+        source={`/basemap-thumbnails/${input.basemap.id}.svg`}
+        zoneColor={input.zoneColor}
+      />
+    );
+  }
 
   const background =
     input.basemap.kind === "solid"
@@ -300,14 +328,17 @@ function BasemapSolidPreview(input: { basemap: DromapBasemapConfig }) {
 export function BasemapPreviewThumbnail(input: {
   basemapId: DromapBasemapId;
   compact?: boolean;
+  zoneColor?: string;
+  sizeClassName?: string;
 }) {
   const basemap = getDromapBasemapConfig(input.basemapId);
   const previewImageUrl = BASEMAP_PREVIEW_IMAGES[input.basemapId];
-  const sizeClassName = input.compact ? "h-10 w-16" : "h-16 w-24";
+  const sizeClassName = input.sizeClassName ?? (input.compact ? "h-10 w-16" : "h-16 w-24");
+  const zoneColor = supportsDromapBasemapZoneColor(basemap) ? input.zoneColor : undefined;
 
   return (
     <span
-      className={`relative block ${sizeClassName} shrink-0 overflow-hidden rounded-lg border border-slate-300 bg-slate-100 shadow-inner`}
+      className={`relative block ${sizeClassName} shrink-0 overflow-hidden rounded-lg border border-slate-300 bg-white shadow-inner`}
       aria-hidden="true"
     >
       {previewImageUrl ? (
@@ -319,7 +350,7 @@ export function BasemapPreviewThumbnail(input: {
           />
         </>
       ) : (
-        <BasemapSolidPreview basemap={basemap} />
+        <BasemapSolidPreview basemap={basemap} zoneColor={zoneColor} />
       )}
       <span className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-white/40" />
     </span>

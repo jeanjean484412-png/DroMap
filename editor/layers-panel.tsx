@@ -13,6 +13,7 @@ import {
   getDromapFeatureCountForGeometry,
   GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD,
 } from "./geojson-layer-conversion";
+import { getCurrentEditorMapZoom } from "@/lib/dromap/feature-visual-scale";
 import { GeoJsonFeatureSettings } from "./geojson-feature-settings";
 import { convertDromapLayerToGeoJsonLayer, convertFeaturesToGeoJsonFeatures } from "./dromap-layer-to-geojson-conversion";
 import { useEditorExportStore } from "@/stores/editor-export";
@@ -597,9 +598,10 @@ export function LayersPanel({
     const layer = useEditorGeoJsonLayersStore.getState().geoJsonLayers.find((item) => item.id === sourceLayer.id);
     if (!layer) return;
     const index = featureId === undefined ? -1 : layer.data.features.findIndex((feature) => feature.id === featureId);
+    const referenceZoom = getCurrentEditorMapZoom();
     const convertedFeatures = featureId === undefined
-      ? convertGeoJsonLayerToDromapFeatures(layer, layer.id)
-      : convertGeoJsonFeatureAtIndex(layer, layer.id, index);
+      ? convertGeoJsonLayerToDromapFeatures(layer, layer.id, referenceZoom)
+      : convertGeoJsonFeatureAtIndex(layer, layer.id, index, referenceZoom);
 
     if (convertedFeatures.length === 0) {
       openMessageDialog(

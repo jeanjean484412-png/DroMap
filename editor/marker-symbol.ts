@@ -6,7 +6,7 @@ import type {
   DroMapMarkerBuiltinSymbol,
   DroMapMarkerSymbol,
 } from "@/lib/dromap/feature";
-import { getFeatureMarkerSize } from "./feature-style";
+import { getFeatureMarkerSize, isGeoJsonPointMarker, MAX_GEOJSON_STROKE_WEIGHT } from "./feature-style";
 import { getCustomMarkerById } from "@/stores/editor-custom-markers";
 import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getNatoAmplifier, getNatoFillOpacity, getNatoMarkerDefaultColor, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, supportsNatoEchelon, type NatoMissionStyle, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
 import { getNatoMissionGeometry } from "./nato-marker-symbols";
@@ -29,6 +29,7 @@ type FeatureWithMarkerSymbol = {
       fillOpacity?: number;
       markerRotation?: number;
       renderScale?: number;
+      geoJsonPoint?: boolean;
     };
     symbol?: unknown;
     compositionLegend?: unknown;
@@ -291,6 +292,8 @@ function getMarkerSymbolSize(
   const rawSize = getFeatureMarkerSize(feature);
   const renderScale = Number(feature.properties?.style?.renderScale);
 
+  if (isGeoJsonPointMarker(feature)) return rawSize;
+
   if (Number.isFinite(renderScale)) {
     return clamp(Math.round(rawSize * 100) / 100, 0.5, 4096);
   }
@@ -330,6 +333,13 @@ function getTablerStrokeWidth(feature: FeatureWithMarkerSymbol) {
   const symbol = getFeatureMarkerSymbol(feature);
   const divisor = getBuiltinMarkerCategoryId(symbol.id) === "nato-missions" ? 7 : 3.5;
   return Number((getMarkerStrokeWeight(feature) / divisor).toFixed(2));
+}
+
+function getGeoJsonPointStrokeWidth(feature: FeatureWithMarkerSymbol, size: number) {
+  const style = feature.properties?.style;
+  const scale = style?.renderScale ?? 1;
+  const weight = clamp(style?.weight ?? 2, 1, MAX_GEOJSON_STROKE_WEIGHT);
+  return weight * size * scale / getFeatureMarkerSize(feature);
 }
 
 function escapeSvgAttribute(value: string) {
@@ -541,6 +551,16 @@ export function getMarkerSymbolHtml(
   const color = getMarkerColor(feature);
   const opacity = getMarkerOpacity(feature);
   const size = getMarkerSymbolSize(feature, options);
+  if (isGeoJsonPointMarker(feature)) {
+    const fill = getMarkerFilled(feature) ? escapeSvgAttribute(color) : "none";
+    return `<span aria-hidden="true" style="display:block;width:${size}px;height:${size}px">
+      <svg width="${size}" height="${size}" style="display:block;overflow:visible">
+        <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="${fill}"
+          stroke="${escapeSvgAttribute(color)}" stroke-width="${getGeoJsonPointStrokeWidth(feature, size)}"
+          fill-opacity="${opacity}" stroke-opacity="${opacity}" />
+      </svg>
+    </span>`;
+  }
   const strokeWidth = getTablerStrokeWidth(feature);
   const filled = getMarkerFilled(feature);
   const rotation = options?.legendArtwork && isNatoMissionSymbol(symbol.id) ? 0 : getFeatureMarkerRotation(feature);
@@ -829,9 +849,24 @@ export function drawMarkerSymbolOnCanvas(
   const symbol = getFeatureMarkerSymbol(feature);
   const color = options?.strokeColor ?? getMarkerColor(feature);
   const opacity = getMarkerOpacity(feature);
+  if (isGeoJsonPointMarker(feature)) {
+    const diameter = clamp(size, 0.5, 4096);
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = getGeoJsonPointStrokeWidth(feature, diameter);
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, diameter / 2, 0, Math.PI * 2);
+    if (getMarkerFilled(feature)) ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
   const strokeWidth = getTablerStrokeWidth(feature);
   const filled = getMarkerFilled(feature);
-  const safeSize = clamp(size, 6, 4096);
+  const safeSize = clamp(size, 0.5, 4096);
   const scale = safeSize / 24;
 
   if (symbol.type !== "builtin") {

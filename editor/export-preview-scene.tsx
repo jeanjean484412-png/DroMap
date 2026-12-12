@@ -1,5 +1,9 @@
 "use client";
 
+import { ExportInsetControls, ExportInsetFrames, ExportMainMapFrame, InsetMarginControl } from "./export-map-insets";
+import { drawCompositionCredits, getCompositionCredits } from "./export-attribution";
+import type { MainMapPlacement } from "@/lib/dromap/map-insets";
+
 import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-line";
 
 import dynamic from "next/dynamic";
@@ -13,6 +17,7 @@ import {
   GUEST_WATERMARK_STROKE,
 } from "@/lib/dromap/guest-watermark";
 import { useViewportPopover } from "./use-viewport-popover";
+import { SegmentedRadioGroup } from "./segmented-radio-group";
 import type {
   CSSProperties,
   ChangeEvent as ReactChangeEvent,
@@ -55,9 +60,10 @@ import {
   getExportMapVisualZoom,
   getSafeLegendTitle,
   getOrderedLegendFeatures,
+  normalizeExportHexColor,
   normalizeLegendAppearance,
 } from "./export-layout";
-import type { ExportCanvasRect, ExportLegendAppearance } from "./export-layout";
+import type { ExportCanvasRect, ExportLayout, ExportLegendAppearance } from "./export-layout";
 import {
   DEFAULT_EXPORT_LEGEND_SECTION,
   MAX_EXPORT_LEGEND_SYMBOL_SIZE,
@@ -72,6 +78,7 @@ import { getLegendEntries, type LegendEntry } from "./legend-entry";
 import { mergeLegendEntriesWithCustomEntries } from "./export-custom-legend";
 
 import { createExportScaleBarModel } from "./export-scale";
+import { NORTH_ARROW_ARTWORK, SCALE_BAR_ARTWORK } from "./export-map-element-artwork";
 import { createExportNorthArrowPlacement } from "./export-north-arrow";
 import { mergeLegendEntriesWithGeoJsonLayers } from "./geojson-layer-legend";
 import {
@@ -167,6 +174,10 @@ const EXPORT_SCALE_BAR_STYLE_OPTIONS: Array<{
   { value: "bar", label: "Barre pleine" },
   { value: "line", label: "Ligne graduée" },
   { value: "boxed", label: "Contour" },
+  { value: "ruler", label: "Règle" },
+  { value: "double", label: "Double trait" },
+  { value: "dotted", label: "Tirets" },
+  { value: "stepped", label: "En escalier" },
 ];
 
 const EXPORT_NORTH_ARROW_STYLE_OPTIONS: Array<{
@@ -177,6 +188,10 @@ const EXPORT_NORTH_ARROW_STYLE_OPTIONS: Array<{
   { value: "simple", label: "Simple" },
   { value: "compass", label: "Rose des vents" },
   { value: "needle", label: "Aiguille" },
+  { value: "chevron", label: "Chevron" },
+  { value: "spear", label: "Pointe bicolore" },
+  { value: "pennant", label: "À empennage" },
+  { value: "target", label: "Médaillon" },
 ];
 
 const EXPORT_MAP_ELEMENT_POSITION_OPTIONS: Array<{
@@ -235,6 +250,7 @@ type MapElementPointerDragState = {
 
 function useMapElementPointerDrag(
   onPositionChange?: (position: ExportMapElementCustomPosition) => void,
+  usePage = false,
 ) {
   const dragRef = useRef<MapElementPointerDragState | null>(null);
   const suppressClickRef = useRef(false);
@@ -242,7 +258,7 @@ function useMapElementPointerDrag(
   function onPointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
     if (event.button !== 0) return;
     const element = event.currentTarget;
-    const parent = element.parentElement;
+    const parent = usePage ? element.closest(`#${EXPORT_CAPTURE_ELEMENT_ID}`) : element.parentElement;
     if (!parent) return;
 
     event.preventDefault();
@@ -294,7 +310,7 @@ function useMapElementPointerDrag(
       Math.max(maxY, 0.5),
     );
     if (typeof onPositionChange === "function") {
-      onPositionChange({ x, y });
+      onPositionChange(usePage ? { x, y, space: "page" } : { x, y });
     }
   }
 
@@ -1131,7 +1147,8 @@ function ExportLegendPreview({
   title,
   entries,
   displayItems,
-  rect,
+  rect: renderedRect,
+  renderScale = 1,
   legendPosition,
   appearance,
   hiddenLegendFeatureIds,
@@ -1152,6 +1169,7 @@ function ExportLegendPreview({
   entries: LegendEntry[];
   displayItems: ExportLegendDisplayItem[];
   rect: ExportCanvasRect;
+  renderScale?: number;
   legendPosition: "left" | "right" | "top" | "bottom" | "map";
   appearance: ExportLegendAppearance;
   hiddenLegendFeatureIds: string[];
@@ -1174,6 +1192,11 @@ function ExportLegendPreview({
   }) => void;
   onRemoveSection: (section: string) => void;
 }) {
+  const rect = useMemo(() => ({
+    ...renderedRect,
+    width: renderedRect.width / renderScale,
+    height: renderedRect.height / renderScale,
+  }), [renderedRect, renderScale]);
   const backgroundColor = appearance.backgroundColor;
   const titleFontSize = appearance.titleFontSize;
   const itemFontSize = appearance.itemFontSize;
@@ -1573,6 +1596,8 @@ function ExportLegendPreview({
       }}
       style={{
         ...rectToStyle(rect),
+        transform: renderScale === 1 ? undefined : `scale(${renderScale})`,
+        transformOrigin: "top left",
         cursor: legendPosition === "map" ? "grab" : undefined,
         touchAction: legendPosition === "map" ? "none" : undefined,
         backgroundColor:
@@ -2101,6 +2126,23 @@ function ExportMapPreviewFallback() {
   );
 }
 
+function ScaleBarArtwork({ style, width, size = 1 }: {
+  style: ExportScaleBarStyle;
+  width: number;
+  size?: number;
+}) {
+  return (
+    <svg width={width} height={8 * size} viewBox="0 0 100 8" preserveAspectRatio="none"
+      className="block overflow-visible" fill="none" stroke="#0f172a" strokeLinecap="round"
+      strokeLinejoin="round" strokeWidth={2 * size} aria-hidden="true">
+      {SCALE_BAR_ARTWORK[style]?.map((line, index) => (
+        <polyline key={index} points={line.map((point) => point.join(",")).join(" ")}
+          vectorEffect="non-scaling-stroke" />
+      ))}
+    </svg>
+  );
+}
+
 function ScaleStyleGraphic({
   style,
   width = 76,
@@ -2120,7 +2162,9 @@ function ScaleStyleGraphic({
       style={{ width }}
       aria-hidden="true"
     >
-      {isLine ? (
+      {SCALE_BAR_ARTWORK[style] ? (
+        <ScaleBarArtwork style={style} width={width} />
+      ) : isLine ? (
         <div className="relative h-3 w-full">
           <span className="absolute left-0 right-0 top-1/2 h-0.5 -translate-y-1/2 bg-slate-950" />
           <span className="absolute left-0 top-0 h-3 w-0.5 bg-slate-950" />
@@ -2154,6 +2198,18 @@ function NorthArrowGraphic({
   width?: number;
   height?: number;
 }) {
+  const artwork = NORTH_ARROW_ARTWORK[style];
+  if (artwork) {
+    return (
+      <svg width={width} height={height} viewBox="0 0 44 58" aria-hidden="true">
+        <text x="22" y="13" textAnchor="middle" fontSize="13" fontWeight="800" fill="#0f172a">N</text>
+        <path d={artwork.path} fill={artwork.filled ? "#0f172a" : "white"} stroke="#0f172a"
+          strokeWidth="1.5" strokeLinejoin="round" />
+        {artwork.accent ? <path d={artwork.accent} fill="#0f172a" /> : null}
+      </svg>
+    );
+  }
+
   if (style === "simple") {
     return (
       <svg
@@ -2380,6 +2436,35 @@ function ExportMapTitlePreview(input: {
   );
 }
 
+function ExportPageTitlePreview({ title, color }: {
+  title: NonNullable<ExportLayout["pageTitle"]>;
+  color: string;
+}) {
+  return (
+    <div
+      className="pointer-events-none absolute z-[950] whitespace-pre px-2 text-center font-extrabold"
+      style={{
+        ...rectToStyle(title.rect),
+        fontSize: title.fontSize,
+        lineHeight: `${title.lineHeight}px`,
+        color: normalizeExportHexColor(color, "#0f172a"),
+      }}
+    >
+      {title.lines.join("\n")}
+    </div>
+  );
+}
+
+const MAP_TITLE_PLACEMENT_OPTIONS = [
+  { value: "map", label: "Sur la carte" },
+  { value: "page", label: "Dans le cadre blanc" },
+] as const;
+
+const PAGE_TITLE_ALIGNMENT_OPTIONS = [
+  { value: "map", label: "Carte seule" },
+  { value: "composition", label: "Carte + légende" },
+] as const;
+
 
 function getCreatorCreditFallbackPosition(
   position: "top-left" | "top-right" | "bottom-left" | "bottom-right",
@@ -2468,7 +2553,7 @@ function ExportGuestWatermarkPreview(input: {
       onClick={(event) => {
         if (!drag.consumeClickAfterDrag(event)) input.onEdit?.();
       }}
-      className="absolute z-[1150] w-max cursor-grab touch-none select-none whitespace-nowrap rounded-md border-0 bg-transparent px-1 py-0.5 leading-none active:cursor-grabbing hover:bg-white/45 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200"
+      className="pointer-events-auto absolute w-max cursor-grab touch-none select-none whitespace-nowrap rounded-md border-0 bg-transparent px-1 py-0.5 leading-none active:cursor-grabbing hover:bg-white/45 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-200"
       style={{
         fontSize,
         fontFamily: GUEST_WATERMARK_FONT_FAMILY,
@@ -2486,6 +2571,36 @@ function ExportGuestWatermarkPreview(input: {
   );
 }
 
+function CompositionCredits({ width, height, credits }: {
+  width: number;
+  height: number;
+  credits: string;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, width, height);
+    drawCompositionCredits(ctx, { width, height }, credits, false);
+  }, [width, height, credits]);
+  return (
+    <canvas ref={ref} width={width} height={height} role="img"
+      aria-label={credits} className="pointer-events-none absolute inset-0 z-[1300] h-full w-full" />
+  );
+}
+
+function getMapElementLocalPosition(
+  position: ExportMapElementCustomPosition | null,
+  map: ExportCanvasRect,
+  page?: { width: number; height: number },
+) {
+  if (!page || position?.space !== "page") return position;
+  return {
+    x: (page.width * position.x - map.x) / map.width,
+    y: (page.height * position.y - map.y) / map.height,
+  };
+}
+
 function ExportScaleBarPreview(input: {
   enabled: boolean;
   style: ExportScaleBarStyle;
@@ -2494,8 +2609,10 @@ function ExportScaleBarPreview(input: {
   size: number;
   workspaceBounds: WorkspaceBounds | null;
   mapRect: ExportCanvasRect;
+  page?: { width: number; height: number };
+  allowPage?: boolean;
   onMapPositionChange: (position: ExportMapElementCustomPosition) => void;
-  onRequestDisable: () => void;
+  onOpenSettings: () => void;
 }) {
   const accountPreferences = useDromapProductStore((state) => state.accountPreferences);
   const scaleUnits = resolveDromapPreferences(accountPreferences).scaleUnits;
@@ -2505,7 +2622,7 @@ function ExportScaleBarPreview(input: {
       return;
     }
     useEditorExportStore.setState({ scaleBarMapPosition: position });
-  });
+  }, input.allowPage);
   const model = createExportScaleBarModel({
     workspaceBounds: input.workspaceBounds,
     mapRect: input.mapRect,
@@ -2520,7 +2637,7 @@ function ExportScaleBarPreview(input: {
   const isBoxed = input.style === "boxed";
   const isLine = input.style === "line";
   const segments = 4;
-  const freePositionStyle = getFreeMapElementPositionStyle(input.mapPosition);
+  const freePositionStyle = getFreeMapElementPositionStyle(getMapElementLocalPosition(input.mapPosition, input.mapRect, input.page));
 
   return (
     <button
@@ -2532,10 +2649,10 @@ function ExportScaleBarPreview(input: {
       onClick={(event) => {
         if (drag.consumeClickAfterDrag(event)) return;
         event.stopPropagation();
-        input.onRequestDisable();
+        input.onOpenSettings();
       }}
       className={[
-        "absolute z-[900] cursor-grab touch-none select-none px-0 py-0 text-left font-semibold leading-none text-slate-950 transition active:cursor-grabbing hover:ring-2 hover:ring-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-500",
+        "pointer-events-auto absolute z-[900] cursor-grab touch-none select-none px-0 py-0 text-left font-semibold leading-none text-slate-950 transition active:cursor-grabbing hover:ring-2 hover:ring-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-500",
         isBoxed
           ? "rounded border border-slate-900/70 px-1.5 py-1"
           : "border-0 bg-transparent",
@@ -2547,11 +2664,13 @@ function ExportScaleBarPreview(input: {
         filter:
           "drop-shadow(0 1px 0 rgba(255,255,255,0.98)) drop-shadow(0 0 2px rgba(255,255,255,0.95))",
       }}
-      title="Glisser pour déplacer l’échelle. Cliquer sans déplacer pour la désactiver."
-      aria-label="Déplacer ou désactiver l’échelle"
+      title="Glisser pour déplacer l’échelle. Cliquer pour ouvrir ses réglages."
+      aria-label="Ouvrir les réglages de l’échelle"
     >
       <div style={{ marginBottom: 6 * input.size }}>{model.label}</div>
-      {isLine ? (
+      {SCALE_BAR_ARTWORK[input.style] ? (
+        <ScaleBarArtwork style={input.style} width={model.widthPx} size={input.size} />
+      ) : isLine ? (
         <div className="relative" style={{ width: model.widthPx, height: 12 * input.size }}>
           <span className="absolute left-0 right-0 top-1/2 -translate-y-1/2 bg-slate-950" style={{ height: 2 * input.size }} />
           <span className="absolute left-0 top-0 bg-slate-950" style={{ height: 12 * input.size, width: 2 * input.size }} />
@@ -2589,8 +2708,10 @@ function ExportNorthArrowPreview(input: {
   collisionOffset: number;
   size: number;
   mapRect: ExportCanvasRect;
+  page?: { width: number; height: number };
+  allowPage?: boolean;
   onMapPositionChange: (position: ExportMapElementCustomPosition) => void;
-  onRequestDisable: () => void;
+  onOpenSettings: () => void;
 }) {
   const drag = useMapElementPointerDrag((position) => {
     if (typeof input.onMapPositionChange === "function") {
@@ -2598,7 +2719,7 @@ function ExportNorthArrowPreview(input: {
       return;
     }
     useEditorExportStore.setState({ northArrowMapPosition: position });
-  });
+  }, input.allowPage);
   const placement = createExportNorthArrowPlacement(
     input.mapRect,
     input.position,
@@ -2611,7 +2732,7 @@ function ExportNorthArrowPreview(input: {
     return null;
   }
 
-  const freePositionStyle = getFreeMapElementPositionStyle(input.mapPosition);
+  const freePositionStyle = getFreeMapElementPositionStyle(getMapElementLocalPosition(input.mapPosition, input.mapRect, input.page));
 
   return (
     <button
@@ -2623,9 +2744,9 @@ function ExportNorthArrowPreview(input: {
       onClick={(event) => {
         if (drag.consumeClickAfterDrag(event)) return;
         event.stopPropagation();
-        input.onRequestDisable();
+        input.onOpenSettings();
       }}
-      className="absolute z-[900] flex cursor-grab touch-none select-none items-center justify-center border-0 bg-transparent p-0 transition active:cursor-grabbing hover:ring-2 hover:ring-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
+      className="pointer-events-auto absolute z-[900] flex cursor-grab touch-none select-none items-center justify-center border-0 bg-transparent p-0 transition active:cursor-grabbing hover:ring-2 hover:ring-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
       style={{
         ...(freePositionStyle ??
           getMapElementPositionStyle(input.position, input.collisionOffset)),
@@ -2633,8 +2754,8 @@ function ExportNorthArrowPreview(input: {
         height: placement.height,
         filter: "drop-shadow(0 0 2px rgba(255,255,255,0.96))",
       }}
-      title="Glisser pour déplacer la flèche du nord. Cliquer sans déplacer pour la désactiver."
-      aria-label="Déplacer ou désactiver la flèche du nord"
+      title="Glisser pour déplacer la flèche du nord. Cliquer pour ouvrir ses réglages."
+      aria-label="Ouvrir les réglages de la flèche du nord"
     >
       <NorthArrowGraphic
         style={input.style}
@@ -2645,7 +2766,11 @@ function ExportNorthArrowPreview(input: {
   );
 }
 
+type MapElementMenu = "scale" | "north" | null;
+
 function MapElementControls(input: {
+  openMenu: MapElementMenu;
+  setOpenMenu: React.Dispatch<React.SetStateAction<MapElementMenu>>;
   scaleBarEnabled: boolean;
   scaleBarStyle: ExportScaleBarStyle;
   scaleBarPosition: ExportMapElementPosition;
@@ -2663,7 +2788,7 @@ function MapElementControls(input: {
   onNorthPositionChange: (position: ExportMapElementPosition) => void;
   onNorthSizeChange: (size: number) => void;
 }) {
-  const [openMenu, setOpenMenu] = useState<"scale" | "north" | null>(null);
+  const { openMenu, setOpenMenu } = input;
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const scaleTriggerRef = useRef<HTMLButtonElement>(null);
   const scaleMenuRef = useRef<HTMLDivElement>(null);
@@ -2703,7 +2828,7 @@ function MapElementControls(input: {
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [openMenu]);
+  }, [openMenu, setOpenMenu]);
 
   return (
     <div ref={controlsRef} className="flex items-center gap-1.5">
@@ -2952,12 +3077,14 @@ function useElementSize<T extends HTMLElement>() {
 
 type ExportPreviewSceneProps = {
   features: DroMapFeature[];
+  previewMapRef: React.RefObject<import("leaflet").Map | null>;
   showDromapGuestWatermark?: boolean;
   onGuestWatermarkClick?: () => void;
 };
 
 export const ExportPreviewScene = memo(function ExportPreviewScene({
   features,
+  previewMapRef,
   showDromapGuestWatermark = false,
   onGuestWatermarkClick,
 }: ExportPreviewSceneProps) {
@@ -2983,12 +3110,6 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     sourceAttribution?.kind === "public-map" &&
     Boolean(sourceAttribution.creatorName.trim()) &&
     !(sourceAttribution.allowRemoval && sourceAttribution.hidden);
-  const guestWatermarkMapPosition = useEditorExportStore(
-    (state) => state.guestWatermarkMapPosition,
-  );
-  const setGuestWatermarkMapPosition = useEditorExportStore(
-    (state) => state.setGuestWatermarkMapPosition,
-  );
 
   const canCustomizeBasemapRender =
     !productRuntimeEnabled || capabilities.canCustomizeBasemapRender;
@@ -3000,6 +3121,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     null,
   );
   const [isHiddenListOpen, setIsHiddenListOpen] = useState(false);
+  const [openMapElementMenu, setOpenMapElementMenu] = useState<MapElementMenu>(null);
   const [pendingMapElementDisable, setPendingMapElementDisable] = useState<
     "scale-bar" | "north-arrow" | null
   >(null);
@@ -3008,6 +3130,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   const closeAdvancedLegendEditor = useCallback(() => setIsAdvancedLegendEditorOpen(false), []);
   const [isLegendOverlayMoving, setIsLegendOverlayMoving] = useState(false);
   const [isMapTitleMenuOpen, setIsMapTitleMenuOpen] = useState(false);
+  const [selectedInsetId, setSelectedInsetId] = useState("");
   const titleTriggerRef = useRef<HTMLButtonElement>(null);
   const titleMenuRef = useRef<HTMLDivElement>(null);
   const hiddenTriggerRef = useRef<HTMLButtonElement>(null);
@@ -3051,6 +3174,11 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   );
   const exportFormat = useEditorExportStore((state) => state.exportFormat);
   const mapTitle = useEditorExportStore((state) => state.mapTitle);
+  const mapTitlePlacement = useEditorExportStore((state) => state.mapTitlePlacement);
+  const setMapTitlePlacement = useEditorExportStore((state) => state.setMapTitlePlacement);
+  const mapTitlePageAlignment = useEditorExportStore((state) => state.mapTitlePageAlignment);
+  const setMapTitlePageAlignment = useEditorExportStore((state) => state.setMapTitlePageAlignment);
+  const pageTitleText = mapTitlePlacement === "page" ? mapTitle : "";
   const setMapTitle = useEditorExportStore((state) => state.setMapTitle);
   const mapTitlePosition = useEditorExportStore(
     (state) => state.mapTitlePosition,
@@ -3456,12 +3584,28 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     };
   }, [appearance.symbolSize, safeLegendTitle, visibleLegendDisplayItems, visibleLegendEntries]);
 
+  const insetMargin = useEditorExportStore((state) => state.insetMargin);
+  const mapInsets = useEditorExportStore((state) => state.mapInsets);
+  const hasVisibleInsets = mapInsets.some((inset) => inset.visible !== false);
+  const guestWatermarkMapPosition = useEditorExportStore((state) => state.guestWatermarkMapPosition);
+  const setGuestWatermarkMapPosition = useEditorExportStore((state) => state.setGuestWatermarkMapPosition);
+  const mainMapPlacement = useEditorExportStore((state) => state.mainMapPlacement);
+  const [mainMapDraft, setMainMapDraft] = useState<MainMapPlacement | null>(null);
+  const legendPlacement = useEditorExportStore((state) => state.legendPlacement);
+  const [legendDraft, setLegendDraft] = useState<MainMapPlacement | null>(null);
+  const requiredCreator = sourceAttribution?.kind === "public-map" && !sourceAttribution.allowRemoval
+    ? sourceAttribution.creatorName : undefined;
+  const credits = useMemo(() => getCompositionCredits(basemapId, features, geoJsonLayers, mapInsets, requiredCreator),
+    [basemapId, features, geoJsonLayers, mapInsets, requiredCreator]);
   const layout = useMemo(() => {
     if (!workspaceBounds) {
       return null;
     }
 
     return createExportLayout({
+      insetMargin,
+      mainMapPlacement: hasVisibleInsets ? mainMapDraft ?? mainMapPlacement : null,
+      legendPlacement: hasVisibleInsets ? legendDraft ?? legendPlacement : null,
       workspaceBounds,
       legendPosition: effectiveLegendPosition,
       legendMapPosition,
@@ -3471,8 +3615,19 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
         : 0,
       appearance,
       mapLegendContent: hasVisibleLegend ? mapLegendContent : undefined,
+      pageTitle: {
+        text: pageTitleText,
+        fontSize: mapTitleFontSize,
+        alignment: mapTitlePageAlignment,
+      },
     });
   }, [
+    insetMargin,
+    hasVisibleInsets,
+    mainMapDraft,
+    mainMapPlacement,
+    legendPlacement,
+    legendDraft,
     workspaceBounds,
     effectiveLegendPosition,
     legendMapPosition,
@@ -3482,6 +3637,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     visibleLegendDisplayItems.length,
     appearance,
     mapLegendContent,
+    pageTitleText,
+    mapTitleFontSize,
+    mapTitlePageAlignment,
   ]);
 
   const mapVisualZoom = useMemo(() => {
@@ -3499,8 +3657,8 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
 
     return Math.min(
       1,
-      viewportSize.width / layout.canvasWidth,
-      viewportSize.height / layout.canvasHeight,
+      Math.max(1, viewportSize.width - 16) / layout.canvasWidth,
+      Math.max(1, viewportSize.height - 16) / layout.canvasHeight,
     );
   }, [layout, viewportSize.height, viewportSize.width]);
 
@@ -3533,9 +3691,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
       startSideWidth: appearance.sideWidth,
       startBottomHeight:
         appearance.bottomHeight === 0
-          ? layout.legendRect.height
+          ? layout.legendRect.height / (layout.legendRenderScale ?? 1)
           : appearance.bottomHeight,
-      scale,
+      scale: scale * (layout.legendRenderScale ?? 1),
     };
   }
 
@@ -3961,6 +4119,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   }
 
   const mapLegendTitleRect = null;
+  const watermarkRect = hasVisibleInsets
+    ? { x: 0, y: 0, width: layout.canvasWidth, height: layout.canvasHeight }
+    : layout.mapRect;
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -3987,6 +4148,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                   height: layout.canvasHeight,
                 }}
               >
+                {layout.pageTitle ? <ExportPageTitlePreview title={layout.pageTitle} color={mapTitleColor} /> : null}
                 <div
                   className="absolute overflow-hidden border border-slate-400 bg-slate-100"
                   style={rectToStyle(layout.mapRect)}
@@ -4015,7 +4177,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                     workspaceBounds={workspaceBounds}
                     mapRect={layout.mapRect}
                     onMapPositionChange={setScaleBarMapPosition}
-                    onRequestDisable={() => undefined}
+                    onOpenSettings={() => undefined}
                   />
                   <ExportNorthArrowPreview
                     enabled={northArrowEnabled}
@@ -4026,16 +4188,18 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                     size={northArrowSize}
                     mapRect={layout.mapRect}
                     onMapPositionChange={setNorthArrowMapPosition}
-                    onRequestDisable={() => undefined}
+                    onOpenSettings={() => undefined}
                   />
-                  <ExportMapTitlePreview
-                    title={mapTitle}
-                    position={mapTitlePosition}
-                    fontSize={mapTitleFontSize}
-                    color={mapTitleColor}
-                    onPositionChange={setMapTitlePosition}
-                  />
-                  {showCreatorCredit && sourceAttribution?.kind === "public-map" && creatorCreditMapPosition ? (
+                  {mapTitlePlacement === "map" ? (
+                    <ExportMapTitlePreview
+                      title={mapTitle}
+                      position={mapTitlePosition}
+                      fontSize={mapTitleFontSize}
+                      color={mapTitleColor}
+                      onPositionChange={setMapTitlePosition}
+                    />
+                  ) : null}
+                  {showCreatorCredit && !requiredCreator && sourceAttribution?.kind === "public-map" && creatorCreditMapPosition ? (
                     <ExportCreatorCreditPreview
                       name={sourceAttribution.creatorName}
                       position={creatorCreditMapPosition}
@@ -4054,6 +4218,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                     entries={visibleLegendEntries}
                     displayItems={visibleLegendDisplayItems}
                     rect={layout.legendRect}
+                    renderScale={layout.legendRenderScale}
                     legendPosition={legendPosition}
                     appearance={appearance}
                     hiddenLegendFeatureIds={hiddenLegendFeatureIds}
@@ -4077,6 +4242,8 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
         className="relative z-[1750] flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1.5 border-b border-slate-200 bg-white px-2 py-1.5"
         onClick={(event) => event.stopPropagation()}
       >
+        <ExportInsetControls selectedId={selectedInsetId} onSelect={setSelectedInsetId} mainBounds={workspaceBounds} />
+        <InsetMarginControl />
         <div className="relative shrink-0">
           <button
             ref={titleTriggerRef}
@@ -4104,7 +4271,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
               onClick={(event) => event.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-black text-slate-950">Titre sur la carte</h3>
+                <h3 className="text-sm font-black text-slate-950">Titre de la carte</h3>
                 <button
                   type="button"
                   onClick={() => setIsMapTitleMenuOpen(false)}
@@ -4126,6 +4293,23 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 className="mt-1 w-full resize-none rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm font-semibold text-slate-950 placeholder:text-slate-400 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                 placeholder="Titre de la carte"
               />
+
+              <SegmentedRadioGroup
+                className="mt-3 text-xs"
+                label="Emplacement"
+                options={MAP_TITLE_PLACEMENT_OPTIONS}
+                value={mapTitlePlacement}
+                onChange={setMapTitlePlacement}
+              />
+              {mapTitlePlacement === "page" ? (
+                <SegmentedRadioGroup
+                  className="mt-2 text-xs"
+                  label="Centrer par rapport à"
+                  options={PAGE_TITLE_ALIGNMENT_OPTIONS}
+                  value={mapTitlePageAlignment}
+                  onChange={setMapTitlePageAlignment}
+                />
+              ) : null}
 
               <div className="mt-3 grid grid-cols-[1fr_92px] gap-3">
                 <label className="text-xs font-semibold text-slate-700">
@@ -4172,18 +4356,22 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 />
               </div>
 
-              <p className="mt-3 text-xs font-medium leading-5 text-slate-700">
-                Le titre apparaît dans la carte. Glisse-le directement dans l’aperçu pour le déplacer.
-              </p>
+              {mapTitlePlacement === "map" ? (
+                <p className="mt-3 text-xs font-medium leading-5 text-slate-700">
+                  Glisse le titre directement dans l’aperçu pour le déplacer.
+                </p>
+              ) : null}
 
               <div className="mt-3 flex justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMapTitlePosition({ x: 0.5, y: 0.08 })}
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Recentrer en haut
-                </button>
+                {mapTitlePlacement === "map" ? (
+                  <button
+                    type="button"
+                    onClick={() => setMapTitlePosition({ x: 0.5, y: 0.08 })}
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Recentrer en haut
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setMapTitle("")}
@@ -4268,6 +4456,8 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
         <div className="mx-0.5 h-8 w-px bg-slate-200" />
 
         <MapElementControls
+          openMenu={openMapElementMenu}
+          setOpenMenu={setOpenMapElementMenu}
           scaleBarEnabled={scaleBarEnabled}
           scaleBarStyle={scaleBarStyle}
           scaleBarPosition={scaleBarPosition}
@@ -4332,9 +4522,8 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
         )}
       </div>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div ref={viewportRef} className="relative min-h-0 flex-1 overflow-hidden">
         <div
-          ref={viewportRef}
           className="h-full min-h-0 overflow-auto bg-slate-200 p-2"
         >
           <div
@@ -4356,43 +4545,22 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 transformOrigin: "top left",
               }}
             >
+              {layout.pageTitle ? <ExportPageTitlePreview title={layout.pageTitle} color={mapTitleColor} /> : null}
               <div
                 className="absolute overflow-hidden border border-slate-400 bg-slate-100"
                 style={rectToStyle(layout.mapRect)}
               >
-                <ExportLeafletPreview features={features} symbolScale={layout.mapRenderScale} />
-                <ExportScaleBarPreview
-                  enabled={scaleBarEnabled}
-                  style={scaleBarStyle}
-                  position={scaleBarPosition}
-                  mapPosition={scaleBarMapPosition}
-                  size={scaleBarSize}
-                  workspaceBounds={workspaceBounds}
-                  mapRect={layout.mapRect}
-                  onMapPositionChange={setScaleBarMapPosition}
-                  onRequestDisable={() => requestMapElementDisable("scale-bar")}
-                />
-                <ExportNorthArrowPreview
-                  enabled={northArrowEnabled}
-                  style={northArrowStyle}
-                  position={northArrowPosition}
-                  mapPosition={northArrowMapPosition}
-                  collisionOffset={northArrowCollisionOffset}
-                  size={northArrowSize}
-                  mapRect={layout.mapRect}
-                  onMapPositionChange={setNorthArrowMapPosition}
-                  onRequestDisable={() =>
-                    requestMapElementDisable("north-arrow")
-                  }
-                />
-                <ExportMapTitlePreview
-                  title={mapTitle}
-                  position={mapTitlePosition}
-                  fontSize={mapTitleFontSize}
-                  color={mapTitleColor}
-                  onPositionChange={setMapTitlePosition}
-                />
-                {showCreatorCredit && sourceAttribution?.kind === "public-map" && creatorCreditMapPosition ? (
+                <ExportLeafletPreview features={features} mapRef={previewMapRef} symbolScale={layout.mapRenderScale} hideAttribution />
+                {mapTitlePlacement === "map" ? (
+                  <ExportMapTitlePreview
+                    title={mapTitle}
+                    position={mapTitlePosition}
+                    fontSize={mapTitleFontSize}
+                    color={mapTitleColor}
+                    onPositionChange={setMapTitlePosition}
+                  />
+                ) : null}
+                {showCreatorCredit && !requiredCreator && sourceAttribution?.kind === "public-map" && creatorCreditMapPosition ? (
                   <ExportCreatorCreditPreview
                     name={sourceAttribution.creatorName}
                     position={creatorCreditMapPosition}
@@ -4404,15 +4572,61 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                   />
                 ) : null}
 
-                {showDromapGuestWatermark ? (
+              </div>
+
+              {hasVisibleInsets ? (
+                <ExportMainMapFrame rect={layout.mapRect} page={{ width: layout.canvasWidth, height: layout.canvasHeight, reference: layout.insetReference }}
+                  scale={scale} onDraft={setMainMapDraft} />
+              ) : null}
+              <div className="pointer-events-none absolute z-[900]" style={rectToStyle(layout.mapRect)}>
+                <ExportScaleBarPreview
+                  enabled={scaleBarEnabled}
+                  style={scaleBarStyle}
+                  position={scaleBarPosition}
+                  mapPosition={scaleBarMapPosition}
+                  size={scaleBarSize}
+                  workspaceBounds={workspaceBounds}
+                  mapRect={layout.mapRect}
+                  page={{ width: layout.canvasWidth, height: layout.canvasHeight }}
+                  allowPage={hasVisibleInsets}
+                  onMapPositionChange={setScaleBarMapPosition}
+                  onOpenSettings={() => setOpenMapElementMenu("scale")}
+                />
+                <ExportNorthArrowPreview
+                  enabled={northArrowEnabled}
+                  style={northArrowStyle}
+                  position={northArrowPosition}
+                  mapPosition={northArrowMapPosition}
+                  collisionOffset={northArrowCollisionOffset}
+                  size={northArrowSize}
+                  mapRect={layout.mapRect}
+                  page={{ width: layout.canvasWidth, height: layout.canvasHeight }}
+                  allowPage={hasVisibleInsets}
+                  onMapPositionChange={setNorthArrowMapPosition}
+                  onOpenSettings={() => setOpenMapElementMenu("north")}
+                />
+              </div>
+
+              <CompositionCredits width={layout.canvasWidth} height={layout.canvasHeight} credits={credits} />
+              {showDromapGuestWatermark ? (
+                <div className="pointer-events-none absolute z-[1301]" style={rectToStyle(watermarkRect)}>
                   <ExportGuestWatermarkPreview
                     position={guestWatermarkMapPosition}
-                    mapRect={layout.mapRect}
+                    mapRect={watermarkRect}
                     onPositionChange={setGuestWatermarkMapPosition}
                     onEdit={onGuestWatermarkClick}
                   />
-                ) : null}
-              </div>
+                </div>
+              ) : null}
+
+              <ExportInsetFrames
+                page={{ width: layout.canvasWidth, height: layout.canvasHeight, reference: layout.insetReference }}
+                mainBounds={workspaceBounds}
+                mainRect={layout.mapRect}
+                scale={scale}
+                selectedId={selectedInsetId}
+                onSelect={setSelectedInsetId}
+              />
 
               {shouldRenderLegendPanel ? (
                 <ExportLegendPreview
@@ -4420,6 +4634,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                   entries={visibleLegendEntries}
                   displayItems={visibleLegendDisplayItems}
                   rect={layout.legendRect}
+                  renderScale={layout.legendRenderScale}
                   legendPosition={legendPosition}
                   appearance={appearance}
                   hiddenLegendFeatureIds={hiddenLegendFeatureIds}
@@ -4449,7 +4664,12 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 />
               ) : null}
 
-              {hasVisibleLegend && legendPosition !== "map" ? (
+              {hasVisibleInsets && shouldRenderLegendPanel ? (
+                <ExportMainMapFrame target="legendPlacement" rect={layout.legendRect}
+                  page={{ width: layout.canvasWidth, height: layout.canvasHeight }}
+                  scale={scale} onDraft={setLegendDraft} />
+              ) : null}
+              {hasVisibleLegend && !hasVisibleInsets && legendPosition !== "map" ? (
                 <button
                   type="button"
                   onPointerDown={handleResizePointerDown}

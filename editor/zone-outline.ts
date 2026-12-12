@@ -280,7 +280,7 @@ export function drawAlignedZoneOutlineOnCanvas(
   ctx.globalAlpha = clamp(options.opacity, 0, 1);
   ctx.strokeStyle = options.color;
   ctx.fillStyle = options.color;
-  ctx.lineWidth = Math.max(0.5, options.lineWidth);
+  ctx.lineWidth = Math.max(0.25, options.lineWidth);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.setLineDash([]);
@@ -366,7 +366,7 @@ export function createAlignedZoneOutlineLeafletLayer(
     : 1;
   const style = feature.properties.style;
   const color = style.color ?? "#111827";
-  const lineWidth = Math.max(0.5, (style.weight ?? 2) * scale);
+  const lineWidth = Math.max(0.25, (style.weight ?? 2) * scale);
   const opacity = getZoneVisibleStrokeOpacity(feature) * opacityFactor;
   const dashStyle = getFeatureDashStyle(feature);
   const group = leaflet.featureGroup();
@@ -375,9 +375,11 @@ export function createAlignedZoneOutlineLeafletLayer(
     return null;
   }
 
+  // Keep the dash anchors independent of Leaflet's rounded layer pixels.
+  const zoom = map.getZoom();
   for (const ring of rings) {
     const layerRing = ring.map(([lng, lat]) =>
-      map.latLngToLayerPoint(leaflet.latLng(lat, lng)),
+      map.project(leaflet.latLng(lat, lng), zoom),
     );
 
     if (dashStyle === "dotted") {
@@ -388,7 +390,7 @@ export function createAlignedZoneOutlineLeafletLayer(
       );
 
       for (const dot of dots) {
-        const latLng = map.layerPointToLatLng(leaflet.point(dot.x, dot.y));
+        const latLng = map.unproject(leaflet.point(dot.x, dot.y), zoom);
         const circle = leaflet.circleMarker(latLng, {
           radius,
           stroke: false,
@@ -414,7 +416,7 @@ export function createAlignedZoneOutlineLeafletLayer(
 
     for (const segment of segments) {
       const latLngs = segment.map((point) =>
-        map.layerPointToLatLng(leaflet.point(point.x, point.y)),
+        map.unproject(leaflet.point(point.x, point.y), zoom),
       ) as [L.LatLng, L.LatLng];
       const dash = leaflet.polyline(latLngs, {
         color,

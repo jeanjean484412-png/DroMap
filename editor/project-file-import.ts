@@ -3,12 +3,13 @@ import { normalizeGuestWatermarkText, type GuestWatermarkText } from "@/lib/drom
 import { readCompositionLegend, readLineAttachmentFrame, readLineAttachments } from "@/lib/dromap/line-attachments";
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
-import type { ExportFormat, ExportLegendMapPosition, ExportLegendPosition, ExportLegendCustomEntry, ExportLegendSymbolStyle, ExportMapElementPosition, ExportNorthArrowStyle, ExportScaleBarStyle } from "@/stores/editor-export";
+import type { ExportFormat, ExportLegendMapPosition, ExportLegendPosition, ExportLegendCustomEntry, ExportLegendSymbolStyle, ExportMapElementCustomPosition, ExportMapElementPosition, ExportMapTitlePlacement, ExportNorthArrowStyle, ExportPageTitleAlignment, ExportScaleBarStyle } from "@/stores/editor-export";
 import type { DroMapLayer } from "@/stores/editor-layers";
 import { normalizeCustomMarkerDefinitions, type DroMapCustomMarkerDefinition } from "@/stores/editor-custom-markers";
 import { normalizeDromapGeoJsonLayers, type DromapGeoJsonLayer } from "@/stores/editor-geojson-layers";
 import { DEFAULT_DROMAP_BASEMAP_ID, getDromapBasemapConfig, normalizeBasemapZoneColor, type DromapBasemapId } from "@/lib/dromap/basemap";
 import { normalizeLegendSymbolStyle } from "./export-custom-legend";
+import { normalizeInsetMargin, normalizeMainMapPlacement, normalizeMapInsets, type DromapMapInset, type MainMapPlacement } from "@/lib/dromap/map-insets";
 
 function clamp(value: number, min: number, max: number) {
   if (!Number.isFinite(value)) {
@@ -36,11 +37,17 @@ export type ImportedDromapProject = {
   showBasemapLabels: boolean;
   mapTitle: string;
   mapTitlePosition: ExportLegendMapPosition;
+  mapTitlePlacement: ExportMapTitlePlacement;
+  mapTitlePageAlignment: ExportPageTitleAlignment;
   mapTitleFontSize: number;
   mapTitleColor: string;
   guestWatermarkMapPosition: ExportLegendMapPosition;
   guestWatermarkText: GuestWatermarkText;
   exportFormat: ExportFormat;
+  mapInsets: DromapMapInset[];
+  insetMargin: number;
+  mainMapPlacement: MainMapPlacement | null;
+  legendPlacement: MainMapPlacement | null;
   legendPosition: ExportLegendPosition;
   legendMapPosition: ExportLegendMapPosition;
   legendMapTitlePosition: ExportLegendMapPosition;
@@ -65,12 +72,12 @@ export type ImportedDromapProject = {
   scaleBarEnabled: boolean;
   scaleBarStyle: ExportScaleBarStyle;
   scaleBarPosition: ExportMapElementPosition;
-  scaleBarMapPosition: ExportLegendMapPosition | null;
+  scaleBarMapPosition: ExportMapElementCustomPosition | null;
   scaleBarSize: number;
   northArrowEnabled: boolean;
   northArrowStyle: ExportNorthArrowStyle;
   northArrowPosition: ExportMapElementPosition;
-  northArrowMapPosition: ExportLegendMapPosition | null;
+  northArrowMapPosition: ExportMapElementCustomPosition | null;
   northArrowSize: number;
   legendTitle: string;
   hiddenLegendFeatureIds: string[];
@@ -181,9 +188,9 @@ function parseLegendMapPosition(
 
 function parseOptionalMapElementPosition(
   value: unknown,
-): ExportLegendMapPosition | null {
+): ExportMapElementCustomPosition | null {
   if (!isRecord(value)) return null;
-  return parseLegendMapPosition(value, { x: 0.5, y: 0.5 });
+  return { ...parseLegendMapPosition(value, { x: 0.5, y: 0.5 }), ...(value.space === "page" && { space: "page" as const }) };
 }
 
 function parseScaleBarStyle(value: unknown): ExportScaleBarStyle {
@@ -192,6 +199,10 @@ function parseScaleBarStyle(value: unknown): ExportScaleBarStyle {
     case "line":
     case "boxed":
     case "alternating":
+    case "ruler":
+    case "double":
+    case "dotted":
+    case "stepped":
       return value;
     default:
       return "alternating";
@@ -204,6 +215,10 @@ function parseNorthArrowStyle(value: unknown): ExportNorthArrowStyle {
     case "simple":
     case "compass":
     case "needle":
+    case "chevron":
+    case "spear":
+    case "pennant":
+    case "target":
       return value;
     default:
       return "classic";
@@ -755,6 +770,8 @@ export function parseDromapProjectJson(
     showBasemapLabels:
       getRecordValue(exportSettings, "showBasemapLabels") !== false,
     mapTitle: parseString(getRecordValue(safeMapTitle, "text"), "").slice(0, 240),
+    mapTitlePlacement: getRecordValue(safeMapTitle, "placement") === "page" ? "page" : "map",
+    mapTitlePageAlignment: getRecordValue(safeMapTitle, "pageAlignment") === "map" ? "map" : "composition",
     mapTitlePosition: parseLegendMapPosition(
       getRecordValue(safeMapTitle, "position"),
       { x: 0.5, y: 0.08 },
@@ -776,6 +793,10 @@ export function parseDromapProjectJson(
       getRecordValue(exportSettings, "guestWatermarkText"),
     ),
     exportFormat: parseExportFormat(getRecordValue(exportSettings, "format")),
+    mapInsets: normalizeMapInsets(getRecordValue(exportSettings, "mapInsets")),
+    insetMargin: normalizeInsetMargin(getRecordValue(exportSettings, "insetMargin")),
+    mainMapPlacement: normalizeMainMapPlacement(getRecordValue(exportSettings, "mainMapPlacement")),
+    legendPlacement: normalizeMainMapPlacement(getRecordValue(exportSettings, "legendPlacement")),
     legendPosition: parseLegendPosition(
       getRecordValue(exportSettings, "legendPosition"),
     ),

@@ -6,6 +6,7 @@ import type {
   ExportScaleBarStyle,
 } from "@/stores/editor-export";
 import type { ExportCanvasRect } from "./export-layout";
+import { SCALE_BAR_ARTWORK } from "./export-map-element-artwork";
 
 export type ExportScaleUnits = "metric" | "imperial";
 
@@ -175,6 +176,7 @@ export function drawExportScaleBarOnCanvas(
     mapPosition?: ExportMapElementCustomPosition | null;
     workspaceBounds: WorkspaceBounds | null;
     mapRect: ExportCanvasRect;
+    pageRect?: ExportCanvasRect;
     units?: ExportScaleUnits;
     size?: number;
   },
@@ -211,26 +213,28 @@ export function drawExportScaleBarOnCanvas(
     ? input.mapRect.y + input.mapRect.height - margin - boxHeight
     : input.mapRect.y + margin;
   const customPosition = input.mapPosition;
-  const minX = input.mapRect.x + margin;
+  const placementRect = customPosition?.space === "page" && input.pageRect ? input.pageRect : input.mapRect;
+  const customMargin = placementRect === input.pageRect ? 0 : margin;
+  const minX = placementRect.x + customMargin;
   const maxX = Math.max(
     minX,
-    input.mapRect.x + input.mapRect.width - margin - boxWidth,
+    placementRect.x + placementRect.width - customMargin - boxWidth,
   );
-  const minY = input.mapRect.y + margin;
+  const minY = placementRect.y + customMargin;
   const maxY = Math.max(
     minY,
-    input.mapRect.y + input.mapRect.height - margin - boxHeight,
+    placementRect.y + placementRect.height - customMargin - boxHeight,
   );
   const x = customPosition
     ? clamp(
-        input.mapRect.x + customPosition.x * input.mapRect.width - boxWidth / 2,
+        placementRect.x + customPosition.x * placementRect.width - boxWidth / 2,
         minX,
         maxX,
       )
     : fallbackX;
   const y = customPosition
     ? clamp(
-        input.mapRect.y + customPosition.y * input.mapRect.height - boxHeight / 2,
+        placementRect.y + customPosition.y * placementRect.height - boxHeight / 2,
         minY,
         maxY,
       )
@@ -257,7 +261,21 @@ export function drawExportScaleBarOnCanvas(
   ctx.fillStyle = "#0f172a";
   ctx.fillText(model.label, barX, y + paddingY);
 
-  if (input.style === "line") {
+  const artwork = SCALE_BAR_ARTWORK[input.style];
+  if (artwork) {
+    ctx.beginPath();
+    for (const [first, ...rest] of artwork) {
+      ctx.moveTo(barX + first[0] * model.widthPx / 100, barY + first[1] * size);
+      for (const [x, y] of rest) ctx.lineTo(barX + x * model.widthPx / 100, barY + y * size);
+    }
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 4 * size;
+    ctx.stroke();
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2 * size;
+    ctx.stroke();
+  } else if (input.style === "line") {
     const tickHeight = 10 * size;
     ctx.strokeStyle = "rgba(255,255,255,0.96)";
     ctx.lineWidth = 5 * size;

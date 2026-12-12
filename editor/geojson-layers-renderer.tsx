@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import L from "leaflet";
+import { isExportPreviewRetiring } from "./export-preview-disposal";
 import { useMap } from "react-leaflet";
 
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/stores/editor-geojson-layers";
 import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
+import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import {
   applyLeafletGeoJsonLayerStyle,
   createFullLeafletGeoJsonLayer,
@@ -43,13 +45,17 @@ function removeRenderedLayer(map: L.Map, entry: RenderedGeoJsonLayerEntry) {
  * Dessine toutes les entités chargées dans la zone de travail, à l'échelle
  * de l'aperçu. Les fichiers exportés sont générés séparément.
  */
-export function FullGeoJsonLayersRenderer({ graphicScale = 1 }: { graphicScale?: number }) {
+export function FullGeoJsonLayersRenderer({ graphicScale = 1, source }: {
+  graphicScale?: number;
+  source?: { layers: DromapGeoJsonLayer[]; workspaceBounds: WorkspaceBounds | null };
+}) {
   const map = useMap();
-  const layers = useEditorGeoJsonLayersStore((state) => state.geoJsonLayers);
-  const workspaceBounds = useEditorWorkspaceStore((state) => state.workspaceBounds);
+  const layers = useEditorGeoJsonLayersStore((state) => source?.layers ?? state.geoJsonLayers);
+  const workspaceBounds = useEditorWorkspaceStore((state) => source ? source.workspaceBounds : state.workspaceBounds);
   const renderedLayersRef = useRef<Map<string, RenderedGeoJsonLayerEntry>>(new Map());
 
   useEffect(() => {
+    if (isExportPreviewRetiring(map)) return;
     const renderedLayers = renderedLayersRef.current;
     const renderableLayers = getRenderableGeoJsonLayers(layers)
       .map((layer) => ({
@@ -117,6 +123,7 @@ export function FullGeoJsonLayersRenderer({ graphicScale = 1 }: { graphicScale?:
       if (renderer) {
         let offset = 0;
         const appendFeatures = () => {
+          if (isExportPreviewRetiring(map)) return;
           if (!useEditorExportStore.getState().isExportPanelOpen) {
             entry.frame = window.requestAnimationFrame(appendFeatures);
             return;
