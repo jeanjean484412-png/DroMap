@@ -531,12 +531,20 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
   let previewFrameId: number | null = null;
   let pendingPreviewYDelta = 0;
   let pendingPreviewXDelta = 0;
+  let touchPointerId: number | null = null;
 
   const container = map.getContainer();
+  const element =
+    layer instanceof L.Marker || layer instanceof L.Path
+      ? layer.getElement()
+      : undefined;
 
   const cleanupDocumentListeners = () => {
     document.removeEventListener("mousemove", handleDocumentMouseMove, true);
     document.removeEventListener("mouseup", handleDocumentMouseUp, true);
+    document.removeEventListener("pointermove", handleTouchMove, true);
+    document.removeEventListener("pointerup", handleTouchEnd, true);
+    document.removeEventListener("pointercancel", handleTouchEnd, true);
   };
 
   const flushBodyDragPreview = () => {
@@ -577,7 +585,7 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
     });
   };
 
-  const stopDragging = () => {
+  const stopDragging = (toggleSelectionOnTap = true) => {
     if (!isDragging) {
       return;
     }
@@ -595,7 +603,7 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
           detail: { featureId: getEditableFeatureId(layer) ?? null },
         }),
       );
-    } else {
+    } else if (toggleSelectionOnTap) {
       /**
        * Clic court en mode Modifier :
        * sélection / désélection de l'objet.
@@ -613,6 +621,8 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
     if (wasMapDraggingEnabled) {
       map.dragging.enable();
     }
+    wasMapDraggingEnabled = false;
+    touchPointerId = null;
 
     cleanupDocumentListeners();
   };
@@ -659,7 +669,7 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
     stopDragging();
   };
 
-  const handleMouseDown = (event: L.LeafletMouseEvent) => {
+  const startDragging = (event: MouseEvent) => {
     const latestMode = useEditorModeStore.getState().currentMode;
     const latestTool = useEditorToolStore.getState().activeTool;
     const featureId = getEditableFeatureId(layer);
@@ -677,12 +687,8 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
           Boolean(featureId) &&
           selectedFeatureId === featureId));
 
-    if (!canDragLayer) {
-      return;
-    }
-
-    if (event.originalEvent.button !== 0) {
-      return;
+    if (!canDragLayer || isDragging || event.button !== 0) {
+      return false;
     }
 
     /**
@@ -692,38 +698,64 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
      * Ici, le handler est lié au corps réel de l'objet DroMap.
      */
 
-    L.DomEvent.stop(event.originalEvent);
+    L.DomEvent.stop(event);
 
     isDragging = true;
     hasMovedEnough = false;
-    previousPoint = map.mouseEventToContainerPoint(event.originalEvent);
+    previousPoint = map.mouseEventToContainerPoint(event);
     startPoint = previousPoint;
     wasMapDraggingEnabled = map.dragging.enabled();
 
     map.dragging.disable();
     container.style.cursor = "grabbing";
+    return true;
+  };
 
+  const handleMouseDown = (event: L.LeafletMouseEvent) => {
+    if (!startDragging(event.originalEvent)) return;
     document.addEventListener("mousemove", handleDocumentMouseMove, true);
     document.addEventListener("mouseup", handleDocumentMouseUp, true);
   };
 
+  const handleTouchMove = (event: PointerEvent) => {
+    if (event.pointerId === touchPointerId) {
+      handleDocumentMouseMove(event);
+    }
+  };
+
+  const handleTouchEnd = (event: PointerEvent) => {
+    if (event.pointerId === touchPointerId) {
+      // L'appui simple reste traité par le clic Leaflet.
+      stopDragging(false);
+    }
+  };
+
+  const handleTouchStart = (event: PointerEvent) => {
+    if (event.pointerType !== "touch" || !event.isPrimary || !startDragging(event)) {
+      return;
+    }
+
+    touchPointerId = event.pointerId;
+    document.addEventListener("pointermove", handleTouchMove, true);
+    document.addEventListener("pointerup", handleTouchEnd, true);
+    document.addEventListener("pointercancel", handleTouchEnd, true);
+  };
+
   layer.on("mousedown", handleMouseDown);
+  element?.addEventListener("pointerdown", handleTouchStart as EventListener);
 
   return () => {
     if (isDragging) {
-      stopDragging();
+      stopDragging(touchPointerId === null);
     }
 
     layer.off("mousedown", handleMouseDown);
+    element?.removeEventListener("pointerdown", handleTouchStart as EventListener);
     cleanupDocumentListeners();
 
     if (previewFrameId !== null) {
       window.cancelAnimationFrame(previewFrameId);
       previewFrameId = null;
-    }
-
-    if (wasMapDraggingEnabled) {
-      map.dragging.enable();
     }
 
     container.style.cursor = "default";
