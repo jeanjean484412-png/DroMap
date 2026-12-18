@@ -32,6 +32,7 @@ import {
   getMarkerSymbolHtml,
 } from "./marker-symbol";
 import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
+import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
 import { NatoCataloguePicker } from "./nato-catalogue-picker";
 import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getLibraryMarkerColor, getNatoMarkerDefaultColor, isNatoLibrarySymbol } from "@/lib/dromap/nato-marker-style";
@@ -964,20 +965,14 @@ function MarkerPicker({
   const [category, setCategory] = useState("basic");
   const [visibleOptions, setVisibleOptions] = useState(MARKER_LIBRARY_PAGE_SIZE);
   const markerCatalog = useMarkerSymbolCatalog(true);
-  const normalizedSearch = search.trim().toLowerCase();
-  const options = useMemo(
-    () =>
-      (markerCatalog?.MAIN_MARKER_LIBRARY_SYMBOLS ?? []).filter((option) => {
-        if (normalizedSearch.length > 0) {
-          const haystack =
-            `${option.label} ${option.keywords.join(" ")} ${option.id}`.toLowerCase();
-          return haystack.includes(normalizedSearch);
-        }
-
-        return option.categoryId === category;
-      }),
-    [category, markerCatalog, normalizedSearch],
-  );
+  const normalizedSearch = normalizeMarkerSearchText(search);
+  const options = useMemo(() => {
+    if (!markerCatalog) return [];
+    const options = markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS;
+    return normalizedSearch
+      ? searchMarkerSymbols(options, normalizedSearch)
+      : options.filter((option) => option.categoryId === category);
+  }, [category, markerCatalog, normalizedSearch]);
 
   return (
     <div className="space-y-2">
@@ -1451,7 +1446,7 @@ export function AdvancedLegendEditor({
 
   return (
     <div
-      className="dromap-advanced-legend-editor fixed inset-0 z-[4000] flex flex-col overflow-hidden bg-slate-100"
+      className="dromap-window-controls dromap-advanced-legend-editor fixed inset-0 z-[4000] flex flex-col overflow-hidden bg-slate-100"
       role="dialog"
       aria-modal="true"
     >

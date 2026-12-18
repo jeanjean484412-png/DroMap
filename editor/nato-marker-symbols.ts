@@ -100,13 +100,13 @@ function lengthHandle(x: number, y: number, direction: 1 | -1 = 1): MissionHandl
   return { dimension: "natoMissionLength", x, y, direction };
 }
 
-function missionArrowhead(x: number, y: number, dx: number, dy: number) {
+function missionArrowhead(x: number, y: number, dx: number, dy: number, length = 3.8, halfWidth = 2.2) {
   const magnitude = Math.hypot(dx, dy);
   const alongX = dx / magnitude;
   const alongY = dy / magnitude;
-  const baseX = x - alongX * 3.8;
-  const baseY = y - alongY * 3.8;
-  return `M${baseX - alongY * 2.2} ${baseY + alongX * 2.2}L${x} ${y} ${baseX + alongY * 2.2} ${baseY - alongX * 2.2}`;
+  const baseX = x - alongX * length;
+  const baseY = y - alongY * length;
+  return `M${baseX - alongY * halfWidth} ${baseY + alongX * halfWidth}L${x} ${y} ${baseX + alongY * halfWidth} ${baseY - alongX * halfWidth}`;
 }
 
 function observationMission(letter: string): MissionGeometry {
@@ -262,18 +262,19 @@ const missionDefinitions: MissionDefinition[] = [
   })),
   missionMarker("151205", "Tenir", ["retain", "hold", "conserver"], ({ radius }) => {
     const r = 6.3 + radius;
-    const endY = 12 + r * Math.sqrt(0.5);
-    const endX = 12 - r * Math.sqrt(0.5);
-    const ticks = Array.from({ length: 8 }, (_, index) => {
-      const angle = index * Math.PI / 4;
-      const x = Math.cos(angle);
-      const y = Math.sin(angle);
-      return `M${12 + x * r} ${12 + y * r}l${x * 2.7} ${y * 2.7}`;
+    const start = 200 * Math.PI / 180;
+    const end = 525 * Math.PI / 180;
+    const point = (angle: number, distance: number) =>
+      `${12 + Math.cos(angle) * distance} ${12 + Math.sin(angle) * distance}`;
+    const ticks = Array.from({ length: 21 }, (_, index) => {
+      const angle = start + (end - start) * index / 21;
+      return `M${point(angle, r)}L${point(angle, r + 2)}`;
     });
     return {
       nodes: [
-        { tag: "path", d: `M${endX} ${24 - endY}A${r} ${r} 0 1 1 ${endX} ${endY}${missionArrowhead(endX, endY, -1, -1)}` },
-        { tag: "path", d: ticks.filter((_, index) => index !== 4).join("") },
+        { tag: "path", d: `M${point(start, r)}A${r} ${r} 0 1 1 ${point(end, r)}` },
+        { tag: "path", d: ticks.join("") },
+        { tag: "path", d: missionArrowhead(12 + Math.cos(end) * r, 12 + Math.sin(end) * r, -Math.sin(end), Math.cos(end), 1.7, 0.8) },
       ],
       handles: [
         { dimension: "natoMissionRadius", x: 12 - r, y: 12, direction: -1 },

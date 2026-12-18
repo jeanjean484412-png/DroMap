@@ -17,6 +17,7 @@ import {
   getBuiltinMarkerCompositionSvg,
 } from "./marker-symbol";
 import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
+import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
 import { NatoCataloguePicker } from "./nato-catalogue-picker";
 import { getLibraryMarkerColor } from "@/lib/dromap/nato-marker-style";
@@ -101,12 +102,6 @@ const ALIGN: [MarkerAlignment, string][] = [
   ["top", "Aligner en haut"],
   ["bottom", "Aligner en bas"],
 ];
-const normalizeSearch = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-
 export function CustomMarkerDesignerModal({
   initialMarker,
   onCancel,
@@ -168,11 +163,9 @@ export function CustomMarkerDesignerModal({
   );
   const hasCustomLegend = Boolean(legendElements) || (editingLegend && index.current > 0);
   const results = useMemo(() => {
-    const query = normalizeSearch(search.trim());
-    return (markerCatalog?.MAIN_MARKER_LIBRARY_SYMBOLS ?? []).filter((s) =>
-      normalizeSearch(`${s.label} ${s.keywords.join(" ")}`).includes(query),
-    );
-  }, [markerCatalog, search]);
+    if (drawer !== "symbols" || !markerCatalog) return [];
+    return searchMarkerSymbols(markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS, normalizeMarkerSearchText(search));
+  }, [drawer, markerCatalog, search]);
 
   function commit(next: Element[], key?: string) {
     if (JSON.stringify(next) === JSON.stringify(elementsRef.current)) return;

@@ -2,6 +2,9 @@ import L from "leaflet";
 
 export const DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT =
   "dromap:feature-body-drag-preview";
+export const DROMAP_GROUP_MOVE_PREVIEW_EVENT = "dromap:group-move-preview";
+
+export type GroupMovePreviewDetail = { featureId: string; x: number; y: number };
 
 export type FeatureBodyDragOffset =
   | { xDelta: number; yDelta: number }

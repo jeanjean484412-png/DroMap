@@ -138,7 +138,7 @@ const FILLABLE_MARKER_SYMBOL_IDS = new Set<DroMapMarkerBuiltinSymbol>([
 export function markerSymbolSupportsStrokeWeight(
   symbolId: DroMapMarkerBuiltinSymbol,
 ) {
-  return BUILTIN_MARKER_METADATA.has(symbolId);
+  return !symbolId.startsWith("pinhead-") && BUILTIN_MARKER_METADATA.has(symbolId);
 }
 
 export function markerSymbolSupportsFill(symbolId: DroMapMarkerBuiltinSymbol) {

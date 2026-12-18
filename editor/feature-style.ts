@@ -26,9 +26,8 @@ export const DROMAP_DASH_STYLES: {
 
 export const DEFAULT_MARKER_SIZE = 18;
 export const MIN_MARKER_SIZE = 8;
-export const MAX_MARKER_SIZE = 120;
+export const MAX_MARKER_SIZE = 800;
 export const MIN_CUSTOM_MARKER_SIZE = 2;
-export const MAX_CUSTOM_MARKER_SIZE = 300;
 export const MAX_GEOJSON_STROKE_WEIGHT = 24;
 
 export type MarkerSizeLimits = {
@@ -49,9 +48,10 @@ export function getMarkerSizeLimitsForSymbol(
     symbolType === "ai-generated" ||
     symbolType === "drawn";
 
-  return isCustomMarker
-    ? { min: MIN_CUSTOM_MARKER_SIZE, max: MAX_CUSTOM_MARKER_SIZE }
-    : { min: MIN_MARKER_SIZE, max: MAX_MARKER_SIZE };
+  return {
+    min: isCustomMarker ? MIN_CUSTOM_MARKER_SIZE : MIN_MARKER_SIZE,
+    max: MAX_MARKER_SIZE,
+  };
 }
 
 export function getFeatureMarkerSizeLimits(
@@ -161,4 +161,13 @@ export function getFeatureMarkerSize(feature: FeatureWithStyle): number {
 
   const { min, max } = getFeatureMarkerSizeLimits(feature);
   return Math.min(max, Math.max(min, rawValue));
+}
+export function getSharedSizeRange(
+  reference: number,
+  sizes: readonly { size: number; min: number; max: number }[],
+) {
+  return sizes.reduce((range, { size, min, max }) => ({
+    min: Math.max(range.min, min + reference - size),
+    max: Math.min(range.max, max + reference - size),
+  }), { min: -Infinity, max: Infinity });
 }

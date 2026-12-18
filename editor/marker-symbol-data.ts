@@ -3,6 +3,7 @@ import type { NatoFrameGeometry } from "@/lib/dromap/nato-marker-style";
 import { LEGACY_NATO_MISSION_SYMBOLS, NATO_MARKER_SYMBOLS, NATO_MISSION_SYMBOLS } from "./nato-marker-symbols";
 import { NATO_CATALOGUE_INDEX } from "./nato-catalogue-index.generated";
 import { MILITARY_MARKER_SYMBOLS } from "./military-marker-symbols";
+import { PINHEAD_MARKER_SYMBOLS } from "./pinhead-marker-symbols";
 
 /*
  * DroMap marker pictograms are based on Tabler Icons.
@@ -59,6 +60,7 @@ export type DroMapMarkerSymbolOption = {
   label: string;
   categoryId: DroMapMarkerSymbolCategoryId;
   keywords: string[];
+  searchAliases?: string[];
   sourceIcon: string;
 };
 
@@ -108,6 +110,7 @@ export const DROMAP_MARKER_SYMBOL_CATEGORIES: DroMapMarkerSymbolCategory[] = [
 export const BUILTIN_MARKER_METADATA = new Map<string, [label: string, category: DroMapMarkerSymbolCategoryId]>([
   ...NATO_CATALOGUE_INDEX.map(([sidc, label]): [string, [string, DroMapMarkerSymbolCategoryId]] => [`nato-${sidc}`, [label, "nato"]]),
   ...[...NATO_MARKER_SYMBOLS, ...NATO_MISSION_SYMBOLS, ...LEGACY_NATO_MISSION_SYMBOLS, ...MILITARY_MARKER_SYMBOLS].map(({ id, label, categoryId }): [string, [string, DroMapMarkerSymbolCategoryId]] => [id, [label, categoryId]]),
+  ...PINHEAD_MARKER_SYMBOLS.map(({ id, label, categoryId }): [string, [string, DroMapMarkerSymbolCategoryId]] => [id, [label, categoryId]]),
   ["circle",["Cercle","basic"]],
   ["square",["Carré","basic"]],
   ["diamond",["Losange","basic"]],

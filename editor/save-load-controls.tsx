@@ -21,6 +21,8 @@ import {
 import { useEditorSelectionStore } from "@/stores/editor-selection";
 import { getValidatedWorkspace, useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
+import { useEditorToolShortcutsStore } from "@/stores/editor-tool-shortcuts";
+import type { NatoMarkerPresets } from "@/lib/dromap/nato-marker-style";
 import { useEditorMapLabelsStore } from "@/stores/editor-map-labels";
 import {
   type DroMapCustomMarkerDefinition,
@@ -115,6 +117,7 @@ type LocalSavePayload = {
   showBasemapLabels?: boolean;
   showCountryNeighborContext?: boolean;
   basemapZoneColor?: string;
+  natoMarkerPresets?: NatoMarkerPresets;
   showAllFeatureLabels?: boolean;
   showAllGeoJsonFeatureLabels?: boolean;
   featureMapLabelScale?: number;
@@ -801,6 +804,7 @@ function LegacySaveLoadControls() {
         showBasemapLabels: showBasemapLabelsSnapshot,
         showCountryNeighborContext: showCountryNeighborContextSnapshot,
         basemapZoneColor,
+        natoMarkerPresets: useEditorToolShortcutsStore.getState().natoMarkerPresets,
         showAllFeatureLabels: showAllFeatureLabelsSnapshot,
         showAllGeoJsonFeatureLabels: showAllGeoJsonFeatureLabelsSnapshot,
         featureMapLabelScale: featureMapLabelScaleSnapshot,
@@ -852,6 +856,7 @@ function LegacySaveLoadControls() {
         parsedSave.showCountryNeighborContext !== false,
       );
       useEditorBasemapStore.getState().setBasemapZoneColor(parsedSave.basemapZoneColor);
+      useEditorToolShortcutsStore.getState().restoreNatoMarkerPresets(parsedSave.natoMarkerPresets);
       setShowAllFeatureLabels(parsedSave.showAllFeatureLabels === true);
       setShowAllGeoJsonFeatureLabels(
         parsedSave.showAllGeoJsonFeatureLabels === true,
@@ -917,7 +922,7 @@ function LegacySaveLoadControls() {
       ? createPortal(
           <section
             ref={panelRef}
-            className="fixed w-64 overflow-auto overscroll-contain rounded-2xl border border-black/10 bg-white/95 p-3 text-xs shadow-lg backdrop-blur"
+            className="dromap-window fixed w-64 overflow-auto overscroll-contain border border-black/10 bg-white/95 p-3 text-xs backdrop-blur"
             style={{
               zIndex: panelZIndex,
             }}

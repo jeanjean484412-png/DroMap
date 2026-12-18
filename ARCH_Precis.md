@@ -1,0 +1,1003 @@
+# Référence détaillée des fichiers DroMap
+
+Dernière mise à jour · 18 décembre 2026 · Synchronisation du cadre des groupes pendant le zoom et centrage des poignées sur les coins.
+
+[Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
+
+Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-complet-des-fichiers). Les migrations sont décrites d’après les fichiers locaux. Les variables locales et artefacts générés ignorés par Git sont hors inventaire.
+
+## Sommaire
+
+- [Racine](#fichiers-1)
+- [Pages, layouts et images de route](#fichiers-2)
+- [API Next.js](#fichiers-3)
+- [Composants produit](#fichiers-4)
+- [Briques UI](#fichiers-5)
+- [Éditeur cartographique](#fichiers-6)
+- [Stores Zustand](#fichiers-7)
+- [Bibliothèque métier et clients API](#fichiers-8)
+- [Services et utilitaires serveur](#fichiers-9)
+- [Migrations et modèles Supabase](#fichiers-10)
+- [Tests, fixtures et recettes](#fichiers-11)
+- [Scripts de génération](#fichiers-12)
+- [Atelier pédagogique local](#fichiers-13)
+- [Documents techniques et historiques](#fichiers-14)
+- [Ressources publiques](#fichiers-15)
+- [Vignettes des fonds cartographiques](#fichiers-16)
+
+<a id="fichiers-1"></a>
+
+## Racine
+
+- [`.gitignore`](.gitignore) · Règles Git pour les dépendances, les sorties Next.js, les fichiers de configuration locaux et les caches.
+- [`AGENTS.md`](AGENTS.md) · Consignes Codex, bloc généré par Next.js et maintenance des guides d’architecture.
+- [`ARCH_Precis.md`](ARCH_Precis.md) · Référence fichier par fichier, avec rôle, symboles ou éléments de contenu et liens de lecture.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) · Carte des sous-systèmes, points d’entrée par type de correction et inventaire exhaustif des chemins.
+- [`AUDIT_LICENCES_ET_PROTECTION_2026-08-17.md`](AUDIT_LICENCES_ET_PROTECTION_2026-08-17.md) · Audit historique des licences et de la protection du produit.
+- [`CLAUDE.md`](CLAUDE.md) · Consignes projet destinées à Claude.
+- [`dromap_correctif_ia_recherche_sans_chevauchement_2026-08-17.patch`](dromap_correctif_ia_recherche_sans_chevauchement_2026-08-17.patch) · Patch historique de l’assistant pour la recherche et les chevauchements.
+- [`DROMAP_STRUCTURAL_RENAMING_REPORT.md`](DROMAP_STRUCTURAL_RENAMING_REPORT.md) · Rapport historique de renommage et de réorganisation du dépôt.
+- [`eslint.config.mjs`](eslint.config.mjs) · Configuration ESLint.
+- [`LICENSE`](LICENSE) · Licence du dépôt.
+- [`next.config.ts`](next.config.ts) · Configuration Next.js, dont les redirections et les en-têtes définis pour le site.
+- [`package.json`](package.json) · Dépendances et commandes de développement, vérification et build.
+- [`PERFORMANCE_AUDIT.md`](PERFORMANCE_AUDIT.md) · Audit des parcours et goulots de performance.
+- [`PERFORMANCE_PHASE1_RESULTS.md`](PERFORMANCE_PHASE1_RESULTS.md) · Résultats de la première phase d’optimisation.
+- [`PERFORMANCE_PHASE2_BENCHMARK.md`](PERFORMANCE_PHASE2_BENCHMARK.md) · Protocole et résultats du benchmark de la deuxième phase.
+- [`PERFORMANCE_PHASE2B_RESULTS.md`](PERFORMANCE_PHASE2B_RESULTS.md) · Résultats de la phase 2B d’optimisation.
+- [`pnpm-lock.yaml`](pnpm-lock.yaml) · Résolutions des dépendances verrouillées par pnpm.
+- [`pnpm-workspace.yaml`](pnpm-workspace.yaml) · Configuration du workspace pnpm.
+- [`postcss.config.mjs`](postcss.config.mjs) · Configuration PostCSS pour la chaîne de styles.
+- [`README_PATCH.txt`](README_PATCH.txt) · Notice associée au correctif IA historique.
+- [`README.md`](README.md) · Commandes de démarrage et présentation initiale du projet Next.js.
+- [`s.env`](s.env%EF%80%A2) · Fichier de configuration environnementale suivi, répertorié par son chemin. Valeurs et contenu non reproduits.
+- [`SECURITY_HIGH_FIXES_2026-09-10.md`](SECURITY_HIGH_FIXES_2026-09-10.md) · Compte rendu des correctifs historiques de sévérité élevée.
+- [`SECURITY_LOW_FIXES_2026-09-11.md`](SECURITY_LOW_FIXES_2026-09-11.md) · Compte rendu des correctifs historiques de sévérité faible.
+- [`SECURITY_MEDIUM_FIXES_2026-09-11.md`](SECURITY_MEDIUM_FIXES_2026-09-11.md) · Compte rendu des correctifs historiques de sévérité moyenne.
+- [`tsconfig.json`](tsconfig.json) · Options TypeScript et résolution de l’alias @/.
+- [`type-errors.txt`](type-errors.txt) · Journal de diagnostics TypeScript conservé dans le dépôt.
+
+<a id="fichiers-2"></a>
+
+## Pages, layouts et images de route
+
+- [`app/account/page.tsx`](app/account/page.tsx) · Page de gestion du compte. Repères `AccountPage`. S’appuie sur `@/components/dromap-product/account-client`.
+- [`app/accueil/page.tsx`](app/accueil/page.tsx) · Accueil public accessible aussi après connexion. Repères `AccueilPage`. S’appuie sur `@/components/dromap-product/home-page`.
+- [`app/apple-icon.png`](app/apple-icon.png) · Icône Apple gérée par la convention Next.js.
+- [`app/conditions-generales/page.tsx`](app/conditions-generales/page.tsx) · Conditions générales du service. Repères `TermsPage`. S’appuie sur `@/components/dromap-product/legal-page-shell`.
+- [`app/confidentialite/page.tsx`](app/confidentialite/page.tsx) · Politique de confidentialité et traitement des données. Repères `PrivacyPage`. S’appuie sur `@/components/dromap-product/legal-page-shell`.
+- [`app/confirmation/page.tsx`](app/confirmation/page.tsx) · Page de retour Stripe pour la vérification d’un paiement. Repère `ConfirmationPage`. S’appuie sur `@/components/dromap-product/checkout-confirmation-client`.
+- [`app/credits/page.tsx`](app/credits/page.tsx) · Page des crédits et attributions. Repères `CreditsPage`. S’appuie sur `@/components/dromap-product/credits-client`.
+- [`app/dashboard/page.tsx`](app/dashboard/page.tsx) · Page Mes projets du tableau de bord. Repères `DashboardPage`. S’appuie sur `@/components/dromap-product/dashboard-client`.
+- [`app/dromap-select.css`](app/dromap-select.css) · Styles des contrôles de sélection DroMap.
+- [`app/editor/layout.tsx`](app/editor/layout.tsx) · Layout du parcours d’édition autonome. Repères `EditorLayout`. S’appuie sur `@/lib/dromap/seo`.
+- [`app/editor/page.tsx`](app/editor/page.tsx) · Monte `EditorSurface` en mode autonome et gère l’introduction bêta. Repère `StandaloneEditorPage`. S’appuie sur `@/editor/editor-surface` et `@/components/dromap-product/beta-editor-loading-overlay`.
+- [`app/forgot-password/page.tsx`](app/forgot-password/page.tsx) · Page de demande de récupération de mot de passe. Repères `ForgotPasswordPage`. S’appuie sur `@/components/dromap-product/forgot-password-client`.
+- [`app/globals.css`](app/globals.css) · Styles globaux, variables visuelles et règles partagées de l’application.
+- [`app/help/page.tsx`](app/help/page.tsx) · Page d’aide. Repères `HelpPage`. S’appuie sur `@/components/dromap-product/help-client`.
+- [`app/icon.png`](app/icon.png) · Icône d’application gérée par la convention Next.js.
+- [`app/layout.tsx`](app/layout.tsx) · Layout racine, polices Geist, styles globaux, métadonnées et intégration de la mesure d’audience. Repères `RootLayout`, `viewport`. S’appuie sur `@/components/dromap-product/web-analytics`.
+- [`app/library/[slug]/page.tsx`](app/library/%5Bslug%5D/page.tsx) · Page de carte publique par slug, avec métadonnées de partage. Repères `generateMetadata`, `PublicMapPage`. S’appuie sur `@/components/dromap-product/public-map-client`.
+- [`app/library/[slug]/preview-image/route.ts`](app/library/%5Bslug%5D/preview-image/route.ts) · Sert l’image d’aperçu d’une publication. Route `/library/[slug]/preview-image` · `GET`. S’appuie sur `@/lib/dromap/server/image-data-url`, `@/lib/dromap/server/publications`.
+- [`app/library/[slug]/share-image/route.ts`](app/library/%5Bslug%5D/share-image/route.ts) · Sert l’image de partage associée à une publication. Route `/library/[slug]/share-image` · `GET`. S’appuie sur `@/lib/dromap/server/image-data-url`, `@/lib/dromap/server/publications`.
+- [`app/library/page.tsx`](app/library/page.tsx) · Page de bibliothèque de cartes publiques. Repères `PublicLibraryPage`. S’appuie sur `@/components/dromap-product/public-library-client`.
+- [`app/login/page.tsx`](app/login/page.tsx) · Page de connexion. Repères `LoginPage`. S’appuie sur `@/components/dromap-ui/page-skeleton`.
+- [`app/manifest.ts`](app/manifest.ts) · Métadonnées d’installation et ressources du manifeste web. Repères `manifest`. S’appuie sur `@/lib/dromap/seo`.
+- [`app/not-found.tsx`](app/not-found.tsx) · Écran 404 DroMap. Repères `NotFound`. S’appuie sur `@/components/dromap-product/dromap-brand`.
+- [`app/page.tsx`](app/page.tsx) · Accueil à la racine avec redirection vers le tableau de bord lorsqu’un cookie de session existe. Repères `HomePage`. S’appuie sur `@/components/dromap-product/home-page`.
+- [`app/pricing/page.tsx`](app/pricing/page.tsx) · Page des offres et des paiements. Repères `PricingPage`. S’appuie sur `@/components/dromap-product/product-shell`.
+- [`app/projects/[projectId]/editor/page.tsx`](app/projects/%5BprojectId%5D/editor/page.tsx) · Ouvre l’éditeur d’un projet identifié par projectId. Repères `ProjectEditorPage`. S’appuie sur `@/components/dromap-product/project-editor-client`.
+- [`app/projects/[projectId]/render/page.tsx`](app/projects/%5BprojectId%5D/render/page.tsx) · Ouvre le même client projet en vue de rendu. Repères `ProjectRenderPage`. S’appuie sur `@/components/dromap-product/project-editor-client`.
+- [`app/projects/[projectId]/setup/page.tsx`](app/projects/%5BprojectId%5D/setup/page.tsx) · Ouvre le parcours de configuration pour un projet existant. Repères `ProjectSetupPage`. S’appuie sur `@/components/dromap-product/project-setup-client`.
+- [`app/projects/new/layout.tsx`](app/projects/new/layout.tsx) · Layout et métadonnées de la création de projet. Repères `NewProjectLayout`. S’appuie sur `@/lib/dromap/seo`.
+- [`app/projects/new/page.tsx`](app/projects/new/page.tsx) · Point d’entrée de la création de projet. Repères `NewProjectPage`. S’appuie sur `@/components/dromap-product/product-bootstrap`.
+- [`app/resend-confirmation/page.tsx`](app/resend-confirmation/page.tsx) · Page de renvoi de la confirmation d’adresse. Repères `ResendConfirmationPage`. S’appuie sur `@/components/dromap-product/resend-confirmation-client`.
+- [`app/reset-password/page.tsx`](app/reset-password/page.tsx) · Page de changement du mot de passe à partir du parcours de récupération. Repères `ResetPasswordPage`. S’appuie sur `@/components/dromap-product/reset-password-client`.
+- [`app/robots.ts`](app/robots.ts) · Règles d’exploration des robots et adresse du sitemap. Repères `robots`. S’appuie sur `@/lib/dromap/seo`.
+- [`app/settings/page.tsx`](app/settings/page.tsx) · Page des réglages. Repères `SettingsPage`. S’appuie sur `@/components/dromap-product/settings-client`.
+- [`app/signup/page.tsx`](app/signup/page.tsx) · Page d’inscription. Repères `SignupPage`. S’appuie sur `@/components/dromap-ui/page-skeleton`.
+- [`app/sitemap.ts`](app/sitemap.ts) · URLs publiques du sitemap. Repères `sitemap`, `revalidate`. S’appuie sur `@/lib/dromap/server/publications`, `@/lib/dromap/server/supabase-rest`.
+- [`app/trash/page.tsx`](app/trash/page.tsx) · Page des projets en corbeille. Repères `TrashPage`. S’appuie sur `@/components/dromap-product/trash-client`.
+
+<a id="fichiers-3"></a>
+
+## API Next.js
+
+- [`app/api/dromap/account/device-session/route.ts`](app/api/dromap/account/device-session/route.ts) · Enregistrement et contrôle de la session appareil. Route `/api/dromap/account/device-session` · `POST`, `DELETE`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/account/email/route.ts`](app/api/dromap/account/email/route.ts) · Demande de changement d’adresse e-mail. Route `/api/dromap/account/email` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/site-url`.
+- [`app/api/dromap/account/password/route.ts`](app/api/dromap/account/password/route.ts) · Changement du mot de passe du compte. Route `/api/dromap/account/password` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/recovery-session`.
+- [`app/api/dromap/account/profile/route.ts`](app/api/dromap/account/profile/route.ts) · Gestion du profil du compte. Route `/api/dromap/account/profile` · `PATCH`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/account/route.ts`](app/api/dromap/account/route.ts) · Client des opérations de compte, d’authentification et de session. Route `/api/dromap/account` · `DELETE`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/account/usage/route.ts`](app/api/dromap/account/usage/route.ts) · Mesure d’usage utilisée par l’écran de compte. Route `/api/dromap/account/usage` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/ai/fetch-geojson/route.ts`](app/api/dromap/ai/fetch-geojson/route.ts) · Récupération encadrée de géodonnées pour l’assistant. Route `/api/dromap/ai/fetch-geojson` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/ai-access`.
+- [`app/api/dromap/ai/route.ts`](app/api/dromap/ai/route.ts) · Orchestration serveur de l’assistant, contrôle d’accès, choix du flux et production de plans. Route `/api/dromap/ai` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/ai-access`.
+- [`app/api/dromap/auth/adopt/route.ts`](app/api/dromap/auth/adopt/route.ts) · Adoption de la session par l’API du produit. Route `/api/dromap/auth/adopt` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/recovery-session`.
+- [`app/api/dromap/auth/request-reset/route.ts`](app/api/dromap/auth/request-reset/route.ts) · Demande d’un lien de récupération. Route `/api/dromap/auth/request-reset` · `POST`. S’appuie sur `@/lib/dromap/server/abuse-limit`, `@/lib/dromap/server/request-security`.
+- [`app/api/dromap/auth/resend-confirmation/route.ts`](app/api/dromap/auth/resend-confirmation/route.ts) · Renvoi de l’e-mail de confirmation. Route `/api/dromap/auth/resend-confirmation` · `POST`. S’appuie sur `@/lib/dromap/server/abuse-limit`, `@/lib/dromap/server/request-security`.
+- [`app/api/dromap/auth/session/route.ts`](app/api/dromap/auth/session/route.ts) · Lecture ou actualisation de la session DroMap. Route `/api/dromap/auth/session` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/billing`.
+- [`app/api/dromap/auth/sign-in/route.ts`](app/api/dromap/auth/sign-in/route.ts) · Connexion et établissement des cookies de session. Route `/api/dromap/auth/sign-in` · `POST`. S’appuie sur `@/lib/dromap/server/abuse-limit`, `@/lib/dromap/server/request-security`.
+- [`app/api/dromap/auth/sign-out/route.ts`](app/api/dromap/auth/sign-out/route.ts) · Déconnexion et effacement des cookies de session. Route `/api/dromap/auth/sign-out` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/auth/sign-up/route.ts`](app/api/dromap/auth/sign-up/route.ts) · Inscription et déclenchement de la confirmation. Route `/api/dromap/auth/sign-up` · `POST`. S’appuie sur `@/lib/dromap/server/abuse-limit`, `@/lib/dromap/safe-return-to`.
+- [`app/api/dromap/billing/checkout/confirm/route.ts`](app/api/dromap/billing/checkout/confirm/route.ts) · Confirmation et réconciliation d’une session de paiement. Route `/api/dromap/billing/checkout/confirm` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/billing`.
+- [`app/api/dromap/billing/checkout/route.ts`](app/api/dromap/billing/checkout/route.ts) · Création de la session Stripe Checkout. Route `/api/dromap/billing/checkout` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/release-mode`.
+- [`app/api/dromap/billing/portal/route.ts`](app/api/dromap/billing/portal/route.ts) · Ouverture du portail de facturation Stripe. Route `/api/dromap/billing/portal` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/billing`.
+- [`app/api/dromap/billing/single-map/downloaded/route.ts`](app/api/dromap/billing/single-map/downloaded/route.ts) · Enregistrement du téléchargement lié à un achat ponctuel. Route `/api/dromap/billing/single-map/downloaded` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/billing`.
+- [`app/api/dromap/billing/status/route.ts`](app/api/dromap/billing/status/route.ts) · État de facturation et droits associés. Route `/api/dromap/billing/status` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/billing`.
+- [`app/api/dromap/billing/webhook/route.ts`](app/api/dromap/billing/webhook/route.ts) · Réception, vérification et traitement des événements Stripe. Route `/api/dromap/billing/webhook` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/billing`.
+- [`app/api/dromap/buildings/reverse-names/route.ts`](app/api/dromap/buildings/reverse-names/route.ts) · Résolution de noms de bâtiments à partir de positions. Route `/api/dromap/buildings/reverse-names` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`.
+- [`app/api/dromap/buildings/route.ts`](app/api/dromap/buildings/route.ts) · Recherche et récupération de bâtiments pour l’import. Route `/api/dromap/buildings` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/osm-buildings`.
+- [`app/api/dromap/contact/route.ts`](app/api/dromap/contact/route.ts) · Validation du formulaire et envoi des messages et pièces jointes par SMTP. Route `/api/dromap/contact` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/abuse-limit`.
+- [`app/api/dromap/geojson-library/geoboundaries/route.ts`](app/api/dromap/geojson-library/geoboundaries/route.ts) · Accès aux limites administratives geoBoundaries. Route `/api/dromap/geojson-library/geoboundaries` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/bounded-stream`.
+- [`app/api/dromap/library/chunks/[chunkIndex]/route.ts`](app/api/dromap/library/chunks/%5BchunkIndex%5D/route.ts) · Accès aux fragments de la bibliothèque personnelle. Route `/api/dromap/library/chunks/[chunkIndex]` · `PUT`, `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/library/route.ts`](app/api/dromap/library/route.ts) · Lecture et synchronisation de la bibliothèque personnelle. Route `/api/dromap/library` · `GET`, `PUT`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/stored-payload`.
+- [`app/api/dromap/place-search/route.ts`](app/api/dromap/place-search/route.ts) · Recherche de lieux et normalisation des résultats. Route `/api/dromap/place-search` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/ai-access`.
+- [`app/api/dromap/projects/[projectId]/chunks/[chunkIndex]/route.ts`](app/api/dromap/projects/%5BprojectId%5D/chunks/%5BchunkIndex%5D/route.ts) · Accès aux fragments de contenu d’un projet. Route `/api/dromap/projects/[projectId]/chunks/[chunkIndex]` · `PUT`, `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/projects/[projectId]/route.ts`](app/api/dromap/projects/%5BprojectId%5D/route.ts) · Opérations sur un projet, ses révisions et son contenu. Route `/api/dromap/projects/[projectId]` · `GET`, `PUT`, `PATCH`, `DELETE`. S’appuie sur `@/lib/dromap/release-mode`, `@/lib/dromap/server/beta-projects`.
+- [`app/api/dromap/projects/route.ts`](app/api/dromap/projects/route.ts) · Collection des projets du compte et opérations de création ou de synchronisation. Route `/api/dromap/projects` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/publications/[slug]/download/route.ts`](app/api/dromap/publications/%5Bslug%5D/download/route.ts) · Téléchargement d’une carte selon ses permissions publiques. Route `/api/dromap/publications/[slug]/download` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/image-data-url`.
+- [`app/api/dromap/publications/[slug]/register-copy/route.ts`](app/api/dromap/publications/%5Bslug%5D/register-copy/route.ts) · Enregistrement d’une copie éditable d’une publication. Route `/api/dromap/publications/[slug]/register-copy` · `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/publication-copy-proof`.
+- [`app/api/dromap/publications/[slug]/route.ts`](app/api/dromap/publications/%5Bslug%5D/route.ts) · Consultation et opérations sur une publication par slug. Route `/api/dromap/publications/[slug]` · `GET`, `DELETE`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/publications/[slug]/source/chunks/[chunkIndex]/route.ts`](app/api/dromap/publications/%5Bslug%5D/source/chunks/%5BchunkIndex%5D/route.ts) · Lecture autorisée d’un fragment de la source publique. Route `/api/dromap/publications/[slug]/source/chunks/[chunkIndex]` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/publications/[slug]/source/route.ts`](app/api/dromap/publications/%5Bslug%5D/source/route.ts) · Lecture autorisée de la source de publication. Route `/api/dromap/publications/[slug]/source` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/publications/mine/route.ts`](app/api/dromap/publications/mine/route.ts) · Liste des publications appartenant au compte courant. Route `/api/dromap/publications/mine` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/publications/preflight/route.ts`](app/api/dromap/publications/preflight/route.ts) · Vérifications préalables à une publication. Route `/api/dromap/publications/preflight` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/publications/project/[projectId]/route.ts`](app/api/dromap/publications/project/%5BprojectId%5D/route.ts) · Publication associée à l’identifiant d’un projet. Route `/api/dromap/publications/project/[projectId]` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/supabase-rest`.
+- [`app/api/dromap/publications/route.ts`](app/api/dromap/publications/route.ts) · Contrats et appels client pour les publications. Route `/api/dromap/publications` · `GET`, `POST`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/image-data-url`.
+- [`app/api/dromap/routes/route.ts`](app/api/dromap/routes/route.ts) · Recherche et assemblage des tracés routiers pour l’import. Route `/api/dromap/routes` · `GET`. S’appuie sur `@/lib/dromap/server/request-security`, `@/lib/dromap/server/overpass`.
+
+<a id="fichiers-4"></a>
+
+## Composants produit
+
+- [`components/dromap-product/account-client.tsx`](components/dromap-product/account-client.tsx) · Affiche le compte, ses données et les actions de gestion. Repères `DromapAccountClient`.
+- [`components/dromap-product/ai-assistant-icon.tsx`](components/dromap-product/ai-assistant-icon.tsx) · Icône de l’assistant IA dans l’interface. Repères `DromapAiAssistantIcon`.
+- [`components/dromap-product/auth-shell.tsx`](components/dromap-product/auth-shell.tsx) · Enveloppe visuelle commune aux parcours d’authentification. Repères `DromapAuthShell`.
+- [`components/dromap-product/basemap-live-preview.tsx`](components/dromap-product/basemap-live-preview.tsx) · Aperçu cartographique interactif du fond sélectionné. Repères `BasemapLivePreview`.
+- [`components/dromap-product/beta-editor-loading-overlay.tsx`](components/dromap-product/beta-editor-loading-overlay.tsx) · Écran d’introduction au chargement de l’éditeur bêta. Repères `BetaEditorLoadingOverlay`.
+- [`components/dromap-product/beta-notice.tsx`](components/dromap-product/beta-notice.tsx) · Message de présentation ou d’avertissement lié à la bêta. Repères `DromapBetaNotice`.
+- [`components/dromap-product/checkout-confirmation-client.tsx`](components/dromap-product/checkout-confirmation-client.tsx) · Réconcilie le retour de paiement et présente le résultat. Repères `DromapCheckoutConfirmationClient`.
+- [`components/dromap-product/cloud-status-indicator.tsx`](components/dromap-product/cloud-status-indicator.tsx) · Affiche l’état de synchronisation cloud. Repères `DromapCloudStatusIndicator`.
+- [`components/dromap-product/contact-dialog.tsx`](components/dromap-product/contact-dialog.tsx) · Formulaire de contact et interface de pièce jointe. Repères `DromapContactDialog`.
+- [`components/dromap-product/credits-client.tsx`](components/dromap-product/credits-client.tsx) · Écran des crédits et attributions du produit. Repères `DromapCreditsClient`.
+- [`components/dromap-product/dashboard-client.tsx`](components/dromap-product/dashboard-client.tsx) · Tableau de bord, projets et actions de gestion. Repères `DromapDashboardClient`.
+- [`components/dromap-product/dashboard-project-card.module.css`](components/dromap-product/dashboard-project-card.module.css) · Styles des cartes de projet du tableau de bord.
+- [`components/dromap-product/dashboard-project-export-dialog.tsx`](components/dromap-product/dashboard-project-export-dialog.tsx) · Choix et lancement d’un export depuis le tableau de bord. Repères `createDashboardExportInput`, `DashboardProjectExportDialog`.
+- [`components/dromap-product/dashboard-project-publication-dialog.tsx`](components/dromap-product/dashboard-project-publication-dialog.tsx) · Réglage des droits et publication depuis le tableau de bord. Repères `DashboardProjectPublicationDialog`.
+- [`components/dromap-product/dromap-brand.tsx`](components/dromap-product/dromap-brand.tsx) · Composants de marque DroMap. Repères `DromapLogoMark`, `DromapBrandBlock`.
+- [`components/dromap-product/editor-inspector.module.css`](components/dromap-product/editor-inspector.module.css) · Inspecteur de réglages contextuels de l’éditeur.
+- [`components/dromap-product/editor-inspector.tsx`](components/dromap-product/editor-inspector.tsx) · Inspecteur de réglages contextuels de l’éditeur. Repères `DromapEditorInspector`.
+- [`components/dromap-product/editor-tour.tsx`](components/dromap-product/editor-tour.tsx) · Tutoriel guidé dans l’éditeur. Repères `DromapEditorTour`.
+- [`components/dromap-product/forgot-password-client.tsx`](components/dromap-product/forgot-password-client.tsx) · Saisie de l’adresse et demande de récupération. Repères `DromapForgotPasswordClient`.
+- [`components/dromap-product/help-client.tsx`](components/dromap-product/help-client.tsx) · Écran d’aide et accès aux ressources d’assistance. Repères `DromapHelpClient`.
+- [`components/dromap-product/home-account-actions.tsx`](components/dromap-product/home-account-actions.tsx) · Actions de compte dans la navigation de l’accueil. Repères `DromapHomeAccountActions`.
+- [`components/dromap-product/home-page.module.css`](components/dromap-product/home-page.module.css) · Présentation publique de DroMap.
+- [`components/dromap-product/home-page.tsx`](components/dromap-product/home-page.tsx) · Présentation publique de DroMap. Repères `DromapHomePage`.
+- [`components/dromap-product/home-share-button.tsx`](components/dromap-product/home-share-button.tsx) · Action de partage de l’accueil. Repères `DromapHomeShareButton`.
+- [`components/dromap-product/legal-contact-link.tsx`](components/dromap-product/legal-contact-link.tsx) · Lien de contact intégré aux pages juridiques. Repères `DromapLegalContactLink`.
+- [`components/dromap-product/legal-page-shell.tsx`](components/dromap-product/legal-page-shell.tsx) · Enveloppe de présentation des pages juridiques. Repères `DromapLegalPageShell`, `LegalSection`, `LegalCallout`.
+- [`components/dromap-product/login-client.tsx`](components/dromap-product/login-client.tsx) · Formulaire et parcours de connexion. Repères `DromapLoginClient`.
+- [`components/dromap-product/mobile-workspace.module.css`](components/dromap-product/mobile-workspace.module.css) · Adaptation CSS de l’espace d’édition aux petits écrans.
+- [`components/dromap-product/personal-library-sync.tsx`](components/dromap-product/personal-library-sync.tsx) · Démarre la synchronisation client de la bibliothèque personnelle. Repères `DromapPersonalLibrarySync`.
+- [`components/dromap-product/pricing-client.tsx`](components/dromap-product/pricing-client.tsx) · Offres, achat et gestion de la facturation. Repères `DromapPricingClient`.
+- [`components/dromap-product/product-bootstrap.tsx`](components/dromap-product/product-bootstrap.tsx) · Hydrate et initialise l’état produit et la session côté navigateur. Repères `DromapProductBootstrap`.
+- [`components/dromap-product/product-navigation.module.css`](components/dromap-product/product-navigation.module.css) · Navigation commune des écrans produit.
+- [`components/dromap-product/product-navigation.tsx`](components/dromap-product/product-navigation.tsx) · Navigation commune des écrans produit. Repères `DromapProductNavigation`.
+- [`components/dromap-product/product-runtime.tsx`](components/dromap-product/product-runtime.tsx) · Contexte des capacités de l’éditeur, des restrictions et des droits d’export. Repères `DromapProductRuntimeProvider`, `useDromapProductRuntime`.
+- [`components/dromap-product/product-shell.tsx`](components/dromap-product/product-shell.tsx) · Enveloppe commune des écrans dans l’espace produit. Repères `DromapProductShell`.
+- [`components/dromap-product/project-autosave.tsx`](components/dromap-product/project-autosave.tsx) · Souscrit aux stores, crée les snapshots et coordonne sauvegarde locale, cloud et sauvegarde explicite. Repères `DromapProjectAutosaveProvider`, `useDromapProjectSave`.
+- [`components/dromap-product/project-editor-client.tsx`](components/dromap-product/project-editor-client.tsx) · Charge le projet, installe la persistance et compose l’édition ou le rendu. Repères `DromapProjectEditorClient`.
+- [`components/dromap-product/project-editor-topbar.tsx`](components/dromap-product/project-editor-topbar.tsx) · Barre supérieure d’un projet, navigation entre ses vues et commandes contextuelles. Repères `DromapProjectEditorTopbar`.
+- [`components/dromap-product/project-info-dialog.tsx`](components/dromap-product/project-info-dialog.tsx) · Affichage et modification des informations d’un projet. Repères `DromapProjectInfoDialog`.
+- [`components/dromap-product/project-setup-client.tsx`](components/dromap-product/project-setup-client.tsx) · Création et réglages initiaux du projet, de sa zone et de son fond. Repères `DromapProjectSetupClient`.
+- [`components/dromap-product/project-sync-conflict-dialog.tsx`](components/dromap-product/project-sync-conflict-dialog.tsx) · Interface de résolution de divergence entre versions locale et distante. Repères `DromapProjectSyncConflictDialog`.
+- [`components/dromap-product/public-library-client.tsx`](components/dromap-product/public-library-client.tsx) · Liste et exploration des cartes publiques. Repères `DromapPublicLibraryClient`.
+- [`components/dromap-product/public-map-client.tsx`](components/dromap-product/public-map-client.tsx) · Consultation, partage, copie ou export d’une carte publique selon ses droits. Repères `DromapPublicMapClient`.
+- [`components/dromap-product/resend-confirmation-client.tsx`](components/dromap-product/resend-confirmation-client.tsx) · Formulaire de renvoi de confirmation. Repères `DromapResendConfirmationClient`.
+- [`components/dromap-product/reset-password-client.tsx`](components/dromap-product/reset-password-client.tsx) · Saisie du nouveau mot de passe dans le parcours de récupération. Repères `DromapResetPasswordClient`.
+- [`components/dromap-product/restricted-ai-trigger.tsx`](components/dromap-product/restricted-ai-trigger.tsx) · Accès à l’assistant et présentation de ses restrictions. Repères `RestrictedAiTrigger`.
+- [`components/dromap-product/settings-client.tsx`](components/dromap-product/settings-client.tsx) · Écran des préférences du produit et de l’éditeur. Repères `DromapSettingsClient`.
+- [`components/dromap-product/settings-controls.module.css`](components/dromap-product/settings-controls.module.css) · Styles des contrôles de réglages.
+- [`components/dromap-product/signup-client.tsx`](components/dromap-product/signup-client.tsx) · Formulaire d’inscription et parcours de confirmation. Repères `DromapSignupClient`.
+- [`components/dromap-product/single-device-guard.tsx`](components/dromap-product/single-device-guard.tsx) · Contrôle de la session du navigateur et réaction à un conflit d’appareil. Repères `DromapSingleDeviceGuard`.
+- [`components/dromap-product/trash-client.tsx`](components/dromap-product/trash-client.tsx) · Affichage et actions de restauration ou suppression des projets en corbeille. Repères `DromapTrashClient`.
+- [`components/dromap-product/web-analytics.tsx`](components/dromap-product/web-analytics.tsx) · Activation et rendu de la mesure web selon les réglages de confidentialité. Repères `DromapWebAnalytics`.
+
+<a id="fichiers-5"></a>
+
+## Briques UI
+
+- [`components/dromap-ui/button.tsx`](components/dromap-ui/button.tsx) · Bouton réutilisable et variantes de présentation. Repères `DromapButton`, `DromapButtonVariant`.
+- [`components/dromap-ui/dialog.tsx`](components/dromap-ui/dialog.tsx) · Dialogue réutilisable et gestion de ses interactions. Repères `DromapDialog`.
+- [`components/dromap-ui/empty-state.tsx`](components/dromap-ui/empty-state.tsx) · Composant commun d’état vide. Repères `DromapEmptyState`.
+- [`components/dromap-ui/export-progress.tsx`](components/dromap-ui/export-progress.tsx) · Composant de progression d’un export. Repères `ExportProgress`.
+- [`components/dromap-ui/page-skeleton.tsx`](components/dromap-ui/page-skeleton.tsx) · Squelettes de chargement des pages produit. Repères `DromapPageSkeleton`.
+- [`components/dromap-ui/status-badge.tsx`](components/dromap-ui/status-badge.tsx) · Badge d’état réutilisable. Repères `DromapStatusBadge`.
+
+<a id="fichiers-6"></a>
+
+## Éditeur cartographique
+
+- [`editor/active-tool-outside-workspace-click-guard.tsx`](editor/active-tool-outside-workspace-click-guard.tsx) · Bloque les clics d’un outil actif hors de la zone de travail. Repères `ActiveToolOutsideWorkspaceClickGuard`.
+- [`editor/adaptive-wheel-zoom-controller.tsx`](editor/adaptive-wheel-zoom-controller.tsx) · Ajuste le zoom à la molette aux conditions de la vue. Repères `AdaptiveWheelZoomController`.
+- [`editor/advanced-legend-editor.tsx`](editor/advanced-legend-editor.tsx) · Interface de composition et de réglage de la légende avancée. `MarkerPicker` applique la recherche commune à la bibliothèque de figurés. Repère `AdvancedLegendEditor`.
+- [`editor/ai-building-source.ts`](editor/ai-building-source.ts) · Prépare les données bâtiment utilisées par l’assistant. Repères `buildingSource`, `fetchAiBuildings`.
+- [`editor/ai-flow-geometry.ts`](editor/ai-flow-geometry.ts) · Construit et mesure les géométries linéaires des flux IA. Repères `curvedFlowHandles`.
+- [`editor/attached-feature-layers.ts`](editor/attached-feature-layers.ts) · Coordonne les couches Leaflet des objets liés. Repères `createAttachedFeatureLeafletLayers`.
+- [`editor/basemap-attribution-control.tsx`](editor/basemap-attribution-control.tsx) · Affiche les attributions du fond actif. Repères `BasemapAttributionControl`.
+- [`editor/basemap-boundaries-layer.tsx`](editor/basemap-boundaries-layer.tsx) · Rend les limites et surcharges administratives d’un fond. Repères `BasemapBoundariesLayer`.
+- [`editor/basemap-bounds-mask-layer.tsx`](editor/basemap-bounds-mask-layer.tsx) · Masque le fond en dehors de son emprise. Repères `BasemapBoundsMaskLayer`.
+- [`editor/basemap-controls.tsx`](editor/basemap-controls.tsx) · Choix du fond et réglages d’affichage dans l’éditeur. Repères `BasemapThumbnailCredits`, `BasemapPreviewThumbnail`, `BasemapControls`.
+- [`editor/basemap-labels-button.tsx`](editor/basemap-labels-button.tsx) · Commande d’affichage des libellés du fond. Repères `BasemapLabelsButton`, `BASEMAP_RENDER_RESTRICTION`.
+- [`editor/basemap-symbol-panes.ts`](editor/basemap-symbol-panes.ts) · Configure les panes cartographiques dédiés aux symboles du fond. Repères `getBasemapSymbolsPane`, `getDataBelowBasemapSymbolsPane`, `placeFeaturePane`, `BASEMAP_SYMBOLS_PANE`.
+- [`editor/basemap-viewport-bounds.ts`](editor/basemap-viewport-bounds.ts) · Calcule la portion de fond pertinente pour la vue. Repères `leafletBoundsToDromapBasemapBounds`, `dromapBasemapBoundsToLeafletBounds`, `getBasemapWorkspaceBounds`, `getBasemapViewportBounds`.
+- [`editor/building-selection-modal.tsx`](editor/building-selection-modal.tsx) · Prévisualise et confirme les bâtiments à importer. Repères `getBuildingSelectionFeatureId`, `BuildingSelectionModal`, `BuildingSelectionFeature`, `BuildingSelectionBounds`.
+- [`editor/cached-satellite-tile-layer.tsx`](editor/cached-satellite-tile-layer.tsx) · Couche de tuiles satellite avec mise en cache. Repères `CachedSatelliteTileLayer`.
+- [`editor/color-picker.tsx`](editor/color-picker.tsx) · Sélecteur de couleur réutilisé par les outils. Repères `ColorPicker`.
+- [`editor/credits-panel.tsx`](editor/credits-panel.tsx) · Affiche les sources et attributions de la carte. Repères `CreditsPanel`.
+- [`editor/curved-line-tool-layer.tsx`](editor/curved-line-tool-layer.tsx) · Crée et manipule les courbes et leurs poignées. Repères `CurvedLineToolLayer`, `SelectedCurvedLineHandles`.
+- [`editor/custom-marker-composition.ts`](editor/custom-marker-composition.ts) · Modèle et opérations vectorielles de composition d’un marqueur. Repères `markerElementBounds`, `translateMarkerElement`, `alignMarkerElements`, `markerElementLabel`.
+- [`editor/custom-marker-designer-modal.tsx`](editor/custom-marker-designer-modal.tsx) · Dialogue de création et de modification d’un marqueur personnalisé. Le tiroir des symboles applique la recherche commune à la bibliothèque. Repère `CustomMarkerDesignerModal`.
+- [`editor/custom-marker-designer.module.css`](editor/custom-marker-designer.module.css) · Styles du créateur de marqueurs personnalisés.
+- [`editor/custom-marker-fabric-canvas.tsx`](editor/custom-marker-fabric-canvas.tsx) · Intégration Fabric.js pour l’édition des éléments vectoriels. Repères `CustomMarkerFabricCanvas`, `DesignerTool`.
+- [`editor/custom-marker-font.ts`](editor/custom-marker-font.ts) · Polices et métriques des textes des marqueurs. Repères `getMarkerTextFontFamily`, `measureMarkerText`, `loadMarkerFontCss`.
+- [`editor/custom-marker-hit-area.ts`](editor/custom-marker-hit-area.ts) · Calcule les zones interactives des marqueurs. Repères `getCachedMarkerHitArea`, `loadMarkerHitArea`, `MARKER_HIT_AREA_SIZE`.
+- [`editor/custom-marker-library.tsx`](editor/custom-marker-library.tsx) · Bibliothèque, sélection et gestion des marqueurs personnels. Repères `CustomMarkerLibrary`, `CustomMarkerDesignerModal`.
+- [`editor/custom-marker-line-geometry.ts`](editor/custom-marker-line-geometry.ts) · Conversions et manipulations des tracés du créateur. Repères `createCurvedMarkerPoints`, `getMarkerPathHandles`, `updateMarkerPathHandle`, `markerArrowHeadLength`.
+- [`editor/custom-marker-placement.ts`](editor/custom-marker-placement.ts) · Placement et comportement des marqueurs personnalisés sur la carte. Repères `getEditableMarkerShapePoints`, `createEditableMarkerFeatures`, `DEFAULT_EDITABLE_MARKER_SIZE`.
+- [`editor/custom-marker-properties.tsx`](editor/custom-marker-properties.tsx) · Panneaux de propriétés des éléments de composition. Repères `ColorField`, `NumberField`, `MarkerProperties`.
+- [`editor/custom-marker-rendering.ts`](editor/custom-marker-rendering.ts) · Transforme les compositions en visuels réutilisables. Repères `getDrawnMarkerRectangleRadius`, `getDrawnMarkerFrame`, `createDrawnMarkerSvg`, `createDrawnMarkerDataUrl`.
+- [`editor/custom-marker-snapping.ts`](editor/custom-marker-snapping.ts) · Ajuste les positions aux repères d’alignement. Repères `getMarkerDimensionSnap`, `getMarkerSnapSegments`, `getMarkerArrowFoot`, `getMarkerAttachmentFeet`.
+- [`editor/custom-markers-bootstrap.tsx`](editor/custom-markers-bootstrap.tsx) · Initialise la bibliothèque de marqueurs au montage de l’éditeur. Repères `CustomMarkersBootstrap`.
+- [`editor/debug-panel.tsx`](editor/debug-panel.tsx) · Panneau d’inspection et de diagnostic de l’éditeur. Repères `DebugPanel`.
+- [`editor/drawing-tool-controller.tsx`](editor/drawing-tool-controller.tsx) · Orchestre l’outil courant et ses événements de dessin. Repères `DrawingToolController`.
+- [`editor/drawing-tool-preview-layer.tsx`](editor/drawing-tool-preview-layer.tsx) · Affiche la prévisualisation des géométries en cours. Repères `DrawingToolPreviewLayer`.
+- [`editor/dromap-ai-capabilities.ts`](editor/dromap-ai-capabilities.ts) · Registre de capacités et métadonnées des opérations proposées à l’IA. Repères `describeAiCapabilities`, `AiCapability`, `AI_CAPABILITIES`, `AI_COMMAND_TYPES`.
+- [`editor/dromap-ai-command-editor.tsx`](editor/dromap-ai-command-editor.tsx) · Interface d’inspection et d’édition du plan IA avant exécution. Repères `DroMapAiCommandEditor`.
+- [`editor/dromap-ai-context.ts`](editor/dromap-ai-context.ts) · Construit le contexte de carte fourni à l’assistant. Repères `buildDroMapAiProjectContext`.
+- [`editor/dromap-ai-executor.ts`](editor/dromap-ai-executor.ts) · Applique les opérations validées aux stores et outils de l’éditeur. Repères `canUndoLastDroMapAiPlan`, `undoLastDroMapAiPlan`, `hasActiveDroMapAiPreview`, `cancelDroMapAiPreview`.
+- [`editor/dromap-ai-label-policy.ts`](editor/dromap-ai-label-policy.ts) · Définit les politiques de libellés utilisées dans les plans IA. Repères `explicitlyRequestsMapLabels`, `enforceMapLabelDefaults`.
+- [`editor/dromap-ai-map-bridge.tsx`](editor/dromap-ai-map-bridge.tsx) · Fournit à l’assistant une passerelle avec la vue Leaflet. Repères `DroMapAiMapBridge`, `fitDroMapAiMapBounds`, `getDroMapAiMapZoom`, `flyDroMapAiMapTo`.
+- [`editor/dromap-ai-panel.tsx`](editor/dromap-ai-panel.tsx) · Dialogue avec l’assistant, aperçu du plan et confirmation de son application. Repères `DroMapAiPanel`.
+- [`editor/dromap-ai-repair.ts`](editor/dromap-ai-repair.ts) · Corrige ou normalise les commandes IA dans les limites prévues. Repères `preservePlanRepair`, `repairWithValidation`.
+- [`editor/dromap-ai-router.ts`](editor/dromap-ai-router.ts) · Classe les demandes et sélectionne les parcours IA correspondants. Repères `chooseAiModel`, `AiComplexity`, `AiModelChoice`.
+- [`editor/dromap-ai-schema.ts`](editor/dromap-ai-schema.ts) · Schémas de commandes, d’opérations et de plans IA. Repères `AI_COMMAND_FIELD_SCHEMAS`, `AI_INTERACTION_SCHEMA`, `AI_RESEARCH_SCHEMA`, `AI_STEP_REVISION_SCHEMA`.
+- [`editor/dromap-ai-types.ts`](editor/dromap-ai-types.ts) · Contrats TypeScript de l’assistant et de ses opérations. Repères `DroMapAiWorkspaceMode`, `DroMapAiCommandType`, `DroMapAiCoordinate`, `DroMapAiMapPosition`.
+- [`editor/dromap-ai-validator.ts`](editor/dromap-ai-validator.ts) · Vérifie les plans IA et retourne leurs diagnostics. Repères `validateAiPlanRequest`, `getAiPlanDependents`, `validateAiPlan`, `AiPlanIssue`.
+- [`editor/dromap-ai-vector-source.ts`](editor/dromap-ai-vector-source.ts) · Prépare et transforme des données vectorielles utilisées par les commandes IA. Repères `readAiVectorGeometry`, `loadAiPlaceVectorGeometry`, `getAiVectorSource`, `getAiVectorPolygons`.
+- [`editor/dromap-layer-to-geojson-conversion.ts`](editor/dromap-layer-to-geojson-conversion.ts) · Convertit les objets d’un calque DroMap en GeoJSON. Repères `convertFeaturesToGeoJsonFeatures`, `canConvertDromapLayerToGeoJsonLayer`, `convertDromapLayerToGeoJsonLayer`.
+- [`editor/editor-keyboard-shortcuts.tsx`](editor/editor-keyboard-shortcuts.tsx) · Raccourcis clavier actifs pendant l’édition. Repères `EditorKeyboardShortcuts`.
+- [`editor/editor-map.tsx`](editor/editor-map.tsx) · Compose la carte Leaflet, ses fonds, contrôleurs, objets et interactions. Repères `EditorMap`.
+- [`editor/editor-only/editor-geojson-layers-renderer.tsx`](editor/editor-only/editor-geojson-layers-renderer.tsx) · Rendu GeoJSON interactif propre à l’éditeur, avec index de vue et sélection. Repères `EditorGeoJsonLayersRenderer`.
+- [`editor/editor-only/geojson-viewport-index.ts`](editor/editor-only/geojson-viewport-index.ts) · Index spatial des éléments GeoJSON visibles. Repères `getGeoJsonEffectivePrecision`, `isGeoJsonViewportCanvasCandidate`, `canReuseGeoJsonViewportIndex`, `reuseGeoJsonViewportIndex`.
+- [`editor/editor-surface.tsx`](editor/editor-surface.tsx) · Compose l’interface d’édition, charge carte et panneaux et gère leur disposition. Repères `preloadEditorExportPanel`, `EditorSurface`.
+- [`editor/export-attribution.ts`](editor/export-attribution.ts) · Collecte et met en forme les attributions dans le rendu. Repères `getDromapExportDataAttributionText`, `getCompositionCredits`, `drawCompositionCredits`.
+- [`editor/export-controls.tsx`](editor/export-controls.tsx) · Commandes d’export, composition et déclenchement de la sortie. Repères `ExportControls`.
+- [`editor/export-custom-legend.ts`](editor/export-custom-legend.ts) · Modèle et normalisation des entrées personnalisées de légende. Repères `getCustomLegendGroupKey`, `normalizeLegendSymbolStyle`, `createLegendFeatureWithSymbolStyle`, `createCustomLegendEntries`.
+- [`editor/export-download.ts`](editor/export-download.ts) · Fabrique le fichier issu du rendu et déclenche le téléchargement. Repères `SatelliteCoverageError`, `downloadFeaturesAsCsv`, `getWorkspaceBoundsFromDromapFeatures`, `parseGeoJsonToDromapFeatures`.
+- [`editor/export-layout.ts`](editor/export-layout.ts) · Calcule le positionnement des éléments de la composition. Repères `clampExportNumber`, `normalizeExportHexColor`, `normalizeLegendAppearance`, `getWorkspaceBoundsPoints`.
+- [`editor/export-leaflet-preview.tsx`](editor/export-leaflet-preview.tsx) · Carte Leaflet dédiée à l’aperçu d’export. Repères `ExportLeafletPreview`.
+- [`editor/export-legend-controls.tsx`](editor/export-legend-controls.tsx) · Commandes de réglage des légendes d’export. Repères `ExportLegendControls`.
+- [`editor/export-legend-layout.ts`](editor/export-legend-layout.ts) · Mesure et dispose les symboles et textes de légende. Repères `getExportLegendGlobalSymbolScale`, `isDefaultLegendSection`, `createExportLegendDisplayItems`, `wrapLegendTextLines`.
+- [`editor/export-map-element-artwork.ts`](editor/export-map-element-artwork.ts) · Visuels des éléments cartographiques placés dans la composition. Repères `SCALE_BAR_ARTWORK`, `NORTH_ARROW_ARTWORK`.
+- [`editor/export-map-insets.tsx`](editor/export-map-insets.tsx) · Rendu et positionnement des encarts de carte pour l’export. Repères `updateInset`, `ExportInsetControls`, `InsetMarginControl`, `ExportMainMapFrame`.
+- [`editor/export-north-arrow.ts`](editor/export-north-arrow.ts) · Construction du repère de nord exportable. Repères `createExportNorthArrowPlacement`, `drawExportNorthArrowOnCanvas`, `ExportNorthArrowPlacement`.
+- [`editor/export-preview-disposal.ts`](editor/export-preview-disposal.ts) · Libère les ressources utilisées par les aperçus d’export. Repères `isExportPreviewRetiring`, `disposeExportPreviewLayers`.
+- [`editor/export-preview-scene.tsx`](editor/export-preview-scene.tsx) · Compose l’aperçu de rendu avec carte, encarts et éléments de mise en page. Repères `ExportPreviewScene`.
+- [`editor/export-scale.ts`](editor/export-scale.ts) · Calcule et dessine l’échelle de la carte exportée. Repères `createExportScaleBarModel`, `drawExportScaleBarOnCanvas`, `getInsetScaleBarPlacement`, `drawInsetScaleBar`.
+- [`editor/export-setup-panel.tsx`](editor/export-setup-panel.tsx) · Interface de réglage de la mise en page et du rendu. Repères `ExportSetupPanel`.
+- [`editor/export-text-metrics.ts`](editor/export-text-metrics.ts) · Mesure le texte de la composition pour son placement. Repères `getExportCanvasFontFamily`, `measureExportTextWidth`, `wrapExportTextLines`, `EXPORT_LEGEND_FONT_FAMILY`.
+- [`editor/export-validation.ts`](editor/export-validation.ts) · Vérifie les réglages et dimensions du rendu. Repères `validateExportGeometry`.
+- [`editor/feature-duplication-map-bridge.tsx`](editor/feature-duplication-map-bridge.tsx) · Relie la duplication des objets à la vue cartographique. Repères `FeatureDuplicationMapBridge`.
+- [`editor/feature-duplication.ts`](editor/feature-duplication.ts) · Crée et décale les copies d’objets en préservant les propriétés nécessaires. Repères `setFeatureDuplicationMap`, `translateGeometryByPixels`, `duplicateDroMapFeature`, `duplicateSelectedFeature`.
+- [`editor/feature-group-actions.tsx`](editor/feature-group-actions.tsx) · Actions sur un groupe d’objets sélectionnés et calculs de transformations de groupe. Repères `isSingleFeatureGroup`, `FeatureGroupActions`.
+- [`editor/feature-layer-delete-command.tsx`](editor/feature-layer-delete-command.tsx) · Exécute la suppression d’un calque et la met en relation avec l’état de carte. Repères `FeatureLayerDeleteCommand`.
+- [`editor/feature-map-labels.ts`](editor/feature-map-labels.ts) · Transforme les options d’étiquette en libellés cartographiques. Repères `clampFeatureMapLabelRenderScale`, `isGeoJsonDerivedFeature`, `getFeatureMapLabelText`, `getFeatureMapLabelVisibility`.
+- [`editor/feature-style.ts`](editor/feature-style.ts) · Calcule les styles de rendu par type d’objet. Repères `getMarkerSizeLimitsForSymbol`, `getFeatureMarkerSizeLimits`, `isGeoJsonPointMarker`, `clampMarkerSizeForSymbol`.
+- [`editor/feature-visual-scale-bridge.tsx`](editor/feature-visual-scale-bridge.tsx) · Relie la taille visuelle des objets à la vue de carte. Repères `FeatureVisualScaleBridge`.
+- [`editor/features-store-renderer.tsx`](editor/features-store-renderer.tsx) · Crée et actualise les couches Leaflet à partir des objets DroMap. Repères `FeaturesStoreRenderer`.
+- [`editor/features-style-sync.tsx`](editor/features-style-sync.tsx) · Synchronise les styles des objets avec leur rendu Leaflet. Repères `consumeSyncedFeatureStyle`, `FeaturesStyleSync`.
+- [`editor/floating-panel-portal.tsx`](editor/floating-panel-portal.tsx) · Monte les panneaux flottants dans un portail. Repères `FloatingPanelPortal`.
+- [`editor/floating-panel-z-index.ts`](editor/floating-panel-z-index.ts) · Gère l’empilement des panneaux flottants. Repères `getInitialFloatingPanelZIndex`, `bringFloatingPanelToFront`.
+- [`editor/freehand-line-tool-layer.tsx`](editor/freehand-line-tool-layer.tsx) · Outil de dessin de trait à main levée. Repères `FreehandLineToolLayer`.
+- [`editor/freehand-zone-tool-layer.tsx`](editor/freehand-zone-tool-layer.tsx) · Outil de dessin de zone à main levée. Repères `FreehandZoneToolLayer`.
+- [`editor/full-world-screen-frame.ts`](editor/full-world-screen-frame.ts) · Calcule le cadre écran d’une vue mondiale. Repères `getFullWorldScreenFrame`, `isContainerPointInsideFullWorldFrame`, `FullWorldBoundsNumbers`, `FullWorldScreenFrame`.
+- [`editor/geojson-data-catalog.ts`](editor/geojson-data-catalog.ts) · Catalogue de sources et ressources GeoJSON. Repères `DromapGeoJsonCatalogCategory`, `DromapGeoJsonCatalogEntry`, `DROMAP_GEOJSON_CATALOG_CATEGORIES`, `DROMAP_GEOJSON_CATALOG`.
+- [`editor/geojson-feature-settings.tsx`](editor/geojson-feature-settings.tsx) · Interface de modification des géométries ou des styles individuels GeoJSON. Repères `GeoJsonFeatureSettings`.
+- [`editor/geojson-file-import-types.ts`](editor/geojson-file-import-types.ts) · Contrats des échanges liés à l’import de fichiers GeoJSON. Repères `GeoJsonWorkerLimits`, `GeoJsonWorkerParseRequest`, `GeoJsonWorkerProgressMessage`, `GeoJsonWorkerCompleteMessage`.
+- [`editor/geojson-file-import.ts`](editor/geojson-file-import.ts) · Pilote la lecture et la préparation d’un fichier GeoJSON. Repères `GeoJsonFileImportError`, `importGeoJsonFileAutomatically`, `GEOJSON_PROGRESSIVE_IMPORT_THRESHOLD_BYTES`, `GEOJSON_AUTOMATIC_LIGHT_THRESHOLD_BYTES`.
+- [`editor/geojson-file-import.worker.ts`](editor/geojson-file-import.worker.ts) · Traite les fichiers GeoJSON en arrière-plan.
+- [`editor/geojson-geoboundaries-countries.ts`](editor/geojson-geoboundaries-countries.ts) · Catalogue pays utilisé pour les limites geoBoundaries. Repères `GeoBoundariesCountryOption`, `GEOBOUNDARIES_COUNTRIES`.
+- [`editor/geojson-layer-conversion.ts`](editor/geojson-layer-conversion.ts) · Convertit les éléments GeoJSON et les objets natifs associés. Repères `getGeoJsonFeatureName`, `getDromapFeatureCountForGeometry`, `countDromapFeaturesForGeoJsonLayer`, `convertGeoJsonFeatureAtIndex`.
+- [`editor/geojson-layer-legend.ts`](editor/geojson-layer-legend.ts) · Construit les entrées de légende des calques GeoJSON. Repères `getGeoJsonLayerLegendId`, `getGeoJsonLayerLegendDedupeKey`, `getGeoJsonLayerLegendEntries`, `mergeLegendEntriesWithGeoJsonLayers`.
+- [`editor/geojson-layer-style.ts`](editor/geojson-layer-style.ts) · Normalise les options de style des calques et surcharges GeoJSON. Repères `getEffectiveGeoJsonFeatureStyle`, `getGeoJsonDashArray`, `getGeoJsonCanvasDashArray`, `EffectiveGeoJsonFeatureStyle`.
+- [`editor/geojson-layers-renderer.tsx`](editor/geojson-layers-renderer.tsx) · Sélectionne le rendu GeoJSON et relie les calques à l’interface cartographique. Repères `FullGeoJsonLayersRenderer`.
+- [`editor/geojson-leaflet-rendering.ts`](editor/geojson-leaflet-rendering.ts) · Construit les couches Leaflet pour les géométries GeoJSON. Repères `getWorkspaceLoadingKey`, `getGeoJsonPaneName`, `ensureGeoJsonPane`, `getGeoJsonLayerPathOptions`.
+- [`editor/geojson-library-browser.tsx`](editor/geojson-library-browser.tsx) · Exploration et import de données de la bibliothèque GeoJSON. Repères `GeoJsonLibraryBrowser`.
+- [`editor/geoman-controls.tsx`](editor/geoman-controls.tsx) · Initialisation de Geoman et liaison aux événements d’édition. Repères `GeomanControls`.
+- [`editor/graphic-zoom-controls.tsx`](editor/graphic-zoom-controls.tsx) · Commandes de zoom graphique. Repères `GraphicZoomControls`.
+- [`editor/graphic-zoom-viewport.tsx`](editor/graphic-zoom-viewport.tsx) · Applique le zoom graphique à la zone affichée. Repères `GraphicZoomViewport`.
+- [`editor/import-launcher-events.ts`](editor/import-launcher-events.ts) · Canal d’événements pour l’ouverture des outils d’import. Repères `DROMAP_OPEN_BUILDINGS_IMPORT_EVENT`, `DROMAP_OPEN_ROUTES_IMPORT_EVENT`.
+- [`editor/inset-artwork.tsx`](editor/inset-artwork.tsx) · Éléments graphiques et décoratifs des encarts. Repères `InsetArtwork`.
+- [`editor/inset-editing-workspace.tsx`](editor/inset-editing-workspace.tsx) · Isole l’édition de la carte d’un encart et ses interactions. Repères `InsetEditingWorkspace`.
+- [`editor/layers-panel.tsx`](editor/layers-panel.tsx) · Interface de gestion des calques, visibilité et ordre. Repères `LayersPanel`.
+- [`editor/leaflet-feature-zoom.ts`](editor/leaflet-feature-zoom.ts) · Cadre un objet Leaflet à partir de sa géométrie. Repères `getLeafletEventZoom`, `scaleLeafletPointArtwork`.
+- [`editor/legend-entry.ts`](editor/legend-entry.ts) · Contrat et utilitaires d’entrée de légende. Repères `getLegendFeatureLabel`, `getLegendFeatureTypeLabel`, `getLegendDedupeKey`, `getLegendEntries`.
+- [`editor/legend-panel.tsx`](editor/legend-panel.tsx) · Légende et interactions dans l’éditeur de carte. Le choix du pictogramme d’un objet utilise la recherche commune. Repères `LegendPanel`, `LegendPanelMode`, `LegendPanelVariant`.
+- [`editor/line-arrow.ts`](editor/line-arrow.ts) · Calcule et dessine les flèches des tracés. Repères `featureHasArrowStart`, `featureHasArrowEnd`, `featureHasLineArrow`, `featureHasNatoBoundary`.
+- [`editor/map-dock-button.tsx`](editor/map-dock-button.tsx) · Bouton réutilisé dans le dock de la carte. Repères `MapDockButton`.
+- [`editor/map-view-controller.tsx`](editor/map-view-controller.tsx) · Coordonne la vue Leaflet avec le centre, le zoom et les contraintes. Repères `MapViewController`.
+- [`editor/maplibre-basemap-layer.tsx`](editor/maplibre-basemap-layer.tsx) · Intègre un fond vectoriel MapLibre à la carte. Repères `MapLibreBasemapLayer`.
+- [`editor/marker-symbol-aliases.ts`](editor/marker-symbol-aliases.ts) · Associe les identifiants de marqueurs à leurs appellations usuelles et enrichit les variantes Tabler par famille et modificateur. Repère `withMarkerSearchAliases`.
+- [`editor/marker-symbol-catalog.ts`](editor/marker-symbol-catalog.ts) · Agrège les symboles proposés à la sélection et associe les alias à la bibliothèque principale. Repères `MAIN_MARKER_LIBRARY_SYMBOLS`, `EXTENDED_NATO_SYMBOLS`, `DROMAP_BUILTIN_MARKER_SYMBOLS`, `BUILTIN_MARKER_NODES`.
+- [`editor/marker-symbol-data.ts`](editor/marker-symbol-data.ts) · Métadonnées des symboles de marqueurs, y compris les identifiants Pinhead pour la restauration et les alias utilisés par la recherche. Repères `DroMapMarkerSymbolOption`, `BUILTIN_MARKER_METADATA`, `MARKER_LIBRARY_PAGE_SIZE`.
+- [`editor/marker-symbol-search.ts`](editor/marker-symbol-search.ts) · Normalise les requêtes et classe les correspondances par libellé, identifiant, alias, mots-clés, synonymes et proximité orthographique. Repères `normalizeMarkerSearchText`, `searchMarkerSymbols`.
+- [`editor/marker-symbol.ts`](editor/marker-symbol.ts) · Construction et représentation des symboles de marqueurs. Les silhouettes Pinhead s’affichent par leur remplissage coloré. Repères `getMarkerSymbolCategoryLabel`, `getMarkerSymbolOptionFullLabel`, `markerSymbolSupportsStrokeWeight`, `getLoadedMarkerCatalog`.
+- [`editor/military-marker-symbols.ts`](editor/military-marker-symbols.ts) · Définitions et rendu des symboles militaires. Repères `MILITARY_MARKER_SYMBOLS`.
+- [`editor/mode-toolbar.tsx`](editor/mode-toolbar.tsx) · Barre d’outils, sélection du mode et raccourcis. La recherche de marqueurs classe les résultats sur toute la bibliothèque principale avant de les paginer et de les grouper par catégorie. Repère `ModeToolbar`.
+- [`editor/nato-catalogue-artwork.generated.ts`](editor/nato-catalogue-artwork.generated.ts) · Données vectorielles générées du catalogue OTAN.
+- [`editor/nato-catalogue-index.generated.ts`](editor/nato-catalogue-index.generated.ts) · Index généré des catégories et entrées OTAN.
+- [`editor/nato-catalogue-picker.tsx`](editor/nato-catalogue-picker.tsx) · Sélecteur et recherche dans le catalogue OTAN. Repères `NatoCataloguePicker`.
+- [`editor/nato-marker-options.tsx`](editor/nato-marker-options.tsx) · Interface de réglage des marqueurs OTAN. Repères `NatoFillOpacity`, `NatoBoundaryEchelon`, `NatoMissionAffiliation`, `NatoMarkerOptions`.
+- [`editor/nato-marker-symbols.ts`](editor/nato-marker-symbols.ts) · Résolution et construction des visuels de marqueurs OTAN. Repères `getNatoMissionGeometry`, `getNatoMissionBounds`, `NATO_MARKER_SYMBOLS`, `NATO_MISSION_SYMBOLS`.
+- [`editor/openfreemap-maplibre.ts`](editor/openfreemap-maplibre.ts) · Configuration des styles OpenFreeMap pour MapLibre. Repères `resolveDromapMapLibreStyle`, `ensureMapLibreGl`, `ensureMapLibreLeaflet`, `applyMapLibreBasemapPass`.
+- [`editor/overture-buildings-client.ts`](editor/overture-buildings-client.ts) · Lance les demandes de bâtiments Overture côté navigateur. Repères `downloadOvertureBuildings`, `enrichBuildingNamesFromOverturePlaces`.
+- [`editor/overture-buildings-protocol.ts`](editor/overture-buildings-protocol.ts) · Types de messages du worker de bâtiments Overture. Repères `OvertureWorkerRequest`, `OvertureWorkerResult`, `OvertureWorkerMessage`.
+- [`editor/overture-buildings-runtime.ts`](editor/overture-buildings-runtime.ts) · Charge et interroge les données de bâtiments Overture. Repères `OvertureBuildingsError`, `downloadOvertureBuildings`, `enrichBuildingNamesFromOverturePlaces`, `OvertureBuildingsResult`.
+- [`editor/overture-buildings.worker.ts`](editor/overture-buildings.worker.ts) · Traite les requêtes Overture hors du fil principal.
+- [`editor/pinhead-marker-symbols.ts`](editor/pinhead-marker-symbols.ts) · Pictogrammes de boissons, restauration et services issus de Pinhead 15.25.0 (CC0), adaptés au repère vectoriel des marqueurs natifs. Repère `PINHEAD_MARKER_SYMBOLS`.
+- [`editor/place-search-control.tsx`](editor/place-search-control.tsx) · Champ de recherche de lieu, résultats et sélection. Repères `PlaceSearchControl`.
+- [`editor/place-search-navigation.ts`](editor/place-search-navigation.ts) · Contrat et contexte de navigation après une recherche. Repères `PlaceSearchNavigation`, `PlaceSearchNavigationContext`.
+- [`editor/project-file-import.ts`](editor/project-file-import.ts) · Lit et convertit un fichier projet importé. Repères `cloneJsonValue`, `isRecord`, `getRecordValue`, `parseWorkspaceBounds`.
+- [`editor/quick-shape.ts`](editor/quick-shape.ts) · Construit les géométries proposées par les formes rapides. Repères `buildLocalShapePoints`, `normalizePlacedRoundedRectangle`, `getQuickShapeKind`, `getQuickShapeWidth`.
+- [`editor/render-keyboard-history.tsx`](editor/render-keyboard-history.tsx) · Raccourcis annuler et rétablir propres à la vue de rendu. Repères `RenderKeyboardHistory`.
+- [`editor/road-import-controller.tsx`](editor/road-import-controller.tsx) · Orchestration de l’import de tracés routiers. Repères `RoadImportController`.
+- [`editor/road-import-runtime.ts`](editor/road-import-runtime.ts) · Contexte et traitement des données utilisés par l’import de routes. Repères `getDromapRoadFeatureSelectionId`, `isDromapManagedRoadLayer`, `getDromapManagedRoadLayers`, `getInitialRoadSelectionIds`.
+- [`editor/route-selection-modal.tsx`](editor/route-selection-modal.tsx) · Sélection et confirmation des tracés routiers à importer. Repères `getRouteSelectionFeatureId`, `RouteSelectionModal`, `RouteSelectionFeature`, `RouteSelectionBounds`.
+- [`editor/save-load-controls.tsx`](editor/save-load-controls.tsx) · Commandes de sauvegarde et de chargement dans l’éditeur. Repères `SaveLoadControls`.
+- [`editor/saved-layers-library-modal.tsx`](editor/saved-layers-library-modal.tsx) · Parcours de sélection des calques de la bibliothèque personnelle. Repères `SavedLayersLibraryModal`.
+- [`editor/scaled-marker-icon.ts`](editor/scaled-marker-icon.ts) · Construit les icônes Leaflet selon leur échelle visuelle. Repères `getEditorMarkerScale`, `getEditorMarkerDisplaySize`, `createEditorMarkerLeafletIcon`, `syncEditorMarkerIconSizes`.
+- [`editor/segmented-radio-group.tsx`](editor/segmented-radio-group.tsx) · Groupe de choix segmenté utilisé par les outils. Repères `SegmentedRadioGroup`.
+- [`editor/selected-feature-actions.tsx`](editor/selected-feature-actions.tsx) · Menu d’actions contextuelles des objets sélectionnés. Repères `getSelectedObjectScreenRect`, `SelectedFeatureActions`.
+- [`editor/selected-feature-group-frame.tsx`](editor/selected-feature-group-frame.tsx) · Affiche et manipule le cadre de la sélection multiple. Repères `resizeGroupedFeature`, `SelectedFeatureGroupFrame`.
+- [`editor/selected-feature-highlight.tsx`](editor/selected-feature-highlight.tsx) · Rend la surbrillance, les contours et repères d’une sélection. Repères `SelectedFeatureHighlight`.
+- [`editor/selected-feature-map-interactions.tsx`](editor/selected-feature-map-interactions.tsx) · Relie clics, sélection, glissements et actions de carte. Repères `SelectedFeatureMapInteractions`.
+- [`editor/selected-marker-rotation-handle.tsx`](editor/selected-marker-rotation-handle.tsx) · Poignée de rotation d’un marqueur sur la carte. Repères `SelectedMarkerRotationHandle`.
+- [`editor/selected-text-inline-editor.tsx`](editor/selected-text-inline-editor.tsx) · Édition directe du texte sélectionné. Repères `SelectedTextInlineEditor`.
+- [`editor/selected-text-resize-handle.tsx`](editor/selected-text-resize-handle.tsx) · Poignée de redimensionnement d’un texte sélectionné. Repères `SelectedTextResizeHandle`.
+- [`editor/selected-text-rotation-handle.tsx`](editor/selected-text-rotation-handle.tsx) · Poignée de rotation d’un texte sélectionné. Repères `SelectedTextRotationHandle`.
+- [`editor/selected-zone-shape-rotation-handle.tsx`](editor/selected-zone-shape-rotation-handle.tsx) · Poignée de rotation d’une zone sélectionnée. Repères `SelectedZoneShapeRotationHandle`.
+- [`editor/settings-controls.module.css`](editor/settings-controls.module.css) · Styles des contrôles de réglages.
+- [`editor/text-rendering.ts`](editor/text-rendering.ts) · Prépare le rendu et les styles des objets texte. Repères `getTextFeatureAlignment`, `getTextMapZoomScale`, `getTextFeatureReferenceZoom`, `clampTextNumber`.
+- [`editor/text-tool-layer.tsx`](editor/text-tool-layer.tsx) · Outil de placement et d’édition des objets texte. Repères `TextToolLayer`.
+- [`editor/tool-button-motion.module.css`](editor/tool-button-motion.module.css) · Styles de mouvement et d’état des boutons d’outils.
+- [`editor/trace-line-tool-layer.tsx`](editor/trace-line-tool-layer.tsx) · Outil de création de traits par tracé. Repères `TraceLineToolLayer`.
+- [`editor/undo-redo-controls.tsx`](editor/undo-redo-controls.tsx) · Boutons d’annulation et de rétablissement. Repères `UndoRedoControls`.
+- [`editor/use-marker-symbol-catalog.ts`](editor/use-marker-symbol-catalog.ts) · Hook qui fournit les données du catalogue de symboles. Repères `useMarkerSymbolCatalog`.
+- [`editor/use-place-search-map-navigation.ts`](editor/use-place-search-map-navigation.ts) · Hook qui applique la navigation Leaflet issue d’une recherche. Repères `usePlaceSearchMapNavigation`.
+- [`editor/use-point-feature-handle-position.ts`](editor/use-point-feature-handle-position.ts) · Hook qui calcule la position écran des poignées d’un objet ponctuel. Repères `usePointFeatureHandlePosition`.
+- [`editor/use-viewport-popover.ts`](editor/use-viewport-popover.ts) · Hook de placement des popovers selon l’espace disponible. Repères `useViewportPopover`.
+- [`editor/workspace-actions.tsx`](editor/workspace-actions.tsx) · Commandes de la zone de travail et de sa validation. Repères `WorkspaceActions`.
+- [`editor/workspace-bounds-layer.tsx`](editor/workspace-bounds-layer.tsx) · Rend les bornes ou le cadre de travail sur la carte. Repères `WorkspaceBoundsLayer`.
+- [`editor/workspace-feature-intersection.ts`](editor/workspace-feature-intersection.ts) · Teste l’intersection des objets avec la zone de travail. Repères `featureIntersectsWorkspace`, `getFeatureIdsOutsideWorkspace`.
+- [`editor/workspace-interaction-guard.tsx`](editor/workspace-interaction-guard.tsx) · Applique les limites d’interaction liées à la zone. Repères `WorkspaceInteractionGuard`.
+- [`editor/workspace-mask-layer.tsx`](editor/workspace-mask-layer.tsx) · Affiche le masque autour de la zone de travail. Repères `WorkspaceMaskLayer`.
+- [`editor/world-basemap-snapshot-layer.tsx`](editor/world-basemap-snapshot-layer.tsx) · Affiche le fond mondial précomposé dans la carte. Repères `WorldBasemapSnapshotLayer`.
+- [`editor/world-basemap-snapshot.ts`](editor/world-basemap-snapshot.ts) · Capture ou prépare le rendu instantané du fond mondial. Repères `getWorldBasemapSnapshot`, `WorldBasemapSnapshot`.
+- [`editor/zone-fill-tool-layer.tsx`](editor/zone-fill-tool-layer.tsx) · Outil de remplissage des zones. Repères `ZoneFillToolLayer`.
+- [`editor/zone-fill.ts`](editor/zone-fill.ts) · Construit et normalise les remplissages des zones. Repères `getVisibleZoneFillStyle`, `createZoneFeatureFromBoundaryPolygon`, `createZoneFillFeatureFromGeoJsonLayersAtLngLat`, `createWorkspaceWaterFillFeatureAtLngLat`.
+- [`editor/zone-hatching.ts`](editor/zone-hatching.ts) · Calcule le rendu hachuré des zones. Repères `createHatchSegmentsForRing`, `createHatchDotsForRing`, `createZoneHatchingLeafletLayer`, `drawZoneHatchingOnCanvas`.
+- [`editor/zone-outline.ts`](editor/zone-outline.ts) · Construit les contours des zones. Repères `shouldUseAlignedZoneOutline`, `getAlignedZoneOutlineDotSpacing`, `getAlignedZoneOutlineDashLength`, `getAlignedZoneOutlineDashGap`.
+- [`editor/zone-style.ts`](editor/zone-style.ts) · Compose les styles de zones. Repères `getZoneStrokeEnabled`, `getZoneFillEnabled`, `getZoneHatchingStyle`, `getZoneHatchingEnabled`.
+
+<a id="fichiers-7"></a>
+
+## Stores Zustand
+
+- [`stores/dromap-product.ts`](stores/dromap-product.ts) · État produit et compte, projets locaux et distants, synchronisation, corbeille et persistance navigateur. Repères `retainOpenEditorProject`, `useDromapProductStore`.
+- [`stores/editor-basemap.ts`](stores/editor-basemap.ts) · Fond actif et réglages cartographiques associés. Repères `useEditorBasemapStore`.
+- [`stores/editor-custom-markers.ts`](stores/editor-custom-markers.ts) · Bibliothèque personnelle des marqueurs et état associé. Repères `normalizeCustomMarkerDefinitions`, `preserveCustomMarkerRemoval`, `setTransientCustomMarkers`, `getCustomMarkerById`.
+- [`stores/editor-drawing-options.ts`](stores/editor-drawing-options.ts) · Paramètres de dessin et valeurs utilisées par les outils. Repères `applyDrawingPresetToFeature`, `useEditorDrawingOptionsStore`.
+- [`stores/editor-export.ts`](stores/editor-export.ts) · Réglages et état du rendu et de l’export. Repères `ExportLegendPosition`, `ExportLegendMapPosition`, `ExportMapElementCustomPosition`, `ExportMapTitlePlacement`.
+- [`stores/editor-feature-settings-preview.ts`](stores/editor-feature-settings-preview.ts) · État transitoire d’aperçu des réglages d’un objet. Repères `applyFeatureSettingsDraft`, `getFeaturesWithSettingsPreview`, `useFeaturesWithSettingsPreview`, `stageFeatureSettings`.
+- [`stores/editor-features.ts`](stores/editor-features.ts) · Collection des objets natifs et actions de modification. Repères `useEditorFeaturesStore`.
+- [`stores/editor-geojson-layers.ts`](stores/editor-geojson-layers.ts) · Calques GeoJSON, styles, surcharges et mutations associées. Repères `getGeoJsonLayerSettings`, `isGeoJsonFeatureLoadedInWorkspace`, `getGeoJsonPrecisionModeLabel`, `isIgnBdTopoBuildingsLayer`.
+- [`stores/editor-graphic-zoom.ts`](stores/editor-graphic-zoom.ts) · État du zoom graphique. Repères `useEditorGraphicZoomStore`.
+- [`stores/editor-history-coordinator.ts`](stores/editor-history-coordinator.ts) · Coordonne les actions d’annulation et de rétablissement entre stores. Repères `beginEditorHistorySession`, `completeEditorHistorySession`, `endEditorHistorySession`, `isEditorHistoryRecordingEnabled`.
+- [`stores/editor-layer-commands.ts`](stores/editor-layer-commands.ts) · Canal de commandes concernant les calques. Repères `EDIT_GEOJSON_FEATURE_EVENT`, `GeoJsonFeatureEditRequest`, `useEditorLayerCommandsStore`.
+- [`stores/editor-layers.ts`](stores/editor-layers.ts) · Calques natifs, leur ordre, leur visibilité et leurs propriétés. Repères `createDefaultDromapLayer`, `createDromapLayer`, `createDromapSavedLayer`, `normalizeDromapLayers`.
+- [`stores/editor-map-labels.ts`](stores/editor-map-labels.ts) · Choix et réglages de libellés sur la carte. Repères `MIN_FEATURE_MAP_LABEL_SCALE`, `MAX_FEATURE_MAP_LABEL_SCALE`, `DEFAULT_FEATURE_MAP_LABEL_SCALE`, `MIN_FEATURE_MAP_LABEL_OUTLINE_WIDTH`.
+- [`stores/editor-map-scope.ts`](stores/editor-map-scope.ts) · Identifie la carte en cours d’édition, principale ou encart. Repères `useEditorMapScopeStore`.
+- [`stores/editor-map-view.ts`](stores/editor-map-view.ts) · Vue courante de la carte et état de centre et zoom. Repères `useEditorMapViewStore`.
+- [`stores/editor-mode.ts`](stores/editor-mode.ts) · Mode courant de travail dans l’éditeur. Repères `useEditorModeStore`.
+- [`stores/editor-selection.ts`](stores/editor-selection.ts) · Sélection simple ou multiple et changements du jeu d’objets sélectionnés. Repères `useEditorSelectionStore`.
+- [`stores/editor-text-edit.ts`](stores/editor-text-edit.ts) · État transitoire de l’édition d’un texte. Repères `useEditorTextEditStore`.
+- [`stores/editor-tool-shortcuts.ts`](stores/editor-tool-shortcuts.ts) · Raccourcis personnalisés des outils du projet. Repères `EditorToolShortcut`, `useEditorToolShortcutsStore`.
+- [`stores/editor-tool.ts`](stores/editor-tool.ts) · Outil actif et état des actions liées aux outils. Repères `EditorActiveTool`, `useEditorToolStore`.
+- [`stores/editor-workspace.ts`](stores/editor-workspace.ts) · Zone en brouillon ou validée et actions sur le cadre de travail. Repères `getValidatedWorkspace`, `useEditorWorkspaceStore`.
+- [`stores/editor-world-snapshot.ts`](stores/editor-world-snapshot.ts) · État de l’instantané utilisé pour le fond mondial. Repères `EditorWorldSnapshotStatus`, `useEditorWorldSnapshotStore`.
+- [`stores/features-store-renderer.tsx`](stores/features-store-renderer.tsx) · Point de réexport de FeaturesStoreRenderer vers son implémentation dans editor/. Repères `FeaturesStoreRenderer`.
+- [`stores/selected-feature-actions.tsx`](stores/selected-feature-actions.tsx) · Point de réexport de SelectedFeatureActions vers son implémentation dans editor/. Repères `SelectedFeatureActions`.
+
+<a id="fichiers-8"></a>
+
+## Bibliothèque métier et clients API
+
+- [`lib/dromap/account.ts`](lib/dromap/account.ts) · Client des opérations de compte, d’authentification et de session. Repères `getDromapSession`, `signInDromapAccount`, `signUpDromapAccount`, `requestDromapPasswordReset`.
+- [`lib/dromap/basemap-boundaries.ts`](lib/dromap/basemap-boundaries.ts) · Modèles et utilitaires de limites des fonds. Repères `getRenderableBasemapPolygons`, `loadDromapBoundaryFeatureCollection`, `shouldRenderDromapBoundaryFeature`, `getDromapBoundaryFeatureForLayer`.
+- [`lib/dromap/basemap.ts`](lib/dromap/basemap.ts) · Catalogue, réglages et paramètres des fonds cartographiques. Repères `isDromapCountryNeighborContextLayer`, `getDromapDisplayedBoundaryOverlay`, `dromapBasemapHasCountryNeighborContext`, `normalizeBasemapZoneColor`.
+- [`lib/dromap/billing.ts`](lib/dromap/billing.ts) · Client de facturation et contrats associés aux opérations Stripe. Repères `getDromapBillingStatus`, `createDromapSubscriptionCheckout`, `createDromapSingleMapCheckout`, `createDromapPublicMapCheckout`.
+- [`lib/dromap/bounded-stream.ts`](lib/dromap/bounded-stream.ts) · Lit un flux en limitant la quantité de données reçue. Repères `limitStream`, `readBoundedBytes`.
+- [`lib/dromap/credits.ts`](lib/dromap/credits.ts) · Référentiel de crédits et attributions du produit. Repères `getBoundaryOverlayAttributionHtml`, `getDromapBasemapAttributionHtml`, `getDromapBoundaryAttributionHtml`, `getBoundaryOverlayExportAttributionHtml`.
+- [`lib/dromap/curved-line.ts`](lib/dromap/curved-line.ts) · Modèle géométrique et échantillonnage des traits courbes. Repères `getCurvedLegendPoints`, `getCurvedLegendPath`, `isCurvedLineFeature`, `createCurvedLineCoordinates`.
+- [`lib/dromap/drag-preview.ts`](lib/dromap/drag-preview.ts) · Calculs d’aperçu lors du déplacement d’un objet. Repères `translateFeatureDragLatLng`, `dispatchFeatureBodyDragPreview`, `DROMAP_FEATURE_BODY_DRAG_PREVIEW_EVENT`, `FeatureBodyDragOffset`.
+- [`lib/dromap/editor-mode.ts`](lib/dromap/editor-mode.ts) · Types et définitions des modes d’édition. Repères `EditorMode`, `EDITOR_MODE_LABELS`.
+- [`lib/dromap/editor-project-persistence.ts`](lib/dromap/editor-project-persistence.ts) · Crée, valide, normalise et restaure les snapshots de l’éditeur, y compris les encarts et réglages de rendu. Repères `getDefaultDromapEditorExportSettings`, `createDromapEditorExportSettingsSnapshot`, `normalizeDromapEditorExportSettings`, `isDromapEditorProjectSnapshot`.
+- [`lib/dromap/feature-order.ts`](lib/dromap/feature-order.ts) · Calcule et normalise l’ordre de dessin des objets. Repères `getFeatureDrawOrder`, `getFeaturesByDrawOrder`, `normalizeFeatureDrawOrdersForPersistence`, `reorderFeatureDrawOrder`.
+- [`lib/dromap/feature-visual-scale.ts`](lib/dromap/feature-visual-scale.ts) · Calcule l’échelle visuelle applicable aux objets. Repères `setCurrentEditorMapZoom`, `getCurrentEditorMapZoom`, `setEditorFeatureVisualScalingEnabled`, `getEditorFeatureVisualScalingEnabled`.
+- [`lib/dromap/feature.ts`](lib/dromap/feature.ts) · Types et normalisation des objets DroMap et de leurs propriétés. Repères `isFreehandLineFeature`, `isTracedLineFeature`, `isQuickShapeZoneFeature`, `isFreehandZoneFeature`.
+- [`lib/dromap/font-family.ts`](lib/dromap/font-family.ts) · Familles typographiques et normalisation de leur représentation. Repères `getDromapRuntimeFontFamily`, `DROMAP_CSS_FONT_FAMILY`.
+- [`lib/dromap/geoman-sync.ts`](lib/dromap/geoman-sync.ts) · Synchronise les géométries ou les opérations Geoman avec les données DroMap. Repères `syncCreateToStore`, `syncEditToStore`, `syncEditToStoreWithSessionHistory`, `syncDragEndToStoreWithHistory`.
+- [`lib/dromap/geoman-toolbar.ts`](lib/dromap/geoman-toolbar.ts) · Configuration et utilitaires de la barre d’outils Geoman. Repères `deactivateGeomanModes`, `applyGeomanForEditorMode`.
+- [`lib/dromap/graphic-zoom.ts`](lib/dromap/graphic-zoom.ts) · Calculs de conversion pour le zoom graphique. Repères `clampGraphicZoomLevel`, `graphicZoomToPercent`, `GRAPHIC_ZOOM_MIN`, `GRAPHIC_ZOOM_MAX`.
+- [`lib/dromap/guest-watermark.ts`](lib/dromap/guest-watermark.ts) · Filigrane utilisé dans le parcours invité. Repères `normalizeGuestWatermarkText`, `getGuestWatermarkLabel`, `getGuestWatermarkFontSize`, `GuestWatermarkText`.
+- [`lib/dromap/latest-indexed-writer.ts`](lib/dromap/latest-indexed-writer.ts) · Coordonne les écritures successives dans le stockage IndexedDB. Repères `createLatestIndexedWriter`.
+- [`lib/dromap/layer-id.ts`](lib/dromap/layer-id.ts) · Gestion des identifiants de calques. Repères `setLayerFeatureId`, `getLayerFeatureId`, `DROMAP_FEATURE_ID_SET_EVENT`.
+- [`lib/dromap/legal-public.ts`](lib/dromap/legal-public.ts) · Informations juridiques exposées dans l’interface. Repères `isCurrentDromapTermsVersion`, `DROMAP_LEGAL_LAST_UPDATED`, `DROMAP_TERMS_VERSION`, `DROMAP_PRIVACY_VERSION`.
+- [`lib/dromap/line-attachments.ts`](lib/dromap/line-attachments.ts) · Contrats et règles des objets liés à des tracés. Repères `projectAttachmentPoint`, `getAttachmentPath`, `findAttachmentAnchor`, `getAttachmentPointAtDistance`.
+- [`lib/dromap/map-insets.ts`](lib/dromap/map-insets.ts) · Modèle, normalisation et calculs de placement des encarts. Repères `normalizeInsetMargin`, `normalizeMainMapPlacement`, `normalizeInsetMap`, `normalizeMapInsets`.
+- [`lib/dromap/map-navigation.ts`](lib/dromap/map-navigation.ts) · Règles et calculs de navigation cartographique. Repères `freezeMapNavigation`, `unfreezeMapNavigation`, `DROMAP_SUGGEST_FREE_NAVIGATION_EVENT`.
+- [`lib/dromap/map-view.ts`](lib/dromap/map-view.ts) · Type et normalisation du centre et du zoom d’une carte. Repères `normalizeDromapMapView`, `DromapMapView`.
+- [`lib/dromap/nato-marker-style.ts`](lib/dromap/nato-marker-style.ts) · Styles, presets et normalisation des marqueurs OTAN. Repères `clampNatoMissionDimension`, `getNatoMissionDimensions`, `isNatoMissionSymbol`, `getNatoMarkerDefaultColor`.
+- [`lib/dromap/osm-overpass-presets.ts`](lib/dromap/osm-overpass-presets.ts) · Présélections et filtres pour les données OSM. Repères `getDromapOsmOverpassPreset`, `buildDromapOsmOverpassQuery`, `DromapOsmOverpassPresetDensity`, `DromapOsmOverpassPreset`.
+- [`lib/dromap/osm-overpass.ts`](lib/dromap/osm-overpass.ts) · Modèles et conversions des données OpenStreetMap issues d’Overpass. Repères `getDromapOsmPresetLayerStyle`, `convertDromapOverpassResponseToGeoJson`, `decorateDromapOsmGeoJson`, `DromapOverpassCoordinate`.
+- [`lib/dromap/place-search-coordinates.ts`](lib/dromap/place-search-coordinates.ts) · Interprète les saisies de coordonnées dans la recherche. Repères `parsePlaceSearchCoordinates`.
+- [`lib/dromap/plans.ts`](lib/dromap/plans.ts) · Catalogue des offres et identification des plans. Repères `normalizeDromapAccountPlan`, `getDromapAccountPlanLabel`, `DromapAccountPlan`, `DromapPublicPlanId`.
+- [`lib/dromap/preferences.ts`](lib/dromap/preferences.ts) · Modèle et utilitaires des préférences produit. Repères `resolveDromapPreferences`, `isQuickStartBasemapId`, `DromapProjectSortPreference`, `DromapDashboardViewPreference`.
+- [`lib/dromap/privacy-settings.ts`](lib/dromap/privacy-settings.ts) · Persistance et lecture des préférences de confidentialité. Repères `OPEN_PRIVACY_SETTINGS_EVENT`.
+- [`lib/dromap/product.ts`](lib/dromap/product.ts) · Modèles du produit, parcours, projets et calcul des capacités. Repères `getDromapTrashDeletionAt`, `isDromapTrashExpired`, `getDromapTrashRemainingDays`, `getDromapCapabilities`.
+- [`lib/dromap/project-payload-codec.ts`](lib/dromap/project-payload-codec.ts) · Encode et décode le contenu projet et ses fragments. Repères `encodeProject`, `decodeProject`.
+- [`lib/dromap/project-payload-worker-client.ts`](lib/dromap/project-payload-worker-client.ts) · Client navigateur du worker d’encodage des projets. Repères `encodeProjectInWorker`.
+- [`lib/dromap/project-payload.worker.ts`](lib/dromap/project-payload.worker.ts) · Traite l’encodage ou le décodage de projets en arrière-plan.
+- [`lib/dromap/project-quota.ts`](lib/dromap/project-quota.ts) · Règles de quota et données du plafond de projets. Repères `hasReachedDromapProjectQuota`.
+- [`lib/dromap/project-thumbnail.ts`](lib/dromap/project-thumbnail.ts) · Construit les miniatures de projet depuis l’éditeur. Repères `createDromapProjectThumbnailDataUrl`.
+- [`lib/dromap/publication-source.ts`](lib/dromap/publication-source.ts) · Modèle, transformations et normalisation de la source publiable. Repères `fetchDromapPublicationSource`, `DromapPublicationSourceResult`.
+- [`lib/dromap/publications.ts`](lib/dromap/publications.ts) · Contrats et appels client pour les publications. Repères `isDromapSubscriberPlan`, `normalizeDromapPublicationAccessMode`, `getDromapPublicationAccessLabel`, `dromapPublicationModeAllowsExport`.
+- [`lib/dromap/release-mode.ts`](lib/dromap/release-mode.ts) · Interprète le mode de livraison et les indicateurs bêta. Repères `DROMAP_BETA`, `SHOW_BETA_EDITOR_INTRO`, `DROMAP_BETA_PROJECT_LIMIT`, `DROMAP_BETA_NOTICE`.
+- [`lib/dromap/remote-library.ts`](lib/dromap/remote-library.ts) · Client de lecture ou écriture de la bibliothèque et de ses fragments. Repères `RemoteLibraryConflictError`, `fetchRemoteLibraryManifest`, `fetchRemotePersonalLibrary`, `putRemotePersonalLibrary`.
+- [`lib/dromap/remote-projects.ts`](lib/dromap/remote-projects.ts) · Client de synchronisation des projets, révisions et fragments distants. Repères `RemoteProjectConflictError`, `createRemoteProjectMetadata`, `manifestToProjectSummary`, `putRemoteProject`.
+- [`lib/dromap/road-import.ts`](lib/dromap/road-import.ts) · Types, filtres et utilitaires métier de l’import de routes. Repères `isDromapRoadImportCategory`, `getDromapRoadImportCategoryDefinition`, `getDromapRoadCategoryForHighway`, `getDromapRoadImportHighwayValues`.
+- [`lib/dromap/safe-marker-svg.ts`](lib/dromap/safe-marker-svg.ts) · Validation et assainissement des SVG de marqueurs. Repères `sanitizeMarkerSvg`.
+- [`lib/dromap/safe-return-to.ts`](lib/dromap/safe-return-to.ts) · Valide les destinations de retour après navigation ou authentification. Repères `safeReturnTo`.
+- [`lib/dromap/scoped-project-cache.ts`](lib/dromap/scoped-project-cache.ts) · Isole les données locales de projet entre comptes ou contextes. Repères `createScopedProjectCache`.
+- [`lib/dromap/seo.ts`](lib/dromap/seo.ts) · Métadonnées SEO, URL canoniques et règles d’indexation. Repères `getDromapCanonicalUrl`, `createDromapPublicMetadata`, `getDromapSiteVerification`, `DROMAP_CANONICAL_ORIGIN`.
+- [`lib/dromap/site-url.ts`](lib/dromap/site-url.ts) · Détermine l’adresse du site utilisée dans les liens. Repères `getDromapSiteUrl`.
+- [`lib/dromap/workspace-bounds.ts`](lib/dromap/workspace-bounds.ts) · Modèle et normalisation des limites de zone de travail. Repères `isFullWorldWorkspaceBounds`, `getWorkspaceClampBoundsFromLatLngBounds`, `normalizeWorkspaceBounds`, `clampWorkspaceBounds`.
+- [`lib/dromap/workspace-object-loading.ts`](lib/dromap/workspace-object-loading.ts) · Gère le chargement des objets associés à une zone. Repères `getWorkspaceObjectLoadingBounds`, `loadingBoundsToWorkspaceBounds`, `coordinateIntersectsLoadingBounds`, `loadingBoundsIntersect`.
+- [`lib/dromap/workspace-rectangle.ts`](lib/dromap/workspace-rectangle.ts) · Conversions entre le cadre de travail et sa représentation rectangulaire. Repères `replaceWorkspaceRectangle`, `ensureWorkspaceRectangleOnMap`, `clearWorkspaceRectangleFromMap`, `isWorkspaceRectangleLayer`.
+- [`lib/dromap/workspace-validation.ts`](lib/dromap/workspace-validation.ts) · Vérifie les conditions de validation de la zone de travail. Repères `getWorkspaceAspectRatio`, `validateWorkspaceBoundsRatio`, `MIN_WORKSPACE_ASPECT_RATIO`, `MAX_WORKSPACE_ASPECT_RATIO`.
+- [`lib/dromap/workspace-zoom.ts`](lib/dromap/workspace-zoom.ts) · Valeurs et règles de zoom liées au cadre de travail. Repères `getLockedMinZoom`, `getLockedMaxZoom`, `EDIT_MAP_ZOOM_OPTIONS`.
+- [`lib/leaflet-icon.ts`](lib/leaflet-icon.ts) · Configuration des icônes Leaflet. Repères `configureLeafletIcons`, `defaultMarkerIcon`.
+
+<a id="fichiers-9"></a>
+
+## Services et utilitaires serveur
+
+- [`lib/dromap/server/abuse-limit.ts`](lib/dromap/server/abuse-limit.ts) · Limites d’usage et contrôle de fréquence des opérations serveur. Repères `trustedNetwork`, `checkAbuseLimit`.
+- [`lib/dromap/server/ai-access.ts`](lib/dromap/server/ai-access.ts) · Contrôle serveur des droits d’accès à l’assistant IA. Repères `checkAiAccess`.
+- [`lib/dromap/server/ai-bulk-geodata.ts`](lib/dromap/server/ai-bulk-geodata.ts) · Récupération et préparation des géodonnées en volume pour l’assistant. Repères `parseBulkPlaceRequest`, `resolveBulkPlaces`, `BulkPlaceRequest`, `GroundedPlace`.
+- [`lib/dromap/server/beta-projects.ts`](lib/dromap/server/beta-projects.ts) · Règles serveur de projets et quotas spécifiques à la bêta. Repères `saveBetaProject`.
+- [`lib/dromap/server/billing.ts`](lib/dromap/server/billing.ts) · Lecture et mise à jour des droits, achats et états de facturation côté serveur. Repères `getDromapBillingAccessForSession`, `getDromapBillingStatusForUser`, `ensureDromapBillingAccount`, `setDromapStripeCustomerId`.
+- [`lib/dromap/server/contact-attachment.ts`](lib/dromap/server/contact-attachment.ts) · Contrôle et préparation des pièces jointes de contact. Repères `validateContactAttachment`.
+- [`lib/dromap/server/image-data-url.ts`](lib/dromap/server/image-data-url.ts) · Validation et lecture des images encodées en data URL. Repères `decodeSupportedImageDataUrl`, `DecodedImageDataUrl`.
+- [`lib/dromap/server/land-boundaries.ts`](lib/dromap/server/land-boundaries.ts) · Sources et traitement serveur des limites terrestres. Repères `resolveLandBoundary`, `LandGeometry`, `normalizePlaceName`.
+- [`lib/dromap/server/legal.ts`](lib/dromap/server/legal.ts) · Informations juridiques configurées côté serveur. Repères `getDromapLegalIdentity`.
+- [`lib/dromap/server/openai-provider.ts`](lib/dromap/server/openai-provider.ts) · Sélection des modèles et accès au fournisseur OpenAI. Repères `callStructuredOpenAi`, `normalizeAiProviderError`.
+- [`lib/dromap/server/osm-buildings.ts`](lib/dromap/server/osm-buildings.ts) · Données bâtiments OpenStreetMap et requêtes associées. Repères `assembleRings`, `fetchOsmBuildings`.
+- [`lib/dromap/server/overpass.ts`](lib/dromap/server/overpass.ts) · Transport commun des requêtes Overpass et gestion des réponses. Repères `OverpassUnavailableError`, `queryOverpass`.
+- [`lib/dromap/server/public-url.ts`](lib/dromap/server/public-url.ts) · Contrôles des URL distantes accessibles côté serveur. Repères `isPublicAddress`, `readPublicUrl`.
+- [`lib/dromap/server/publication-content.ts`](lib/dromap/server/publication-content.ts) · Prépare le contenu de publication et les sources accessibles au public. Repères `publicProjectContent`, `sanitizePublicationChunks`.
+- [`lib/dromap/server/publication-copy-proof.ts`](lib/dromap/server/publication-copy-proof.ts) · Produit ou vérifie la preuve liée à la copie d’une publication. Repères `createPublicationCopyProof`, `verifyPublicationCopyProof`.
+- [`lib/dromap/server/publications.ts`](lib/dromap/server/publications.ts) · Accès serveur aux publications et contrôle de leurs opérations. Repères `publicationRowToPublic`, `publicationRowToPublicWithImageRoutes`, `dromapPublicationsConfigured`, `publicationsAdminFetch`.
+- [`lib/dromap/server/recovery-session.ts`](lib/dromap/server/recovery-session.ts) · Gestion du contexte de session dédié à la récupération. Repères `hasRecentRecoveryProof`.
+- [`lib/dromap/server/request-security.ts`](lib/dromap/server/request-security.ts) · Enveloppes de sécurité des requêtes et validation des entrées. Repères `checkRequestOrigin`, `withRequestSecurity`.
+- [`lib/dromap/server/research-evidence.ts`](lib/dromap/server/research-evidence.ts) · Types et traitement des preuves de recherche côté serveur. Repères `filterResearchEvidence`.
+- [`lib/dromap/server/road-overpass.ts`](lib/dromap/server/road-overpass.ts) · Calcule l’aire de recherche et récupère les voies routières via Overpass. Repères `RoadImportTooLargeError`, `getRoadQueryAreaKm2`, `fetchRoadWays`, `RoadQueryBounds`.
+- [`lib/dromap/server/security-rpc.ts`](lib/dromap/server/security-rpc.ts) · Appels aux fonctions PostgreSQL utilisées par les contrôles de sécurité. Repères `securityRpc`.
+- [`lib/dromap/server/stored-payload.ts`](lib/dromap/server/stored-payload.ts) · Lecture et écriture des contenus persistés en manifeste et fragments. Repères `measureStoredPayload`, `MAX_PRIVATE_PAYLOAD_BYTES`.
+- [`lib/dromap/server/stripe.ts`](lib/dromap/server/stripe.ts) · Accès Stripe côté serveur et utilitaires de vérification des événements. Repères `getDromapStripeSecretKey`, `getDromapStripeWebhookSecret`, `getDromapStripePriceConfig`, `getDromapStripeClient`.
+- [`lib/dromap/server/supabase-rest.ts`](lib/dromap/server/supabase-rest.ts) · Requêtes Supabase Auth et REST, cookies, session et authentification serveur. Repères `getSupabaseConfig`, `getSupabaseAdminKey`, `supabaseConfigurationError`, `parseJsonResponse`.
+
+<a id="fichiers-10"></a>
+
+## Migrations et modèles Supabase
+
+- [`supabase/migrations/20260815_dromap_p0_accounts_projects.sql`](supabase/migrations/20260815_dromap_p0_accounts_projects.sql) · Socle des comptes et des projets. Objets concernés parmi la migration `public.dromap_profiles`, `dromap_profiles_select_own`, `dromap_profiles_insert_own`, `dromap_profiles_update_own`, `dromap_profiles_delete_own`, `public.dromap_handle_new_user`.
+- [`supabase/migrations/20260816_dromap_p0_cloud_foundation.sql`](supabase/migrations/20260816_dromap_p0_cloud_foundation.sql) · Fondation du stockage cloud de projets et de bibliothèque. Objets concernés parmi la migration `public.dromap_projects`, `public.dromap_profiles`, `public.dromap_handle_new_user`, `public.dromap_personal_library`, `dromap_personal_library_select_own`, `dromap_personal_library_insert_own`.
+- [`supabase/migrations/20260816_dromap_p0_single_device.sql`](supabase/migrations/20260816_dromap_p0_single_device.sql) · Gestion de la session appareil côté base. Objets concernés parmi la migration `public.dromap_account_device_leases`, `dromap_device_lease_select_own`, `dromap_device_lease_insert_own`, `dromap_device_lease_update_own`, `dromap_device_lease_delete_own`.
+- [`supabase/migrations/20260816_dromap_p0_trash_lifecycle.sql`](supabase/migrations/20260816_dromap_p0_trash_lifecycle.sql) · Cycle de mise en corbeille, de restauration et de purge. Objets concernés parmi la migration `public.dromap_purge_expired_trash`.
+- [`supabase/migrations/20260818_dromap_billing_stripe.sql`](supabase/migrations/20260818_dromap_billing_stripe.sql) · Support PostgreSQL de la facturation Stripe. Objets concernés parmi la migration `public.dromap_billing_accounts`, `dromap_billing_accounts_select_own`, `public.dromap_handle_new_billing_account`, `on_dromap_auth_user_billing_created`, `public.dromap_project_entitlements`, `dromap_project_entitlements_select_own`.
+- [`supabase/migrations/20260818_dromap_single_map_download_lock.sql`](supabase/migrations/20260818_dromap_single_map_download_lock.sql) · Gestion du verrou lié au téléchargement d’un achat unitaire. Objets concernés parmi la migration `public.dromap_project_entitlements`.
+- [`supabase/migrations/20260820_dromap_publication_permissions.sql`](supabase/migrations/20260820_dromap_publication_permissions.sql) · Permissions des publications et de leurs données. Objets concernés parmi la migration `public.dromap_publications`, `public.dromap_publication_source_chunks`, `public.dromap_publication_entitlements`, `public.dromap_project_entitlements`.
+- [`supabase/migrations/20260820_dromap_publications_repair_v18_12.sql`](supabase/migrations/20260820_dromap_publications_repair_v18_12.sql) · Réparation du schéma de publication des versions visées. Objets concernés parmi la migration `public.dromap_publications`, `public.dromap_unpublish_trashed_project`, `on_dromap_project_trashed_unpublish`, `public.dromap_unpublish_non_subscriber`, `on_dromap_billing_plan_unpublish`, `public.dromap_publication_source_chunks`.
+- [`supabase/migrations/20260820_dromap_publications.sql`](supabase/migrations/20260820_dromap_publications.sql) · Schéma des cartes publiées et de leurs opérations. Objets concernés parmi la migration `public.dromap_publications`, `public.dromap_unpublish_trashed_project`, `on_dromap_project_trashed_unpublish`, `public.dromap_unpublish_non_subscriber`, `on_dromap_billing_plan_unpublish`.
+- [`supabase/migrations/20260910_dromap_security_hardening.sql`](supabase/migrations/20260910_dromap_security_hardening.sql) · Durcissement des contrôles d’accès et des opérations serveur. Objets concernés parmi la migration `public.dromap_request_windows`, `public.dromap_take_ai_request`, `public.dromap_processed_map_checkouts`, `public.dromap_grant_single_map_checkout`, `public.dromap_publication_source_chunks`.
+- [`supabase/migrations/20260911_dromap_medium_security.sql`](supabase/migrations/20260911_dromap_medium_security.sql) · Ajustements de sécurité portant sur les opérations et les protections de données. Objets concernés parmi la migration `public.dromap_abuse_windows`, `public.dromap_take_abuse_request`, `public.dromap_storage_usage`, `dromap_storage_usage_own`, `public.dromap_account_chunk_storage`, `dromap_project_storage_guard`.
+- [`supabase/migrations/20260917_dromap_retention.sql`](supabase/migrations/20260917_dromap_retention.sql) · Règles et fonctions de conservation et de purge. Objets concernés parmi la migration `public.dromap_purge_expired_technical_data`, `public.dromap_inactive_accounts_review`.
+- [`supabase/migrations/20261102203608_dromap_beta_release.sql`](supabase/migrations/20261102203608_dromap_beta_release.sql) · Schéma et réglages liés au mode bêta. Objets concernés parmi la migration `public.dromap_projects`, `public.dromap_project_release_guard`, `dromap_project_release_guard`, `public.dromap_beta_save_project`, `public.dromap_purge_beta_trash`.
+- [`supabase/migrations/20261105122343_dromap_email_exists.sql`](supabase/migrations/20261105122343_dromap_email_exists.sql) · Fonction de recherche d’existence d’un e-mail pour les parcours de compte. Objets concernés parmi la migration `public.dromap_email_exists`.
+- [`supabase/migrations/20261105174937_dromap_admin_users_overview.sql`](supabase/migrations/20261105174937_dromap_admin_users_overview.sql) · Vue d’administration des utilisateurs. Objets concernés parmi la migration `public.dromap_admin_users_overview`.
+- [`supabase/migrations/20261105175633_dromap_admin_users_overview_details.sql`](supabase/migrations/20261105175633_dromap_admin_users_overview_details.sql) · Complète la vue d’administration des utilisateurs avec des détails supplémentaires. Objets concernés parmi la migration `public.dromap_admin_users_overview`.
+- [`supabase/migrations/20261106171831_dromap_tester_project_quota.sql`](supabase/migrations/20261106171831_dromap_tester_project_quota.sql) · Prise en charge du quota de projet des comptes tester. Objets concernés parmi la migration `public.dromap_beta_save_project`.
+- [`supabase/migrations/20261116082531_restrict_automatic_function_execution.sql`](supabase/migrations/20261116082531_restrict_automatic_function_execution.sql) · Restreint l’exécution des fonctions automatiques.
+- [`supabase/migrations/20261116153000_dromap_beta_ai_access.sql`](supabase/migrations/20261116153000_dromap_beta_ai_access.sql) · Attribution explicite de l’accès bêta à l’IA. Objets concernés parmi la migration `public.dromap_billing_accounts`.
+- [`supabase/migrations/20261208192523_dromap_admin_users_overview_inactivity.sql`](supabase/migrations/20261208192523_dromap_admin_users_overview_inactivity.sql) · Ajoute les informations d’inactivité à la vue d’administration. Objets concernés parmi la migration `public.dromap_admin_users_overview`.
+- [`supabase/migrations/20261216104024_dromap_admin_users_overview_account_age.sql`](supabase/migrations/20261216104024_dromap_admin_users_overview_account_age.sql) · Ajoute l’ancienneté du compte à la vue d’administration. Objets concernés parmi la migration `public.dromap_admin_users_overview`.
+- [`supabase/templates/confirmation.html`](supabase/templates/confirmation.html) · Modèle HTML d’e-mail de confirmation DroMap.
+- [`supabase/templates/README.md`](supabase/templates/README.md) · Explique où configurer le modèle e-mail dans Supabase.
+
+<a id="fichiers-11"></a>
+
+## Tests, fixtures et recettes
+
+- [`tests/ai-bulk-geodata.test.mjs`](tests/ai-bulk-geodata.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « la zone signifie les limites du projet et exclut les points hors zone », « les villes utilisent un seuil strict et le pays demandé », « les capitales européennes suivent le code du pays et les limites de la zone ».
+- [`tests/ai-label-policy.test.mjs`](tests/ai-label-policy.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « les marqueurs IA n'affichent aucune étiquette implicite », « une demande explicite montre les noms à la taille habituelle », « sans étiquettes l'emporte sur une autre mention de noms ».
+- [`tests/ai/assistant-contract.test.mjs`](tests/ai/assistant-contract.test.mjs) · Tests des parcours et contrats de l’assistant. Cas vérifiés parmi la suite « requêtes simples : modèle rapide », « carte historique, bâtiments et routes : modèle complexe et validation humaine », « demande OTAN/Pacte : complexe et aucune zone géométrique vide acceptée ».
+- [`tests/ai/assistant-controls.test.mjs`](tests/ai/assistant-controls.test.mjs) · Tests des parcours et contrats de l’assistant. Cas vérifiés parmi la suite « une recherche factuelle exige un appel web réel et ne valide pas une réponse sans recherche », « les géométries conservent les îles et les trous, sans accepter des coordonnées invalides », « R06 N17 : une mairie ne présélectionne pas le voisinage et un groupe absent bloque l’import ».
+- [`tests/ai/battery-regressions.test.mjs`](tests/ai/battery-regressions.test.mjs) · Tests des parcours et contrats de l’assistant. Cas vérifiés parmi la suite « N05: les cercles autour de chaque gare ne déclenchent pas une recherche exhaustive », « N07 et N19: crée et communes empruntent les données structurées », « N06 N08 N10: noms normaux des points sans étiquettes sur les surfaces ».
+- [`tests/ai/reported-regressions.test.mjs`](tests/ai/reported-regressions.test.mjs) · Tests des parcours et contrats de l’assistant. Cas vérifiés parmi la suite « 19 : le schéma accepte des flux proportionnels courbes », « 19 : les poignées conservent les extrémités et créent une courbure effective », « les flux, traits et surfaces respectent sans étiquettes ».
+- [`tests/basemap-labels.test.mjs`](tests/basemap-labels.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « les variantes sans écritures et les deux commandes partagent le même réglage », « trois clics reconnus sur le fond blanc déclenchent la suggestion ».
+- [`tests/basemap-zone-fill.test.mjs`](tests/basemap-zone-fill.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « le fond colore les zones fermées en préservant les trous », « la suggestion de remplissage exige une même zone délimitée pour tous les clics », « seuls les remplissages locaux visibles remplacent la couleur de fond ».
+- [`tests/curved-line.test.mjs`](tests/curved-line.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « curve preserves endpoints and the bend handle exactly, including persistence », « curve is smooth in map/export projection, at all display scales », « two clicks create a straight curve ready to bend; degenerate points stay finite ».
+- [`tests/custom-marker-composition-recette.md`](tests/custom-marker-composition-recette.md) · Recette manuelle de composition et d’édition des marqueurs personnalisés.
+- [`tests/custom-marker-composition.test.mjs`](tests/custom-marker-composition.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « APP-6E markers are native built-ins with vector artwork and editable fill », « APP-6E affiliations have defaults and unit amplifiers carry through the legend key », « OTAN echelons follow the requested dot and bar counts ».
+- [`tests/editable-marker-placement.test.mjs`](tests/editable-marker-placement.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « une flèche attachée suit la poignée et garde sa longueur sur la courbe modifiée », « la pose crée des objets natifs et les réunit dans une entrée de légende », « une série garde son espacement et se complète quand le trait s’allonge ».
+- [`tests/editor-history-performance.test.mjs`](tests/editor-history-performance.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « une limite de fuseau reste derrière les objets et accepte un changement de plan », « un aperçu de réglages DroMap respecte la géométrie et les autres changements enregistrés », « une extraction GeoJSON conserve l'identité des entités restantes après rechargement ».
+- [`tests/editor-multi-selection.test.mjs`](tests/editor-multi-selection.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « les limites de taille préservent l’écart entre les objets », « les objets fusionnés se sélectionnent ensemble et leur déplacement est annulable en une fois ».
+- [`tests/export-legend-interactions.test.mjs`](tests/export-legend-interactions.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « la mention applique le texte personnalisé tout en conservant DroMap », « un dépôt dans un sous-titre enregistre la section et l'ordre ensemble », « l’index des zones conserve les superpositions, leur couleur et leurs réglages ».
+- [`tests/export-page-title.test.mjs`](tests/export-page-title.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « en format automatique, le titre ajoute une bande au-dessus de la carte et de la légende », « le titre dans le cadre préserve les dimensions des formats fixes », « le centrage sur la carte seule suit le milieu de la carte avec une légende latérale ».
+- [`tests/export-preview-disposal.test.mjs`](tests/export-preview-disposal.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « le retrait d’un gros aperçu rend régulièrement la main au navigateur ».
+- [`tests/feature-map-labels.test.mjs`](tests/feature-map-labels.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « l’étiquette se centre dans la portion visible de la zone », « l’étiquette évite les trous et retrouve une intersection étroite dans un coin », « une zone près de l’antiméridien utilise le cadrage de la zone de travail ».
+- [`tests/fixtures/overture-buildings.parquet`](tests/fixtures/overture-buildings.parquet) · Échantillon Parquet de bâtiments pour les tests Overture et GeoArrow.
+- [`tests/geoarrow-wasm.test.mjs`](tests/geoarrow-wasm.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « GeoArrow navigateur : initialisation WASM, lecture GeoParquet par plages et filtrage spatial ».
+- [`tests/map-insets.test.mjs`](tests/map-insets.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « l’éditeur et le rendu de l’encart réutilisent le style Classique », « les encarts conservent leurs cartes et leur disposition lors d’une restauration », « l’échelle d’un encart suit ses propres limites et reste lisible sur un petit cadre ».
+- [`tests/marker-symbol-search.test.mjs`](tests/marker-symbol-search.test.mjs) · Régressions sur le catalogue principal réel pour les libellés, identifiants, alias, fautes, pluriels, pagination et requêtes sans résultat. Vérifie la couverture des mots-clés et le rendu des nouveaux pictogrammes Pinhead.
+- [`tests/nato-marker-presets.test.mjs`](tests/nato-marker-presets.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « les réglages OTAN du compte, du projet et du pictogramme se superposent », « un ancien raccourci garde les réglages qui diffèrent de son style d’origine ».
+- [`tests/project-persistence-performance.test.mjs`](tests/project-persistence-performance.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « un checkpoint conserve le contenu après rechargement sans réécrire les autres projets », « le codec garde les anciens formats gzip et base64 et les caractères UTF-8 ».
+- [`tests/project-quota.test.mjs`](tests/project-quota.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « beta: tester can create a fourth map without changing existing maps », « beta: other plans retain the three active map limit », « complete mode remains unlimited and guest replacement remains explicit ».
+- [`tests/project-save-safety.test.mjs`](tests/project-save-safety.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « saving does not delete another revision, including after an ambiguous server failure », « a conflict keeps local content and requires an explicit choice », « a local write failure keeps the editor dirty and is recoverable on retry ».
+- [`tests/react-effects.test.mjs`](tests/react-effects.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « les poignées du groupe redimensionnent les géométries et les figurés autour du même point », « Mes projets : Dupliquer reste accessible hors du cadre de la vignette », « rendu : fermer le panneau ne recopie pas les réglages de légende ».
+- [`tests/road-overpass.test.mjs`](tests/road-overpass.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « les autoroutes d’une zone d’environ 565 000 km² sont demandées par secteurs dès le départ », « seul un secteur en échec est redécoupé et un résultat partiel est refusé », « l’API conserve la limite autoroutière et distingue une panne de la source ».
+- [`tests/security/automatic-function-permissions.test.mjs`](tests/security/automatic-function-permissions.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « permissions: internal signup and automatic RLS survive public EXECUTE revocation ».
+- [`tests/security/beta-release.test.mjs`](tests/security/beta-release.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « beta release: atomic quota, legacy retention, restoration, and restricted RPC », « beta AI allows only a server-granted account », « beta grants every non-AI capability to signed-in free accounts; complete mode and guests retain their rights ».
+- [`tests/security/high-risk.test.mjs`](tests/security/high-risk.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « récupération : seule une preuve récente du JWT vérifié autorise le changement », « adopt : purpose=recovery avec session mot de passe rejeté avant émission des cookies », « mot de passe : cookie falsifié, ancien mot de passe et récupération vérifiée ».
+- [`tests/security/load-source.mjs`](tests/security/load-source.mjs) · Utilitaire des tests de sécurité qui charge les sources et leurs dépendances pour les assertions ciblées.
+- [`tests/security/low-risk.test.mjs`](tests/security/low-risk.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « session : cookie de renouvellement limité à 30 jours, HttpOnly, Secure et SameSite conservés », « confidentialité : une ouverture IndexedDB retardée ne restaure pas le compte après déconnexion ».
+- [`tests/security/medium-migration.test.mjs`](tests/security/medium-migration.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « migration moyenne : compteurs partagés, stockage atomique et droits SQL », « limite d'authentification partagée, expiration, paramètres invalides et isolation des clés », « données existantes comptées ; quota concurrent impossible à dépasser ».
+- [`tests/security/medium-risk.test.mjs`](tests/security/medium-risk.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « CSRF : origines externes, sous-domaines, null et navigations refusés ; même origine acceptée », « requêtes : type JSON exigé, taille réelle contrôlée sans Content-Length et avant parsing », « requêtes : une mutation réellement vide reste valide sans Content-Type ».
+- [`tests/security/publication-images.test.mjs`](tests/security/publication-images.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « JPEG et WebP valides : octets et type MIME conservés », « anciens base64 sans padding et avec retours à la ligne acceptés », « AVIF, PNG, SVG et HTML déguisés : rejet avant le décodeur natif ».
+- [`tests/security/retention.test.mjs`](tests/security/retention.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « conservation : seules les données techniques expirées sont purgées ; revue privée des comptes ».
+- [`tests/security/security-migration.test.mjs`](tests/security/security-migration.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « migration PostgreSQL : anti-abus atomique, rejeu Stripe, rollback et privilèges », « requêtes simultanées limitées, fenêtres indépendantes par compte et service », « un nouveau paiement ouvre un cycle ; le même paiement ne le rouvre jamais ».
+- [`tests/security/signup-privacy.test.mjs`](tests/security/signup-privacy.test.mjs) · Tests de sécurité et de permissions. Cas vérifiés parmi la suite « inscription : même réponse publique pour adresse nouvelle, existante et doublon concurrent », « inscription : la connexion immédiate avec une session valide reste disponible », « inscription : validation, limites et erreur du contrôle d'existence restent bloquantes ».
+- [`tests/workspace-draft.test.mjs`](tests/workspace-draft.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « la couleur des zones est enregistrée et les anciens projets gardent le blanc », « un premier tracé reste un brouillon jusqu’à sa validation », « la sauvegarde et l’annulation retrouvent la dernière zone validée et son cadrage ».
+
+<a id="fichiers-12"></a>
+
+## Scripts de génération
+
+- [`scripts/generate-brand-assets.mjs`](scripts/generate-brand-assets.mjs) · Génère les ressources graphiques de marque.
+- [`scripts/generate-france-basemap-preview.mjs`](scripts/generate-france-basemap-preview.mjs) · Génère l’aperçu vectoriel du fond France.
+- [`scripts/generate-nato-catalogue.mjs`](scripts/generate-nato-catalogue.mjs) · Génère les index et ressources vectorielles du catalogue OTAN.
+- [`scripts/generate-white-basemap-thumbnails.mjs`](scripts/generate-white-basemap-thumbnails.mjs) · Génère les vignettes des fonds blancs, pays et continents.
+
+<a id="fichiers-13"></a>
+
+## Atelier pédagogique local
+
+- [`atelier-local/atlas.js`](atelier-local/atlas.js) · Charge les cartes et construit les interactions cartographiques de l’atelier. Repères `svg`, `isWorld`, `project`, `textAt`.
+- [`atelier-local/build-atlas.mjs`](atelier-local/build-atlas.mjs) · Construit les données et extraits cartographiques utilisés par l’atelier.
+- [`atelier-local/course.js`](atelier-local/course.js) · Orchestre le parcours, la progression, les exercices et l’état de l’interface.
+- [`atelier-local/curriculum.js`](atelier-local/curriculum.js) · Définit les chapitres, les leçons, leurs consignes et les exercices. Repères `tower`, `bridge`, `northBank`, `southBank`.
+- [`atelier-local/index.html`](atelier-local/index.html) · Structure du cours, de la progression, de la carte d’exercice et de sa légende.
+- [`atelier-local/maps/atlas.json`](atelier-local/maps/atlas.json) · Catalogue des cartes de leçon, avec métadonnées et attributions.
+- [`atelier-local/maps/city.jpg`](atelier-local/maps/city.jpg) · Extrait cartographique urbain.
+- [`atelier-local/maps/density.json`](atelier-local/maps/density.json) · Densités nationales utilisées par les exercices thématiques.
+- [`atelier-local/maps/paris.jpg`](atelier-local/maps/paris.jpg) · Extrait cartographique de Paris.
+- [`atelier-local/maps/photo.jpg`](atelier-local/maps/photo.jpg) · Extrait de photographie aérienne.
+- [`atelier-local/maps/relief.jpg`](atelier-local/maps/relief.jpg) · Extrait cartographique pour les exercices de relief.
+- [`atelier-local/maps/world.json`](atelier-local/maps/world.json) · Géométries mondiales simplifiées utilisées par l’atelier.
+- [`atelier-local/quartier.svg`](atelier-local/quartier.svg) · Illustration vectorielle de quartier utilisée comme support pédagogique.
+- [`atelier-local/serve.mjs`](atelier-local/serve.mjs) · Serveur HTTP local de l’atelier et de ses ressources.
+- [`atelier-local/style.css`](atelier-local/style.css) · Mise en page et styles du cours et de ses exercices.
+
+<a id="fichiers-14"></a>
+
+## Documents techniques et historiques
+
+- [`docs/beta-release.md`](docs/beta-release.md) · Réglages et comportements de la bêta, base partagée, contact et déploiement.
+- [`docs/data-retention-operations.md`](docs/data-retention-operations.md) · Procédure d’exploitation de la conservation et de la suppression des données.
+- [`Explications_Historique_Consignes/DROMAP_DESIGN.md`](Explications_Historique_Consignes/DROMAP_DESIGN.md) · Charte d’interface, d’interaction, de rendu cartographique et d’adaptation mobile.
+- [`Explications_Historique_Consignes/DROMAP_HISTORIQUE.md`](Explications_Historique_Consignes/DROMAP_HISTORIQUE.md) · Chronologie des changements du produit et références Git historiques.
+- [`Explications_Historique_Consignes/DROMAP_SECURITE.md`](Explications_Historique_Consignes/DROMAP_SECURITE.md) · Règles internes sur les secrets, les comptes, le stockage et les entrées.
+- [`Explications_Historique_Consignes/DROMAP_STRUCTURE_ET_EXPLICATIONS.md`](Explications_Historique_Consignes/DROMAP_STRUCTURE_ET_EXPLICATIONS.md) · Guide historique des parcours, couches techniques et services du produit.
+
+<a id="fichiers-15"></a>
+
+## Ressources publiques
+
+- [`public/basemap-france-regions-preview.svg`](public/basemap-france-regions-preview.svg) · Aperçu vectoriel du fond France avec régions.
+- [`public/basemap-nantes-classic.webp`](public/basemap-nantes-classic.webp) · Aperçu du fond classique sur Nantes.
+- [`public/basemap-nantes-ign.webp`](public/basemap-nantes-ign.webp) · Aperçu du fond IGN sur Nantes.
+- [`public/basemap-nantes-light.webp`](public/basemap-nantes-light.webp) · Aperçu du fond clair sur Nantes.
+- [`public/basemap-nantes-satellite.webp`](public/basemap-nantes-satellite.webp) · Aperçu du fond satellite sur Nantes.
+- [`public/dromap_dependency_licenses.csv`](public/dromap_dependency_licenses.csv) · Inventaire CSV des licences de dépendances.
+- [`public/dromap-icon-192.png`](public/dromap-icon-192.png) · Icône DroMap du manifeste web en 192 × 192.
+- [`public/dromap-icon-512.png`](public/dromap-icon-512.png) · Icône DroMap du manifeste web en 512 × 512.
+- [`public/dromap-logo-mark-crop.png`](public/dromap-logo-mark-crop.png) · Symbole DroMap recadré au format PNG.
+- [`public/dromap-logo.png`](public/dromap-logo.png) · Logo DroMap au format PNG.
+- [`public/dromap-logo.svg`](public/dromap-logo.svg) · Logo DroMap au format vectoriel.
+- [`public/dromap-share.png`](public/dromap-share.png) · Image de partage DroMap par défaut.
+- [`public/examples/exemple-1.webp`](public/examples/exemple-1.webp) · Image d’exemple cartographique.
+- [`public/favicon.ico`](public/favicon.ico) · Favicon du site au format ICO.
+- [`public/file.svg`](public/file.svg) · Pictogramme de fichier issu du modèle Next.js.
+- [`public/globe.svg`](public/globe.svg) · Pictogramme de globe issu du modèle Next.js.
+- [`public/next.svg`](public/next.svg) · Logo Next.js issu du modèle initial.
+- [`public/THIRD_PARTY_LICENSES.txt`](public/THIRD_PARTY_LICENSES.txt) · Avis de licences des ressources et dépendances tierces.
+- [`public/vercel.svg`](public/vercel.svg) · Logo Vercel issu du modèle initial.
+- [`public/window.svg`](public/window.svg) · Pictogramme de fenêtre issu du modèle Next.js.
+
+<a id="fichiers-16"></a>
+
+## Vignettes des fonds cartographiques
+
+- [`public/basemap-thumbnails/continent-africa.svg`](public/basemap-thumbnails/continent-africa.svg) · Vignette SVG de l’Afrique.
+- [`public/basemap-thumbnails/continent-antarctica.svg`](public/basemap-thumbnails/continent-antarctica.svg) · Vignette SVG de l’Antarctique.
+- [`public/basemap-thumbnails/continent-asia.svg`](public/basemap-thumbnails/continent-asia.svg) · Vignette SVG de l’Asie.
+- [`public/basemap-thumbnails/continent-europe-basic.svg`](public/basemap-thumbnails/continent-europe-basic.svg) · Vignette SVG de l’Europe en version simplifiée.
+- [`public/basemap-thumbnails/continent-europe.svg`](public/basemap-thumbnails/continent-europe.svg) · Vignette SVG de l’Europe.
+- [`public/basemap-thumbnails/continent-north-america.svg`](public/basemap-thumbnails/continent-north-america.svg) · Vignette SVG de l’Amérique du Nord.
+- [`public/basemap-thumbnails/continent-oceania.svg`](public/basemap-thumbnails/continent-oceania.svg) · Vignette SVG de l’Océanie.
+- [`public/basemap-thumbnails/continent-south-america.svg`](public/basemap-thumbnails/continent-south-america.svg) · Vignette SVG de l’Amérique du Sud.
+- [`public/basemap-thumbnails/country-afg.svg`](public/basemap-thumbnails/country-afg.svg) · Vignette SVG du fond Afghanistan (AFG).
+- [`public/basemap-thumbnails/country-ago-regions.svg`](public/basemap-thumbnails/country-ago-regions.svg) · Vignette SVG du fond Angola (AGO) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ago.svg`](public/basemap-thumbnails/country-ago.svg) · Vignette SVG du fond Angola (AGO).
+- [`public/basemap-thumbnails/country-alb-regions.svg`](public/basemap-thumbnails/country-alb-regions.svg) · Vignette SVG du fond Albanie (ALB) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-alb.svg`](public/basemap-thumbnails/country-alb.svg) · Vignette SVG du fond Albanie (ALB).
+- [`public/basemap-thumbnails/country-and.svg`](public/basemap-thumbnails/country-and.svg) · Vignette SVG du fond Andorre (AND).
+- [`public/basemap-thumbnails/country-are.svg`](public/basemap-thumbnails/country-are.svg) · Vignette SVG du fond Émirats arabes unis (ARE).
+- [`public/basemap-thumbnails/country-arg-regions.svg`](public/basemap-thumbnails/country-arg-regions.svg) · Vignette SVG du fond Argentine (ARG) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-arg.svg`](public/basemap-thumbnails/country-arg.svg) · Vignette SVG du fond Argentine (ARG).
+- [`public/basemap-thumbnails/country-arm-regions.svg`](public/basemap-thumbnails/country-arm-regions.svg) · Vignette SVG du fond Arménie (ARM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-arm.svg`](public/basemap-thumbnails/country-arm.svg) · Vignette SVG du fond Arménie (ARM).
+- [`public/basemap-thumbnails/country-atg.svg`](public/basemap-thumbnails/country-atg.svg) · Vignette SVG du fond Antigua-et-Barbuda (ATG).
+- [`public/basemap-thumbnails/country-aus-regions.svg`](public/basemap-thumbnails/country-aus-regions.svg) · Vignette SVG du fond Australie (AUS) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-aus.svg`](public/basemap-thumbnails/country-aus.svg) · Vignette SVG du fond Australie (AUS).
+- [`public/basemap-thumbnails/country-aut-regions.svg`](public/basemap-thumbnails/country-aut-regions.svg) · Vignette SVG du fond Autriche (AUT) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-aut.svg`](public/basemap-thumbnails/country-aut.svg) · Vignette SVG du fond Autriche (AUT).
+- [`public/basemap-thumbnails/country-aze-regions.svg`](public/basemap-thumbnails/country-aze-regions.svg) · Vignette SVG du fond Azerbaïdjan (AZE) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-aze.svg`](public/basemap-thumbnails/country-aze.svg) · Vignette SVG du fond Azerbaïdjan (AZE).
+- [`public/basemap-thumbnails/country-bdi-regions.svg`](public/basemap-thumbnails/country-bdi-regions.svg) · Vignette SVG du fond Burundi (BDI) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-bdi.svg`](public/basemap-thumbnails/country-bdi.svg) · Vignette SVG du fond Burundi (BDI).
+- [`public/basemap-thumbnails/country-bel-regions.svg`](public/basemap-thumbnails/country-bel-regions.svg) · Vignette SVG du fond Belgique (BEL) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-bel.svg`](public/basemap-thumbnails/country-bel.svg) · Vignette SVG du fond Belgique (BEL).
+- [`public/basemap-thumbnails/country-ben-regions.svg`](public/basemap-thumbnails/country-ben-regions.svg) · Vignette SVG du fond Bénin (BEN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ben.svg`](public/basemap-thumbnails/country-ben.svg) · Vignette SVG du fond Bénin (BEN).
+- [`public/basemap-thumbnails/country-bfa-regions.svg`](public/basemap-thumbnails/country-bfa-regions.svg) · Vignette SVG du fond Burkina Faso (BFA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-bfa.svg`](public/basemap-thumbnails/country-bfa.svg) · Vignette SVG du fond Burkina Faso (BFA).
+- [`public/basemap-thumbnails/country-bgd-regions.svg`](public/basemap-thumbnails/country-bgd-regions.svg) · Vignette SVG du fond Bangladesh (BGD) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-bgd.svg`](public/basemap-thumbnails/country-bgd.svg) · Vignette SVG du fond Bangladesh (BGD).
+- [`public/basemap-thumbnails/country-bgr-regions.svg`](public/basemap-thumbnails/country-bgr-regions.svg) · Vignette SVG du fond Bulgarie (BGR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-bgr.svg`](public/basemap-thumbnails/country-bgr.svg) · Vignette SVG du fond Bulgarie (BGR).
+- [`public/basemap-thumbnails/country-bhr.svg`](public/basemap-thumbnails/country-bhr.svg) · Vignette SVG du fond Bahreïn (BHR).
+- [`public/basemap-thumbnails/country-bhs.svg`](public/basemap-thumbnails/country-bhs.svg) · Vignette SVG du fond Bahamas (BHS).
+- [`public/basemap-thumbnails/country-bih-regions.svg`](public/basemap-thumbnails/country-bih-regions.svg) · Vignette SVG du fond Bosnie-Herzégovine (BIH) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-bih.svg`](public/basemap-thumbnails/country-bih.svg) · Vignette SVG du fond Bosnie-Herzégovine (BIH).
+- [`public/basemap-thumbnails/country-blr-regions.svg`](public/basemap-thumbnails/country-blr-regions.svg) · Vignette SVG du fond Biélorussie (BLR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-blr.svg`](public/basemap-thumbnails/country-blr.svg) · Vignette SVG du fond Biélorussie (BLR).
+- [`public/basemap-thumbnails/country-blz.svg`](public/basemap-thumbnails/country-blz.svg) · Vignette SVG du fond Belize (BLZ).
+- [`public/basemap-thumbnails/country-bol-regions.svg`](public/basemap-thumbnails/country-bol-regions.svg) · Vignette SVG du fond Bolivie (BOL) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-bol.svg`](public/basemap-thumbnails/country-bol.svg) · Vignette SVG du fond Bolivie (BOL).
+- [`public/basemap-thumbnails/country-bra-regions.svg`](public/basemap-thumbnails/country-bra-regions.svg) · Vignette SVG du fond Brésil (BRA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-bra.svg`](public/basemap-thumbnails/country-bra.svg) · Vignette SVG du fond Brésil (BRA).
+- [`public/basemap-thumbnails/country-brb.svg`](public/basemap-thumbnails/country-brb.svg) · Vignette SVG du fond Barbade (BRB).
+- [`public/basemap-thumbnails/country-brn.svg`](public/basemap-thumbnails/country-brn.svg) · Vignette SVG du fond Brunei (BRN).
+- [`public/basemap-thumbnails/country-btn-regions.svg`](public/basemap-thumbnails/country-btn-regions.svg) · Vignette SVG du fond Bhoutan (BTN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-btn.svg`](public/basemap-thumbnails/country-btn.svg) · Vignette SVG du fond Bhoutan (BTN).
+- [`public/basemap-thumbnails/country-bwa-regions.svg`](public/basemap-thumbnails/country-bwa-regions.svg) · Vignette SVG du fond Botswana (BWA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-bwa.svg`](public/basemap-thumbnails/country-bwa.svg) · Vignette SVG du fond Botswana (BWA).
+- [`public/basemap-thumbnails/country-caf-regions.svg`](public/basemap-thumbnails/country-caf-regions.svg) · Vignette SVG du fond République centrafricaine (CAF) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-caf.svg`](public/basemap-thumbnails/country-caf.svg) · Vignette SVG du fond République centrafricaine (CAF).
+- [`public/basemap-thumbnails/country-can-regions.svg`](public/basemap-thumbnails/country-can-regions.svg) · Vignette SVG du fond Canada (CAN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-can.svg`](public/basemap-thumbnails/country-can.svg) · Vignette SVG du fond Canada (CAN).
+- [`public/basemap-thumbnails/country-che-regions.svg`](public/basemap-thumbnails/country-che-regions.svg) · Vignette SVG du fond Suisse (CHE) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-che.svg`](public/basemap-thumbnails/country-che.svg) · Vignette SVG du fond Suisse (CHE).
+- [`public/basemap-thumbnails/country-chl-regions.svg`](public/basemap-thumbnails/country-chl-regions.svg) · Vignette SVG du fond Chili (CHL) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-chl.svg`](public/basemap-thumbnails/country-chl.svg) · Vignette SVG du fond Chili (CHL).
+- [`public/basemap-thumbnails/country-chn-regions.svg`](public/basemap-thumbnails/country-chn-regions.svg) · Vignette SVG du fond Chine (CHN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-chn.svg`](public/basemap-thumbnails/country-chn.svg) · Vignette SVG du fond Chine (CHN).
+- [`public/basemap-thumbnails/country-civ-regions.svg`](public/basemap-thumbnails/country-civ-regions.svg) · Vignette SVG du fond Côte d’Ivoire (CIV) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-civ.svg`](public/basemap-thumbnails/country-civ.svg) · Vignette SVG du fond Côte d’Ivoire (CIV).
+- [`public/basemap-thumbnails/country-cmr-regions.svg`](public/basemap-thumbnails/country-cmr-regions.svg) · Vignette SVG du fond Cameroun (CMR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-cmr.svg`](public/basemap-thumbnails/country-cmr.svg) · Vignette SVG du fond Cameroun (CMR).
+- [`public/basemap-thumbnails/country-cod-regions.svg`](public/basemap-thumbnails/country-cod-regions.svg) · Vignette SVG du fond Congo-Kinshasa (COD) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-cod.svg`](public/basemap-thumbnails/country-cod.svg) · Vignette SVG du fond Congo-Kinshasa (COD).
+- [`public/basemap-thumbnails/country-cog-regions.svg`](public/basemap-thumbnails/country-cog-regions.svg) · Vignette SVG du fond Congo-Brazzaville (COG) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-cog.svg`](public/basemap-thumbnails/country-cog.svg) · Vignette SVG du fond Congo-Brazzaville (COG).
+- [`public/basemap-thumbnails/country-col-regions.svg`](public/basemap-thumbnails/country-col-regions.svg) · Vignette SVG du fond Colombie (COL) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-col.svg`](public/basemap-thumbnails/country-col.svg) · Vignette SVG du fond Colombie (COL).
+- [`public/basemap-thumbnails/country-com.svg`](public/basemap-thumbnails/country-com.svg) · Vignette SVG du fond Comores (COM).
+- [`public/basemap-thumbnails/country-cpv.svg`](public/basemap-thumbnails/country-cpv.svg) · Vignette SVG du fond Cap-Vert (CPV).
+- [`public/basemap-thumbnails/country-cri-regions.svg`](public/basemap-thumbnails/country-cri-regions.svg) · Vignette SVG du fond Costa Rica (CRI) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-cri.svg`](public/basemap-thumbnails/country-cri.svg) · Vignette SVG du fond Costa Rica (CRI).
+- [`public/basemap-thumbnails/country-cub-regions.svg`](public/basemap-thumbnails/country-cub-regions.svg) · Vignette SVG du fond Cuba (CUB) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-cub.svg`](public/basemap-thumbnails/country-cub.svg) · Vignette SVG du fond Cuba (CUB).
+- [`public/basemap-thumbnails/country-cyp.svg`](public/basemap-thumbnails/country-cyp.svg) · Vignette SVG du fond Chypre (CYP).
+- [`public/basemap-thumbnails/country-cze-regions.svg`](public/basemap-thumbnails/country-cze-regions.svg) · Vignette SVG du fond Tchéquie (CZE) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-cze.svg`](public/basemap-thumbnails/country-cze.svg) · Vignette SVG du fond Tchéquie (CZE).
+- [`public/basemap-thumbnails/country-deu-regions.svg`](public/basemap-thumbnails/country-deu-regions.svg) · Vignette SVG du fond Allemagne (DEU) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-deu.svg`](public/basemap-thumbnails/country-deu.svg) · Vignette SVG du fond Allemagne (DEU).
+- [`public/basemap-thumbnails/country-dji.svg`](public/basemap-thumbnails/country-dji.svg) · Vignette SVG du fond Djibouti (DJI).
+- [`public/basemap-thumbnails/country-dma.svg`](public/basemap-thumbnails/country-dma.svg) · Vignette SVG du fond Dominique (DMA).
+- [`public/basemap-thumbnails/country-dnk-regions.svg`](public/basemap-thumbnails/country-dnk-regions.svg) · Vignette SVG du fond Danemark (DNK) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-dnk.svg`](public/basemap-thumbnails/country-dnk.svg) · Vignette SVG du fond Danemark (DNK).
+- [`public/basemap-thumbnails/country-dom-regions.svg`](public/basemap-thumbnails/country-dom-regions.svg) · Vignette SVG du fond République dominicaine (DOM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-dom.svg`](public/basemap-thumbnails/country-dom.svg) · Vignette SVG du fond République dominicaine (DOM).
+- [`public/basemap-thumbnails/country-dza-regions.svg`](public/basemap-thumbnails/country-dza-regions.svg) · Vignette SVG du fond Algérie (DZA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-dza.svg`](public/basemap-thumbnails/country-dza.svg) · Vignette SVG du fond Algérie (DZA).
+- [`public/basemap-thumbnails/country-ecu-regions.svg`](public/basemap-thumbnails/country-ecu-regions.svg) · Vignette SVG du fond Équateur (ECU) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ecu.svg`](public/basemap-thumbnails/country-ecu.svg) · Vignette SVG du fond Équateur (ECU).
+- [`public/basemap-thumbnails/country-egy-regions.svg`](public/basemap-thumbnails/country-egy-regions.svg) · Vignette SVG du fond Égypte (EGY) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-egy.svg`](public/basemap-thumbnails/country-egy.svg) · Vignette SVG du fond Égypte (EGY).
+- [`public/basemap-thumbnails/country-eri-regions.svg`](public/basemap-thumbnails/country-eri-regions.svg) · Vignette SVG du fond Érythrée (ERI) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-eri.svg`](public/basemap-thumbnails/country-eri.svg) · Vignette SVG du fond Érythrée (ERI).
+- [`public/basemap-thumbnails/country-esh.svg`](public/basemap-thumbnails/country-esh.svg) · Vignette SVG du fond Sahara occidental (ESH).
+- [`public/basemap-thumbnails/country-esp-regions.svg`](public/basemap-thumbnails/country-esp-regions.svg) · Vignette SVG du fond Espagne (ESP) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-esp.svg`](public/basemap-thumbnails/country-esp.svg) · Vignette SVG du fond Espagne (ESP).
+- [`public/basemap-thumbnails/country-est-regions.svg`](public/basemap-thumbnails/country-est-regions.svg) · Vignette SVG du fond Estonie (EST) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-est.svg`](public/basemap-thumbnails/country-est.svg) · Vignette SVG du fond Estonie (EST).
+- [`public/basemap-thumbnails/country-eth-regions.svg`](public/basemap-thumbnails/country-eth-regions.svg) · Vignette SVG du fond Éthiopie (ETH) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-eth.svg`](public/basemap-thumbnails/country-eth.svg) · Vignette SVG du fond Éthiopie (ETH).
+- [`public/basemap-thumbnails/country-fin-regions.svg`](public/basemap-thumbnails/country-fin-regions.svg) · Vignette SVG du fond Finlande (FIN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-fin.svg`](public/basemap-thumbnails/country-fin.svg) · Vignette SVG du fond Finlande (FIN).
+- [`public/basemap-thumbnails/country-fji.svg`](public/basemap-thumbnails/country-fji.svg) · Vignette SVG du fond Fidji (FJI).
+- [`public/basemap-thumbnails/country-fsm.svg`](public/basemap-thumbnails/country-fsm.svg) · Vignette SVG du fond Micronésie (FSM).
+- [`public/basemap-thumbnails/country-gab-regions.svg`](public/basemap-thumbnails/country-gab-regions.svg) · Vignette SVG du fond Gabon (GAB) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-gab.svg`](public/basemap-thumbnails/country-gab.svg) · Vignette SVG du fond Gabon (GAB).
+- [`public/basemap-thumbnails/country-gbr-regions.svg`](public/basemap-thumbnails/country-gbr-regions.svg) · Vignette SVG du fond Royaume-Uni (GBR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-gbr.svg`](public/basemap-thumbnails/country-gbr.svg) · Vignette SVG du fond Royaume-Uni (GBR).
+- [`public/basemap-thumbnails/country-geo-regions.svg`](public/basemap-thumbnails/country-geo-regions.svg) · Vignette SVG du fond Géorgie (GEO) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-geo.svg`](public/basemap-thumbnails/country-geo.svg) · Vignette SVG du fond Géorgie (GEO).
+- [`public/basemap-thumbnails/country-gha-regions.svg`](public/basemap-thumbnails/country-gha-regions.svg) · Vignette SVG du fond Ghana (GHA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-gha.svg`](public/basemap-thumbnails/country-gha.svg) · Vignette SVG du fond Ghana (GHA).
+- [`public/basemap-thumbnails/country-gin-regions.svg`](public/basemap-thumbnails/country-gin-regions.svg) · Vignette SVG du fond Guinée (GIN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-gin.svg`](public/basemap-thumbnails/country-gin.svg) · Vignette SVG du fond Guinée (GIN).
+- [`public/basemap-thumbnails/country-gmb.svg`](public/basemap-thumbnails/country-gmb.svg) · Vignette SVG du fond Gambie (GMB).
+- [`public/basemap-thumbnails/country-gnb.svg`](public/basemap-thumbnails/country-gnb.svg) · Vignette SVG du fond Guinée-Bissau (GNB).
+- [`public/basemap-thumbnails/country-gnq.svg`](public/basemap-thumbnails/country-gnq.svg) · Vignette SVG du fond Guinée équatoriale (GNQ).
+- [`public/basemap-thumbnails/country-grc-regions.svg`](public/basemap-thumbnails/country-grc-regions.svg) · Vignette SVG du fond Grèce (GRC) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-grc.svg`](public/basemap-thumbnails/country-grc.svg) · Vignette SVG du fond Grèce (GRC).
+- [`public/basemap-thumbnails/country-grd.svg`](public/basemap-thumbnails/country-grd.svg) · Vignette SVG du fond Grenade (GRD).
+- [`public/basemap-thumbnails/country-grl.svg`](public/basemap-thumbnails/country-grl.svg) · Vignette SVG du fond Groenland (GRL).
+- [`public/basemap-thumbnails/country-gtm-regions.svg`](public/basemap-thumbnails/country-gtm-regions.svg) · Vignette SVG du fond Guatemala (GTM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-gtm.svg`](public/basemap-thumbnails/country-gtm.svg) · Vignette SVG du fond Guatemala (GTM).
+- [`public/basemap-thumbnails/country-guy.svg`](public/basemap-thumbnails/country-guy.svg) · Vignette SVG du fond Guyana (GUY).
+- [`public/basemap-thumbnails/country-hnd-regions.svg`](public/basemap-thumbnails/country-hnd-regions.svg) · Vignette SVG du fond Honduras (HND) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-hnd.svg`](public/basemap-thumbnails/country-hnd.svg) · Vignette SVG du fond Honduras (HND).
+- [`public/basemap-thumbnails/country-hrv-regions.svg`](public/basemap-thumbnails/country-hrv-regions.svg) · Vignette SVG du fond Croatie (HRV) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-hrv.svg`](public/basemap-thumbnails/country-hrv.svg) · Vignette SVG du fond Croatie (HRV).
+- [`public/basemap-thumbnails/country-hti-regions.svg`](public/basemap-thumbnails/country-hti-regions.svg) · Vignette SVG du fond Haïti (HTI) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-hti.svg`](public/basemap-thumbnails/country-hti.svg) · Vignette SVG du fond Haïti (HTI).
+- [`public/basemap-thumbnails/country-hun-regions.svg`](public/basemap-thumbnails/country-hun-regions.svg) · Vignette SVG du fond Hongrie (HUN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-hun.svg`](public/basemap-thumbnails/country-hun.svg) · Vignette SVG du fond Hongrie (HUN).
+- [`public/basemap-thumbnails/country-idn-regions.svg`](public/basemap-thumbnails/country-idn-regions.svg) · Vignette SVG du fond Indonésie (IDN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-idn.svg`](public/basemap-thumbnails/country-idn.svg) · Vignette SVG du fond Indonésie (IDN).
+- [`public/basemap-thumbnails/country-ind-regions.svg`](public/basemap-thumbnails/country-ind-regions.svg) · Vignette SVG du fond Inde (IND) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ind.svg`](public/basemap-thumbnails/country-ind.svg) · Vignette SVG du fond Inde (IND).
+- [`public/basemap-thumbnails/country-irl-regions.svg`](public/basemap-thumbnails/country-irl-regions.svg) · Vignette SVG du fond Irlande (IRL) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-irl.svg`](public/basemap-thumbnails/country-irl.svg) · Vignette SVG du fond Irlande (IRL).
+- [`public/basemap-thumbnails/country-irn-regions.svg`](public/basemap-thumbnails/country-irn-regions.svg) · Vignette SVG du fond Iran (IRN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-irn.svg`](public/basemap-thumbnails/country-irn.svg) · Vignette SVG du fond Iran (IRN).
+- [`public/basemap-thumbnails/country-irq-regions.svg`](public/basemap-thumbnails/country-irq-regions.svg) · Vignette SVG du fond Irak (IRQ) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-irq.svg`](public/basemap-thumbnails/country-irq.svg) · Vignette SVG du fond Irak (IRQ).
+- [`public/basemap-thumbnails/country-isl.svg`](public/basemap-thumbnails/country-isl.svg) · Vignette SVG du fond Islande (ISL).
+- [`public/basemap-thumbnails/country-isr.svg`](public/basemap-thumbnails/country-isr.svg) · Vignette SVG du fond Israël (ISR).
+- [`public/basemap-thumbnails/country-ita-regions.svg`](public/basemap-thumbnails/country-ita-regions.svg) · Vignette SVG du fond Italie (ITA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ita.svg`](public/basemap-thumbnails/country-ita.svg) · Vignette SVG du fond Italie (ITA).
+- [`public/basemap-thumbnails/country-jam-regions.svg`](public/basemap-thumbnails/country-jam-regions.svg) · Vignette SVG du fond Jamaïque (JAM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-jam.svg`](public/basemap-thumbnails/country-jam.svg) · Vignette SVG du fond Jamaïque (JAM).
+- [`public/basemap-thumbnails/country-jor-regions.svg`](public/basemap-thumbnails/country-jor-regions.svg) · Vignette SVG du fond Jordanie (JOR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-jor.svg`](public/basemap-thumbnails/country-jor.svg) · Vignette SVG du fond Jordanie (JOR).
+- [`public/basemap-thumbnails/country-jpn-regions.svg`](public/basemap-thumbnails/country-jpn-regions.svg) · Vignette SVG du fond Japon (JPN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-jpn.svg`](public/basemap-thumbnails/country-jpn.svg) · Vignette SVG du fond Japon (JPN).
+- [`public/basemap-thumbnails/country-kaz-regions.svg`](public/basemap-thumbnails/country-kaz-regions.svg) · Vignette SVG du fond Kazakhstan (KAZ) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-kaz.svg`](public/basemap-thumbnails/country-kaz.svg) · Vignette SVG du fond Kazakhstan (KAZ).
+- [`public/basemap-thumbnails/country-ken-regions.svg`](public/basemap-thumbnails/country-ken-regions.svg) · Vignette SVG du fond Kenya (KEN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ken.svg`](public/basemap-thumbnails/country-ken.svg) · Vignette SVG du fond Kenya (KEN).
+- [`public/basemap-thumbnails/country-kgz-regions.svg`](public/basemap-thumbnails/country-kgz-regions.svg) · Vignette SVG du fond Kirghizstan (KGZ) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-kgz.svg`](public/basemap-thumbnails/country-kgz.svg) · Vignette SVG du fond Kirghizstan (KGZ).
+- [`public/basemap-thumbnails/country-khm-regions.svg`](public/basemap-thumbnails/country-khm-regions.svg) · Vignette SVG du fond Cambodge (KHM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-khm.svg`](public/basemap-thumbnails/country-khm.svg) · Vignette SVG du fond Cambodge (KHM).
+- [`public/basemap-thumbnails/country-kir.svg`](public/basemap-thumbnails/country-kir.svg) · Vignette SVG du fond Kiribati (KIR).
+- [`public/basemap-thumbnails/country-kna.svg`](public/basemap-thumbnails/country-kna.svg) · Vignette SVG du fond Saint-Christophe-et-Niévès (KNA).
+- [`public/basemap-thumbnails/country-kor-regions.svg`](public/basemap-thumbnails/country-kor-regions.svg) · Vignette SVG du fond Corée du Sud (KOR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-kor.svg`](public/basemap-thumbnails/country-kor.svg) · Vignette SVG du fond Corée du Sud (KOR).
+- [`public/basemap-thumbnails/country-kos.svg`](public/basemap-thumbnails/country-kos.svg) · Vignette SVG du fond KOS.
+- [`public/basemap-thumbnails/country-kwt.svg`](public/basemap-thumbnails/country-kwt.svg) · Vignette SVG du fond Koweït (KWT).
+- [`public/basemap-thumbnails/country-lao-regions.svg`](public/basemap-thumbnails/country-lao-regions.svg) · Vignette SVG du fond Laos (LAO) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-lao.svg`](public/basemap-thumbnails/country-lao.svg) · Vignette SVG du fond Laos (LAO).
+- [`public/basemap-thumbnails/country-lbn-regions.svg`](public/basemap-thumbnails/country-lbn-regions.svg) · Vignette SVG du fond Liban (LBN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-lbn.svg`](public/basemap-thumbnails/country-lbn.svg) · Vignette SVG du fond Liban (LBN).
+- [`public/basemap-thumbnails/country-lbr-regions.svg`](public/basemap-thumbnails/country-lbr-regions.svg) · Vignette SVG du fond Liberia (LBR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-lbr.svg`](public/basemap-thumbnails/country-lbr.svg) · Vignette SVG du fond Liberia (LBR).
+- [`public/basemap-thumbnails/country-lby-regions.svg`](public/basemap-thumbnails/country-lby-regions.svg) · Vignette SVG du fond Libye (LBY) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-lby.svg`](public/basemap-thumbnails/country-lby.svg) · Vignette SVG du fond Libye (LBY).
+- [`public/basemap-thumbnails/country-lca.svg`](public/basemap-thumbnails/country-lca.svg) · Vignette SVG du fond Sainte-Lucie (LCA).
+- [`public/basemap-thumbnails/country-lie.svg`](public/basemap-thumbnails/country-lie.svg) · Vignette SVG du fond Liechtenstein (LIE).
+- [`public/basemap-thumbnails/country-lka-regions.svg`](public/basemap-thumbnails/country-lka-regions.svg) · Vignette SVG du fond Sri Lanka (LKA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-lka.svg`](public/basemap-thumbnails/country-lka.svg) · Vignette SVG du fond Sri Lanka (LKA).
+- [`public/basemap-thumbnails/country-lso-regions.svg`](public/basemap-thumbnails/country-lso-regions.svg) · Vignette SVG du fond Lesotho (LSO) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-lso.svg`](public/basemap-thumbnails/country-lso.svg) · Vignette SVG du fond Lesotho (LSO).
+- [`public/basemap-thumbnails/country-ltu-regions.svg`](public/basemap-thumbnails/country-ltu-regions.svg) · Vignette SVG du fond Lituanie (LTU) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ltu.svg`](public/basemap-thumbnails/country-ltu.svg) · Vignette SVG du fond Lituanie (LTU).
+- [`public/basemap-thumbnails/country-lux.svg`](public/basemap-thumbnails/country-lux.svg) · Vignette SVG du fond Luxembourg (LUX).
+- [`public/basemap-thumbnails/country-lva-regions.svg`](public/basemap-thumbnails/country-lva-regions.svg) · Vignette SVG du fond Lettonie (LVA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-lva.svg`](public/basemap-thumbnails/country-lva.svg) · Vignette SVG du fond Lettonie (LVA).
+- [`public/basemap-thumbnails/country-mar-regions.svg`](public/basemap-thumbnails/country-mar-regions.svg) · Vignette SVG du fond Maroc (MAR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mar.svg`](public/basemap-thumbnails/country-mar.svg) · Vignette SVG du fond Maroc (MAR).
+- [`public/basemap-thumbnails/country-mco.svg`](public/basemap-thumbnails/country-mco.svg) · Vignette SVG du fond Monaco (MCO).
+- [`public/basemap-thumbnails/country-mda-regions.svg`](public/basemap-thumbnails/country-mda-regions.svg) · Vignette SVG du fond Moldavie (MDA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mda.svg`](public/basemap-thumbnails/country-mda.svg) · Vignette SVG du fond Moldavie (MDA).
+- [`public/basemap-thumbnails/country-mdg-regions.svg`](public/basemap-thumbnails/country-mdg-regions.svg) · Vignette SVG du fond Madagascar (MDG) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mdg.svg`](public/basemap-thumbnails/country-mdg.svg) · Vignette SVG du fond Madagascar (MDG).
+- [`public/basemap-thumbnails/country-mdv.svg`](public/basemap-thumbnails/country-mdv.svg) · Vignette SVG du fond Maldives (MDV).
+- [`public/basemap-thumbnails/country-mex-regions.svg`](public/basemap-thumbnails/country-mex-regions.svg) · Vignette SVG du fond Mexique (MEX) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mex.svg`](public/basemap-thumbnails/country-mex.svg) · Vignette SVG du fond Mexique (MEX).
+- [`public/basemap-thumbnails/country-mhl.svg`](public/basemap-thumbnails/country-mhl.svg) · Vignette SVG du fond Îles Marshall (MHL).
+- [`public/basemap-thumbnails/country-mkd-regions.svg`](public/basemap-thumbnails/country-mkd-regions.svg) · Vignette SVG du fond Macédoine du Nord (MKD) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mkd.svg`](public/basemap-thumbnails/country-mkd.svg) · Vignette SVG du fond Macédoine du Nord (MKD).
+- [`public/basemap-thumbnails/country-mli-regions.svg`](public/basemap-thumbnails/country-mli-regions.svg) · Vignette SVG du fond Mali (MLI) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mli.svg`](public/basemap-thumbnails/country-mli.svg) · Vignette SVG du fond Mali (MLI).
+- [`public/basemap-thumbnails/country-mlt.svg`](public/basemap-thumbnails/country-mlt.svg) · Vignette SVG du fond Malte (MLT).
+- [`public/basemap-thumbnails/country-mmr-regions.svg`](public/basemap-thumbnails/country-mmr-regions.svg) · Vignette SVG du fond Myanmar (Birmanie) (MMR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mmr.svg`](public/basemap-thumbnails/country-mmr.svg) · Vignette SVG du fond Myanmar (Birmanie) (MMR).
+- [`public/basemap-thumbnails/country-mne-regions.svg`](public/basemap-thumbnails/country-mne-regions.svg) · Vignette SVG du fond Monténégro (MNE) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mne.svg`](public/basemap-thumbnails/country-mne.svg) · Vignette SVG du fond Monténégro (MNE).
+- [`public/basemap-thumbnails/country-mng-regions.svg`](public/basemap-thumbnails/country-mng-regions.svg) · Vignette SVG du fond Mongolie (MNG) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mng.svg`](public/basemap-thumbnails/country-mng.svg) · Vignette SVG du fond Mongolie (MNG).
+- [`public/basemap-thumbnails/country-moz-regions.svg`](public/basemap-thumbnails/country-moz-regions.svg) · Vignette SVG du fond Mozambique (MOZ) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-moz.svg`](public/basemap-thumbnails/country-moz.svg) · Vignette SVG du fond Mozambique (MOZ).
+- [`public/basemap-thumbnails/country-mrt-regions.svg`](public/basemap-thumbnails/country-mrt-regions.svg) · Vignette SVG du fond Mauritanie (MRT) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mrt.svg`](public/basemap-thumbnails/country-mrt.svg) · Vignette SVG du fond Mauritanie (MRT).
+- [`public/basemap-thumbnails/country-mus.svg`](public/basemap-thumbnails/country-mus.svg) · Vignette SVG du fond Maurice (MUS).
+- [`public/basemap-thumbnails/country-mwi-regions.svg`](public/basemap-thumbnails/country-mwi-regions.svg) · Vignette SVG du fond Malawi (MWI) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mwi.svg`](public/basemap-thumbnails/country-mwi.svg) · Vignette SVG du fond Malawi (MWI).
+- [`public/basemap-thumbnails/country-mys-regions.svg`](public/basemap-thumbnails/country-mys-regions.svg) · Vignette SVG du fond Malaisie (MYS) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-mys.svg`](public/basemap-thumbnails/country-mys.svg) · Vignette SVG du fond Malaisie (MYS).
+- [`public/basemap-thumbnails/country-nam-regions.svg`](public/basemap-thumbnails/country-nam-regions.svg) · Vignette SVG du fond Namibie (NAM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-nam.svg`](public/basemap-thumbnails/country-nam.svg) · Vignette SVG du fond Namibie (NAM).
+- [`public/basemap-thumbnails/country-ner-regions.svg`](public/basemap-thumbnails/country-ner-regions.svg) · Vignette SVG du fond Niger (NER) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ner.svg`](public/basemap-thumbnails/country-ner.svg) · Vignette SVG du fond Niger (NER).
+- [`public/basemap-thumbnails/country-nga-regions.svg`](public/basemap-thumbnails/country-nga-regions.svg) · Vignette SVG du fond Nigeria (NGA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-nga.svg`](public/basemap-thumbnails/country-nga.svg) · Vignette SVG du fond Nigeria (NGA).
+- [`public/basemap-thumbnails/country-nic-regions.svg`](public/basemap-thumbnails/country-nic-regions.svg) · Vignette SVG du fond Nicaragua (NIC) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-nic.svg`](public/basemap-thumbnails/country-nic.svg) · Vignette SVG du fond Nicaragua (NIC).
+- [`public/basemap-thumbnails/country-nld-regions.svg`](public/basemap-thumbnails/country-nld-regions.svg) · Vignette SVG du fond Pays-Bas (NLD) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-nld.svg`](public/basemap-thumbnails/country-nld.svg) · Vignette SVG du fond Pays-Bas (NLD).
+- [`public/basemap-thumbnails/country-nor-regions.svg`](public/basemap-thumbnails/country-nor-regions.svg) · Vignette SVG du fond Norvège (NOR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-nor.svg`](public/basemap-thumbnails/country-nor.svg) · Vignette SVG du fond Norvège (NOR).
+- [`public/basemap-thumbnails/country-npl-regions.svg`](public/basemap-thumbnails/country-npl-regions.svg) · Vignette SVG du fond Népal (NPL) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-npl.svg`](public/basemap-thumbnails/country-npl.svg) · Vignette SVG du fond Népal (NPL).
+- [`public/basemap-thumbnails/country-nru.svg`](public/basemap-thumbnails/country-nru.svg) · Vignette SVG du fond Nauru (NRU).
+- [`public/basemap-thumbnails/country-nzl-regions.svg`](public/basemap-thumbnails/country-nzl-regions.svg) · Vignette SVG du fond Nouvelle-Zélande (NZL) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-nzl.svg`](public/basemap-thumbnails/country-nzl.svg) · Vignette SVG du fond Nouvelle-Zélande (NZL).
+- [`public/basemap-thumbnails/country-omn-regions.svg`](public/basemap-thumbnails/country-omn-regions.svg) · Vignette SVG du fond Oman (OMN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-omn.svg`](public/basemap-thumbnails/country-omn.svg) · Vignette SVG du fond Oman (OMN).
+- [`public/basemap-thumbnails/country-pak-regions.svg`](public/basemap-thumbnails/country-pak-regions.svg) · Vignette SVG du fond Pakistan (PAK) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-pak.svg`](public/basemap-thumbnails/country-pak.svg) · Vignette SVG du fond Pakistan (PAK).
+- [`public/basemap-thumbnails/country-pan-regions.svg`](public/basemap-thumbnails/country-pan-regions.svg) · Vignette SVG du fond Panama (PAN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-pan.svg`](public/basemap-thumbnails/country-pan.svg) · Vignette SVG du fond Panama (PAN).
+- [`public/basemap-thumbnails/country-per-regions.svg`](public/basemap-thumbnails/country-per-regions.svg) · Vignette SVG du fond Pérou (PER) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-per.svg`](public/basemap-thumbnails/country-per.svg) · Vignette SVG du fond Pérou (PER).
+- [`public/basemap-thumbnails/country-phl-regions.svg`](public/basemap-thumbnails/country-phl-regions.svg) · Vignette SVG du fond Philippines (PHL) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-phl.svg`](public/basemap-thumbnails/country-phl.svg) · Vignette SVG du fond Philippines (PHL).
+- [`public/basemap-thumbnails/country-plw.svg`](public/basemap-thumbnails/country-plw.svg) · Vignette SVG du fond Palaos (PLW).
+- [`public/basemap-thumbnails/country-png-regions.svg`](public/basemap-thumbnails/country-png-regions.svg) · Vignette SVG du fond Papouasie-Nouvelle-Guinée (PNG) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-png.svg`](public/basemap-thumbnails/country-png.svg) · Vignette SVG du fond Papouasie-Nouvelle-Guinée (PNG).
+- [`public/basemap-thumbnails/country-pol-regions.svg`](public/basemap-thumbnails/country-pol-regions.svg) · Vignette SVG du fond Pologne (POL) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-pol.svg`](public/basemap-thumbnails/country-pol.svg) · Vignette SVG du fond Pologne (POL).
+- [`public/basemap-thumbnails/country-prk-regions.svg`](public/basemap-thumbnails/country-prk-regions.svg) · Vignette SVG du fond Corée du Nord (PRK) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-prk.svg`](public/basemap-thumbnails/country-prk.svg) · Vignette SVG du fond Corée du Nord (PRK).
+- [`public/basemap-thumbnails/country-prt-regions.svg`](public/basemap-thumbnails/country-prt-regions.svg) · Vignette SVG du fond Portugal (PRT) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-prt.svg`](public/basemap-thumbnails/country-prt.svg) · Vignette SVG du fond Portugal (PRT).
+- [`public/basemap-thumbnails/country-pry-regions.svg`](public/basemap-thumbnails/country-pry-regions.svg) · Vignette SVG du fond Paraguay (PRY) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-pry.svg`](public/basemap-thumbnails/country-pry.svg) · Vignette SVG du fond Paraguay (PRY).
+- [`public/basemap-thumbnails/country-pse.svg`](public/basemap-thumbnails/country-pse.svg) · Vignette SVG du fond Territoires palestiniens (PSE).
+- [`public/basemap-thumbnails/country-qat.svg`](public/basemap-thumbnails/country-qat.svg) · Vignette SVG du fond Qatar (QAT).
+- [`public/basemap-thumbnails/country-rou-regions.svg`](public/basemap-thumbnails/country-rou-regions.svg) · Vignette SVG du fond Roumanie (ROU) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-rou.svg`](public/basemap-thumbnails/country-rou.svg) · Vignette SVG du fond Roumanie (ROU).
+- [`public/basemap-thumbnails/country-rus-regions.svg`](public/basemap-thumbnails/country-rus-regions.svg) · Vignette SVG du fond Russie (RUS) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-rus.svg`](public/basemap-thumbnails/country-rus.svg) · Vignette SVG du fond Russie (RUS).
+- [`public/basemap-thumbnails/country-rwa-regions.svg`](public/basemap-thumbnails/country-rwa-regions.svg) · Vignette SVG du fond Rwanda (RWA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-rwa.svg`](public/basemap-thumbnails/country-rwa.svg) · Vignette SVG du fond Rwanda (RWA).
+- [`public/basemap-thumbnails/country-sau-regions.svg`](public/basemap-thumbnails/country-sau-regions.svg) · Vignette SVG du fond Arabie saoudite (SAU) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-sau.svg`](public/basemap-thumbnails/country-sau.svg) · Vignette SVG du fond Arabie saoudite (SAU).
+- [`public/basemap-thumbnails/country-sdn-regions.svg`](public/basemap-thumbnails/country-sdn-regions.svg) · Vignette SVG du fond Soudan (SDN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-sdn.svg`](public/basemap-thumbnails/country-sdn.svg) · Vignette SVG du fond Soudan (SDN).
+- [`public/basemap-thumbnails/country-sen-regions.svg`](public/basemap-thumbnails/country-sen-regions.svg) · Vignette SVG du fond Sénégal (SEN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-sen.svg`](public/basemap-thumbnails/country-sen.svg) · Vignette SVG du fond Sénégal (SEN).
+- [`public/basemap-thumbnails/country-sgp.svg`](public/basemap-thumbnails/country-sgp.svg) · Vignette SVG du fond Singapour (SGP).
+- [`public/basemap-thumbnails/country-slb.svg`](public/basemap-thumbnails/country-slb.svg) · Vignette SVG du fond Îles Salomon (SLB).
+- [`public/basemap-thumbnails/country-sle.svg`](public/basemap-thumbnails/country-sle.svg) · Vignette SVG du fond Sierra Leone (SLE).
+- [`public/basemap-thumbnails/country-slv-regions.svg`](public/basemap-thumbnails/country-slv-regions.svg) · Vignette SVG du fond Salvador (SLV) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-slv.svg`](public/basemap-thumbnails/country-slv.svg) · Vignette SVG du fond Salvador (SLV).
+- [`public/basemap-thumbnails/country-smr.svg`](public/basemap-thumbnails/country-smr.svg) · Vignette SVG du fond Saint-Marin (SMR).
+- [`public/basemap-thumbnails/country-som-regions.svg`](public/basemap-thumbnails/country-som-regions.svg) · Vignette SVG du fond Somalie (SOM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-som.svg`](public/basemap-thumbnails/country-som.svg) · Vignette SVG du fond Somalie (SOM).
+- [`public/basemap-thumbnails/country-srb-regions.svg`](public/basemap-thumbnails/country-srb-regions.svg) · Vignette SVG du fond Serbie (SRB) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-srb.svg`](public/basemap-thumbnails/country-srb.svg) · Vignette SVG du fond Serbie (SRB).
+- [`public/basemap-thumbnails/country-ssd-regions.svg`](public/basemap-thumbnails/country-ssd-regions.svg) · Vignette SVG du fond Soudan du Sud (SSD) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ssd.svg`](public/basemap-thumbnails/country-ssd.svg) · Vignette SVG du fond Soudan du Sud (SSD).
+- [`public/basemap-thumbnails/country-stp.svg`](public/basemap-thumbnails/country-stp.svg) · Vignette SVG du fond Sao Tomé-et-Principe (STP).
+- [`public/basemap-thumbnails/country-sur.svg`](public/basemap-thumbnails/country-sur.svg) · Vignette SVG du fond Suriname (SUR).
+- [`public/basemap-thumbnails/country-svk-regions.svg`](public/basemap-thumbnails/country-svk-regions.svg) · Vignette SVG du fond Slovaquie (SVK) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-svk.svg`](public/basemap-thumbnails/country-svk.svg) · Vignette SVG du fond Slovaquie (SVK).
+- [`public/basemap-thumbnails/country-svn-regions.svg`](public/basemap-thumbnails/country-svn-regions.svg) · Vignette SVG du fond Slovénie (SVN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-svn.svg`](public/basemap-thumbnails/country-svn.svg) · Vignette SVG du fond Slovénie (SVN).
+- [`public/basemap-thumbnails/country-swe-regions.svg`](public/basemap-thumbnails/country-swe-regions.svg) · Vignette SVG du fond Suède (SWE) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-swe.svg`](public/basemap-thumbnails/country-swe.svg) · Vignette SVG du fond Suède (SWE).
+- [`public/basemap-thumbnails/country-swz-regions.svg`](public/basemap-thumbnails/country-swz-regions.svg) · Vignette SVG du fond Eswatini (SWZ) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-swz.svg`](public/basemap-thumbnails/country-swz.svg) · Vignette SVG du fond Eswatini (SWZ).
+- [`public/basemap-thumbnails/country-syc.svg`](public/basemap-thumbnails/country-syc.svg) · Vignette SVG du fond Seychelles (SYC).
+- [`public/basemap-thumbnails/country-syr-regions.svg`](public/basemap-thumbnails/country-syr-regions.svg) · Vignette SVG du fond Syrie (SYR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-syr.svg`](public/basemap-thumbnails/country-syr.svg) · Vignette SVG du fond Syrie (SYR).
+- [`public/basemap-thumbnails/country-tcd-regions.svg`](public/basemap-thumbnails/country-tcd-regions.svg) · Vignette SVG du fond Tchad (TCD) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-tcd.svg`](public/basemap-thumbnails/country-tcd.svg) · Vignette SVG du fond Tchad (TCD).
+- [`public/basemap-thumbnails/country-tgo-regions.svg`](public/basemap-thumbnails/country-tgo-regions.svg) · Vignette SVG du fond Togo (TGO) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-tgo.svg`](public/basemap-thumbnails/country-tgo.svg) · Vignette SVG du fond Togo (TGO).
+- [`public/basemap-thumbnails/country-tha-regions.svg`](public/basemap-thumbnails/country-tha-regions.svg) · Vignette SVG du fond Thaïlande (THA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-tha.svg`](public/basemap-thumbnails/country-tha.svg) · Vignette SVG du fond Thaïlande (THA).
+- [`public/basemap-thumbnails/country-tjk-regions.svg`](public/basemap-thumbnails/country-tjk-regions.svg) · Vignette SVG du fond Tadjikistan (TJK) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-tjk.svg`](public/basemap-thumbnails/country-tjk.svg) · Vignette SVG du fond Tadjikistan (TJK).
+- [`public/basemap-thumbnails/country-tkm-regions.svg`](public/basemap-thumbnails/country-tkm-regions.svg) · Vignette SVG du fond Turkménistan (TKM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-tkm.svg`](public/basemap-thumbnails/country-tkm.svg) · Vignette SVG du fond Turkménistan (TKM).
+- [`public/basemap-thumbnails/country-tls.svg`](public/basemap-thumbnails/country-tls.svg) · Vignette SVG du fond Timor oriental (TLS).
+- [`public/basemap-thumbnails/country-ton.svg`](public/basemap-thumbnails/country-ton.svg) · Vignette SVG du fond Tonga (TON).
+- [`public/basemap-thumbnails/country-tto.svg`](public/basemap-thumbnails/country-tto.svg) · Vignette SVG du fond Trinité-et-Tobago (TTO).
+- [`public/basemap-thumbnails/country-tun-regions.svg`](public/basemap-thumbnails/country-tun-regions.svg) · Vignette SVG du fond Tunisie (TUN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-tun.svg`](public/basemap-thumbnails/country-tun.svg) · Vignette SVG du fond Tunisie (TUN).
+- [`public/basemap-thumbnails/country-tur-regions.svg`](public/basemap-thumbnails/country-tur-regions.svg) · Vignette SVG du fond Turquie (TUR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-tur.svg`](public/basemap-thumbnails/country-tur.svg) · Vignette SVG du fond Turquie (TUR).
+- [`public/basemap-thumbnails/country-tuv.svg`](public/basemap-thumbnails/country-tuv.svg) · Vignette SVG du fond Tuvalu (TUV).
+- [`public/basemap-thumbnails/country-twn.svg`](public/basemap-thumbnails/country-twn.svg) · Vignette SVG du fond Taïwan (TWN).
+- [`public/basemap-thumbnails/country-tza-regions.svg`](public/basemap-thumbnails/country-tza-regions.svg) · Vignette SVG du fond Tanzanie (TZA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-tza.svg`](public/basemap-thumbnails/country-tza.svg) · Vignette SVG du fond Tanzanie (TZA).
+- [`public/basemap-thumbnails/country-uga-regions.svg`](public/basemap-thumbnails/country-uga-regions.svg) · Vignette SVG du fond Ouganda (UGA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-uga.svg`](public/basemap-thumbnails/country-uga.svg) · Vignette SVG du fond Ouganda (UGA).
+- [`public/basemap-thumbnails/country-ukr-regions.svg`](public/basemap-thumbnails/country-ukr-regions.svg) · Vignette SVG du fond Ukraine (UKR) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ukr.svg`](public/basemap-thumbnails/country-ukr.svg) · Vignette SVG du fond Ukraine (UKR).
+- [`public/basemap-thumbnails/country-ury-regions.svg`](public/basemap-thumbnails/country-ury-regions.svg) · Vignette SVG du fond Uruguay (URY) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ury.svg`](public/basemap-thumbnails/country-ury.svg) · Vignette SVG du fond Uruguay (URY).
+- [`public/basemap-thumbnails/country-usa-regions.svg`](public/basemap-thumbnails/country-usa-regions.svg) · Vignette SVG du fond États-Unis (USA) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-usa.svg`](public/basemap-thumbnails/country-usa.svg) · Vignette SVG du fond États-Unis (USA).
+- [`public/basemap-thumbnails/country-uzb-regions.svg`](public/basemap-thumbnails/country-uzb-regions.svg) · Vignette SVG du fond Ouzbékistan (UZB) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-uzb.svg`](public/basemap-thumbnails/country-uzb.svg) · Vignette SVG du fond Ouzbékistan (UZB).
+- [`public/basemap-thumbnails/country-vat.svg`](public/basemap-thumbnails/country-vat.svg) · Vignette SVG du fond État de la Cité du Vatican (VAT).
+- [`public/basemap-thumbnails/country-vct.svg`](public/basemap-thumbnails/country-vct.svg) · Vignette SVG du fond Saint-Vincent-et-les Grenadines (VCT).
+- [`public/basemap-thumbnails/country-ven-regions.svg`](public/basemap-thumbnails/country-ven-regions.svg) · Vignette SVG du fond Venezuela (VEN) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-ven.svg`](public/basemap-thumbnails/country-ven.svg) · Vignette SVG du fond Venezuela (VEN).
+- [`public/basemap-thumbnails/country-vnm-regions.svg`](public/basemap-thumbnails/country-vnm-regions.svg) · Vignette SVG du fond Viêt Nam (VNM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-vnm.svg`](public/basemap-thumbnails/country-vnm.svg) · Vignette SVG du fond Viêt Nam (VNM).
+- [`public/basemap-thumbnails/country-vut.svg`](public/basemap-thumbnails/country-vut.svg) · Vignette SVG du fond Vanuatu (VUT).
+- [`public/basemap-thumbnails/country-wsm.svg`](public/basemap-thumbnails/country-wsm.svg) · Vignette SVG du fond Samoa (WSM).
+- [`public/basemap-thumbnails/country-yem-regions.svg`](public/basemap-thumbnails/country-yem-regions.svg) · Vignette SVG du fond Yémen (YEM) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-yem.svg`](public/basemap-thumbnails/country-yem.svg) · Vignette SVG du fond Yémen (YEM).
+- [`public/basemap-thumbnails/country-zaf-regions.svg`](public/basemap-thumbnails/country-zaf-regions.svg) · Vignette SVG du fond Afrique du Sud (ZAF) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-zaf.svg`](public/basemap-thumbnails/country-zaf.svg) · Vignette SVG du fond Afrique du Sud (ZAF).
+- [`public/basemap-thumbnails/country-zmb-regions.svg`](public/basemap-thumbnails/country-zmb-regions.svg) · Vignette SVG du fond Zambie (ZMB) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-zmb.svg`](public/basemap-thumbnails/country-zmb.svg) · Vignette SVG du fond Zambie (ZMB).
+- [`public/basemap-thumbnails/country-zwe-regions.svg`](public/basemap-thumbnails/country-zwe-regions.svg) · Vignette SVG du fond Zimbabwe (ZWE) avec subdivisions administratives.
+- [`public/basemap-thumbnails/country-zwe.svg`](public/basemap-thumbnails/country-zwe.svg) · Vignette SVG du fond Zimbabwe (ZWE).
+- [`public/basemap-thumbnails/france-departments.svg`](public/basemap-thumbnails/france-departments.svg) · Vignette SVG de la France avec départements.
+- [`public/basemap-thumbnails/france-outline.svg`](public/basemap-thumbnails/france-outline.svg) · Vignette SVG du contour de la France.
+- [`public/basemap-thumbnails/france-regions.svg`](public/basemap-thumbnails/france-regions.svg) · Vignette SVG de la France avec régions.
+- [`public/basemap-thumbnails/white-borders-basic.svg`](public/basemap-thumbnails/white-borders-basic.svg) · Vignette SVG du fond blanc à frontières simplifiées.
+- [`public/basemap-thumbnails/white-borders.svg`](public/basemap-thumbnails/white-borders.svg) · Vignette SVG du fond blanc avec frontières.

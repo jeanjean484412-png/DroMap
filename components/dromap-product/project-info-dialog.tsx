@@ -105,7 +105,7 @@ export function DromapProjectInfoDialog({ projectId }: { projectId: string }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="dromap-project-info-title"
-        className="dromap-dialog-surface dromap-dialog-with-scroll flex w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-lg"
+        className="dromap-dialog-surface dromap-dialog-with-scroll flex w-full max-w-3xl flex-col border border-slate-200 bg-white"
       >
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
           <div>

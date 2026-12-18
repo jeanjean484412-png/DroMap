@@ -49,7 +49,7 @@ export function DromapDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="dromap-dialog-title"
-        className={`dromap-dialog-surface w-full ${maxWidthClassName} ${scrollable ? "dromap-dialog-with-scroll flex flex-col" : ""} rounded-2xl border border-slate-200 bg-white shadow-lg`}
+        className={`dromap-dialog-surface w-full ${maxWidthClassName} ${scrollable ? "dromap-dialog-with-scroll flex flex-col" : ""} border border-slate-200 bg-white shadow-lg`}
       >
         <header className={`flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4 ${scrollable ? "shrink-0" : ""}`}>
           <div>

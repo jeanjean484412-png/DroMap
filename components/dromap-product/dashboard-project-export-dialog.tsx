@@ -90,6 +90,7 @@ export function createDashboardExportInput(
     guestWatermarkText: settings?.guestWatermarkText ?? defaults.guestWatermarkText,
     showCountryNeighborContext: snapshot.showCountryNeighborContext !== false,
     basemapZoneColor: snapshot.basemapZoneColor,
+    natoMarkerPresets: snapshot.natoMarkerPresets,
     showAllFeatureLabels: snapshot.showAllFeatureLabels === true,
     showAllGeoJsonFeatureLabels: snapshot.showAllGeoJsonFeatureLabels === true,
     featureMapLabelScale: snapshot.featureMapLabelScale ?? 1,

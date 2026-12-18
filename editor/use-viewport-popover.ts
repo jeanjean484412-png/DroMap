@@ -7,6 +7,7 @@ export function useViewportPopover(
   anchorRef: RefObject<HTMLElement | null>,
   panelRef: RefObject<HTMLElement | null>,
   placement: "below" | "below-end" | "beside" = "below",
+  anchorPosition?: string,
 ) {
   useLayoutEffect(() => {
     if (!open || !panelRef.current || !anchorRef.current) return;
@@ -64,5 +65,5 @@ export function useViewportPopover(
       viewport?.removeEventListener("resize", updatePosition);
       viewport?.removeEventListener("scroll", updatePosition);
     };
-  }, [open, anchorRef, panelRef, placement]);
+  }, [open, anchorRef, panelRef, placement, anchorPosition]);
 }

@@ -182,6 +182,7 @@ export type DroMapFeatureProperties = {
   label: string;
   legendLabel?: string;
   compositionLegend?: DroMapCompositionLegend;
+  featureGroupId?: string;
   lineAttachments?: DroMapLineAttachment[];
   lineAttachmentFrame?: { width: number; height: number; referenceSize: number };
   /** Affichage de l’étiquette du nom sur la carte. */

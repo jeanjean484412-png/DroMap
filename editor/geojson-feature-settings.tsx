@@ -74,7 +74,7 @@ export function GeoJsonFeatureSettings({
       aria-label="Paramètres de l’élément GeoJSON"
       data-dromap-geojson-feature-settings="true"
       data-dromap-ignore-shortcuts="true"
-      className="absolute right-4 top-[7.5rem] flex max-h-[calc(100%-8.5rem)] w-[min(23rem,calc(100%-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-lg focus:outline-none"
+      className="dromap-window absolute right-4 top-[7.5rem] flex max-h-[calc(100%-8.5rem)] w-[min(23rem,calc(100%-2rem))] flex-col overflow-hidden border border-slate-200 bg-white text-slate-900 focus:outline-none"
       style={{ zIndex }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && event.target === event.currentTarget) onClose();

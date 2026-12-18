@@ -1,9 +1,11 @@
 import { create } from "zustand";
 
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
+import { useEditorFeaturesStore } from "@/stores/editor-features";
 
 type SelectFeatureOptions = {
   focusOnMap?: boolean;
+  individual?: boolean;
 };
 
 type SelectionRequest = {
@@ -69,6 +71,24 @@ function uniqueFeatureIds(featureIds: string[]) {
   );
 }
 
+function includeFeatureGroups(featureIds: string[]) {
+  const ids = uniqueFeatureIds(featureIds);
+  if (!ids.length) return ids;
+  const features = useEditorFeaturesStore.getState().features;
+  const selectedIds = new Set(ids);
+  const groupIds = new Set<string>();
+  for (const feature of features) {
+    const groupId = feature.properties.featureGroupId;
+    if (groupId && selectedIds.has(feature.id)) groupIds.add(groupId);
+  }
+  if (!groupIds.size) return ids;
+  for (const feature of features) {
+    const groupId = feature.properties.featureGroupId;
+    if (groupId && groupIds.has(groupId)) selectedIds.add(feature.id);
+  }
+  return [...selectedIds];
+}
+
 export const useEditorSelectionStore = create<EditorSelectionState>(
   (set) => ({
     selectedFeatureId: null,
@@ -100,7 +120,7 @@ export const useEditorSelectionStore = create<EditorSelectionState>(
 
         const nextState = {
           selectedFeatureId: featureId,
-          selectedFeatureIds: [featureId],
+          selectedFeatureIds: options.individual ? [featureId] : includeFeatureGroups([featureId]),
           selectedFromObjectsPanel: Boolean(options.focusOnMap),
           focusedSelectionRequest: state.focusedSelectionRequest,
           mapSelectionRequestId: options.focusOnMap
@@ -124,7 +144,7 @@ export const useEditorSelectionStore = create<EditorSelectionState>(
 
     setSelectedFeatureIds: (featureIds) => {
       set((state) => {
-        const nextIds = uniqueFeatureIds(featureIds);
+        const nextIds = includeFeatureGroups(featureIds);
         const nextPrimary =
           state.selectedFeatureId && nextIds.includes(state.selectedFeatureId)
             ? state.selectedFeatureId
@@ -144,11 +164,12 @@ export const useEditorSelectionStore = create<EditorSelectionState>(
     ) => {
       set((state) => {
         const isAlreadySelected = state.selectedFeatureIds.includes(featureId);
+        const groupIds = new Set(includeFeatureGroups([featureId]));
         const nextIds = isAlreadySelected
-          ? state.selectedFeatureIds.filter((id) => id !== featureId)
-          : [...state.selectedFeatureIds, featureId];
+          ? state.selectedFeatureIds.filter((id) => !groupIds.has(id))
+          : [...new Set([...state.selectedFeatureIds, ...groupIds])];
         const nextPrimary = isAlreadySelected
-          ? state.selectedFeatureId === featureId
+          ? state.selectedFeatureId && groupIds.has(state.selectedFeatureId)
             ? nextIds[nextIds.length - 1] ?? null
             : state.selectedFeatureId
           : featureId;
@@ -225,7 +246,7 @@ export const useEditorSelectionStore = create<EditorSelectionState>(
         selectedFeatureId: featureId,
         selectedFeatureIds: state.selectedFeatureIds.includes(featureId)
           ? state.selectedFeatureIds
-          : [featureId],
+          : includeFeatureGroups([featureId]),
         selectedFromObjectsPanel: false,
         objectsPanelRequest: {
           featureId,

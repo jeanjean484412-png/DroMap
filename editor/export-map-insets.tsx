@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
   drawInsetDelimitations, drawInsetFrame, drawInsetTitle, isInsetWithinMain, getInsetPosition, getInsetRect, resizeInsetFromCorner,
   type DromapMapInset, type InsetComposition, type MainMapPlacement,
@@ -15,7 +15,7 @@ type Selection = { selectedId: string; onSelect: (id: string) => void };
 type LayoutPatch = Pick<DromapMapInset, "x" | "y" | "width">;
 type PageSize = InsetComposition;
 
-function updateInset(id: string, patch: Partial<DromapMapInset>) {
+export function updateInset(id: string, patch: Partial<DromapMapInset>) {
   useEditorExportStore.setState((state) => ({
     mapInsets: state.mapInsets.map((inset) => inset.id === id ? { ...inset, ...patch } : inset),
   }));
@@ -32,7 +32,7 @@ export function ExportInsetControls({ selectedId, onSelect, mainBounds }: Select
       <summary className="cursor-pointer list-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 group-open:border-teal-400">
         Encarts ({insets.length})
       </summary>
-      <div className="absolute left-0 top-full z-[4000] mt-1 grid max-h-[60dvh] w-64 gap-3 overflow-auto rounded-xl border border-slate-300 bg-white p-3 text-xs shadow-lg">
+      <div className="dromap-window absolute left-0 top-full z-[4000] mt-1 grid max-h-[60dvh] w-64 gap-3 overflow-auto border border-slate-300 bg-white p-3 text-xs">
         <label className="grid gap-1 font-semibold">
           Encart
           <select value={selected.id} className="w-full rounded-lg border border-slate-300 p-2" onChange={(event) => onSelect(event.currentTarget.value)}>
@@ -63,6 +63,11 @@ export function ExportInsetControls({ selectedId, onSelect, mainBounds }: Select
           <input type="checkbox" checked={selected.visible !== false}
             onChange={(event) => updateInset(selected.id, { visible: event.currentTarget.checked })} />
           Afficher dans le rendu
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={selected.scaleBarEnabled === true}
+            onChange={(event) => updateInset(selected.id, { scaleBarEnabled: event.currentTarget.checked })} />
+          Afficher l’échelle de l’encart
         </label>
         <label className="grid gap-1 font-semibold">
           Titre de l’encart
@@ -265,7 +270,7 @@ export function ExportMainMapFrame({ rect, page, scale, onDraft, target = "mainM
 }
 
 function InsetFrame({
-  inset, label, page, mainRect, selected, onSelect, onDraft, handleSize,
+  inset, label, page, mainRect, selected, onSelect, onDraft, handleSize, renderScaleBar,
 }: {
   inset: DromapMapInset;
   label: string;
@@ -275,6 +280,7 @@ function InsetFrame({
   onSelect: () => void;
   onDraft: (patch: LayoutPatch | null) => void;
   handleSize: number;
+  renderScaleBar: (inset: DromapMapInset, rect: ExportCanvasRect) => ReactNode;
 }) {
   type Gesture = { origin: ExportCanvasRect; clientX: number; clientY: number; corner?: typeof corners[number] };
   const drag = useRef<Gesture | null>(null);
@@ -351,6 +357,7 @@ function InsetFrame({
           className="pointer-events-none absolute"
           style={{ left: -framePadding, top: -framePadding, width: rect.width + 2 * framePadding, height: rect.height + 2 * framePadding }} />
       ) : null}
+      {inset.scaleBarEnabled ? renderScaleBar(inset, rect) : null}
       {selected && corners.map((corner) => (
         <button key={corner.label} type="button" aria-label={`Redimensionner ${label}, coin ${corner.label}`}
           className={`pointer-events-auto absolute z-10 touch-none rounded-sm border border-teal-700 bg-white shadow-sm focus-visible:outline-2 focus-visible:outline-teal-700 ${corner.style}`}
@@ -370,11 +377,12 @@ function InsetFrame({
   );
 }
 
-export function ExportInsetFrames({ page, mainBounds, mainRect, scale, selectedId, onSelect }: Selection & {
+export function ExportInsetFrames({ page, mainBounds, mainRect, scale, selectedId, onSelect, renderScaleBar }: Selection & {
   page: PageSize;
   mainBounds: WorkspaceBounds;
   mainRect: ExportCanvasRect;
   scale: number;
+  renderScaleBar: (inset: DromapMapInset, rect: ExportCanvasRect) => ReactNode;
 }) {
   const insets = useEditorExportStore((state) => state.mapInsets);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -401,6 +409,7 @@ export function ExportInsetFrames({ page, mainBounds, mainRect, scale, selectedI
           page={page} mainRect={mainRect} handleSize={14 / scale}
           label={inset.title.trim() || `l’encart ${index + 1}`}
           selected={selectedId === inset.id}
+          renderScaleBar={renderScaleBar}
           onSelect={() => onSelect(inset.id)}
           onDraft={(patch) => setDraft(patch ? { id: inset.id, patch } : null)} />
       ))}

@@ -20,6 +20,7 @@ import {
 } from "@/stores/editor-layers";
 
 import { duplicateSelectedFeature } from "./feature-duplication";
+import { FeatureGroupActions, isSingleFeatureGroup } from "./feature-group-actions";
 import {
   getNextFeatureMapLabelVisibility,
   shouldShowFeatureMapLabel,
@@ -74,11 +75,15 @@ function getSafeFeaturePaneSelector(featureId: string) {
   return `.leaflet-dromap-feature-pane-${safeFeatureId}-pane`;
 }
 
-function getSelectedObjectScreenRect(featureIds: string[]) {
+export function getSelectedObjectScreenRect(
+  featureIds: string[],
+  root: ParentNode = document,
+  { includeLabels = true, useRenderedArtwork = false } = {},
+) {
   const rects: DOMRect[] = [];
 
   for (const featureId of featureIds) {
-    const pane = document.querySelector(getSafeFeaturePaneSelector(featureId));
+    const pane = root.querySelector(getSafeFeaturePaneSelector(featureId));
     if (!pane) continue;
 
     pane
@@ -86,12 +91,19 @@ function getSelectedObjectScreenRect(featureIds: string[]) {
         ".leaflet-marker-icon, .leaflet-interactive, .dromap-text-icon",
       )
       .forEach((element) => {
-        const rect = element.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) rects.push(rect);
+        const artwork = useRenderedArtwork && element.matches(".dromap-marker-icon")
+          ? element.firstElementChild ?? element
+          : element;
+        const rect = artwork.getBoundingClientRect();
+        const hasArea = rect.width > 0 && rect.height > 0;
+        const isFlatPath = useRenderedArtwork && element.matches("path") && (rect.width > 0 || rect.height > 0);
+        if (hasArea || isFlatPath) {
+          rects.push(rect);
+        }
       });
   }
 
-  document
+  if (includeLabels) root
     .querySelectorAll<Element>(".dromap-feature-map-label-icon--draggable")
     .forEach((element) => {
       const rect = element.getBoundingClientRect();
@@ -393,6 +405,9 @@ export function SelectedFeatureActions() {
   if (!selectedFeatureId || !selectedFeature) {
     return null;
   }
+  if (selectedFeature.properties.featureGroupId && selectedFeatures.length === 1) {
+    return null;
+  }
 
   // La barre disparaît pendant le déplacement réel de n’importe quel objet
   // (événement Geoman + détection directe du pointeur), puis réapparaît après
@@ -422,7 +437,7 @@ export function SelectedFeatureActions() {
         >
           <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2">
             <div className="text-[9px] font-bold uppercase tracking-[0.14em] text-teal-600">
-              Sélection multiple
+              {isSingleFeatureGroup(selectedFeatures) ? "Groupe sélectionné" : "Sélection multiple"}
             </div>
             <div className="text-xs font-extrabold text-teal-950">
               {selectedFeatures.length} objets sélectionnés
@@ -435,6 +450,7 @@ export function SelectedFeatureActions() {
           >
             Modifier ensemble
           </button>
+          <FeatureGroupActions features={selectedFeatures} layers={layers} />
           <button
             type="button"
             onClick={clearSelectedFeatureId}
@@ -455,8 +471,6 @@ export function SelectedFeatureActions() {
     selectedFeature.properties?.locked === true || lockOverride === "locked";
   const locked = isFeatureEffectivelyLocked(selectedFeature, layers);
   const geometryLocked = isFeatureGeometryLocked(selectedFeature);
-  const canChangeDrawOrder =
-    !locked && selectedFeature.properties?.type !== "zone";
   const lockStatusLabel = getLockStatusLabel({ objectLocked, layerLocked });
   const lockButtonLabel = objectLocked
     ? "Déverrouiller l’objet"
@@ -575,7 +589,7 @@ export function SelectedFeatureActions() {
           </button>
         ) : null}
 
-        {!locked && canChangeDrawOrder ? (
+          {!locked ? (
           <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
             <button
               type="button"

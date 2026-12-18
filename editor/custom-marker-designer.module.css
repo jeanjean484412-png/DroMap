@@ -17,7 +17,8 @@
   flex-direction: column;
   background: #fff;
   border: 1px solid #bed6d8;
-  border-radius: 12px;
+  border-radius: var(--dromap-window-radius);
+  box-shadow: var(--dromap-window-shadow);
   overflow: hidden;
   outline: none;
 }

@@ -1,3 +1,5 @@
+import { MAX_MARKER_SIZE, MIN_MARKER_SIZE } from "@/editor/feature-style";
+
 export const DEFAULT_LIBRARY_MARKER_COLOR = "#000000";
 
 const NATO_COLORS: Readonly<Record<string, string>> = {
@@ -32,6 +34,20 @@ export const NATO_ECHELONS = [
 
 export type NatoEchelon = (typeof NATO_ECHELONS)[number]["value"] | "section";
 export type NatoUnitStyle = { natoEchelon?: NatoEchelon; natoTaskForce?: boolean; natoDesignation?: string; natoHigherFormation?: string };
+export type NatoMarkerDefaults = NatoUnitStyle & {
+  color?: string;
+  markerSize?: number;
+  weight?: number;
+  opacity?: number;
+  markerFilled?: boolean;
+  fillOpacity?: number;
+};
+
+export type NatoMarkerPresets = {
+  defaults: NatoMarkerDefaults;
+  defaultSymbolId?: string;
+  overrides: Record<string, NatoMarkerDefaults>;
+};
 export type NatoMissionStyle = { natoMissionLength?: number; natoMissionRadius?: number; natoMissionSpacing?: number };
 export type NatoMissionDimension = keyof NatoMissionStyle;
 
@@ -105,6 +121,65 @@ export function getNatoPlacementStyle(id: string) {
     weight: mission ? 5 : DEFAULT_NATO_SYMBOL_STROKE_WIDTH,
     opacity: 1,
     ...(framed ? { ...DEFAULT_NATO_UNIT_STYLE, fillOpacity: DEFAULT_NATO_FILL_OPACITY } : {}),
+  };
+}
+
+export function normalizeNatoMarkerDefaults(value: unknown): NatoMarkerDefaults {
+  if (!value || typeof value !== "object") return {};
+  const source = value as Record<string, unknown>;
+  const result: NatoMarkerDefaults = {};
+  const limits = {
+    markerSize: [MIN_MARKER_SIZE, MAX_MARKER_SIZE],
+    weight: [MIN_NATO_SYMBOL_STROKE_WIDTH, 13],
+    opacity: [0.1, 1],
+    fillOpacity: [0, 1],
+  } as const;
+  for (const key of Object.keys(limits) as Array<keyof typeof limits>) {
+    const number = source[key];
+    if (typeof number === "number" && Number.isFinite(number)) {
+      result[key] = Math.min(limits[key][1], Math.max(limits[key][0], number));
+    }
+  }
+  if (typeof source.color === "string" && /^#[\da-f]{6}$/i.test(source.color)) result.color = source.color.toLowerCase();
+  for (const key of ["markerFilled", "natoTaskForce"] as const) {
+    if (typeof source[key] === "boolean") result[key] = source[key];
+  }
+  for (const key of ["natoDesignation", "natoHigherFormation"] as const) {
+    if (typeof source[key] === "string") result[key] = source[key].slice(0, MAX_NATO_LABEL_LENGTH);
+  }
+  if (source.natoEchelon === "section" || NATO_ECHELONS.some(({ value }) => value === source.natoEchelon)) {
+    result.natoEchelon = getNatoEchelon(source.natoEchelon).value;
+  }
+  return result;
+}
+
+export function normalizeNatoMarkerPresets(value: unknown): NatoMarkerPresets {
+  if (!value || typeof value !== "object") return { defaults: {}, overrides: {} };
+  const saved = value as Partial<NatoMarkerPresets>;
+  const overrides = Object.fromEntries(
+    Object.entries(saved.overrides ?? {})
+      .filter(([id]) => getNatoPlacementStyle(id))
+      .map(([id, style]) => [id, normalizeNatoMarkerDefaults(style)]),
+  );
+  const defaultSymbolId = typeof saved.defaultSymbolId === "string" && getNatoPlacementStyle(saved.defaultSymbolId)
+    ? saved.defaultSymbolId : undefined;
+  return { defaults: normalizeNatoMarkerDefaults(saved.defaults), defaultSymbolId, overrides };
+}
+
+export function resolveNatoPlacementStyle(
+  id: string,
+  account: NatoMarkerDefaults,
+  project: NatoMarkerPresets,
+) {
+  const nativeStyle = getNatoPlacementStyle(id);
+  if (!nativeStyle) return undefined;
+  return {
+    ...DEFAULT_NATO_UNIT_STYLE,
+    fillOpacity: undefined,
+    ...nativeStyle,
+    ...account,
+    ...project.defaults,
+    ...project.overrides[id],
   };
 }
 

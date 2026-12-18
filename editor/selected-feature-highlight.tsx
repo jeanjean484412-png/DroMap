@@ -1,5 +1,7 @@
 "use client";
 
+import { isSingleFeatureGroup } from "./feature-group-actions";
+
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
@@ -245,7 +247,12 @@ export function SelectedFeatureHighlight() {
     const cleanupHighlights: Array<() => void> = [];
     const featuresById = new Map(features.map((feature) => [feature.id, feature]));
 
-    for (const featureId of selectedFeatureIds) {
+    const selectedFeatures = selectedFeatureIds.flatMap((id) => {
+      const feature = featuresById.get(id);
+      return feature ? [feature] : [];
+    });
+    const showGroupFrame = selectedFeatures.length > 1 && isSingleFeatureGroup(selectedFeatures);
+    for (const featureId of showGroupFrame ? [] : selectedFeatureIds) {
       const selectedDisplayLayer =
         mapLayers.find((layer) => getArrowBodyOwnerId(layer) === featureId) ??
         null;

@@ -370,7 +370,7 @@ export function PlaceSearchControl({ product = false }: { product?: boolean } = 
             id={panelId}
             aria-labelledby={`${panelId}-title`}
             data-dromap-place-search="open"
-            className={`pointer-events-auto fixed left-1/2 w-[440px] max-w-[calc(100vw-2rem)] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 text-sm shadow-xl ${product ? "top-[4.5rem] max-h-[calc(100dvh-5.5rem)]" : "top-4 max-h-[calc(100dvh-2rem)]"}`}
+            className={`dromap-window pointer-events-auto fixed left-1/2 w-[440px] max-w-[calc(100vw-2rem)] -translate-x-1/2 overflow-y-auto overscroll-contain border border-slate-200 bg-white p-3 text-sm ${product ? "top-[4.5rem] max-h-[calc(100dvh-5.5rem)]" : "top-4 max-h-[calc(100dvh-2rem)]"}`}
             style={{ zIndex: panelZIndex }}
             onPointerDownCapture={bringToFront}
             onFocusCapture={bringToFront}

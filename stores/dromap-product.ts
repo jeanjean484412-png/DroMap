@@ -1901,34 +1901,52 @@ export const useDromapProductStore = create<DromapProductState>((set, get) => ({
   },
 
   duplicateProject: async (projectId) => {
-    if (hasReachedDromapProjectQuota(get())) { set({ lastSyncError: "La version de test permet de conserver trois cartes. Place une carte dans la corbeille pour libérer une place." }); return null; }
     const state = get();
-    if (state.userMode === "guest") return null;
+    const fail = (message: string) => {
+      set({ lastSyncError: message });
+      return null;
+    };
+    const quotaMessage = "La version de test permet de conserver trois cartes. Place une carte dans la corbeille pour libérer une place.";
+    if (state.userMode === "guest") return fail("Connecte-toi pour dupliquer un projet.");
+    if (hasReachedDromapProjectQuota(state)) return fail(quotaMessage);
     const initialSource = state.projects.find((project) => project.id === projectId);
-    if (!initialSource || initialSource.status === "trashed") return null;
+    if (!initialSource || initialSource.status === "trashed") return fail("Le projet est indisponible.");
 
     if (initialSource.contentLoaded === false) {
       const loaded = await get().loadProject(projectId);
-      if (!loaded.ok) {
-        set({ lastSyncError: "error" in loaded ? loaded.error : "Le projet n’a pas pu être chargé." });
-        return null;
-      }
+      if (!loaded.ok) return fail(loaded.error);
     }
-    const source = get().projects.find((project) => project.id === projectId);
-    if (!source || source.contentLoaded === false) return null;
+    const current = get();
+    if (current.userMode !== state.userMode || current.accountUserId !== state.accountUserId) {
+      return fail("Le compte a changé pendant la duplication.");
+    }
+    if (hasReachedDromapProjectQuota(current)) return fail(quotaMessage);
+    const source = current.projects.find((project) => project.id === projectId);
+    if (!source || source.status === "trashed" || source.contentLoaded === false) {
+      return fail("Le projet est indisponible.");
+    }
+
+    const names = new Set(current.projects
+      .filter((project) => project.status !== "trashed")
+      .map((project) => project.name));
+    const baseName = `${source.name} — copie`;
+    let name = baseName;
+    for (let index = 2; names.has(name); index += 1) {
+      name = `${baseName} ${index}`;
+    }
 
     const timestamp = nowIso();
     const copy: DromapProject = {
       ...cloneValue(source),
       id: createDromapProjectId(),
-      name: `${source.name} — copie`,
+      name,
       createdAt: timestamp,
       updatedAt: timestamp,
       lastSavedAt: source.editorSnapshot ? timestamp : null,
       deletedAt: null,
+      trashExpiresAt: null,
       status: source.setupComplete ? "saved" : "setup-incomplete",
       pendingChanges: 0,
-      aiConversation: [],
       contentLoaded: true,
       remoteRevision: null,
       remoteChunkCount: null,
@@ -1937,7 +1955,7 @@ export const useDromapProductStore = create<DromapProductState>((set, get) => ({
       remoteUpdatedAt: null,
     };
 
-    set({ projects: [...get().projects, copy], activeProjectId: copy.id });
+    set({ projects: [...current.projects, copy], activeProjectId: copy.id });
     persistState(get());
     queueRemoteProjectSync(copy.id, get, set, 0);
     return copy.id;

@@ -48,9 +48,12 @@ import {
   markerSymbolSupportsFill,
   markerSymbolSupportsStrokeWeight,
 } from "./marker-symbol";
+import { MARKER_LIBRARY_PAGE_SIZE, type DroMapMarkerSymbolCategory } from "./marker-symbol-data";
+import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
 import { NatoCataloguePicker } from "./nato-catalogue-picker";
 import { MAX_TEXT_BORDER_WIDTH, MIN_TEXT_BORDER_WIDTH } from "./text-rendering";
-import { DEFAULT_NATO_BOUNDARY_ECHELON, DEFAULT_NATO_SYMBOL_STROKE_WIDTH, DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, getNatoPlacementStyle, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, supportsNatoEchelon, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
+import { DEFAULT_NATO_BOUNDARY_ECHELON, DEFAULT_NATO_SYMBOL_STROKE_WIDTH, DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, getNatoPlacementStyle, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, normalizeNatoMarkerDefaults, resolveNatoPlacementStyle, supportsNatoEchelon, type NatoMarkerDefaults, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
+import { useDromapProductStore } from "@/stores/dromap-product";
 import { NatoBoundaryEchelon, NatoFillOpacity, NatoMarkerOptions, NatoMissionAffiliation } from "./nato-marker-options";
 import { UndoRedoControls } from "./undo-redo-controls";
 import { SaveLoadControls } from "./save-load-controls";
@@ -604,133 +607,6 @@ function percentage(value: number) {
   return `${Math.round(value * 100)}%`;
 }
 
-function normalizeMarkerSearchText(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/œ/g, "oe")
-    .replace(/æ/g, "ae")
-    .toLowerCase()
-    .replace(/['’]/g, " ")
-    .replace(/[^a-z0-9\s-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-type MarkerSymbolOption = DroMapMarkerSymbolOption;
-const EMPTY_MARKER_OPTIONS: MarkerSymbolOption[] = [];
-
-type MarkerSymbolSearchGroup = {
-  category: (typeof DROMAP_MARKER_SYMBOL_CATEGORIES)[number];
-  options: MarkerSymbolOption[];
-};
-
-const MARKER_SEARCH_SYNONYMS: Record<string, string[]> = {
-  aeroport: ["avion", "plane", "airport", "piste", "transport aerien"],
-  aerien: ["avion", "plane", "airport", "helicoptere", "drone"],
-  avion: ["plane", "airport", "aeroport", "vol"],
-  armee: ["militaire", "guerre", "conflit", "soldat", "battle", "tank", "defense"],
-  autoroute: ["route", "road", "traffic", "voiture", "transport"],
-  bataille: ["guerre", "militaire", "conflit", "target", "sword", "shield"],
-  batiment: ["building", "maison", "ville", "habitat", "urbain"],
-  catastrophe: ["risque", "danger", "alerte", "urgence", "crise"],
-  centrale: ["energie", "electricite", "power", "factory", "bolt"],
-  charbon: ["energie", "mine", "industrie", "ressource"],
-  climat: ["meteo", "nuage", "cloud", "soleil", "pluie", "temperature", "environnement"],
-  colonie: ["histoire", "empire", "territoire", "geopolitique", "drapeau"],
-  commerce: ["marche", "shop", "shopping", "store", "economie", "trade"],
-  conflit: ["guerre", "militaire", "armee", "bataille", "front", "danger"],
-  danger: ["risque", "alerte", "warning", "urgent", "crise"],
-  deplacement: ["transport", "mobilite", "flux", "route", "arrows", "migration"],
-  deces: ["mort", "mortalite", "death", "skull", "victime"],
-  economie: ["commerce", "industrie", "ressource", "argent", "finance", "production", "chart"],
-  ecole: ["education", "school", "livre", "societe"],
-  energie: ["electricite", "bolt", "battery", "plug", "nucleaire", "solaire", "eolien", "petrole", "gaz"],
-  eolien: ["wind", "windmill", "turbine", "energie"],
-  etat: ["pouvoir", "frontiere", "territoire", "drapeau", "geopolitique"],
-  usine: ["industrie", "factory", "production", "economie"],
-  finance: ["argent", "monnaie", "banque", "cash", "currency", "economie"],
-  fleuve: ["riviere", "water", "eau", "droplet", "environnement"],
-  foret: ["tree", "trees", "leaf", "environment", "nature"],
-  frontiere: ["border", "limite", "territoire", "geopolitique", "etat"],
-  gaz: ["energie", "flame", "petrole", "ressource"],
-  guerre: ["militaire", "armee", "conflit", "bataille", "front", "danger"],
-  hopital: ["sante", "hospital", "medical", "urgence"],
-  incendie: ["feu", "flame", "fire", "pompiers", "risque"],
-  industrie: ["usine", "factory", "production", "economie", "ressource"],
-  inondation: ["eau", "flood", "waves", "pluie", "risque"],
-  littoral: ["mer", "beach", "coast", "port", "navire"],
-  logistique: ["transport", "truck", "container", "warehouse", "route", "port"],
-  maritime: ["mer", "port", "ship", "boat", "navire", "transport"],
-  migration: ["population", "deplacement", "flux", "users", "arrows"],
-  militaire: ["armee", "guerre", "conflit", "bataille", "defense"],
-  mine: ["extraction", "ressource", "industrie", "shovel", "pick"],
-  mondialisation: ["monde", "world", "globe", "commerce", "flux", "transport", "echange"],
-  montagne: ["relief", "mountain", "hill", "environnement"],
-  mort: ["mortalite", "deces", "death", "skull", "victime"],
-  mortalite: ["mort", "deces", "death", "skull", "victime"],
-  nucleaire: ["atom", "energie", "centrale", "electricite"],
-  petrole: ["oil", "barrel", "gaz", "energie", "ressource"],
-  port: ["maritime", "ship", "boat", "anchor", "container", "transport"],
-  population: ["habitants", "users", "societe", "ville", "migration"],
-  religion: ["eglise", "church", "mosquee", "temple", "pray", "cross"],
-  ressource: ["energie", "eau", "mine", "agriculture", "industrie", "economie"],
-  risque: ["danger", "alerte", "catastrophe", "crise", "urgence"],
-  route: ["road", "autoroute", "transport", "traffic", "itineraire"],
-  sante: ["hopital", "medical", "hospital", "stethoscope", "urgence"],
-  seisme: ["tremblement", "earthquake", "risque", "danger"],
-  solaire: ["sun", "energie", "electricite"],
-  transport: ["route", "train", "avion", "port", "flux", "mobilite"],
-  urbain: ["ville", "building", "habitat", "urbanisation"],
-  urbanisation: ["ville", "urbain", "building", "habitat"],
-  ville: ["city", "building", "habitat", "urbain", "peuplement"],
-};
-
-// Vocabulaire volontairement proche des mots qu’un utilisateur non spécialiste
-// peut taper dans la recherche. Il complète les mots-clés techniques des icônes.
-const ADDITIONAL_MARKER_SEARCH_SYNONYMS: Record<string, string[]> = {
-  agriculture: ["ferme", "champ", "culture", "tracteur", "food", "wheat"],
-  ambulance: ["sante", "hopital", "urgence", "medical"],
-  banque: ["finance", "argent", "economie", "bank", "currency"],
-  barrage: ["eau", "energie", "hydro", "dam", "electricite"],
-  base: ["militaire", "camp", "defense", "army", "fort"],
-  bateau: ["navire", "ship", "port", "maritime", "transport"],
-  bombe: ["explosion", "guerre", "militaire", "danger", "conflit"],
-  bus: ["transport", "arret", "station", "route", "mobilite"],
-  capitale: ["ville", "city", "etat", "gouvernement", "pouvoir"],
-  char: ["tank", "militaire", "armee", "guerre", "vehicule"],
-  douane: ["frontiere", "border", "poste", "controle", "etat"],
-  drapeau: ["flag", "pays", "etat", "geopolitique", "frontiere"],
-  eau: ["water", "fleuve", "riviere", "lac", "barrage", "ressource"],
-  eglise: ["religion", "church", "culte", "societe"],
-  election: ["vote", "politique", "etat", "gouvernement", "societe"],
-  elevage: ["agriculture", "ferme", "animal", "food", "rural"],
-  euro: ["monnaie", "argent", "finance", "economie", "currency"],
-  ferme: ["agriculture", "champ", "rural", "food", "tracteur"],
-  gare: ["train", "rail", "station", "transport", "chemin de fer"],
-  gouvernement: ["etat", "politique", "pouvoir", "institution", "capitale"],
-  helicoptere: ["aerien", "avion", "transport", "militaire", "urgence"],
-  lac: ["eau", "water", "environnement", "ressource"],
-  metro: ["transport", "train", "station", "urbain", "mobilite"],
-  missile: ["militaire", "guerre", "arme", "rocket", "conflit"],
-  monument: ["histoire", "patrimoine", "tourisme", "building", "culture"],
-  mosquee: ["religion", "culte", "societe", "culture"],
-  navire: ["bateau", "ship", "port", "maritime", "transport"],
-  parlement: ["politique", "etat", "gouvernement", "institution"],
-  pont: ["bridge", "route", "transport", "infrastructure"],
-  rail: ["train", "gare", "transport", "chemin de fer"],
-  riviere: ["fleuve", "eau", "water", "ressource", "environnement"],
-  soldat: ["militaire", "armee", "guerre", "defense", "army"],
-  station: ["gare", "metro", "bus", "train", "transport"],
-  tempete: ["meteo", "risque", "danger", "vent", "storm"],
-  train: ["gare", "rail", "transport", "chemin de fer", "station"],
-  tram: ["transport", "rail", "station", "urbain", "mobilite"],
-  tunnel: ["route", "rail", "transport", "infrastructure"],
-  universite: ["education", "ecole", "school", "societe"],
-  volcan: ["risque", "montagne", "eruption", "danger", "environnement"],
-  voiture: ["route", "transport", "traffic", "mobilite", "car"],
-};
-
 const POPULAR_MARKER_SYMBOL_IDS = new Set([
   "city",
   "capital",
@@ -768,432 +644,22 @@ const POPULAR_MARKER_SYMBOL_IDS = new Set([
   "navigation",
 ]);
 
-const MARKER_SEARCH_STOP_WORDS = new Set([
-  "a",
-  "au",
-  "aux",
-  "d",
-  "de",
-  "des",
-  "du",
-  "en",
-  "et",
-  "la",
-  "le",
-  "les",
-  "l",
-  "pour",
-  "sur",
-]);
-
-type MarkerSearchWordGroup = {
-  primary: string[];
-  synonyms: string[];
-};
-
-function getMarkerSearchWords(normalizedQuery: string): MarkerSearchWordGroup[] {
-  const rawWords = normalizedQuery.split(/\s+/).filter(Boolean);
-
-  return rawWords.map((word) => {
-    const primary = new Set([word]);
-
-    // Tolère les pluriels usuels : « gares », « ports », « villes »…
-    if (word.length > 4 && word.endsWith("s")) primary.add(word.slice(0, -1));
-    if (word.length > 5 && word.endsWith("es")) primary.add(word.slice(0, -2));
-    if (word.length > 5 && word.endsWith("x")) primary.add(word.slice(0, -1));
-
-    const synonyms = new Set<string>();
-    const synonymPhrases = [
-      ...(MARKER_SEARCH_SYNONYMS[word] ?? []),
-      ...(ADDITIONAL_MARKER_SEARCH_SYNONYMS[word] ?? []),
-    ];
-
-    for (const synonym of synonymPhrases) {
-      for (const synonymWord of normalizeMarkerSearchText(synonym)
-        .split(/\s+/)
-        .filter(Boolean)) {
-        // Ne jamais transformer les mots de liaison d'une expression telle que
-        // « chemin de fer » en critères de recherche autonomes : « de » faisait
-        // auparavant remonter une grande partie du catalogue sans rapport.
-        if (
-          synonymWord.length < 3 ||
-          MARKER_SEARCH_STOP_WORDS.has(synonymWord) ||
-          primary.has(synonymWord)
-        ) {
-          continue;
-        }
-        synonyms.add(synonymWord);
-      }
-    }
-
-    return {
-      primary: Array.from(primary),
-      synonyms: Array.from(synonyms),
-    };
-  });
-}
-
-function levenshteinDistance(a: string, b: string, maxDistance = 2) {
-  if (Math.abs(a.length - b.length) > maxDistance) {
-    return maxDistance + 1;
-  }
-
-  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
-
-  for (let i = 1; i <= a.length; i += 1) {
-    let lastDiagonal = previous[0];
-    previous[0] = i;
-    let rowMin = previous[0];
-
-    for (let j = 1; j <= b.length; j += 1) {
-      const oldDiagonal = previous[j];
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      previous[j] = Math.min(
-        previous[j] + 1,
-        previous[j - 1] + 1,
-        lastDiagonal + cost,
-      );
-      lastDiagonal = oldDiagonal;
-      rowMin = Math.min(rowMin, previous[j]);
-    }
-
-    if (rowMin > maxDistance) {
-      return maxDistance + 1;
+function groupMarkerSymbols(options: readonly DroMapMarkerSymbolOption[], searching: boolean) {
+  type Group = { category: DroMapMarkerSymbolCategory; options: DroMapMarkerSymbolOption[] };
+  const groups = new Map<DroMapMarkerSymbolOption["categoryId"], Group>(DROMAP_MARKER_SYMBOL_CATEGORIES.map((category) => [
+    category.id, { category, options: [] },
+  ]));
+  const rankedGroups = new Set<Group>();
+  for (const option of options) {
+    const group = groups.get(option.categoryId);
+    if (group) {
+      group.options.push(option);
+      rankedGroups.add(group);
     }
   }
-
-  return previous[b.length];
-}
-
-function fuzzyWordMatches(word: string, token: string) {
-  if (word.length < 4 || token.length < 4) {
-    return false;
-  }
-
-  if (token.includes(word) || word.includes(token)) {
-    return true;
-  }
-
-  const longest = Math.max(word.length, token.length);
-
-  // Sur les mots courts, une seule lettre différente produit trop de faux
-  // positifs (ex. « mort » ~ « sort »). On garde la tolérance aux petites
-  // fautes uniquement lorsque le début du mot reste cohérent.
-  if (longest <= 5 && word[0] !== token[0]) {
-    return false;
-  }
-
-  const maxDistance = longest >= 10 ? 3 : longest >= 6 ? 2 : 1;
-
-  return levenshteinDistance(word, token, maxDistance) <= maxDistance;
-}
-
-function getMarkerSearchHaystack(
-  option: MarkerSymbolOption,
-  categoryLabel: string,
-) {
-  const normalizedLabel = normalizeMarkerSearchText(option.label);
-  const normalizedCategory = normalizeMarkerSearchText(categoryLabel);
-  const normalizedSourceIcon = normalizeMarkerSearchText(option.sourceIcon);
-  const normalizedId = normalizeMarkerSearchText(option.id);
-  const normalizedKeywords = normalizeMarkerSearchText(option.keywords.join(" "));
-
-  const tokenize = (value: string) =>
-    value.split(/[\s-]+/).filter((token) => token.length > 0);
-
-  return {
-    normalizedLabel,
-    normalizedCategory,
-    normalizedSourceIcon,
-    normalizedId,
-    normalizedKeywords,
-    labelTokens: tokenize(normalizedLabel),
-    categoryTokens: tokenize(normalizedCategory),
-    sourceTokens: tokenize(`${normalizedSourceIcon} ${normalizedId}`),
-    keywordTokens: tokenize(normalizedKeywords),
-  };
-}
-
-function directSearchWordMatches(
-  normalizedText: string,
-  tokens: string[],
-  word: string,
-) {
-  if (!word) return false;
-
-  // Pour les recherches très courtes, éviter les sous-chaînes arbitraires
-  // (« or » dans « transport »). Un début de mot reste néanmoins utile pour
-  // « tri » -> « triangle ».
-  if (word.length <= 3) {
-    return tokens.some((token) => token === word || token.startsWith(word));
-  }
-
-  return normalizedText.includes(word);
-}
-
-type MarkerSymbolSearchScore = {
-  score: number;
-  primaryDirectGroupCount: number;
-  semanticGroupCount: number;
-  fuzzyGroupCount: number;
-};
-
-function markerSymbolSearchScore(
-  option: MarkerSymbolOption,
-  categoryLabel: string,
-  normalizedQuery: string,
-): MarkerSymbolSearchScore | null {
-  if (!normalizedQuery) {
-    return {
-      score: POPULAR_MARKER_SYMBOL_IDS.has(option.id) ? 20 : 1,
-      primaryDirectGroupCount: 0,
-      semanticGroupCount: 0,
-      fuzzyGroupCount: 0,
-    };
-  }
-
-  const haystack = getMarkerSearchHaystack(option, categoryLabel);
-  const queryGroups = getMarkerSearchWords(normalizedQuery);
-  let score = 0;
-  let primaryDirectGroupCount = 0;
-  let semanticGroupCount = 0;
-  let fuzzyGroupCount = 0;
-
-  for (const group of queryGroups) {
-    let primaryScore = 0;
-
-    for (const word of group.primary) {
-      if (haystack.normalizedLabel === word) {
-        primaryScore = Math.max(primaryScore, 320);
-      } else if (haystack.labelTokens.includes(word)) {
-        primaryScore = Math.max(primaryScore, 250);
-      } else if (haystack.normalizedLabel.startsWith(word)) {
-        primaryScore = Math.max(primaryScore, 210);
-      } else if (
-        directSearchWordMatches(haystack.normalizedLabel, haystack.labelTokens, word)
-      ) {
-        primaryScore = Math.max(primaryScore, 170);
-      }
-
-      if (
-        directSearchWordMatches(
-          haystack.normalizedKeywords,
-          haystack.keywordTokens,
-          word,
-        )
-      ) {
-        primaryScore = Math.max(primaryScore, 125);
-      }
-
-      if (
-        directSearchWordMatches(
-          `${haystack.normalizedSourceIcon} ${haystack.normalizedId}`,
-          haystack.sourceTokens,
-          word,
-        )
-      ) {
-        primaryScore = Math.max(primaryScore, 90);
-      }
-
-      if (
-        directSearchWordMatches(
-          haystack.normalizedCategory,
-          haystack.categoryTokens,
-          word,
-        )
-      ) {
-        primaryScore = Math.max(primaryScore, 55);
-      }
-    }
-
-    if (primaryScore > 0) {
-      primaryDirectGroupCount += 1;
-      score += primaryScore;
-      continue;
-    }
-
-    // Les synonymes servent de second niveau de recherche. Ils sont comparés
-    // aux noms et identifiants des pictogrammes, mais pas aux catégories ou aux
-    // mots-clés génériques afin d'éviter qu'un mot comme « transport » fasse
-    // remonter toute une rubrique lorsqu'on cherche simplement « métro ».
-    let semanticScore = 0;
-    for (const synonym of group.synonyms) {
-      if (haystack.normalizedLabel === synonym) {
-        semanticScore = Math.max(semanticScore, 105);
-      } else if (haystack.labelTokens.includes(synonym)) {
-        semanticScore = Math.max(semanticScore, 90);
-      } else if (haystack.normalizedLabel.startsWith(synonym)) {
-        semanticScore = Math.max(semanticScore, 80);
-      } else if (
-        directSearchWordMatches(
-          haystack.normalizedLabel,
-          haystack.labelTokens,
-          synonym,
-        )
-      ) {
-        semanticScore = Math.max(semanticScore, 70);
-      }
-
-      if (
-        directSearchWordMatches(
-          `${haystack.normalizedSourceIcon} ${haystack.normalizedId}`,
-          haystack.sourceTokens,
-          synonym,
-        )
-      ) {
-        semanticScore = Math.max(semanticScore, 60);
-      }
-    }
-
-    if (semanticScore > 0) {
-      semanticGroupCount += 1;
-      score += semanticScore;
-      continue;
-    }
-
-    let fuzzyScore = 0;
-    for (const word of group.primary) {
-      if (haystack.labelTokens.some((token) => fuzzyWordMatches(word, token))) {
-        fuzzyScore = Math.max(fuzzyScore, 45 + Math.min(word.length, 10));
-      } else if (
-        haystack.sourceTokens.some((token) => fuzzyWordMatches(word, token))
-      ) {
-        fuzzyScore = Math.max(fuzzyScore, 32 + Math.min(word.length, 10));
-      }
-    }
-
-    if (fuzzyScore > 0) {
-      fuzzyGroupCount += 1;
-      score += fuzzyScore;
-      continue;
-    }
-
-    return null;
-  }
-
-  if (POPULAR_MARKER_SYMBOL_IDS.has(option.id)) score += 8;
-
-  return {
-    score,
-    primaryDirectGroupCount,
-    semanticGroupCount,
-    fuzzyGroupCount,
-  };
-}
-
-function getMarkerSymbolSearchGroups(options: MarkerSymbolOption[], normalizedQuery: string): {
-  groups: MarkerSymbolSearchGroup[];
-  count: number;
-  fallback: boolean;
-} {
-  const queryGroupCount = normalizedQuery
-    ? getMarkerSearchWords(normalizedQuery).length
-    : 0;
-
-  const scored = options.map((option, index) => {
-    const category =
-      DROMAP_MARKER_SYMBOL_CATEGORIES.find(
-        (candidate) => candidate.id === option.categoryId,
-      ) ?? DROMAP_MARKER_SYMBOL_CATEGORIES[0];
-    const match = markerSymbolSearchScore(option, category.label, normalizedQuery);
-
-    return {
-      option,
-      category,
-      index,
-      score: match?.score ?? -1,
-      primaryDirectGroupCount: match?.primaryDirectGroupCount ?? 0,
-      semanticGroupCount: match?.semanticGroupCount ?? 0,
-      fuzzyGroupCount: match?.fuzzyGroupCount ?? 0,
-    };
-  })
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.index - b.index);
-
-  const primaryRows =
-    queryGroupCount > 0
-      ? scored.filter(
-          (item) => item.primaryDirectGroupCount === queryGroupCount,
-        )
-      : scored;
-
-  const semanticRows =
-    queryGroupCount > 0
-      ? scored.filter(
-          (item) =>
-            item.fuzzyGroupCount === 0 &&
-            item.primaryDirectGroupCount + item.semanticGroupCount ===
-              queryGroupCount,
-        )
-      : [];
-
-  // Priorité absolue aux mots réellement saisis. Les synonymes ne prennent le
-  // relais que si aucun résultat direct complet n'existe, puis la tolérance
-  // orthographique n'intervient qu'en dernier recours. Ainsi « mort » remonte
-  // « Mortalité » et ne fait plus apparaître « Tri » via « sort ».
-  const relevantScored =
-    primaryRows.length > 0
-      ? primaryRows
-      : semanticRows.length > 0
-        ? semanticRows
-        : scored;
-
-  const fallback = normalizedQuery.length > 0 && relevantScored.length === 0;
-  const rows = fallback
-    ? options.map((option, index) => {
-        const category =
-          DROMAP_MARKER_SYMBOL_CATEGORIES.find(
-            (candidate) => candidate.id === option.categoryId,
-          ) ?? DROMAP_MARKER_SYMBOL_CATEGORIES[0];
-
-        return {
-          option,
-          category,
-          index,
-          score: POPULAR_MARKER_SYMBOL_IDS.has(option.id) ? 10 : 1,
-          primaryDirectGroupCount: 0,
-          semanticGroupCount: 0,
-          fuzzyGroupCount: 0,
-        };
-      })
-        .sort((a, b) => b.score - a.score || a.index - b.index)
-        .slice(0, 96)
-    : relevantScored;
-
-  const groups = DROMAP_MARKER_SYMBOL_CATEGORIES.map((category, categoryIndex) => {
-    const categoryRows = rows.filter((item) => item.category.id === category.id);
-    const options = categoryRows.map((item) => item.option);
-    const bestScore = categoryRows.length > 0 ? categoryRows[0].score : -1;
-    const bestGlobalIndex =
-      categoryRows.length > 0 ? categoryRows[0].index : Number.MAX_SAFE_INTEGER;
-
-    return {
-      category,
-      options,
-      bestScore,
-      bestGlobalIndex,
-      categoryIndex,
-    };
-  })
-    .filter((group) => group.options.length > 0)
-    .sort((a, b) => {
-      if (!normalizedQuery) {
-        return a.categoryIndex - b.categoryIndex;
-      }
-
-      return (
-        b.bestScore - a.bestScore ||
-        a.bestGlobalIndex - b.bestGlobalIndex ||
-        a.categoryIndex - b.categoryIndex
-      );
-    })
-    .map(({ category, options }) => ({ category, options }));
-
-  return {
-    groups,
-    count: rows.length,
-    fallback,
-  };
+  return searching
+    ? [...rankedGroups]
+    : [...groups.values()].filter((group) => group.options.length > 0);
 }
 
 function getMarkerCategoryElementId(categoryId: string) {
@@ -1439,6 +905,7 @@ export default function ModeToolbar({
   const [markerSettingsStep, setMarkerSettingsStep] =
     useState<MarkerSettingsStep>("symbols");
   const [markerSymbolSearch, setMarkerSymbolSearch] = useState("");
+  const [visibleMarkerSymbolCount, setVisibleMarkerSymbolCount] = useState(MARKER_LIBRARY_PAGE_SIZE);
   const [markerThemesOpen, setMarkerThemesOpen] = useState(false);
   const [settingsPanelZIndex, setSettingsPanelZIndex] = useState(
     getInitialFloatingPanelZIndex(),
@@ -1449,6 +916,9 @@ export default function ModeToolbar({
   const [highlightFillTool, setHighlightFillTool] = useState(false);
   const shortcuts = useEditorToolShortcutsStore((state) => state.shortcuts);
   const setShortcuts = useEditorToolShortcutsStore((state) => state.setShortcuts);
+  const natoMarkerPresets = useEditorToolShortcutsStore((state) => state.natoMarkerPresets);
+  const accountNatoPreferences = useDromapProductStore((state) => state.accountPreferences.natoMarkerDefaults);
+  const accountNatoDefaults = useMemo(() => normalizeNatoMarkerDefaults(accountNatoPreferences), [accountNatoPreferences]);
   const [activeShortcutKey, setActiveShortcutKey] = useState<string | null>(null);
   const [settingsShortcutKey, setSettingsShortcutKey] = useState<string | null>(null);
   const [editingShortcutMarker, setEditingShortcutMarker] = useState<DroMapCustomMarkerDefinition | null>(null);
@@ -1536,8 +1006,11 @@ export default function ModeToolbar({
   );
   const inactiveSettingsShortcut = settingsShortcut &&
     (settingsShortcut.key !== activeShortcutKey || settingsShortcut.tool !== activeTool) ? settingsShortcut : undefined;
-  const markerStyle = inactiveSettingsShortcut?.markerStyle ?? drawingMarkerStyle;
   const markerSymbol = inactiveSettingsShortcut?.symbol ?? drawingMarkerSymbol;
+  const natoStyle = markerSymbol.type === "builtin"
+    ? resolveNatoPlacementStyle(markerSymbol.id, accountNatoDefaults, natoMarkerPresets)
+    : undefined;
+  const markerStyle = natoStyle ?? inactiveSettingsShortcut?.markerStyle ?? drawingMarkerStyle;
   const lineStyle = inactiveSettingsShortcut?.lineStyle ?? drawingLineStyle;
   const zoneStyle = inactiveSettingsShortcut?.zoneStyle ?? drawingZoneStyle;
   const selectedMarkerIsBuiltin = markerSymbol.type === "builtin";
@@ -1573,15 +1046,19 @@ export default function ModeToolbar({
   const customMarkerLibraryOpen = openSettingsTool === "marker" && markerSettingsStep === "custom";
   const drawingLibraryOpen = pickerCategory === "line" || pickerCategory === "zone";
   const markerCatalog = useMarkerSymbolCatalog(markerLibraryOpen);
-  const markerSearchResult = useMemo(
-    () => getMarkerSymbolSearchGroups(
-      markerLibraryOpen ? markerCatalog?.MAIN_MARKER_LIBRARY_SYMBOLS ?? EMPTY_MARKER_OPTIONS : EMPTY_MARKER_OPTIONS,
-      normalizeMarkerSearchText(markerSymbolSearch),
-    ),
-    [markerCatalog, markerLibraryOpen, markerSymbolSearch],
-  );
-  const markerSymbolGroups = markerSearchResult.groups;
-  const markerSymbolCount = markerSearchResult.count;
+  const markerSearchQuery = normalizeMarkerSearchText(markerSymbolSearch);
+  const markerSymbolOptions = useMemo(() => {
+    if (!markerLibraryOpen || !markerCatalog) return [];
+    const options = markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS;
+    if (markerSearchQuery) return searchMarkerSymbols(options, markerSearchQuery);
+    return [...options].sort((a, b) =>
+      Number(POPULAR_MARKER_SYMBOL_IDS.has(b.id)) - Number(POPULAR_MARKER_SYMBOL_IDS.has(a.id)),
+    );
+  }, [markerCatalog, markerLibraryOpen, markerSearchQuery]);
+  const markerSymbolGroups = useMemo(() => groupMarkerSymbols(
+    markerSearchQuery ? markerSymbolOptions.slice(0, visibleMarkerSymbolCount) : markerSymbolOptions,
+    Boolean(markerSearchQuery),
+  ), [markerSearchQuery, markerSymbolOptions, visibleMarkerSymbolCount]);
 
   useLayoutEffect(() => {
     if (!markerLibraryOpen && !customMarkerLibraryOpen) {
@@ -1633,7 +1110,10 @@ export default function ModeToolbar({
     if (!activeShortcutKey) return;
     setShortcuts((current) => current.map((shortcut) => {
       if (shortcut.key !== activeShortcutKey || shortcut.tool !== activeTool) return shortcut;
-      if (shortcut.tool === "marker" && shortcut.markerStyle !== drawingMarkerStyle) return { ...shortcut, markerStyle: drawingMarkerStyle };
+      if (shortcut.tool === "marker" && shortcut.markerStyle !== drawingMarkerStyle) {
+        if (shortcut.symbol?.type === "builtin" && getNatoPlacementStyle(shortcut.symbol.id)) return shortcut;
+        return { ...shortcut, markerStyle: drawingMarkerStyle };
+      }
       if (["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool) && shortcut.lineStyle !== drawingLineStyle) return { ...shortcut, lineStyle: drawingLineStyle };
       if (["zone", "freehand-zone", "fill-zone", "shape"].includes(shortcut.tool) && shortcut.zoneStyle !== drawingZoneStyle) return { ...shortcut, zoneStyle: drawingZoneStyle };
       return shortcut;
@@ -1803,7 +1283,7 @@ export default function ModeToolbar({
       ...DEFAULT_NATO_UNIT_STYLE,
       markerSize: clampMarkerSizeForSymbol(markerStyle.markerSize, symbol),
       ...(markerSymbolSupportsFill(id) && { markerFilled: true }),
-      ...getNatoPlacementStyle(id),
+      ...resolveNatoPlacementStyle(id, accountNatoDefaults, natoMarkerPresets),
     });
     setActiveTool("marker");
     rememberShortcut("marker", symbol);
@@ -1815,6 +1295,11 @@ export default function ModeToolbar({
     key: K,
     patch: Partial<NonNullable<ToolShortcut[K]>>,
   ) {
+    if (key === "markerStyle" && natoStyle) {
+      useEditorToolShortcutsStore.getState().updateNatoMarkerPreset(markerSymbol.id, patch as NatoMarkerDefaults);
+      refreshActiveNatoStyle();
+      return;
+    }
     if (!inactiveSettingsShortcut) {
       useEditorDrawingOptionsStore.setState((options) => ({ [key]: { ...options[key], ...patch } }));
       return;
@@ -1824,6 +1309,15 @@ export default function ModeToolbar({
     setShortcuts((current) => current.map((shortcut) => shortcut.key === inactiveSettingsShortcut.key
       ? { ...shortcut, [key]: { ...options[key], ...shortcut[key], ...patch } }
       : shortcut));
+  }
+
+  function refreshActiveNatoStyle() {
+    const activeSymbol = useEditorDrawingOptionsStore.getState().markerSymbol;
+    if (activeSymbol.type !== "builtin") return;
+    const style = resolveNatoPlacementStyle(
+      activeSymbol.id, accountNatoDefaults, useEditorToolShortcutsStore.getState().natoMarkerPresets,
+    );
+    if (style) updateMarkerStyle(style);
   }
 
   function updateZoneStrokeEnabled(nextValue: boolean) {
@@ -1849,7 +1343,8 @@ export default function ModeToolbar({
   ) {
     const key = shortcutKey(tool, symbol, shapeKind);
     const existing = shortcuts.find((item) => item.key === key);
-    if (existing?.markerStyle) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, fillOpacity: undefined, ...existing.markerStyle });
+    const usesNatoDefaults = symbol?.type === "builtin" && Boolean(getNatoPlacementStyle(symbol.id));
+    if (existing?.markerStyle && !usesNatoDefaults) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, fillOpacity: undefined, ...existing.markerStyle });
     if (existing?.lineStyle) updateLineStyle(existing.lineStyle);
     if (existing?.zoneStyle) updateZoneStyle(existing.zoneStyle);
     const options = useEditorDrawingOptionsStore.getState();
@@ -1861,7 +1356,7 @@ export default function ModeToolbar({
       lastUsed,
       symbol,
       shapeKind,
-      markerStyle: tool === "marker" ? options.markerStyle : undefined,
+      markerStyle: tool === "marker" && !usesNatoDefaults ? options.markerStyle : undefined,
       lineStyle: ["line", "curved-line", "freehand", "trace-line"].includes(tool) ? options.lineStyle : undefined,
       zoneStyle: ["zone", "freehand-zone", "fill-zone", "shape"].includes(tool) ? options.zoneStyle : undefined,
     };
@@ -1927,7 +1422,11 @@ export default function ModeToolbar({
     }
     if (shortcut.tool === "marker" && shortcut.symbol) {
       setMarkerSymbol(shortcut.symbol);
-      if (shortcut.markerStyle) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, fillOpacity: undefined, ...shortcut.markerStyle });
+      const style = shortcut.symbol.type === "builtin"
+        ? resolveNatoPlacementStyle(shortcut.symbol.id, accountNatoDefaults, natoMarkerPresets)
+        : undefined;
+      if (style) updateMarkerStyle(style);
+      else if (shortcut.markerStyle) updateMarkerStyle({ ...DEFAULT_NATO_UNIT_STYLE, fillOpacity: undefined, ...shortcut.markerStyle });
       setMarkerSettingsStep("style");
     } else if (["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool)) {
       setLineToolChoice(shortcut.tool as LineToolChoice);
@@ -2038,6 +1537,11 @@ export default function ModeToolbar({
 
   function resetCurrentSettings() {
     if (openSettingsTool === "marker") {
+      if (natoStyle) {
+        useEditorToolShortcutsStore.getState().resetNatoMarkerOverride(markerSymbol.id);
+        refreshActiveNatoStyle();
+        return;
+      }
       updateShortcutStyle("markerStyle", {
         ...DEFAULT_MARKER_STYLE,
         color: markerSymbol.type === "builtin" ? getLibraryMarkerColor(markerSymbol.id) : DEFAULT_MARKER_STYLE.color,
@@ -2132,18 +1636,22 @@ export default function ModeToolbar({
               const active = activeShortcutKey === shortcut.key && activeTool === shortcut.tool;
               const settingsOpen = settingsShortcut?.key === shortcut.key &&
                 (shortcut.tool !== "marker" || markerSettingsStep === "style");
+              const shortcutNatoStyle = shortcut.symbol?.type === "builtin"
+                ? resolveNatoPlacementStyle(shortcut.symbol.id, accountNatoDefaults, natoMarkerPresets)
+                : undefined;
+              const shortcutStyle = shortcutNatoStyle ?? shortcut.markerStyle;
               const icon = shortcut.tool === "marker" && shortcut.symbol
                 ? <MarkerSymbolPreview
                     symbol={shortcut.symbol}
-                    color={shortcut.markerStyle?.color ?? drawingMarkerStyle.color}
+                    color={shortcutStyle?.color ?? drawingMarkerStyle.color}
                     size={21}
-                    weight={shortcut.markerStyle?.weight ?? drawingMarkerStyle.weight}
-                    markerFilled={shortcut.markerStyle?.markerFilled ?? false}
-                    fillOpacity={shortcut.markerStyle?.fillOpacity}
-                    natoEchelon={shortcut.markerStyle?.natoEchelon}
-                    natoTaskForce={shortcut.markerStyle?.natoTaskForce}
-                    natoDesignation={shortcut.markerStyle?.natoDesignation}
-                    natoHigherFormation={shortcut.markerStyle?.natoHigherFormation}
+                    weight={shortcutStyle?.weight ?? drawingMarkerStyle.weight}
+                    markerFilled={shortcutStyle?.markerFilled ?? false}
+                    fillOpacity={shortcutStyle?.fillOpacity}
+                    natoEchelon={shortcutStyle?.natoEchelon}
+                    natoTaskForce={shortcutStyle?.natoTaskForce}
+                    natoDesignation={shortcutStyle?.natoDesignation}
+                    natoHigherFormation={shortcutStyle?.natoHigherFormation}
                     legendArtwork={shortcut.symbol.type !== "builtin"}
                   />
                 : ["line", "curved-line", "freehand", "trace-line"].includes(shortcut.tool)
@@ -2428,7 +1936,7 @@ export default function ModeToolbar({
           className={
             embedded
               ? `${settingsMotionClass} pointer-events-auto absolute left-20 top-0 h-full min-h-0 ${settingsPanelWidth} overflow-y-auto border-r border-slate-200 bg-white p-3 text-xs text-neutral-700 shadow-lg sm:left-24`
-              : `${settingsMotionClass} pointer-events-auto ${settingsPanelWidth} max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-black/10 bg-white/95 p-3 text-xs text-neutral-700 shadow-lg backdrop-blur`
+              : `dromap-window ${settingsMotionClass} pointer-events-auto ${settingsPanelWidth} max-h-[calc(100dvh-2rem)] overflow-y-auto border border-black/10 bg-white/95 p-3 text-xs text-neutral-700 backdrop-blur`
           }
         >
           <div className={`sticky top-0 z-30 -mx-3 -mt-3 mb-3 flex items-center justify-between gap-2 border-b px-3 py-3 ${drawingLibraryOpen ? "border-neutral-300 bg-neutral-50" : "border-neutral-200 bg-white/95 shadow-sm backdrop-blur"}`}>
@@ -2486,7 +1994,11 @@ export default function ModeToolbar({
                   <input
                     type="search"
                     value={markerSymbolSearch}
-                    onChange={(event) => setMarkerSymbolSearch(event.target.value)}
+                    onChange={(event) => {
+                      setMarkerSymbolSearch(event.target.value);
+                      setVisibleMarkerSymbolCount(MARKER_LIBRARY_PAGE_SIZE);
+                      if (markerLibraryScrollRef.current) markerLibraryScrollRef.current.scrollTop = 0;
+                    }}
                     placeholder="Ville, gare, port, bataille, énergie, risque..."
                     className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
@@ -2523,9 +2035,11 @@ export default function ModeToolbar({
 
                 {!markerCatalog ? (
                   <p role="status" className="text-[11px] text-neutral-500">Chargement des symboles…</p>
-                ) : markerSearchResult.fallback ? (
-                  <p className="text-[11px] text-neutral-500">
-                    Aucun résultat exact. {markerSymbolCount} suggestion{markerSymbolCount > 1 ? "s" : ""} proche{markerSymbolCount > 1 ? "s" : ""}.
+                ) : markerSearchQuery ? (
+                  <p role="status" className="text-[11px] text-neutral-500">
+                    {markerSymbolOptions.length === 0
+                      ? "Aucun marqueur trouvé."
+                      : `${markerSymbolOptions.length} résultat${markerSymbolOptions.length > 1 ? "s" : ""}`}
                   </p>
                 ) : null}
 
@@ -2591,6 +2105,15 @@ export default function ModeToolbar({
                       </section>
                     );
                   })}
+                  {markerSearchQuery && visibleMarkerSymbolCount < markerSymbolOptions.length && (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleMarkerSymbolCount((count) => count + MARKER_LIBRARY_PAGE_SIZE)}
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm font-medium hover:bg-neutral-50"
+                    >
+                      Afficher plus de marqueurs
+                    </button>
+                  )}
                 </div>
 
               </div>

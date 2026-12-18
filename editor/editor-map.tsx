@@ -47,6 +47,7 @@ import { SelectedMarkerRotationHandle } from "./selected-marker-rotation-handle"
 import { SelectedTextResizeHandle } from "./selected-text-resize-handle";
 import { SelectedTextInlineEditor } from "./selected-text-inline-editor";
 import { SelectedZoneShapeRotationHandle } from "./selected-zone-shape-rotation-handle";
+import { SelectedFeatureGroupFrame } from "./selected-feature-group-frame";
 import { BasemapBoundariesLayer } from "./basemap-boundaries-layer";
 import { BasemapBoundsMaskLayer } from "./basemap-bounds-mask-layer";
 import { EditorGeoJsonLayersRenderer } from "./editor-only/editor-geojson-layers-renderer";
@@ -63,9 +64,16 @@ function SelectedFeatureEditHandles() {
   const selectedFeatureIds = useEditorSelectionStore(
     (state) => state.selectedFeatureIds,
   );
+  const features = useEditorFeaturesStore((state) => state.features);
+  const selectedIds = new Set(selectedFeatureIds);
+  const selectedFeatures = features.filter((feature) => selectedIds.has(feature.id));
+  const groupId = selectedFeatures[0]?.properties.featureGroupId;
+  const grouped = selectedFeatures.length > 1 && groupId &&
+    selectedFeatures.every((feature) => feature.properties.featureGroupId === groupId);
   const multiSelectionEnabled = useEditorSelectionStore(
     (state) => state.multiSelectionEnabled || state.multiSelectionHeld,
   );
+  if (grouped) return <SelectedFeatureGroupFrame features={selectedFeatures} />;
   const effectiveSelectedFeatureIds =
     multiSelectionEnabled && selectedFeatureIds.length > 0
       ? selectedFeatureIds
@@ -75,7 +83,9 @@ function SelectedFeatureEditHandles() {
 
   return (
     <>
-      {effectiveSelectedFeatureIds.map((featureId) => (
+      {effectiveSelectedFeatureIds.filter((id) =>
+        !selectedFeatures.find((feature) => feature.id === id)?.properties.featureGroupId,
+      ).map((featureId) => (
         <Fragment key={`edit-handles-${featureId}`}>
           <SelectedMarkerRotationHandle featureId={featureId} />
           <SelectedTextRotationHandle featureId={featureId} />
@@ -83,7 +93,9 @@ function SelectedFeatureEditHandles() {
           <SelectedCurvedLineHandles featureId={featureId} />
         </Fragment>
       ))}
-      <SelectedTextResizeHandle />
+      {selectedFeatureId && !selectedFeatures.find((feature) => feature.id === selectedFeatureId)?.properties.featureGroupId ? (
+        <SelectedTextResizeHandle />
+      ) : null}
     </>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { DromapProductBootstrap } from "./product-bootstrap";
@@ -22,6 +23,7 @@ import { useDromapProductStore } from "@/stores/dromap-product";
 import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
 import { resolveDromapPreferences, type DromapDashboardViewPreference } from "@/lib/dromap/preferences";
 import type { DromapPublicPublication } from "@/lib/dromap/publications";
+import { useViewportPopover } from "@/editor/use-viewport-popover";
 import styles from "./dashboard-project-card.module.css";
 
 const DashboardProjectExportDialog = dynamic(() => import("./dashboard-project-export-dialog").then((module) => module.DashboardProjectExportDialog), { ssr: false });
@@ -59,6 +61,11 @@ function ProjectCard({
   const trashProject = useDromapProductStore((state) => state.trashProject);
   const renameProject = useDromapProductStore((state) => state.renameProject);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const menuAnchorRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
+  const [duplicating, setDuplicating] = useState(false);
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [renameOpen, setRenameOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -66,6 +73,33 @@ function ProjectCard({
   const [publicationOpen, setPublicationOpen] = useState(false);
   const [publicationVisited, setPublicationVisited] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.name);
+
+  useViewportPopover(menuOpen, menuAnchorRef, menuPanelRef, "below-end");
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    menuPanelRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node &&
+          !menuPanelRef.current?.contains(event.target) &&
+          !menuAnchorRef.current?.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuAnchorRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen]);
 
   const basemap = getDromapBasemapConfig(
     project.editorSnapshot?.basemapId ?? project.setup.basemapId,
@@ -78,6 +112,25 @@ function ProjectCard({
       : `/projects/${project.id}/setup`;
 
   const listView = viewMode === "list";
+
+  async function handleDuplicate() {
+    setDuplicating(true);
+    setDuplicateError(null);
+    setMenuOpen(false);
+    try {
+      const copyId = await duplicateProject(project.id);
+      if (!copyId) {
+        setDuplicateError(useDromapProductStore.getState().lastSyncError ?? "La copie n’a pas pu être créée.");
+        return;
+      }
+      const copy = useDromapProductStore.getState().projects.find((item) => item.id === copyId);
+      router.push(`/projects/${copyId}/${copy?.setupComplete ? "editor" : "setup"}`);
+    } catch {
+      setDuplicateError("La copie n’a pas pu être créée.");
+    } finally {
+      setDuplicating(false);
+    }
+  }
 
   return (
     <article className={`${styles.card} group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm`}>
@@ -156,11 +209,13 @@ function ProjectCard({
         </button>
         {!selectForSingleMap ? (
           <button
+            ref={menuAnchorRef}
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white font-black text-slate-700 transition hover:bg-slate-100"
             aria-label={`Actions pour ${project.name}`}
             aria-expanded={menuOpen}
+            aria-controls={menuOpen ? menuId : undefined}
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
               <circle cx="5" cy="12" r="1.8" />
@@ -174,8 +229,23 @@ function ProjectCard({
           </span>
         )}
 
-        {!selectForSingleMap && menuOpen ? (
-          <div className="absolute bottom-12 right-3 z-20 w-48 rounded-xl border border-slate-200 bg-white p-1.5 text-sm shadow-lg">
+        {!selectForSingleMap && menuOpen ? createPortal(
+          <div
+            ref={menuPanelRef}
+            id={menuId}
+            role="group"
+            aria-label={`Actions pour ${project.name}`}
+            className="dromap-window fixed z-[1400] w-56 overflow-y-auto overscroll-contain border border-slate-200 bg-white p-1.5 text-sm"
+          >
+            <button
+              type="button"
+              onClick={() => void handleDuplicate()}
+              className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100 disabled:text-slate-400"
+              disabled={userMode === "guest" || duplicating}
+              title={userMode === "guest" ? "Un compte est nécessaire pour dupliquer un projet." : undefined}
+            >
+              Dupliquer le projet {userMode === "guest" ? "🔒" : ""}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -186,27 +256,6 @@ function ProjectCard({
               className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100"
             >
               Renommer
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                void (async () => {
-                  const copyId = await duplicateProject(project.id);
-                  if (copyId) {
-                    router.push(
-                      project.setupComplete
-                        ? `/projects/${copyId}/editor`
-                        : `/projects/${copyId}/setup`,
-                    );
-                  }
-                })();
-              }}
-              className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100 disabled:text-slate-400"
-              disabled={userMode === "guest"}
-              title={userMode === "guest" ? "Un compte est nécessaire pour dupliquer un projet." : undefined}
-            >
-              Dupliquer {userMode === "guest" ? "🔒" : ""}
             </button>
             <button
               type="button"
@@ -252,9 +301,13 @@ function ProjectCard({
             >
               Déplacer vers la corbeille
             </button>
-          </div>
+          </div>,
+          document.body,
         ) : null}
       </div>
+
+      {duplicating ? <p role="status" className="px-4 pb-3 text-xs text-slate-600">Duplication du projet…</p> : null}
+      {duplicateError ? <p role="alert" className="px-4 pb-3 text-xs text-red-700">{duplicateError}</p> : null}
 
       {exportVisited ? (
         <DashboardProjectExportDialog

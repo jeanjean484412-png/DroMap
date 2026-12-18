@@ -1,4 +1,5 @@
 import type { DroMapFeature, DroMapFeatureStyle } from "@/lib/dromap/feature";
+import { getFeatureMarkerSize } from "@/editor/feature-style";
 
 const MIN_VISUAL_SCALE = 1 / 64;
 const MAX_VISUAL_SCALE = 64;
@@ -140,7 +141,7 @@ export function ensureFeatureVisualReferenceZoom(
 
 export function getMarkerSizeForVisualScale(feature: DroMapFeature, scale: number) {
   const effectiveScale = Math.abs(scale - 1) < 0.0001 ? 1 : scale;
-  return scaleNumber(feature.properties?.style?.markerSize, 18, effectiveScale, 0.5, 4096);
+  return scaleNumber(getFeatureMarkerSize(feature), 18, effectiveScale, 0.5, 4096);
 }
 
 export function scaleFeatureForVisualZoom(
@@ -159,6 +160,7 @@ export function scaleFeatureForVisualZoom(
         ...feature.properties,
         style: {
           ...feature.properties.style,
+          ...(feature.properties.type === "marker" ? { markerSize: getFeatureMarkerSize(feature) } : {}),
           renderScale: 1,
         },
       },

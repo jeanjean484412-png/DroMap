@@ -249,8 +249,11 @@ test("mission length and circle radius are independently editable and keep the l
   assert.equal(wider.nodes[0].cx, original.nodes[0].cx);
   assert.equal(wider.handles[0].x - original.handles[0].x, -16);
   const holding = getNatoMissionGeometry(findMission("Tenir"), { natoMissionRadius: 200 });
-  assert.match(holding.nodes[0].d, /A66\.3 66\.3 0 1 1/);
-  assert.equal(holding.nodes.some((node) => node.tag === "circle"), false);
+  assert.deepEqual(holding.nodes.map(({ tag }) => tag), ["path", "path", "path"]);
+  assert.match(holding.nodes[0].d, /A66\.3 66\.3 0 1 1 /);
+  assert.equal(holding.nodes[1].d.match(/M/g).length, 21);
+  const arrowTip = holding.nodes[0].d.split(" 0 1 1 ")[1];
+  assert.ok(holding.nodes[2].d.includes(`L${arrowTip} `));
   const largeBounds = getNatoMissionBounds(seize, { natoMissionLength: 24, natoMissionRadius: 18 });
   assert.ok(largeBounds.left < 0 && largeBounds.right > 1 && largeBounds.bottom > 1);
 
@@ -466,19 +469,20 @@ test("drawn and imported custom markers use the extended size range", () => {
 
   assert.deepEqual(getFeatureMarkerSizeLimits(feature("drawn", 18)), {
     min: 2,
-    max: 300,
+    max: 800,
   });
   assert.equal(getFeatureMarkerSize(feature("drawn", 0.5)), 2);
   assert.equal(getFeatureMarkerSize(feature("drawn", 260)), 260);
-  assert.equal(getFeatureMarkerSize(feature("custom-image", 999)), 300);
+  assert.equal(getFeatureMarkerSize(feature("custom-image", 999)), 800);
   assert.equal(getFeatureMarkerSize(feature("custom-svg", 300)), 300);
 
   assert.deepEqual(getFeatureMarkerSizeLimits(feature("builtin", 18)), {
     min: 8,
-    max: 120,
+    max: 800,
   });
   assert.equal(getFeatureMarkerSize(feature("builtin", 2)), 8);
-  assert.equal(getFeatureMarkerSize(feature("builtin", 300)), 120);
+  assert.equal(getFeatureMarkerSize(feature("builtin", 650)), 650);
+  assert.equal(getFeatureMarkerSize(feature("builtin", 1200)), 800);
 });
 
 test("legacy IDs, SVG and imported images survive normalization unchanged", () => {

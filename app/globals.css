@@ -44,6 +44,8 @@
   --dromap-navy: #123a59;
   --dromap-teal: #169d91;
   --dromap-mint: #e9f6f3;
+  --dromap-window-radius: 12px;
+  --dromap-window-shadow: 0 2px 6px rgb(15 23 42 / 7%), 0 8px 24px rgb(15 23 42 / 9%);
 }
 
 @theme inline {
@@ -61,6 +63,17 @@ body {
 
 body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+.dromap-window,
+.dromap-dialog-surface {
+  border-radius: var(--dromap-window-radius);
+  box-shadow: var(--dromap-window-shadow);
+}
+
+:is(.dromap-window, .dromap-dialog-surface, .dromap-window-controls)
+  :is(button, input, select, textarea, a[role="button"]):is(.rounded-xl, .rounded-2xl, .rounded-3xl) {
+  border-radius: 8px;
 }
 
 .dromap-dialog-surface {

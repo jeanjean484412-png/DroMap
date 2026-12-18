@@ -28,22 +28,30 @@ function getExplicitFeatureOrder(feature: DroMapFeature) {
   return order;
 }
 
-function getNonZoneFeatureDrawOrder(feature: DroMapFeature, index = 0) {
+function hasDefaultZoneOrder(feature: DroMapFeature) {
+  return isZoneFeature(feature) && getExplicitFeatureOrder(feature) === null;
+}
+
+function getOrderedFeaturePosition(feature: DroMapFeature, index = 0) {
   const explicitOrder = getExplicitFeatureOrder(feature);
 
   if (explicitOrder !== null) {
     return explicitOrder;
   }
 
-  return (index + 1) * FEATURE_ORDER_STEP;
+  // A new boundary starts behind other movable objects until explicitly reordered.
+  return feature.properties.type === "line" && feature.properties.style.natoBoundaryEchelon &&
+    feature.properties.style.natoBoundaryEchelon !== "none"
+    ? 0
+    : (index + 1) * FEATURE_ORDER_STEP;
 }
 
 export function getFeatureDrawOrder(feature: DroMapFeature, index = 0) {
-  if (isZoneFeature(feature)) {
+  if (hasDefaultZoneOrder(feature)) {
     return index / 1000;
   }
 
-  return getNonZoneFeatureDrawOrder(feature, index);
+  return getOrderedFeaturePosition(feature, index);
 }
 
 export function getFeaturesByDrawOrder(features: DroMapFeature[]) {
@@ -58,8 +66,8 @@ export function getFeaturesByDrawOrder(features: DroMapFeature[]) {
         return layerOrderDiff;
       }
 
-      const aIsZone = isZoneFeature(a.feature);
-      const bIsZone = isZoneFeature(b.feature);
+      const aIsZone = hasDefaultZoneOrder(a.feature);
+      const bIsZone = hasDefaultZoneOrder(b.feature);
 
       if (aIsZone && !bIsZone) {
         return -1;
@@ -74,8 +82,8 @@ export function getFeaturesByDrawOrder(features: DroMapFeature[]) {
       }
 
       const orderDiff =
-        getNonZoneFeatureDrawOrder(a.feature, a.index) -
-        getNonZoneFeatureDrawOrder(b.feature, b.index);
+        getOrderedFeaturePosition(a.feature, a.index) -
+        getOrderedFeaturePosition(b.feature, b.index);
 
       if (orderDiff !== 0) {
         return orderDiff;
@@ -114,37 +122,28 @@ function removeFeatureOrder(feature: DroMapFeature): DroMapFeature {
   };
 }
 
-function normalizeNonZoneFeatureOrders(features: DroMapFeature[]) {
+function normalizeOrderedFeatures(features: DroMapFeature[]) {
   return getFeaturesByDrawOrder(features)
-    .filter((feature) => !isZoneFeature(feature))
+    .filter((feature) => !hasDefaultZoneOrder(feature))
     .map((feature, index) =>
       setFeatureOrder(feature, (index + 1) * FEATURE_ORDER_STEP),
     );
 }
 
 /**
- * Donne un ordre explicite à tous les objets non-zone.
- * Les zones restent volontairement sans ordre manipulable : elles sont
- * toujours rendues derrière tous les autres objets, dans l'éditeur comme
- * dans la preview et dans le PNG.
+ * Les zones sans ordre explicite gardent leur arrière-plan par défaut.
  */
 export function normalizeFeatureDrawOrdersForPersistence(
   features: DroMapFeature[],
 ) {
-  const normalizedNonZoneFeaturesById = new Map(
-    normalizeNonZoneFeatureOrders(features).map((feature) => [
+  const normalizedFeaturesById = new Map(
+    normalizeOrderedFeatures(features).map((feature) => [
       feature.id,
       feature,
     ]),
   );
 
-  return features.map((feature) => {
-    if (isZoneFeature(feature)) {
-      return removeFeatureOrder(feature);
-    }
-
-    return normalizedNonZoneFeaturesById.get(feature.id) ?? feature;
-  });
+  return features.map((feature) => normalizedFeaturesById.get(feature.id) ?? feature);
 }
 
 export function reorderFeatureDrawOrder(
@@ -157,54 +156,31 @@ export function reorderFeatureDrawOrder(
     (feature) => feature.id === featureId,
   );
 
-  if (!selectedFeature || isZoneFeature(selectedFeature)) {
-    return features;
+  if (!selectedFeature) return features;
+  const toBack = action === "send-to-back" || action === "send-backward";
+  if (toBack && isZoneFeature(selectedFeature)) {
+    if (hasDefaultZoneOrder(selectedFeature)) return features;
+    return normalizedFeatures.map((feature) =>
+      feature.id === featureId ? removeFeatureOrder(feature) : feature,
+    );
   }
 
-  const normalizedNonZoneFeatures = normalizeNonZoneFeatureOrders(
-    normalizedFeatures,
-  );
-  const selectedIndex = normalizedNonZoneFeatures.findIndex(
-    (feature) => feature.id === featureId,
-  );
-
-  if (selectedIndex < 0) {
-    return features;
-  }
-
-  const nextNonZoneFeatures = [...normalizedNonZoneFeatures];
-  const [selectedNonZoneFeature] = nextNonZoneFeatures.splice(selectedIndex, 1);
-
-  if (!selectedNonZoneFeature) {
-    return features;
-  }
-
-  const insertionIndex =
-    action === "send-to-back" || action === "send-backward"
-      ? 0
-      : nextNonZoneFeatures.length;
-
-  nextNonZoneFeatures.splice(insertionIndex, 0, selectedNonZoneFeature);
-
-  const updatedNonZoneFeaturesById = new Map(
-    nextNonZoneFeatures.map((feature, index) => [
+  const others = normalizeOrderedFeatures(normalizedFeatures)
+    .filter((feature) => feature.id !== featureId);
+  const reordered = toBack ? [selectedFeature, ...others] : [...others, selectedFeature];
+  const ordersById = new Map(
+    reordered.map((feature, index) => [
       feature.id,
       setFeatureOrder(feature, (index + 1) * FEATURE_ORDER_STEP),
     ]),
   );
 
-  return normalizedFeatures.map((feature) => {
-    if (isZoneFeature(feature)) {
-      return removeFeatureOrder(feature);
-    }
-
-    return updatedNonZoneFeaturesById.get(feature.id) ?? feature;
-  });
+  return normalizedFeatures.map((feature) => ordersById.get(feature.id) ?? feature);
 }
 
 export function getFeatureOrderLabel(feature: DroMapFeature, index: number) {
-  if (isZoneFeature(feature)) {
-    return "arrière-plan fixe";
+  if (hasDefaultZoneOrder(feature)) {
+    return "arrière-plan par défaut";
   }
 
   return `${Math.round(getFeatureDrawOrder(feature, index))}`;

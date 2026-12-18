@@ -367,6 +367,7 @@ export function SelectedFeatureMapInteractions() {
 
         if (
           !feature ||
+          feature.properties.featureGroupId ||
           feature.properties.type !== "text" ||
           feature.geometry.type !== "Point" ||
           isFeatureEffectivelyLocked(

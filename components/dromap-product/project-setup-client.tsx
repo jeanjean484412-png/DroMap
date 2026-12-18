@@ -850,7 +850,7 @@ function SetupMapStep({
         </GraphicZoomViewport>
       </div>
 
-      <aside data-options-open={optionsOpen} className={`${mobileStyles.setupPanel} absolute bottom-4 left-4 top-4 z-[1300] flex w-[350px] max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg`}>
+      <aside data-options-open={optionsOpen} className={`dromap-window ${mobileStyles.setupPanel} absolute bottom-4 left-4 top-4 z-[1300] flex w-[350px] max-w-[calc(100%-2rem)] flex-col overflow-hidden border border-slate-200 bg-white`}>
         <div className={mobileStyles.setupSummary}>
           <div>
             <strong>Zone de travail</strong>

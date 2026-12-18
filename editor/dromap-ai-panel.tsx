@@ -1872,7 +1872,7 @@ Routes validées. Voici la suite du plan.`,
           aria-live="polite"
           aria-busy="true"
         >
-          <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-teal-200 bg-white px-6 py-5 text-center shadow-lg">
+          <div className="dromap-window flex max-w-md flex-col items-center gap-4 border border-teal-200 bg-white px-6 py-5 text-center">
             <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-teal-200 border-t-teal-600" aria-hidden="true" />
             <div>
               <p className="text-sm font-black text-slate-900">Chargement des bâtiments…</p>
@@ -1891,7 +1891,7 @@ Routes validées. Voici la suite du plan.`,
           aria-live="polite"
           aria-busy="true"
         >
-          <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-teal-200 bg-white px-6 py-5 text-center shadow-lg">
+          <div className="dromap-window flex max-w-md flex-col items-center gap-4 border border-teal-200 bg-white px-6 py-5 text-center">
             <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-teal-200 border-t-teal-600" aria-hidden="true" />
             <div>
               <p className="text-sm font-black text-slate-900">Chargement des routes…</p>
@@ -1925,7 +1925,7 @@ Routes validées. Voici la suite du plan.`,
         )
       ) : (
         <section
-          className={`pointer-events-auto flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ${
+          className={`dromap-window pointer-events-auto flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden border border-slate-200 bg-white ${
             showPlanPane ? "w-[68rem]" : "w-[48rem]"
           } ${
             productRuntimeEnabled

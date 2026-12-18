@@ -16,6 +16,7 @@ import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import { drawInsetDelimitations, drawInsetFrame, drawInsetTitle, getInsetRect, type DromapMapInset } from "@/lib/dromap/map-insets";
 import { getDefaultDromapEditorExportSettings } from "@/lib/dromap/editor-project-persistence";
 import type { DromapCreatorCreditPosition } from "@/lib/dromap/publications";
+import type { NatoMarkerPresets } from "@/lib/dromap/nato-marker-style";
 import type {
   ExportFormat,
   ExportLegendMapPosition,
@@ -54,7 +55,7 @@ import {
   normalizeGuestWatermarkText,
   type GuestWatermarkText,
 } from "@/lib/dromap/guest-watermark";
-import { getFeatureDashGap, getFeatureDashLength, getFeatureDashStyle, getFeatureMarkerSize } from "./feature-style";
+import { getFeatureDashGap, getFeatureDashLength, getFeatureDashStyle, getFeatureMarkerSize, MAX_MARKER_SIZE, MIN_MARKER_SIZE } from "./feature-style";
 import {
   FEATURE_MAP_LABEL_MAX_WIDTH_PX,
   createFeatureMapLabelScreenLayouts,
@@ -136,7 +137,7 @@ import {
   getGeoJsonCanvasDashArray,
 } from "./geojson-layer-style";
 import { drawZoneHatchingOnCanvas } from "./zone-hatching";
-import { drawExportScaleBarOnCanvas, type ExportScaleUnits } from "./export-scale";
+import { drawExportScaleBarOnCanvas, drawInsetScaleBar, type ExportScaleUnits } from "./export-scale";
 import { drawExportNorthArrowOnCanvas } from "./export-north-arrow";
 import { getExportCanvasFontFamily, wrapExportTextLines } from "./export-text-metrics";
 import { renderMapLibreStyleToCanvas } from "./openfreemap-maplibre";
@@ -218,6 +219,7 @@ export type DownloadCanvasExportInput = {
   guestWatermarkText?: GuestWatermarkText;
   showCountryNeighborContext?: boolean;
   basemapZoneColor?: string;
+  natoMarkerPresets?: NatoMarkerPresets;
   showAllFeatureLabels?: boolean;
   showAllGeoJsonFeatureLabels?: boolean;
   featureMapLabelScale?: number;
@@ -3595,6 +3597,7 @@ function createProjectJson(input: DownloadCanvasExportInput) {
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     application: "DroMap",
+    natoMarkerPresets: input.natoMarkerPresets,
     intent:
       "Projet DroMap complet : source de vérité prévue pour un futur import/réouverture modifiable.",
     workspace: {
@@ -4089,8 +4092,8 @@ function getImportedMarkerStyle(
         ["marker-size", "markerSize", "size"],
         22,
       ),
-      8,
-      120,
+      MIN_MARKER_SIZE,
+      MAX_MARKER_SIZE,
     ),
     markerFilled: parseBooleanLike(
       getRecordValue(properties, "markerFilled"),
@@ -5434,6 +5437,7 @@ async function renderCanvasExportToCanvas(
     const rect = getInsetRect(inset, page);
     const artwork = await getInsetArtwork(inset, { width: rect.width, height: rect.height });
     ctx.drawImage(artwork, rect.x, rect.y, rect.width, rect.height);
+    drawInsetScaleBar(ctx, inset, rect, input.scaleUnits);
     drawInsetFrame(ctx, inset, rect, layout.mapRect);
     drawInsetTitle(ctx, inset, rect);
   }

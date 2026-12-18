@@ -754,7 +754,7 @@ export function BasemapControls() {
         <div
           ref={menuScrollRef}
           onScroll={rememberMenuScroll}
-          className="max-h-[calc(100dvh-2rem)] w-[440px] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur"
+          className="dromap-window max-h-[calc(100dvh-2rem)] w-[440px] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain border border-slate-200 bg-white/95 p-3 backdrop-blur"
         >
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">

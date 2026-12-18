@@ -596,7 +596,7 @@ export function BuildingSelectionModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120000] flex flex-col overflow-y-auto overscroll-contain bg-slate-100"
+      className="dromap-window-controls fixed inset-0 z-[120000] flex flex-col overflow-y-auto overscroll-contain bg-slate-100"
       data-dromap-building-selection-modal="true"
     >
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-3 shadow-sm">
@@ -684,7 +684,7 @@ export function BuildingSelectionModal({
         </div>
 
         {nameProposals.length > 0 ? (
-          <div className="absolute right-4 top-4 z-[1100] max-h-[calc(100%-2rem)] w-[26rem] max-w-[calc(100%-2rem)] overflow-auto rounded-2xl border border-teal-200 bg-white/97 p-4 text-xs shadow-lg backdrop-blur">
+          <div className="dromap-window absolute right-4 top-4 z-[1100] max-h-[calc(100%-2rem)] w-[26rem] max-w-[calc(100%-2rem)] overflow-auto border border-teal-200 bg-white/97 p-4 text-xs backdrop-blur">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-black text-slate-950">

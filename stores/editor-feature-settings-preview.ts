@@ -15,8 +15,9 @@ export type GeoJsonSettingsPreview = {
 
 export const useEditorFeatureSettingsPreview = create<{
   features: FeatureDrafts;
+  groupTransform: FeatureDrafts;
   geoJson: GeoJsonSettingsPreview | null;
-}>()(() => ({ features: new Map(), geoJson: null }));
+}>()(() => ({ features: new Map(), groupTransform: new Map(), geoJson: null }));
 
 function mergeEditedFields<T extends object>(latest: T, original: T, edited: T): T {
   const result = { ...latest };
@@ -51,7 +52,11 @@ export function getFeaturesWithSettingsPreview(features: DroMapFeature[], drafts
 export function useFeaturesWithSettingsPreview() {
   const features = useEditorFeaturesStore((state) => state.features);
   const drafts = useEditorFeatureSettingsPreview((state) => state.features);
-  return useMemo(() => getFeaturesWithSettingsPreview(features, drafts), [features, drafts]);
+  const groupTransform = useEditorFeatureSettingsPreview((state) => state.groupTransform);
+  return useMemo(() => getFeaturesWithSettingsPreview(
+    getFeaturesWithSettingsPreview(features, drafts),
+    groupTransform,
+  ), [features, drafts, groupTransform]);
 }
 
 export function stageFeatureSettings(

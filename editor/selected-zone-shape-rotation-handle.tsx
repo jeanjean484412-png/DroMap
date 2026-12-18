@@ -451,7 +451,6 @@ export function SelectedZoneShapeRotationHandle({
     // l'ensemble sélectionné. Ne jamais repasser par setSelectedFeatureId ici :
     // cette action réduirait la sélection au seul objet manipulé.
     if (
-      (selectionState.multiSelectionEnabled || selectionState.multiSelectionHeld) &&
       selectionState.selectedFeatureIds.includes(draggedFeatureId)
     ) {
       return;

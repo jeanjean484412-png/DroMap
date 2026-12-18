@@ -64,3 +64,71 @@ test("beta: tester duplication and restoration preserve expiration checks", asyn
   s.getState().restoreProject(copy);
   assert.equal(s.getState().projects.find(p => p.id === copy).status, "trashed");
 });
+
+test("a complete copy carries the loaded project content and gets an independent identity", async () => {
+  const s = store(false, "free");
+  const id = s.getState().createProject({ name: "Ma carte", setupComplete: true });
+  const snapshot = {
+    workspaceBounds: { southWest: { lat: 1, lng: 2 }, northEast: { lat: 3, lng: 4 } },
+    features: [{ id: "zone", properties: { label: "Zone" } }],
+    layers: [{ id: "layer", name: "Calque" }],
+    geoJsonLayers: [{ id: "geojson" }],
+    customMarkers: [{ id: "marker" }],
+    exportSettings: { mapTitle: "Carte", mapTitlePlacement: "page" },
+  };
+  const aiConversation = [{ id: "message", role: "user", text: "Modifier la carte" }];
+  const sourceAttribution = { kind: "public-map", publicationSlug: "origine", allowRemoval: false };
+  s.setState({
+    projects: s.getState().projects.map((p) => ({
+      ...p, contentLoaded: false, editorSnapshot: null, remoteRevision: "remote",
+    })),
+    loadProject: async (projectId) => {
+      assert.equal(projectId, id);
+      s.setState({
+        projects: s.getState().projects.map((p) => ({
+          ...p, editorSnapshot: snapshot, contentLoaded: true, aiConversation, sourceAttribution,
+        })),
+      });
+      return { ok: true };
+    },
+  });
+
+  const copyId = await s.getState().duplicateProject(id);
+  const secondId = await s.getState().duplicateProject(id);
+  const [original, copy, secondCopy] = s.getState().projects;
+  assert.notEqual(copyId, id);
+  assert.equal(copy.id, copyId);
+  assert.equal(secondCopy.id, secondId);
+  assert.equal(copy.name, "Ma carte — copie");
+  assert.equal(secondCopy.name, "Ma carte — copie 2");
+  assert.equal(copy.remoteRevision, null);
+  assert.deepEqual(copy.editorSnapshot, original.editorSnapshot);
+  assert.deepEqual(copy.setup, original.setup);
+  assert.deepEqual(copy.aiConversation, original.aiConversation);
+  assert.deepEqual(copy.sourceAttribution, original.sourceAttribution);
+  copy.editorSnapshot.features[0].properties.label = "Autre zone";
+  assert.equal(original.editorSnapshot.features[0].properties.label, "Zone");
+  assert.equal(secondCopy.editorSnapshot.features[0].properties.label, "Zone");
+});
+
+test("duplication rechecks the quota after loading the source", async () => {
+  const s = store(true, "free");
+  const id = s.getState().createProject();
+  s.getState().createProject();
+  s.setState({
+    projects: s.getState().projects.map((p) => p.id === id ? { ...p, contentLoaded: false } : p),
+    loadProject: async () => {
+      await Promise.resolve();
+      s.setState({
+        projects: s.getState().projects.map((p) => p.id === id ? { ...p, contentLoaded: true } : p),
+      });
+      return { ok: true };
+    },
+  });
+
+  const pending = s.getState().duplicateProject(id);
+  assert.ok(s.getState().createProject());
+  assert.equal(await pending, null);
+  assert.equal(s.getState().projects.length, 3);
+  assert.match(s.getState().lastSyncError, /trois cartes/);
+});

@@ -149,7 +149,7 @@ function translateCoordinateByPixels(
   return [shiftedLatLng.lng, shiftedLatLng.lat];
 }
 
-function translateGeometryByPixels(
+export function translateGeometryByPixels(
   geometry: DroMapGeometry,
   map: LeafletMap,
   offset: PixelOffset,
@@ -261,6 +261,7 @@ export function duplicateDroMapFeature(
   const duplicatedFeature = cloneDroMapFeature(feature);
   const {
     lockOverride: _lockOverride,
+    featureGroupId: _featureGroupId,
     ...duplicatedProperties
   } = duplicatedFeature.properties;
 

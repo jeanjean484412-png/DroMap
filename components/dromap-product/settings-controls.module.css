@@ -1,0 +1,30 @@
+.controls :is(button, summary, select, input):focus-visible {
+  outline: 2px solid #475569;
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+.toast button:focus-visible {
+  outline-color: white;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .controls:not([data-reduce-motion]) :is(button, summary) {
+    transition: scale 130ms ease-out, background-color 160ms ease-out,
+      border-color 160ms ease-out, color 160ms ease-out;
+  }
+
+  .controls:not([data-reduce-motion]) :is(button:not(:disabled), summary):active {
+    scale: 0.985;
+  }
+}
+
+.controls[data-reduce-motion] :is(button, summary, [aria-hidden="true"]) {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controls :is(button, summary) {
+    transition: none;
+  }
+}

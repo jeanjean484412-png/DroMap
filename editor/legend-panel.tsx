@@ -4,6 +4,7 @@ import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-li
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SegmentedRadioGroup } from "./segmented-radio-group";
+import { FeatureGroupActions } from "./feature-group-actions";
 import controlStyles from "./settings-controls.module.css";
 
 import {
@@ -31,10 +32,9 @@ import {
   MIN_DASH_LENGTH,
   getFeatureMarkerSize,
   getFeatureMarkerSizeLimits,
+  getSharedSizeRange,
   isGeoJsonPointMarker,
   MAX_GEOJSON_STROKE_WEIGHT,
-  MAX_CUSTOM_MARKER_SIZE,
-  MIN_CUSTOM_MARKER_SIZE,
   type DroMapDashStyle,
 } from "./feature-style";
 import {
@@ -49,6 +49,7 @@ import {
   type DroMapMarkerSymbolCategoryId,
 } from "./marker-symbol";
 import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
+import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
 import { NatoCataloguePicker } from "./nato-catalogue-picker";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
 import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getLibraryMarkerColor, getNatoPlacementStyle, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
@@ -150,14 +151,6 @@ const MIN_MARKER_STROKE_WIDTH = 3;
 const MAX_MARKER_STROKE_WIDTH = 13;
 const DEFAULT_MARKER_STROKE_WIDTH = 7;
 const OBJECTS_PANEL_PAGE_SIZE = 40;
-
-function normalizeMarkerLibrarySearch(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("fr")
-    .trim();
-}
 
 function getMarkerCategoryLabel(categoryId: DroMapMarkerSymbolCategoryId) {
   return (
@@ -836,7 +829,7 @@ export function LegendPanel({
     const feature = featuresById.get(featureId);
     return feature ? [feature] : [];
   });
-  const normalizedMarkerLibrarySearch = normalizeMarkerLibrarySearch(
+  const normalizedMarkerLibrarySearch = normalizeMarkerSearchText(
     markerLibrarySearch,
   );
   const markerCatalog = useMarkerSymbolCatalog(openMarkerLibraryFeatureId !== null || rawFeatures.some((feature) =>
@@ -844,21 +837,10 @@ export function LegendPanel({
   ));
   const markerLibraryOptions = useMemo(() => {
     if (!openMarkerLibraryFeatureId || !markerCatalog) return [];
-    return markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS.filter((option) => {
-      if (!normalizedMarkerLibrarySearch) {
-        return option.categoryId === markerLibraryCategoryId;
-      }
-
-      const searchableText = normalizeMarkerLibrarySearch(
-        [
-          option.label,
-          getMarkerCategoryLabel(option.categoryId),
-          ...option.keywords,
-        ].join(" "),
-      );
-
-      return searchableText.includes(normalizedMarkerLibrarySearch);
-    });
+    const options = markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS;
+    return normalizedMarkerLibrarySearch
+      ? searchMarkerSymbols(options, normalizedMarkerLibrarySearch)
+      : options.filter((option) => option.categoryId === markerLibraryCategoryId);
   }, [markerCatalog, markerLibraryCategoryId, normalizedMarkerLibrarySearch, openMarkerLibraryFeatureId]);
   const normalizedSearchQuery = searchQuery.trim().toLocaleLowerCase("fr");
   const filteredFeatures = useMemo(() => {
@@ -899,19 +881,18 @@ export function LegendPanel({
     (feature) => !isFeatureEffectivelyLocked(feature, layers),
   );
   const selectedMarkers = modifiableSelectedFeatures.filter((feature) => isMarker(feature) && !isImportedMarker(feature));
-  const selectedMarkerSizeLimits = selectedMarkers.reduce(
-    (limits, marker) => {
-      const markerLimits = getFeatureMarkerSizeLimits(marker);
-      return {
-        min: Math.max(limits.min, markerLimits.min),
-        max: Math.min(limits.max, markerLimits.max),
-      };
-    },
-    { min: MIN_CUSTOM_MARKER_SIZE, max: MAX_CUSTOM_MARKER_SIZE },
+  const markerSizeReference = selectedMarkers[0] ? getFeatureMarkerSize(selectedMarkers[0]) : 0;
+  const selectedMarkerSizeLimits = getSharedSizeRange(
+    markerSizeReference,
+    selectedMarkers.map((marker) => ({ size: getFeatureMarkerSize(marker), ...getFeatureMarkerSizeLimits(marker) })),
   );
   const selectedLines = modifiableSelectedFeatures.filter(isLine);
   const selectedZones = modifiableSelectedFeatures.filter(isZone);
   const selectedTexts = modifiableSelectedFeatures.filter(isText);
+  const textSizeReference = selectedTexts[0] ? getFeatureFontSize(selectedTexts[0]) : 0;
+  const textSizeLimits = getSharedSizeRange(textSizeReference, selectedTexts.map((feature) => ({
+    size: getFeatureFontSize(feature), min: MIN_TEXT_FONT_SIZE, max: MAX_TEXT_FONT_SIZE,
+  })));
   const selectedColorFeatures = modifiableSelectedFeatures.filter((feature) => !isImportedMarker(feature));
   const selectedNonTextFeatures = modifiableSelectedFeatures.filter(
     (feature) => !isText(feature) && !isImportedMarker(feature),
@@ -922,6 +903,26 @@ export function LegendPanel({
     updater: (currentFeature: DroMapFeature) => DroMapFeature,
   ) {
     updateSelectedFeatures(selected.map((feature) => feature.id), updater);
+  }
+
+  function resizeSelection(
+    kind: "markerSize" | "fontSize",
+    rawSize: number,
+  ) {
+    if (!Number.isFinite(rawSize)) return;
+    const markers = kind === "markerSize";
+    const reference = markers ? markerSizeReference : textSizeReference;
+    const limits = markers ? selectedMarkerSizeLimits : textSizeLimits;
+    const delta = clamp(rawSize, limits.min, limits.max) - reference;
+    if (!delta) return;
+    const getSize = markers ? getFeatureMarkerSize : getFeatureFontSize;
+    previewSelectedFeatures(markers ? selectedMarkers : selectedTexts, (feature) => ({
+      ...feature,
+      properties: {
+        ...feature.properties,
+        style: { ...feature.properties.style, [kind]: getSize(feature) + delta },
+      },
+    }));
   }
 
   function getMarkerTypeKey(feature: LegendFeature) {
@@ -1326,7 +1327,7 @@ export function LegendPanel({
       className={
         embedded
           ? "flex h-full min-h-0 w-full flex-col overflow-hidden bg-white text-sm"
-          : "absolute bottom-4 right-4 top-[8.75rem] flex w-96 flex-col overflow-hidden rounded-xl border border-black/10 bg-white/95 text-sm shadow-lg backdrop-blur"
+          : "dromap-window absolute bottom-4 right-4 top-[8.75rem] flex w-96 flex-col overflow-hidden border border-black/10 bg-white/95 text-sm backdrop-blur"
       }
       style={embedded ? undefined : { zIndex: panelZIndex }}
       onPointerDownCapture={() => { settingsHistory.current = null; }}
@@ -1554,6 +1555,11 @@ export function LegendPanel({
                     </button>
                   </div>
                 ) : null}
+                {selectedFeatures.length > 1 || selectedFeatures.some((feature) => feature.properties.featureGroupId) ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <FeatureGroupActions features={selectedFeatures} layers={layers} />
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -1742,7 +1748,7 @@ export function LegendPanel({
                   {selectedMarkers.length > 0 ? (
                     <label className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-700">Taille des marqueurs</span>
+                        <span className="font-semibold text-slate-700">Taille des marqueurs (variation commune)</span>
                         <span className="tabular-nums text-slate-500">
                           {getFeatureMarkerSize(selectedMarkers[0])} px
                         </span>
@@ -1754,22 +1760,7 @@ export function LegendPanel({
                           max={selectedMarkerSizeLimits.max}
                           step="0.5"
                           value={getFeatureMarkerSize(selectedMarkers[0])}
-                          onChange={(event) => {
-                            const markerSize = Number(event.target.value);
-                            previewSelectedFeatures(
-                              selectedMarkers,
-                              (currentFeature) => ({
-                                ...currentFeature,
-                                properties: {
-                                  ...currentFeature.properties,
-                                  style: {
-                                    ...(currentFeature.properties.style ?? {}),
-                                    markerSize,
-                                  },
-                                },
-                              }),
-                            );
-                          }}
+                          onChange={(event) => resizeSelection("markerSize", event.currentTarget.valueAsNumber)}
                           className="w-full"
                           aria-label="Taille des marqueurs sélectionnés"
                         />
@@ -1779,28 +1770,7 @@ export function LegendPanel({
                           max={selectedMarkerSizeLimits.max}
                           step="0.5"
                           value={getFeatureMarkerSize(selectedMarkers[0])}
-                          onChange={(event) => {
-                            const rawSize = Number(event.target.value);
-                            if (!Number.isFinite(rawSize)) return;
-                            const markerSize = clamp(
-                              rawSize,
-                              selectedMarkerSizeLimits.min,
-                              selectedMarkerSizeLimits.max,
-                            );
-                            previewSelectedFeatures(
-                              selectedMarkers,
-                              (currentFeature) => ({
-                                ...currentFeature,
-                                properties: {
-                                  ...currentFeature.properties,
-                                  style: {
-                                    ...(currentFeature.properties.style ?? {}),
-                                    markerSize,
-                                  },
-                                },
-                              }),
-                            );
-                          }}
+                          onChange={(event) => resizeSelection("markerSize", event.currentTarget.valueAsNumber)}
                           className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
                           aria-label="Taille exacte des marqueurs sélectionnés"
                         />
@@ -1811,7 +1781,7 @@ export function LegendPanel({
                   {selectedTexts.length > 0 ? (
                     <div className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-700">Police des textes</span>
+                        <span className="font-semibold text-slate-700">Police des textes (variation commune)</span>
                         <span className="tabular-nums text-slate-500">
                           {getFeatureFontSize(selectedTexts[0])} px
                         </span>
@@ -1819,26 +1789,7 @@ export function LegendPanel({
                       <div className="grid grid-cols-[1fr_5.5rem] gap-2">
                         <select
                           value={getFeatureFontSize(selectedTexts[0])}
-                          onChange={(event) => {
-                            const fontSize = clamp(
-                              Number(event.target.value),
-                              MIN_TEXT_FONT_SIZE,
-                              MAX_TEXT_FONT_SIZE,
-                            );
-                            previewSelectedFeatures(
-                              selectedTexts,
-                              (currentFeature) => ({
-                                ...currentFeature,
-                                properties: {
-                                  ...currentFeature.properties,
-                                  style: {
-                                    ...(currentFeature.properties.style ?? {}),
-                                    fontSize,
-                                  },
-                                },
-                              }),
-                            );
-                          }}
+                          onChange={(event) => resizeSelection("fontSize", Number(event.currentTarget.value))}
                           className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
                           aria-label="Taille prédéfinie des textes sélectionnés"
                         >
@@ -1850,33 +1801,16 @@ export function LegendPanel({
                             </option>
                           ) : null}
                           {TEXT_FONT_SIZE_OPTIONS.map((size) => (
-                            <option key={size} value={size}>{size} px</option>
+                            <option key={size} value={size} disabled={size < textSizeLimits.min || size > textSizeLimits.max}>{size} px</option>
                           ))}
                         </select>
                         <input
                           type="number"
-                          min={MIN_TEXT_FONT_SIZE}
-                          max={MAX_TEXT_FONT_SIZE}
+                          min={textSizeLimits.min}
+                          max={textSizeLimits.max}
                           step="0.5"
                           value={getFeatureFontSize(selectedTexts[0])}
-                          onChange={(event) => {
-                            const raw = Number(event.target.value);
-                            if (!Number.isFinite(raw)) return;
-                            const fontSize = clamp(raw, MIN_TEXT_FONT_SIZE, MAX_TEXT_FONT_SIZE);
-                            previewSelectedFeatures(
-                              selectedTexts,
-                              (currentFeature) => ({
-                                ...currentFeature,
-                                properties: {
-                                  ...currentFeature.properties,
-                                  style: {
-                                    ...(currentFeature.properties.style ?? {}),
-                                    fontSize,
-                                  },
-                                },
-                              }),
-                            );
-                          }}
+                          onChange={(event) => resizeSelection("fontSize", event.currentTarget.valueAsNumber)}
                           className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
                           aria-label="Taille exacte des textes sélectionnés"
                         />
@@ -2041,7 +1975,7 @@ export function LegendPanel({
                     return;
                   }
 
-                  setSelectedFeatureId(feature.id, { focusOnMap: true });
+                  setSelectedFeatureId(feature.id, { focusOnMap: true, individual: true });
                 }}
                 className={[
                   "cursor-pointer rounded-lg border p-3 transition",
@@ -3607,45 +3541,34 @@ export function LegendPanel({
                           Définit si l’objet doit être affiché devant ou derrière les autres objets.
                         </div>
                       </div>
-                      {feature.properties?.type === "zone" ? (
-                        <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold text-slate-600">
-                          Arrière-plan fixe
-                        </span>
-                      ) : null}
                     </div>
 
-                    {feature.properties?.type !== "zone" ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={isFeatureEffectivelyLocked(feature, layers)}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            reorderFeatureWithHistory(feature.id, "send-to-back");
-                          }}
-                          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-                        >
-                          Mettre à l’arrière-plan
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isFeatureEffectivelyLocked(feature, layers)}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            reorderFeatureWithHistory(feature.id, "bring-to-front");
-                          }}
-                          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-                        >
-                          Mettre au premier plan
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="text-[10px] leading-snug text-slate-500">
-                        Les zones restent volontairement derrière les autres types d’objets pour préserver le rendu cartographique.
-                      </div>
-                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={isFeatureEffectivelyLocked(feature, layers)}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          reorderFeatureWithHistory(feature.id, "send-to-back");
+                        }}
+                        className="rounded-md border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                      >
+                        Mettre à l’arrière-plan
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isFeatureEffectivelyLocked(feature, layers)}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          reorderFeatureWithHistory(feature.id, "bring-to-front");
+                        }}
+                        className="rounded-md border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                      >
+                        Mettre au premier plan
+                      </button>
+                    </div>
                   </div>
 
                   {isMarker(feature) && !isImportedMarker(feature) && (

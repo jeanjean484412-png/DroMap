@@ -314,7 +314,7 @@ export function WorkspaceActions() {
   const zoneLockedModal = zoneLockedMessageOpen
     ? createPortal(
         <div className="fixed inset-0 z-[4300] flex items-center justify-center bg-black/35 px-4">
-          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-amber-200 bg-white p-5 shadow-lg" role="dialog" aria-modal="true">
+          <div className="dromap-window max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto border border-amber-200 bg-white p-5" role="dialog" aria-modal="true">
             <div className="flex items-start gap-3">
               <YellowLockBadge className="h-9 w-9 shrink-0" />
               <div>
@@ -373,7 +373,7 @@ export function WorkspaceActions() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="workspace-outside-objects-title"
-            className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-5 shadow-lg"
+            className="dromap-window max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border border-neutral-200 bg-white p-5"
           >
             <h2
               id="workspace-outside-objects-title"
@@ -433,7 +433,7 @@ export function WorkspaceActions() {
             ref={workspaceMenuRef}
             role="menu"
             aria-label="Zone de travail"
-            className="fixed z-[4200] w-64 overflow-auto overscroll-contain rounded-2xl border border-neutral-200 bg-white p-2 shadow-lg"
+            className="dromap-window fixed z-[4200] w-64 overflow-auto overscroll-contain border border-neutral-200 bg-white p-2"
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="px-2 pb-2 pt-1">

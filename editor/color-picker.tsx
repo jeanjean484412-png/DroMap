@@ -347,7 +347,7 @@ export function ColorPicker({
             <div
               ref={panelRef}
               data-dromap-tool-settings-panel="true"
-              className="fixed z-[10000] w-[300px] overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 text-slate-800 shadow-lg ring-1 ring-black/5"
+              className="dromap-window fixed z-[10000] w-[300px] overflow-auto overscroll-contain border border-slate-200 bg-white p-3 text-slate-800"
               role="dialog"
               aria-label={ariaLabel}
               onPointerDown={(event) => event.stopPropagation()}

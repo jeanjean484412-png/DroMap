@@ -51,7 +51,7 @@ function ExportSetupPanelLoading() {
       role="dialog"
       aria-modal="true"
       aria-label="Légende et rendu final"
-      className="fixed inset-0 z-[40000] flex flex-col bg-slate-100"
+      className="dromap-window-controls fixed inset-0 z-[40000] flex flex-col bg-slate-100"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:min-h-16 sm:px-5">
         <h2 className="text-lg font-semibold text-slate-950">Légende &amp; Rendu final</h2>

@@ -1,8 +1,8 @@
 "use client";
 
-import { ExportInsetControls, ExportInsetFrames, ExportMainMapFrame, InsetMarginControl } from "./export-map-insets";
+import { ExportInsetControls, ExportInsetFrames, ExportMainMapFrame, InsetMarginControl, updateInset } from "./export-map-insets";
 import { drawCompositionCredits, getCompositionCredits } from "./export-attribution";
-import type { MainMapPlacement } from "@/lib/dromap/map-insets";
+import type { DromapMapInset, MainMapPlacement } from "@/lib/dromap/map-insets";
 
 import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-line";
 
@@ -77,7 +77,7 @@ import {
 import { getLegendEntries, type LegendEntry } from "./legend-entry";
 import { mergeLegendEntriesWithCustomEntries } from "./export-custom-legend";
 
-import { createExportScaleBarModel } from "./export-scale";
+import { createExportScaleBarModel, drawInsetScaleBar, getInsetScaleBarPlacement, type ExportScaleUnits } from "./export-scale";
 import { NORTH_ARROW_ARTWORK, SCALE_BAR_ARTWORK } from "./export-map-element-artwork";
 import { createExportNorthArrowPlacement } from "./export-north-arrow";
 import { mergeLegendEntriesWithGeoJsonLayers } from "./geojson-layer-legend";
@@ -2601,7 +2601,56 @@ function getMapElementLocalPosition(
   };
 }
 
-function ExportScaleBarPreview(input: {
+function ExportInsetScaleBarPreview({ inset, width, height, units, anchorRef, settingsOpen, onOpenSettings }: {
+  inset: DromapMapInset;
+  width: number;
+  height: number;
+  units: ExportScaleUnits;
+  anchorRef?: React.Ref<HTMLButtonElement>;
+  settingsOpen: boolean;
+  onOpenSettings: () => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const rect = useMemo(() => ({ x: 0, y: 0, width, height }), [width, height]);
+  const placement = useMemo(() => getInsetScaleBarPlacement(inset, rect, units), [inset, rect, units]);
+  const drag = useMapElementPointerDrag(({ x, y }) => updateInset(inset.id, { scaleBarMapPosition: { x, y } }));
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx || !placement) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.scale(2, 2);
+    ctx.translate(2 - placement.x, 2 - placement.y);
+    drawInsetScaleBar(ctx, inset, rect, units);
+    ctx.restore();
+  }, [inset, placement, rect, units]);
+  if (!placement) return null;
+
+  return (
+    <button type="button" ref={anchorRef} aria-expanded={settingsOpen}
+      aria-label="Ouvrir les réglages de l’échelle de l’encart"
+      title="Glisser pour déplacer l’échelle. Cliquer pour ouvrir ses réglages."
+      className="pointer-events-auto absolute z-[5] cursor-grab touch-none rounded hover:ring-2 hover:ring-teal-400 focus-visible:ring-2 focus-visible:ring-teal-500 active:cursor-grabbing"
+      style={{ left: placement.x, top: placement.y, width: placement.boxWidth, height: placement.boxHeight }}
+      onPointerDown={drag.onPointerDown}
+      onPointerMove={drag.onPointerMove}
+      onPointerUp={drag.onPointerUp}
+      onPointerCancel={drag.onPointerCancel}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (!drag.consumeClickAfterDrag(event)) onOpenSettings();
+      }}>
+      <canvas ref={canvasRef} aria-hidden="true"
+        width={Math.ceil((placement.boxWidth + 4) * 2)}
+        height={Math.ceil((placement.boxHeight + 4) * 2)}
+        className="pointer-events-none absolute -left-0.5 -top-0.5 max-w-none"
+        style={{ width: placement.boxWidth + 4, height: placement.boxHeight + 4 }} />
+    </button>
+  );
+}
+
+function ExportScaleBarPreview({ settingsAnchorRef, ...input }: {
   enabled: boolean;
   style: ExportScaleBarStyle;
   position: ExportMapElementPosition;
@@ -2613,6 +2662,8 @@ function ExportScaleBarPreview(input: {
   allowPage?: boolean;
   onMapPositionChange: (position: ExportMapElementCustomPosition) => void;
   onOpenSettings: () => void;
+  settingsAnchorRef?: React.Ref<HTMLButtonElement>;
+  settingsOpen?: boolean;
 }) {
   const accountPreferences = useDromapProductStore((state) => state.accountPreferences);
   const scaleUnits = resolveDromapPreferences(accountPreferences).scaleUnits;
@@ -2642,6 +2693,8 @@ function ExportScaleBarPreview(input: {
   return (
     <button
       type="button"
+      ref={settingsAnchorRef}
+      aria-expanded={input.settingsOpen}
       onPointerDown={drag.onPointerDown}
       onPointerMove={drag.onPointerMove}
       onPointerUp={drag.onPointerUp}
@@ -2700,7 +2753,7 @@ function ExportScaleBarPreview(input: {
   );
 }
 
-function ExportNorthArrowPreview(input: {
+function ExportNorthArrowPreview({ settingsAnchorRef, ...input }: {
   enabled: boolean;
   style: ExportNorthArrowStyle;
   position: ExportMapElementPosition;
@@ -2712,6 +2765,8 @@ function ExportNorthArrowPreview(input: {
   allowPage?: boolean;
   onMapPositionChange: (position: ExportMapElementCustomPosition) => void;
   onOpenSettings: () => void;
+  settingsAnchorRef?: React.Ref<HTMLButtonElement>;
+  settingsOpen?: boolean;
 }) {
   const drag = useMapElementPointerDrag((position) => {
     if (typeof input.onMapPositionChange === "function") {
@@ -2737,6 +2792,8 @@ function ExportNorthArrowPreview(input: {
   return (
     <button
       type="button"
+      ref={settingsAnchorRef}
+      aria-expanded={input.settingsOpen}
       onPointerDown={drag.onPointerDown}
       onPointerMove={drag.onPointerMove}
       onPointerUp={drag.onPointerUp}
@@ -2771,7 +2828,12 @@ type MapElementMenu = "scale" | "north" | null;
 function MapElementControls(input: {
   openMenu: MapElementMenu;
   setOpenMenu: React.Dispatch<React.SetStateAction<MapElementMenu>>;
+  scaleAnchorRef: React.RefObject<HTMLButtonElement | null>;
+  scaleAnchorPosition?: string;
+  northAnchorRef: React.RefObject<HTMLButtonElement | null>;
   scaleBarEnabled: boolean;
+  showScaleRestore: boolean;
+  scaleInsetTitle?: string;
   scaleBarStyle: ExportScaleBarStyle;
   scaleBarPosition: ExportMapElementPosition;
   scaleBarSize: number;
@@ -2790,12 +2852,12 @@ function MapElementControls(input: {
 }) {
   const { openMenu, setOpenMenu } = input;
   const controlsRef = useRef<HTMLDivElement | null>(null);
-  const scaleTriggerRef = useRef<HTMLButtonElement>(null);
   const scaleMenuRef = useRef<HTMLDivElement>(null);
-  const northTriggerRef = useRef<HTMLButtonElement>(null);
   const northMenuRef = useRef<HTMLDivElement>(null);
-  useViewportPopover(openMenu === "scale", scaleTriggerRef, scaleMenuRef);
-  useViewportPopover(openMenu === "north", northTriggerRef, northMenuRef, "below-end");
+  const { scaleAnchorRef, northAnchorRef } = input;
+  useViewportPopover(openMenu === "scale", scaleAnchorRef, scaleMenuRef, "beside",
+    input.scaleAnchorPosition ?? input.scaleBarPosition);
+  useViewportPopover(openMenu === "north", northAnchorRef, northMenuRef, "beside", input.northArrowPosition);
 
   useEffect(() => {
     if (!openMenu) {
@@ -2810,7 +2872,8 @@ function MapElementControls(input: {
         return;
       }
 
-      if (!controlsRef.current?.contains(target)) {
+      if (!controlsRef.current?.contains(target) &&
+          !scaleAnchorRef.current?.contains(target) && !northAnchorRef.current?.contains(target)) {
         setOpenMenu(null);
       }
     };
@@ -2828,35 +2891,28 @@ function MapElementControls(input: {
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [openMenu, setOpenMenu]);
+  }, [openMenu, setOpenMenu, scaleAnchorRef, northAnchorRef]);
 
   return (
     <div ref={controlsRef} className="flex items-center gap-1.5">
       <div className="relative">
-        <button
-          ref={scaleTriggerRef}
+        {input.showScaleRestore ? <button
           type="button"
-          onClick={() =>
-            setOpenMenu((value) => (value === "scale" ? null : "scale"))
-          }
-          className={[
-            "flex min-w-[112px] items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-xs font-semibold transition",
-            input.scaleBarEnabled
-              ? "border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
-              : "border-slate-300 bg-white text-slate-500 hover:bg-slate-50",
-          ].join(" ")}
-          aria-expanded={openMenu === "scale"}
+          onClick={() => input.onScaleEnabledChange(true)}
+          className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
         >
           <span className="flex h-7 w-9 items-center justify-center rounded bg-white/70">
             <ScaleStyleGraphic style={input.scaleBarStyle} width={28} />
           </span>
-          <span>Échelle</span>
-        </button>
+          <span>Réafficher l’échelle</span>
+        </button> : null}
 
         {openMenu === "scale" ? (
-          <div ref={scaleMenuRef} className="fixed z-[1900] w-64 overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
+          <div ref={scaleMenuRef} className="dromap-window fixed z-[1900] w-64 overflow-auto overscroll-contain border border-slate-200 bg-white p-3">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-xs font-bold text-slate-900">Échelle</div>
+              <div className="text-xs font-bold text-slate-900">
+                {input.scaleInsetTitle ? `Échelle · ${input.scaleInsetTitle}` : "Échelle"}
+              </div>
               <button
                 type="button"
                 onClick={() =>
@@ -2931,19 +2987,10 @@ function MapElementControls(input: {
       </div>
 
       <div className="relative">
-        <button
-          ref={northTriggerRef}
+        {!input.northArrowEnabled ? <button
           type="button"
-          onClick={() =>
-            setOpenMenu((value) => (value === "north" ? null : "north"))
-          }
-          className={[
-            "flex min-w-[104px] items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-xs font-semibold transition",
-            input.northArrowEnabled
-              ? "border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
-              : "border-slate-300 bg-white text-slate-500 hover:bg-slate-50",
-          ].join(" ")}
-          aria-expanded={openMenu === "north"}
+          onClick={() => input.onNorthEnabledChange(true)}
+          className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
         >
           <span className="flex h-8 w-9 items-center justify-center rounded bg-white/70">
             <NorthArrowGraphic
@@ -2952,11 +2999,11 @@ function MapElementControls(input: {
               height={36}
             />
           </span>
-          <span>Nord</span>
-        </button>
+          <span>Réafficher le nord</span>
+        </button> : null}
 
         {openMenu === "north" ? (
-          <div ref={northMenuRef} className="fixed z-[1900] w-64 overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
+          <div ref={northMenuRef} className="dromap-window fixed z-[1900] w-64 overflow-auto overscroll-contain border border-slate-200 bg-white p-3">
             <div className="flex items-center justify-between gap-3">
               <div className="text-xs font-bold text-slate-900">
                 Flèche du nord
@@ -3122,6 +3169,10 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   );
   const [isHiddenListOpen, setIsHiddenListOpen] = useState(false);
   const [openMapElementMenu, setOpenMapElementMenu] = useState<MapElementMenu>(null);
+  const scaleMapAnchorRef = useRef<HTMLButtonElement>(null);
+  const scaleInsetAnchorRef = useRef<HTMLButtonElement>(null);
+  const [scaleInsetId, setScaleInsetId] = useState<string | null>(null);
+  const northMapAnchorRef = useRef<HTMLButtonElement>(null);
   const [pendingMapElementDisable, setPendingMapElementDisable] = useState<
     "scale-bar" | "north-arrow" | null
   >(null);
@@ -3586,6 +3637,10 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
 
   const insetMargin = useEditorExportStore((state) => state.insetMargin);
   const mapInsets = useEditorExportStore((state) => state.mapInsets);
+  const scaleInset = openMapElementMenu === "scale" && scaleInsetId
+    ? mapInsets.find((inset) => inset.id === scaleInsetId && inset.visible !== false && inset.scaleBarEnabled)
+    : undefined;
+  const insetScaleUnits = useDromapProductStore((state) => resolveDromapPreferences(state.accountPreferences).scaleUnits);
   const hasVisibleInsets = mapInsets.some((inset) => inset.visible !== false);
   const guestWatermarkMapPosition = useEditorExportStore((state) => state.guestWatermarkMapPosition);
   const setGuestWatermarkMapPosition = useEditorExportStore((state) => state.setGuestWatermarkMapPosition);
@@ -4052,6 +4107,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   }
 
   function confirmMapElementDisable() {
+    setOpenMapElementMenu(null);
     if (pendingMapElementDisable === "scale-bar") {
       setScaleBarEnabled(false);
     } else if (pendingMapElementDisable === "north-arrow") {
@@ -4267,7 +4323,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
           {isMapTitleMenuOpen ? (
             <div
               ref={titleMenuRef}
-              className="fixed z-[4000] w-80 overflow-auto overscroll-contain rounded-2xl border border-slate-300 bg-white p-4 text-slate-950 shadow-lg"
+              className="dromap-window fixed z-[4000] w-80 overflow-auto overscroll-contain border border-slate-300 bg-white p-4 text-slate-950"
               onClick={(event) => event.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-3">
@@ -4420,7 +4476,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
             {isHiddenListOpen ? (
               <div
                 ref={hiddenMenuRef}
-                className="fixed z-[1900] w-72 overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-2 text-sm shadow-lg"
+                className="dromap-window fixed z-[1900] w-72 overflow-auto overscroll-contain border border-slate-200 bg-white p-2 text-sm"
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -4456,20 +4512,33 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
         <div className="mx-0.5 h-8 w-px bg-slate-200" />
 
         <MapElementControls
-          openMenu={openMapElementMenu}
+          openMenu={openMapElementMenu === "scale" && scaleInsetId && !scaleInset ? null : openMapElementMenu}
           setOpenMenu={setOpenMapElementMenu}
-          scaleBarEnabled={scaleBarEnabled}
-          scaleBarStyle={scaleBarStyle}
-          scaleBarPosition={scaleBarPosition}
-          scaleBarSize={scaleBarSize}
+          scaleAnchorRef={scaleInset ? scaleInsetAnchorRef : scaleMapAnchorRef}
+          scaleAnchorPosition={scaleInset ? [
+            scaleInset.id, scaleInset.x, scaleInset.y, scaleInset.width, scaleInset.scaleBarPosition,
+            scaleInset.scaleBarMapPosition?.x, scaleInset.scaleBarMapPosition?.y,
+          ].join(":") : undefined}
+          northAnchorRef={northMapAnchorRef}
+          showScaleRestore={!scaleBarEnabled && !scaleInset}
+          scaleInsetTitle={scaleInset ? scaleInset.title.trim() || "Encart" : undefined}
+          scaleBarEnabled={scaleInset ? true : scaleBarEnabled}
+          scaleBarStyle={scaleInset ? scaleInset.scaleBarStyle ?? "line" : scaleBarStyle}
+          scaleBarPosition={scaleInset ? scaleInset.scaleBarPosition ?? "bottom-left" : scaleBarPosition}
+          scaleBarSize={scaleInset ? scaleInset.scaleBarSize ?? 1 : scaleBarSize}
           northArrowEnabled={northArrowEnabled}
           northArrowStyle={northArrowStyle}
           northArrowPosition={northArrowPosition}
           northArrowSize={northArrowSize}
-          onScaleEnabledChange={handleScaleBarEnabledChange}
-          onScaleStyleChange={setScaleBarStyle}
-          onScalePositionChange={setScaleBarPosition}
-          onScaleSizeChange={setScaleBarSize}
+          onScaleEnabledChange={scaleInset ? (enabled) => {
+            updateInset(scaleInset.id, { scaleBarEnabled: enabled });
+            setOpenMapElementMenu(null);
+          } : handleScaleBarEnabledChange}
+          onScaleStyleChange={scaleInset ? (style) => updateInset(scaleInset.id, { scaleBarStyle: style }) : setScaleBarStyle}
+          onScalePositionChange={scaleInset ? (position) => updateInset(scaleInset.id, {
+            scaleBarPosition: position, scaleBarMapPosition: null,
+          }) : setScaleBarPosition}
+          onScaleSizeChange={scaleInset ? (size) => updateInset(scaleInset.id, { scaleBarSize: size }) : setScaleBarSize}
           onNorthEnabledChange={handleNorthArrowEnabledChange}
           onNorthStyleChange={setNorthArrowStyle}
           onNorthPositionChange={setNorthArrowPosition}
@@ -4590,7 +4659,12 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                   page={{ width: layout.canvasWidth, height: layout.canvasHeight }}
                   allowPage={hasVisibleInsets}
                   onMapPositionChange={setScaleBarMapPosition}
-                  onOpenSettings={() => setOpenMapElementMenu("scale")}
+                  settingsAnchorRef={scaleMapAnchorRef}
+                  settingsOpen={openMapElementMenu === "scale" && !scaleInsetId}
+                  onOpenSettings={() => {
+                    setScaleInsetId(null);
+                    setOpenMapElementMenu(openMapElementMenu === "scale" && !scaleInsetId ? null : "scale");
+                  }}
                 />
                 <ExportNorthArrowPreview
                   enabled={northArrowEnabled}
@@ -4603,7 +4677,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                   page={{ width: layout.canvasWidth, height: layout.canvasHeight }}
                   allowPage={hasVisibleInsets}
                   onMapPositionChange={setNorthArrowMapPosition}
-                  onOpenSettings={() => setOpenMapElementMenu("north")}
+                  settingsAnchorRef={northMapAnchorRef}
+                  settingsOpen={openMapElementMenu === "north"}
+                  onOpenSettings={() => setOpenMapElementMenu((current) => current === "north" ? null : "north")}
                 />
               </div>
 
@@ -4626,6 +4702,16 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 scale={scale}
                 selectedId={selectedInsetId}
                 onSelect={setSelectedInsetId}
+                renderScaleBar={(inset, rect) => (
+                  <ExportInsetScaleBarPreview inset={inset} width={rect.width} height={rect.height} units={insetScaleUnits}
+                    anchorRef={scaleInset?.id === inset.id ? scaleInsetAnchorRef : undefined}
+                    settingsOpen={scaleInset?.id === inset.id}
+                    onOpenSettings={() => {
+                      setSelectedInsetId(inset.id);
+                      setScaleInsetId(inset.id);
+                      setOpenMapElementMenu(scaleInset?.id === inset.id ? null : "scale");
+                    }} />
+                )}
               />
 
               {shouldRenderLegendPanel ? (
@@ -4698,7 +4784,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
             role="dialog"
             aria-modal="true"
             aria-labelledby="map-element-disable-title"
-            className="dromap-dialog-surface w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-lg"
+            className="dromap-dialog-surface w-full max-w-sm border border-slate-200 bg-white p-5"
             onClick={(event) => event.stopPropagation()}
           >
             <h3

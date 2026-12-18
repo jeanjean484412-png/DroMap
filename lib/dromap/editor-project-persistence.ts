@@ -48,6 +48,7 @@ import {
 } from "@/stores/editor-export";
 import { useEditorToolStore } from "@/stores/editor-tool";
 import { useEditorToolShortcutsStore, type EditorToolShortcut } from "@/stores/editor-tool-shortcuts";
+import type { NatoMarkerPresets } from "@/lib/dromap/nato-marker-style";
 import { useEditorModeStore } from "@/stores/editor-mode";
 import { useEditorMapViewStore } from "@/stores/editor-map-view";
 import type { ImportedDromapProject } from "@/editor/project-file-import";
@@ -132,6 +133,7 @@ export type DromapEditorProjectSnapshot = {
   geoJsonLayers?: DromapGeoJsonLayer[];
   customMarkers?: DroMapCustomMarkerDefinition[];
   toolShortcuts?: EditorToolShortcut[];
+  natoMarkerPresets?: NatoMarkerPresets;
   exportSettings?: DromapEditorExportSettings;
 };
 
@@ -665,6 +667,7 @@ function captureActiveMap(): DromapEditorProjectSnapshot {
     geoJsonLayers: cloneValue(geoJsonState.geoJsonLayers),
     customMarkers: cloneValue(customMarkersState.customMarkers),
     toolShortcuts: cloneValue(useEditorToolShortcutsStore.getState().shortcuts),
+    natoMarkerPresets: cloneValue(useEditorToolShortcutsStore.getState().natoMarkerPresets),
     exportSettings,
   };
 }
@@ -687,6 +690,7 @@ export function createDromapEditorProjectSnapshot(): DromapEditorProjectSnapshot
     ...primary,
     savedAt: snapshot.savedAt,
     toolShortcuts: snapshot.toolShortcuts,
+    natoMarkerPresets: snapshot.natoMarkerPresets,
     exportSettings: {
       ...snapshot.exportSettings,
       showBasemapLabels: primary.showBasemapLabels ?? true,
@@ -799,6 +803,7 @@ export function createDromapEditorSnapshotFromImportedProject(
     showBasemapLabels: imported.showBasemapLabels,
     showCountryNeighborContext: imported.showCountryNeighborContext,
     basemapZoneColor: imported.basemapZoneColor,
+    natoMarkerPresets: imported.natoMarkerPresets,
     showAllFeatureLabels: imported.showAllFeatureLabels,
     showAllGeoJsonFeatureLabels: imported.showAllGeoJsonFeatureLabels,
     featureMapLabelScale: imported.featureMapLabelScale,
@@ -889,7 +894,7 @@ export function restoreDromapEditorProjectSnapshot(
   const activeLayerId = snapshot.activeLayerId ?? null;
 
   useEditorToolStore.getState().resetActiveTool();
-  if (!mapOnly) useEditorToolShortcutsStore.getState().restoreShortcuts(snapshot.toolShortcuts);
+  if (!mapOnly) useEditorToolShortcutsStore.getState().restoreShortcuts(snapshot.toolShortcuts, snapshot.natoMarkerPresets);
   useEditorSelectionStore.getState().clearSelectedFeatureId();
   useEditorLayersStore.getState().setLayers(cloneValue(layers), activeLayerId);
   useEditorGeoJsonLayersStore

@@ -182,7 +182,7 @@
     border: 1px solid #cbd5e1;
     border-radius: 0.75rem;
     background: white;
-    box-shadow: 0 8px 24px #0f172a26;
+    box-shadow: var(--dromap-window-shadow);
   }
 
   .topbar[data-menu-open="true"] .projectActions {

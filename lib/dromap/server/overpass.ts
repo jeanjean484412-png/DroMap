@@ -9,6 +9,7 @@ async function queryEndpoints(
   query: string,
   timeoutMs = 20_000,
   preferredEndpoint?: string,
+  requestSignal?: AbortSignal,
 ): Promise<{ elements: Array<Record<string, unknown>> }> {
   const failures: string[] = [];
   const configured = (process.env.DROMAP_OVERPASS_API_URLS ?? process.env.DROMAP_OVERPASS_API_URL)?.split(",").map(url => url.trim()).filter(Boolean);
@@ -18,7 +19,7 @@ async function queryEndpoints(
     : [...new Set(preferredEndpoint ? [preferredEndpoint, ...ENDPOINTS] : ENDPOINTS)];
   const controller = new AbortController();
   const deadline = AbortSignal.timeout(timeoutMs);
-  const signal = AbortSignal.any([deadline, controller.signal]);
+  const signal = AbortSignal.any([deadline, controller.signal, ...(requestSignal ? [requestSignal] : [])]);
   const requests = endpoints.map(async (endpoint, index) => {
     try {
       if (usePreferred && index > 0) await wait(2_000, undefined, { signal });
@@ -44,8 +45,13 @@ async function queryEndpoints(
           chunks.push(value);
         }
       } finally { await reader.cancel().catch(() => undefined); }
-      const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      if (data.remark || !Array.isArray(data.elements)) throw new Error("Recherche incomplète");
+      const body = Buffer.concat(chunks).toString("utf8");
+      if (body.trimStart().startsWith("<")) throw new Error("Réponse non JSON");
+      const data = JSON.parse(body);
+      if (data?.remark || !Array.isArray(data?.elements)) {
+        const timedOut = typeof data?.remark === "string" && /timed out|timeout/i.test(data.remark);
+        throw new Error(timedOut ? "délai dépassé côté Overpass" : "Recherche incomplète");
+      }
       return data;
     } catch (error) {
       failures.push(error instanceof Error && /abort|timeout/i.test(error.name) ? "délai dépassé" : error instanceof Error ? error.message : "connexion impossible");
@@ -53,17 +59,28 @@ async function queryEndpoints(
     }
   });
   try { const result = await Promise.any(requests); controller.abort(); return result; } catch { /* both sources failed */ }
-  console.warn("[dromap-overpass] Échec des sources", failures);
+  if (!requestSignal?.aborted) console.warn("[dromap-overpass] Échec des sources", failures);
   throw new OverpassUnavailableError(`Les sources OpenStreetMap n'ont pas pu terminer la recherche (${failures.join(" ; ")}). Aucun résultat partiel n'a été retenu.`);
 }
 
 // Retry overloaded broad searches as smaller, complete queries within route budgets.
 export async function queryOverpass(
   query: string,
-  { preferredEndpoint }: { preferredEndpoint?: string } = {},
+  {
+    preferredEndpoint,
+    timeoutMs = preferredEndpoint ? 22_000 : 20_000,
+    signal,
+    subdivideOnFailure = true,
+  }: {
+    preferredEndpoint?: string;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    subdivideOnFailure?: boolean;
+  } = {},
 ): Promise<{ elements: Array<Record<string, unknown>> }> {
-  try { return await queryEndpoints(query, preferredEndpoint ? 22_000 : 20_000, preferredEndpoint); }
+  try { return await queryEndpoints(query, timeoutMs, preferredEndpoint, signal); }
   catch (initialError) {
+    if (!subdivideOnFailure || signal?.aborted) throw initialError;
     const pattern = /\((-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\)/g;
     const matches = [...query.matchAll(pattern)];
     if (!matches.length || matches.some(match => match[0] !== matches[0][0])) throw initialError;
@@ -82,6 +99,7 @@ export async function queryOverpass(
             query.replace(pattern, `(${cell.join(",")})`),
             cellTimeoutMs,
             preferredEndpoint,
+            signal,
           ),
         ),
       );

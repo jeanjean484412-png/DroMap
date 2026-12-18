@@ -345,7 +345,7 @@ function AddDataTourGhost() {
     <div
       data-dromap-tour="add-data-dialog"
       data-dromap-tour-ghost="true"
-      className="pointer-events-none fixed left-1/2 top-[8%] z-[1] w-[min(48rem,calc(100vw-4rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg"
+      className="dromap-window pointer-events-none fixed left-1/2 top-[8%] z-[1] w-[min(48rem,calc(100vw-4rem))] -translate-x-1/2 overflow-hidden border border-slate-300 bg-white"
       aria-hidden="true"
     >
       <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
@@ -461,7 +461,7 @@ function BuildingsImportTourGhost({
 }) {
   if (stage === "choice") {
     return (
-      <div data-dromap-tour-ghost="true" className="pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(49rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg">
+      <div data-dromap-tour-ghost="true" className="dromap-window pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(49rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-slate-300 bg-white">
         <header className="border-b border-slate-200 px-6 py-5">
           <p className="text-xs font-semibold text-slate-600">152 bâtiments trouvés dans la zone de travail.</p>
           <h3 className="mt-1 text-xl font-black text-slate-950">Quels bâtiments veux-tu ajouter ?</h3>
@@ -640,7 +640,7 @@ function BuildingsImportTourGhost({
     <div
       data-dromap-tour="buildings-import-dialog"
       data-dromap-tour-ghost="true"
-      className="pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(43rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg"
+      className="dromap-window pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(43rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-slate-300 bg-white"
       aria-hidden="true"
     >
       <header className="border-b border-slate-200 px-6 py-5">
@@ -685,7 +685,7 @@ function RoutesImportTourGhost({
 }) {
   if (stage === "choice") {
     return (
-      <div data-dromap-tour-ghost="true" className="pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(49rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg">
+      <div data-dromap-tour-ghost="true" className="dromap-window pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(49rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-slate-300 bg-white">
         <header className="border-b border-slate-200 px-6 py-5">
           <p className="text-xs font-semibold text-slate-600">Les routes correspondant aux catégories choisies ont été trouvées.</p>
           <h3 className="mt-1 text-xl font-black text-slate-950">Quelles routes veux-tu ajouter ?</h3>
@@ -813,7 +813,7 @@ function RoutesImportTourGhost({
     <div
       data-dromap-tour="routes-import-dialog"
       data-dromap-tour-ghost="true"
-      className="pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(46rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-lg"
+      className="dromap-window pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(46rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-slate-300 bg-white"
       aria-hidden="true"
     >
       <header className="border-b border-slate-200 px-6 py-5">
@@ -1898,7 +1898,7 @@ export function DromapEditorTour() {
       ) : null}
 
       <section
-        className="fixed z-[3] overflow-auto overscroll-contain rounded-2xl border border-white/30 bg-white p-3 text-slate-950 shadow-lg sm:p-5"
+        className="dromap-window fixed z-[3] overflow-auto overscroll-contain border border-white/30 bg-white p-3 text-slate-950 sm:p-5"
         style={{
           width: calloutWidth,
           left: `clamp(8px, ${calloutStyle.left}px, calc(100vw - ${calloutWidth} - 8px))`,
@@ -1975,7 +1975,7 @@ export function DromapEditorTour() {
       </section>
 
       <nav
-        className="fixed bottom-2 left-1/2 z-[4] sm:bottom-4 flex w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-white/30 bg-white p-2 shadow-lg sm:w-auto"
+        className="dromap-window fixed bottom-2 left-1/2 z-[4] sm:bottom-4 flex w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-2 border border-white/30 bg-white p-2 sm:w-auto"
         aria-label="Navigation du tutoriel"
       >
         <button

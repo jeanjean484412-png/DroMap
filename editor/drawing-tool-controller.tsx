@@ -17,8 +17,9 @@ import {
 } from "@/lib/dromap/feature";
 import { deactivateGeomanModes } from "@/lib/dromap/geoman-toolbar";
 import { isNatoMissionSymbol } from "@/lib/dromap/nato-marker-style";
-import { dispatchFeatureBodyDragPreview, translateFeatureDragLatLng, type FeatureBodyDragOffset } from "@/lib/dromap/drag-preview";
+import { DROMAP_GROUP_MOVE_PREVIEW_EVENT, dispatchFeatureBodyDragPreview, translateFeatureDragLatLng, type FeatureBodyDragOffset, type GroupMovePreviewDetail } from "@/lib/dromap/drag-preview";
 import { createQuickShapeFeatureFromPlacement } from "./quick-shape";
+import { translateGeometryByPixels } from "./feature-duplication";
 import { createEditableMarkerFeatures, DEFAULT_EDITABLE_MARKER_SIZE } from "./custom-marker-placement";
 import { getLayerFeatureId as getStoredLayerFeatureId } from "@/lib/dromap/layer-id";
 import {
@@ -290,6 +291,7 @@ function enableLayerEdit(layer: L.Layer) {
 
   if (
     layer instanceof L.Marker ||
+    feature?.properties.featureGroupId ||
     (feature && isFreehandLineFeature(feature)) ||
     (feature && isTracedLineFeature(feature)) ||
     feature?.properties.lineVariant === "curved" ||
@@ -532,6 +534,9 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
   let pendingPreviewYDelta = 0;
   let pendingPreviewXDelta = 0;
   let touchPointerId: number | null = null;
+  let draggedIds: string[] = [];
+  let draggedLayers: [string, L.Layer][] = [];
+  let totalOffset = { x: 0, y: 0 };
 
   const container = map.getContainer();
   const element =
@@ -553,24 +558,25 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
       previewFrameId = null;
     }
 
-    const featureId = getEditableFeatureId(layer);
     const yDelta = pendingPreviewYDelta;
     const xDelta = pendingPreviewXDelta;
 
     pendingPreviewYDelta = 0;
     pendingPreviewXDelta = 0;
 
-    if (!featureId || (yDelta === 0 && xDelta === 0)) {
+    if (yDelta === 0 && xDelta === 0) {
       return;
     }
 
-    dispatchFeatureBodyDragPreview({
-      featureId,
-      sourceLayer: layer,
-      yDelta,
-      xDelta,
-      refreshEditHandles: true,
-    });
+    for (const [featureId, sourceLayer] of draggedLayers) {
+      dispatchFeatureBodyDragPreview({
+        featureId,
+        sourceLayer,
+        yDelta,
+        xDelta,
+        refreshEditHandles: true,
+      });
+    }
   };
 
   const scheduleBodyDragPreview = (yDelta: number, xDelta: number) => {
@@ -597,7 +603,19 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
     if (shouldTreatAsDrag) {
       flushBodyDragPreview();
       suppressNextLayerClick(layer);
-      syncLayerGeometryToStore(layer);
+      if (draggedIds.length > 1) {
+        if (totalOffset.x || totalOffset.y) {
+          useEditorFeaturesStore.getState().updateFeaturesWithHistory(
+            draggedIds,
+            (feature) => ({
+              ...feature,
+              geometry: translateGeometryByPixels(feature.geometry, map, totalOffset),
+            }),
+          );
+        }
+      } else {
+        syncLayerGeometryToStore(layer);
+      }
       window.dispatchEvent(
         new CustomEvent("dromap:feature-drag-end", {
           detail: { featureId: getEditableFeatureId(layer) ?? null },
@@ -615,6 +633,9 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
     previousPoint = null;
     startPoint = null;
     hasMovedEnough = false;
+    draggedIds = [];
+    draggedLayers = [];
+    totalOffset = { x: 0, y: 0 };
 
     container.style.cursor = "default";
 
@@ -655,13 +676,32 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
 
     // Keep every vertex inside the projection's latitude range at the poles.
     const world = map.getPixelWorldBounds();
-    if (world?.min && world.max && layer instanceof L.Polyline) {
-      const bounds = layer.getBounds();
-      const north = map.project(bounds.getNorthWest()).y;
-      const south = map.project(bounds.getSouthEast()).y;
-      yDelta = Math.max(world.min.y - north, Math.min(world.max.y - south, yDelta));
+    if (world?.min && world.max) {
+      let minimumDelta = Number.NEGATIVE_INFINITY;
+      let maximumDelta = Number.POSITIVE_INFINITY;
+      for (const [, movingLayer] of draggedLayers) {
+        if (movingLayer instanceof L.Polyline) {
+          const bounds = movingLayer.getBounds();
+          minimumDelta = Math.max(minimumDelta, world.min.y - map.project(bounds.getNorthWest()).y);
+          maximumDelta = Math.min(maximumDelta, world.max.y - map.project(bounds.getSouthEast()).y);
+        } else if (movingLayer instanceof L.Marker) {
+          const y = map.project(movingLayer.getLatLng()).y;
+          minimumDelta = Math.max(minimumDelta, world.min.y - y);
+          maximumDelta = Math.min(maximumDelta, world.max.y - y);
+        }
+      }
+      yDelta = Math.max(minimumDelta, Math.min(maximumDelta, yDelta));
     }
-    translateLayer(map, layer, { xDelta, yDelta });
+    for (const [, movingLayer] of draggedLayers) {
+      translateLayer(map, movingLayer, { xDelta, yDelta });
+    }
+    totalOffset.x += xDelta;
+    totalOffset.y += yDelta;
+    if (draggedIds.length > 1) {
+      window.dispatchEvent(new CustomEvent<GroupMovePreviewDetail>(DROMAP_GROUP_MOVE_PREVIEW_EVENT, {
+        detail: { featureId: draggedIds[0], ...totalOffset },
+      }));
+    }
     scheduleBodyDragPreview(yDelta, xDelta);
   };
 
@@ -673,23 +713,43 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
     const latestMode = useEditorModeStore.getState().currentMode;
     const latestTool = useEditorToolStore.getState().activeTool;
     const featureId = getEditableFeatureId(layer);
-    const selectedFeatureId =
-      useEditorSelectionStore.getState().selectedFeatureId;
+    const selection = useEditorSelectionStore.getState();
+    const selectedIds = new Set(selection.selectedFeatureIds);
+    const layers = useEditorLayersStore.getState().layers;
 
     const feature = getFeatureForLayer(layer);
     const canDragLayer =
       latestMode === "edit" &&
-      !isFeatureEffectivelyLocked(feature, useEditorLayersStore.getState().layers) &&
+      !selection.areaSelectionEnabled &&
+      (!feature?.properties.featureGroupId || selectedIds.size > 1) &&
+      !isFeatureEffectivelyLocked(feature, layers) &&
       !isFeatureGeometryLocked(feature) &&
       !isBoundaryFillZoneFeature(feature) &&
-      (latestTool === "edit" ||
-        (latestTool === "select" &&
-          Boolean(featureId) &&
-          selectedFeatureId === featureId));
+      (latestTool === "edit" || (latestTool === "select" && featureId && selectedIds.has(featureId)));
 
-    if (!canDragLayer || isDragging || event.button !== 0) {
+    if (!featureId || !canDragLayer || isDragging || event.button !== 0) {
       return false;
     }
+
+    const selectedFeatures = selectedIds.has(featureId)
+      ? useEditorFeaturesStore.getState().features.filter((item) => selectedIds.has(item.id))
+      : feature ? [feature] : [];
+    const canMove = (item: DroMapFeature) => !isFeatureEffectivelyLocked(item, layers) &&
+      !isFeatureGeometryLocked(item) && !isBoundaryFillZoneFeature(item);
+    const blockedGroups = new Set(selectedFeatures
+      .filter((item) => !canMove(item))
+      .map((item) => item.properties.featureGroupId)
+      .filter(Boolean));
+    draggedIds = selectedFeatures
+      .filter((item) => canMove(item) && !blockedGroups.has(item.properties.featureGroupId))
+      .map((item) => item.id);
+    const movingIds = new Set(draggedIds);
+    if (!movingIds.has(featureId)) return false;
+    draggedLayers = [[featureId, layer]];
+    map.eachLayer((candidate) => {
+      const id = getLayerFeatureId(candidate);
+      if (id && id !== featureId && movingIds.delete(id)) draggedLayers.push([id, candidate]);
+    });
 
     /**
      * Important :
@@ -772,9 +832,8 @@ function bindManualBodyDrag(map: L.Map, layer: L.Layer): () => void {
 function getEffectiveSelectedFeatureIds(
   selectedFeatureId: string | null,
   selectedFeatureIds: string[],
-  multiSelectionEnabled: boolean,
 ) {
-  if (multiSelectionEnabled && selectedFeatureIds.length > 0) {
+  if (selectedFeatureIds.length > 0) {
     return selectedFeatureIds;
   }
 
@@ -835,13 +894,10 @@ export function DrawingToolController() {
   const selectedFeatureIds = useEditorSelectionStore(
     (state) => state.selectedFeatureIds,
   );
-  const multiSelectionEnabled = useEditorSelectionStore(
-    (state) => state.multiSelectionEnabled || state.multiSelectionHeld,
-  );
   const selectedFeatureIdsSignature = selectedFeatureIds.join("|");
   const effectiveSelectedFeatureIds = useMemo(
-    () => getEffectiveSelectedFeatureIds(selectedFeatureId, selectedFeatureIds, multiSelectionEnabled),
-    [selectedFeatureId, selectedFeatureIds, multiSelectionEnabled],
+    () => getEffectiveSelectedFeatureIds(selectedFeatureId, selectedFeatureIds),
+    [selectedFeatureId, selectedFeatureIds],
   );
 
   const markerStyle = useEditorDrawingOptionsStore(
@@ -927,7 +983,6 @@ export function DrawingToolController() {
           const latestSelectedFeatureIds = getEffectiveSelectedFeatureIds(
             latestSelection.selectedFeatureId,
             latestSelection.selectedFeatureIds,
-            latestSelection.multiSelectionEnabled || latestSelection.multiSelectionHeld,
           );
           const latestSelectedIds = new Set(latestSelectedFeatureIds);
           const editableFeatureId = getEditableFeatureId(event.layer);
@@ -1206,7 +1261,6 @@ export function DrawingToolController() {
           const latestSelectedFeatureIds = getEffectiveSelectedFeatureIds(
             latestSelection.selectedFeatureId,
             latestSelection.selectedFeatureIds,
-            latestSelection.multiSelectionEnabled || latestSelection.multiSelectionHeld,
           );
           const latestSelectedIds = new Set(latestSelectedFeatureIds);
           const editableFeatureId = getEditableFeatureId(event.layer);
@@ -1322,7 +1376,6 @@ export function DrawingToolController() {
     selectedFeatureId,
     selectedFeatureIdsSignature,
     effectiveSelectedFeatureIds,
-    multiSelectionEnabled,
     markerStyle,
     markerSymbol,
     lineStyle,

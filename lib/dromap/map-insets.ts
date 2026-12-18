@@ -1,5 +1,6 @@
 import type { DromapEditorProjectSnapshot } from "./editor-project-persistence";
 import type { WorkspaceBounds } from "./workspace-bounds";
+import type { ExportMapElementPosition, ExportScaleBarStyle } from "@/stores/editor-export";
 import { getProjectedBounds, getWorkspaceBoundsPoints, projectLatLng, type ExportCanvasRect } from "@/editor/export-layout";
 
 export type DromapInsetMap = Omit<DromapEditorProjectSnapshot, "exportSettings" | "workspaceBounds"> & {
@@ -15,6 +16,11 @@ export type DromapMapInset = {
   width: number;
   map: DromapInsetMap;
   visible?: boolean;
+  scaleBarEnabled?: boolean;
+  scaleBarStyle?: ExportScaleBarStyle;
+  scaleBarPosition?: ExportMapElementPosition;
+  scaleBarSize?: number;
+  scaleBarMapPosition?: { x: number; y: number } | null;
   frame?: boolean;
   frameSide?: "near";
   frameGap?: number;
@@ -93,6 +99,17 @@ export function normalizeMapInsets(value: unknown): DromapMapInset[] {
       y: bounded(candidate.y, -0.5, 1.5, 0.8),
       width: bounded(candidate.width, 0.08, 0.65, 0.24),
       ...(typeof candidate.visible === "boolean" && { visible: candidate.visible }),
+      ...(typeof candidate.scaleBarEnabled === "boolean" && { scaleBarEnabled: candidate.scaleBarEnabled }),
+      ...(["bar", "alternating", "line", "boxed", "ruler", "double", "dotted", "stepped"].includes(String(candidate.scaleBarStyle)) &&
+        { scaleBarStyle: candidate.scaleBarStyle as ExportScaleBarStyle }),
+      ...(["top-left", "top-right", "bottom-left", "bottom-right"].includes(String(candidate.scaleBarPosition)) &&
+        { scaleBarPosition: candidate.scaleBarPosition as ExportMapElementPosition }),
+      ...(typeof candidate.scaleBarSize === "number" && { scaleBarSize: bounded(candidate.scaleBarSize, 0.5, 2, 1) }),
+      ...(candidate.scaleBarMapPosition === null ? { scaleBarMapPosition: null }
+        : record(candidate.scaleBarMapPosition) ? { scaleBarMapPosition: {
+          x: bounded(candidate.scaleBarMapPosition.x, 0, 1, 0.5),
+          y: bounded(candidate.scaleBarMapPosition.y, 0, 1, 0.5),
+        } } : {}),
       ...(typeof candidate.frame === "boolean" && { frame: candidate.frame }),
       ...(candidate.frameSide === "near" && { frameSide: "near" as const }),
       ...(typeof candidate.frameGap === "number" && { frameGap: bounded(candidate.frameGap, 0, 80, 0) }),

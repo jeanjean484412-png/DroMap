@@ -1,5 +1,7 @@
 "use client";
 
+import { getFeatureMarkerSize } from "./feature-style";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMap } from "react-leaflet";
@@ -472,7 +474,7 @@ function MarkerPlacementPreview({ visualScale }: { visualScale: number }) {
 
     const scaledSize = Math.min(
       4096,
-      Math.max(0.5, markerStyle.markerSize * visualScale),
+      Math.max(0.5, getFeatureMarkerSize(feature) * visualScale),
     );
 
     return getMarkerSymbolHtml(feature, { size: scaledSize });

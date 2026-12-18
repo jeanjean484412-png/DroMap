@@ -43,6 +43,183 @@ function setupDom(t) {
   return { root, document: dom.window.document, window: dom.window };
 }
 
+test("les poignées du groupe redimensionnent les géométries et les figurés autour du même point", () => {
+  const { resizeGroupedFeature } = loadComponent("editor/selected-feature-group-frame.tsx", {
+    leaflet: {},
+    "react-leaflet": {},
+    "@/lib/dromap/feature": {},
+    "@/lib/dromap/drag-preview": {},
+    "@/stores/editor-features": {},
+    "@/stores/editor-feature-settings-preview": {},
+    "@/stores/editor-layers": {},
+    "@/stores/editor-mode": {},
+    "@/stores/editor-tool": {},
+    "./feature-style": { getFeatureMarkerSize: (feature) => feature.properties.style.markerSize },
+    "./text-rendering": { getTextFeatureFontSize: (feature) => feature.properties.style.fontSize },
+    "./selected-feature-actions": {},
+  });
+  const map = {
+    containerPointToLatLng: ([lng, lat]) => [lat, lng],
+    project: ([lat, lng]) => ({ x: lng, y: lat }),
+    unproject: ([lng, lat]) => ({ lng, lat }),
+  };
+  const marker = {
+    geometry: { type: "Point", coordinates: [3, 5] },
+    properties: { type: "marker", style: { markerSize: 20 }, featureGroupId: "group" },
+  };
+  const route = {
+    geometry: { type: "LineString", coordinates: [[2, 1], [4, 5]] },
+    properties: { type: "line", style: { color: "red" }, featureGroupId: "group" },
+  };
+  const anchor = { x: 2, y: 1 };
+  const resizedMarker = resizeGroupedFeature(marker, map, anchor, 2);
+  const resizedRoute = resizeGroupedFeature(route, map, anchor, 2);
+  assert.deepEqual(resizedMarker.geometry.coordinates, [4, 9]);
+  assert.equal(resizedMarker.properties.style.markerSize, 40);
+  assert.deepEqual(resizedRoute.geometry.coordinates, [[2, 1], [6, 9]]);
+  assert.equal(resizedRoute.properties.featureGroupId, "group");
+});
+
+test("le cadre du groupe suit les images du zoom et centre les poignées sur ses coins", async (t) => {
+  const { root, document, window } = setupDom(t);
+  const container = document.getElementById("map");
+  const pane = document.createElement("div");
+  let artwork = { left: 20, top: 30, right: 80, bottom: 90 };
+  let projected = { x: 50, y: 60 };
+  let nextFrame = 0;
+  const animationFrames = new Map();
+  window.requestAnimationFrame = (callback) => {
+    animationFrames.set(++nextFrame, callback);
+    return nextFrame;
+  };
+  window.cancelAnimationFrame = (id) => animationFrames.delete(id);
+  function paint() {
+    const callbacks = [...animationFrames.values()];
+    animationFrames.clear();
+    callbacks.forEach((callback) => callback());
+  }
+  const listeners = new Map();
+  const map = {
+    getContainer: () => container,
+    getPane: () => pane,
+    latLngToContainerPoint: () => projected,
+    on(events, callback) {
+      for (const event of events.split(" ")) listeners.set(event, callback);
+    },
+    off(events) {
+      for (const event of events.split(" ")) listeners.delete(event);
+    },
+  };
+  const { SelectedFeatureGroupFrame } = loadComponent("editor/selected-feature-group-frame.tsx", {
+    leaflet: { default: { DomEvent: { disableClickPropagation() {} } } },
+    "react-leaflet": { useMap: () => map },
+    "@/lib/dromap/feature": { isFeatureGeometryLocked: () => false, isBoundaryFillZoneFeature: () => false },
+    "@/lib/dromap/drag-preview": { DROMAP_GROUP_MOVE_PREVIEW_EVENT: "group-move" },
+    "@/stores/editor-features": {},
+    "@/stores/editor-feature-settings-preview": {},
+    "@/stores/editor-layers": { isFeatureEffectivelyLocked: () => false, useEditorLayersStore: () => [] },
+    "@/stores/editor-mode": { useEditorModeStore: (select) => select({ currentMode: "edit" }) },
+    "@/stores/editor-tool": { useEditorToolStore: (select) => select({ activeTool: "select" }) },
+    "./feature-style": {},
+    "./text-rendering": {},
+    "./selected-feature-actions": { getSelectedObjectScreenRect: () => artwork },
+  });
+  const features = ["a", "b"].map((id) => ({
+    id, geometry: { type: "Point", coordinates: [0, 0] }, properties: { type: "zone" },
+  }));
+  await act(() => root.render(createElement(SelectedFeatureGroupFrame, { features })));
+  paint();
+  const handles = document.querySelectorAll("button");
+  const frame = handles[0].parentElement;
+  assert.equal(frame.hidden, false);
+  assert.equal(frame.style.width, "72px");
+  assert.deepEqual([...handles].map(({ style }) => [style.left, style.top, style.transform]), [
+    ["0px", "0px", "translate(-50%, -50%)"],
+    ["100%", "0px", "translate(-50%, -50%)"],
+    ["0px", "100%", "translate(-50%, -50%)"],
+    ["100%", "100%", "translate(-50%, -50%)"],
+  ]);
+
+  pane.classList.add("leaflet-zoom-anim");
+  listeners.get("zoomanim")();
+  projected = { x: 250, y: 250 };
+  artwork = { left: 15, top: 20, right: 95, bottom: 105 };
+  paint();
+  assert.equal(frame.style.left, "9px");
+  assert.equal(frame.style.width, "92px");
+  artwork = { left: 10, top: 10, right: 120, bottom: 125 };
+  paint();
+  assert.equal(frame.style.width, "122px");
+
+  pane.classList.remove("leaflet-zoom-anim");
+  projected = { x: 50, y: 60 };
+  listeners.get("zoomend")();
+  paint();
+  assert.equal(animationFrames.size, 0);
+
+  artwork = { left: 18, top: 24, right: 90, bottom: 102 };
+  listeners.get("move")();
+  assert.equal(frame.style.left, "12px");
+  assert.equal(frame.style.width, "84px");
+});
+
+test("Mes projets : Dupliquer reste accessible hors du cadre de la vignette", async (t) => {
+  const { root, document, window } = setupDom(t);
+  const project = {
+    id: "original",
+    name: "Ma carte",
+    setupComplete: true,
+    setup: { basemapId: "white-borders" },
+    createdAt: "2026-01-01",
+    updatedAt: "2026-01-01",
+  };
+  const duplicateProject = t.mock.fn(async () => "copy");
+  const push = t.mock.fn();
+  const state = {
+    userMode: "authenticated",
+    projects: [project, { ...project, id: "copy", name: "Ma carte — copie" }],
+    duplicateProject,
+  };
+  const useDromapProductStore = Object.assign((select) => select(state), { getState: () => state });
+  const renderChildren = ({ children }) => children;
+  const empty = () => null;
+  t.mock.method(globalThis, "fetch", async () => Response.json({ publications: [] }));
+
+  const { DromapDashboardClient } = loadComponent("components/dromap-product/dashboard-client.tsx", {
+    "next/dynamic": { default: () => empty },
+    "next/navigation": { useRouter: () => ({ push }), useSearchParams: () => new URLSearchParams() },
+    "./product-bootstrap": { DromapProductBootstrap: renderChildren },
+    "./product-shell": { DromapProductShell: renderChildren },
+    "./dashboard-project-card.module.css": { default: {} },
+    "@/components/dromap-ui/button": { DromapButton: renderChildren },
+    "@/components/dromap-ui/dialog": { DromapDialog: empty },
+    "@/components/dromap-ui/empty-state": { DromapEmptyState: empty },
+    "@/components/dromap-ui/status-badge": { DromapStatusBadge: empty },
+    "@/lib/dromap/product": { getProjectStatusLabel: () => "Enregistré" },
+    "@/lib/dromap/editor-project-persistence": {},
+    "@/lib/dromap/basemap": { getDromapBasemapConfig: () => ({ kind: "solid", label: "Fond blanc" }) },
+    "@/lib/dromap/preferences": { resolveDromapPreferences: () => ({ dashboardView: "grid" }) },
+    "@/editor/use-viewport-popover": { useViewportPopover: () => {} },
+    "@/stores/dromap-product": { useDromapProductStore },
+  });
+
+  await act(() => root.render(createElement(DromapDashboardClient)));
+  const trigger = document.querySelector('button[aria-label="Actions pour Ma carte"]');
+  await act(() => trigger.click());
+  const menu = document.getElementById(trigger.getAttribute("aria-controls"));
+  const duplicate = [...menu.querySelectorAll("button")].find((button) => button.textContent.trim() === "Dupliquer le projet");
+  assert.equal(menu.parentElement, document.body);
+  assert.equal(document.activeElement, duplicate);
+  await act(() => document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" })));
+  assert.equal(document.activeElement, trigger);
+  await act(() => trigger.click());
+  await act(async () => {
+    document.getElementById(trigger.getAttribute("aria-controls")).querySelector("button").click();
+  });
+  assert.deepEqual(duplicateProject.mock.calls[0].arguments, ["original"]);
+  assert.deepEqual(push.mock.calls[0].arguments, ["/projects/copy/editor"]);
+});
+
 test("rendu : fermer le panneau ne recopie pas les réglages de légende", async t => {
   const { root } = setupDom(t);
   const { createStore } = nativeRequire("zustand");
@@ -127,6 +304,7 @@ test("inspecteur : le changement mobile appelle le dernier callback et une séle
   window.matchMedia = () => ({ matches: false, addEventListener: (_name, callback) => { onMediaChange = callback; }, removeEventListener: () => {} });
   const selection = { selectedFeatureIds: [], selectedFeatureId: null, selectedFromObjectsPanel: false, mapSelectionRequestId: 0 };
   const { DromapEditorInspector } = loadComponent("components/dromap-product/editor-inspector.tsx", {
+    "./editor-inspector.module.css": { default: {} },
     "@/editor/legend-panel": { LegendPanel: () => null },
     "@/stores/editor-features": { useEditorFeaturesStore: selector => selector({ features: [] }) },
     "@/stores/editor-selection": { useEditorSelectionStore: selector => selector(selection) },

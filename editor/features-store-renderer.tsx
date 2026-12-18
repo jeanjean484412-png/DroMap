@@ -853,6 +853,7 @@ function syncFeatureMapLabelLayers(
 
     const canDragLabel =
       selectedFeatureId === request.feature.id &&
+      !request.feature.properties.featureGroupId &&
       shouldUseInteractiveFeatureHitboxes(activeTool) &&
       !isFeatureEffectivelyLocked(request.feature, layers);
     const labelCenterLatLng = map.containerPointToLatLng([

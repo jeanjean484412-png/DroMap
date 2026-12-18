@@ -324,7 +324,7 @@ export function RouteSelectionModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[120000] flex flex-col overflow-y-auto overscroll-contain bg-slate-100"
+      className="dromap-window-controls fixed inset-0 z-[120000] flex flex-col overflow-y-auto overscroll-contain bg-slate-100"
       data-dromap-route-selection-modal="true"
     >
 

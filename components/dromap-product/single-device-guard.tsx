@@ -98,7 +98,7 @@ export function DromapSingleDeviceGuard() {
 
   return (
     <div className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/55 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-white/60 bg-white p-6 text-center shadow-lg">
+      <div className="dromap-window w-full max-w-md border border-white/60 bg-white p-6 text-center">
         <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-amber-100 text-2xl">⚠</div>
         <h2 className="mt-4 text-xl font-black text-slate-950">Compte déjà ouvert ailleurs</h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">

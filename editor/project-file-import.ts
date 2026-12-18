@@ -1,4 +1,5 @@
 import { readCurveHandleIndices } from "@/lib/dromap/curved-line";
+import { normalizeNatoMarkerPresets, type NatoMarkerPresets } from "@/lib/dromap/nato-marker-style";
 import { normalizeGuestWatermarkText, type GuestWatermarkText } from "@/lib/dromap/guest-watermark";
 import { readCompositionLegend, readLineAttachmentFrame, readLineAttachments } from "@/lib/dromap/line-attachments";
 import type { DroMapFeature } from "@/lib/dromap/feature";
@@ -24,6 +25,7 @@ export function cloneJsonValue<T>(value: T): T {
 }
 
 export type ImportedDromapProject = {
+  natoMarkerPresets?: NatoMarkerPresets;
   workspaceBounds: WorkspaceBounds;
   workspaceBasemapZoom: number | null;
   workspaceBasemapBaseZoom: number | null;
@@ -494,6 +496,7 @@ function parseDromapFeature(value: unknown): DroMapFeature | null {
   const safeSource = parseDromapFeatureSource(rawSource);
   const belowBasemapLabels = getRecordValue(properties, "belowBasemapLabels");
   const compositionLegend = readCompositionLegend(getRecordValue(properties, "compositionLegend"));
+  const featureGroupId = parseString(getRecordValue(properties, "featureGroupId"), "").trim();
   const lineAttachments = readLineAttachments(getRecordValue(properties, "lineAttachments"));
   const lineAttachmentFrame = readLineAttachmentFrame(getRecordValue(properties, "lineAttachmentFrame"));
 
@@ -506,6 +509,7 @@ function parseDromapFeature(value: unknown): DroMapFeature | null {
       style: safeStyle,
       label: parseString(getRecordValue(properties, "label"), featureType),
       ...(compositionLegend ? { compositionLegend } : {}),
+      ...(featureGroupId ? { featureGroupId } : {}),
       ...(lineAttachments ? { lineAttachments } : {}),
       ...(lineAttachmentFrame ? { lineAttachmentFrame } : {}),
       ...(featureType === "line" && getRecordValue(properties, "curveInterpolation") === "spline"
@@ -752,6 +756,7 @@ export function parseDromapProjectJson(
     ),
     showAllFeatureLabels:
       getRecordValue(workspace, "showAllFeatureLabels") === true,
+    natoMarkerPresets: normalizeNatoMarkerPresets(getRecordValue(parsed, "natoMarkerPresets")),
     showAllGeoJsonFeatureLabels:
       getRecordValue(workspace, "showAllGeoJsonFeatureLabels") === true,
     featureMapLabelScale: clamp(

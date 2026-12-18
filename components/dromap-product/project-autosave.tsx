@@ -350,7 +350,9 @@ export function DromapProjectAutosaveProvider({
     );
     const unsubscribeShortcuts = useEditorToolShortcutsStore.subscribe(
       (state, previous) => {
-        if (state.shortcuts !== previous.shortcuts) scheduleSignificantChange();
+        if (state.shortcuts !== previous.shortcuts || state.natoMarkerPresets !== previous.natoMarkerPresets) {
+          scheduleSignificantChange();
+        }
       },
     );
     const unsubscribeExport = useEditorExportStore.subscribe(

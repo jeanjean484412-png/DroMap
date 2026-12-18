@@ -3,6 +3,23 @@ import { test } from "node:test";
 import { create } from "zustand";
 import { loadSource } from "./security/load-source.mjs";
 
+test("une limite de fuseau reste derrière les objets et accepte un changement de plan", () => {
+  const { getFeaturesByDrawOrder, reorderFeatureDrawOrder, normalizeFeatureDrawOrdersForPersistence } =
+    loadSource("lib/dromap/feature-order.ts");
+  const marker = { id: "point", properties: { type: "marker", style: {} } };
+  const zone = { id: "zone", properties: { type: "zone", style: {} } };
+  const boundary = { id: "fuseau", properties: { type: "line", style: { natoBoundaryEchelon: "brigade" } } };
+  const order = (features) => getFeaturesByDrawOrder(normalizeFeatureDrawOrdersForPersistence(features))
+    .map((feature) => feature.id);
+
+  assert.deepEqual(order([marker, zone, boundary]), ["zone", "fuseau", "point"]);
+  const frontBoundary = reorderFeatureDrawOrder([marker, zone, boundary], "fuseau", "bring-to-front");
+  assert.deepEqual(order(frontBoundary), ["zone", "point", "fuseau"]);
+  const frontZone = reorderFeatureDrawOrder(frontBoundary, "zone", "bring-to-front");
+  assert.deepEqual(order(frontZone), ["point", "fuseau", "zone"]);
+  assert.deepEqual(order(reorderFeatureDrawOrder(frontZone, "zone", "send-to-back")), ["zone", "point", "fuseau"]);
+});
+
 test("un aperçu de réglages DroMap respecte la géométrie et les autres changements enregistrés", () => {
   const { stageFeatureSettings, getFeaturesWithSettingsPreview, useEditorFeatureSettingsPreview } = loadSource("stores/editor-feature-settings-preview.ts");
   const original = {

@@ -46,7 +46,9 @@ test("les encarts conservent leurs cartes et leur disposition lors d’une resta
   second.showBasemapLabels = false;
   project.workspaceBounds = mainBounds;
   project.exportSettings.mapInsets = [
-    { id: "situation", title: "Situation", x: 0.2, y: 0.9, width: 0.23, map: first },
+    { id: "situation", title: "Situation", x: 0.2, y: 0.9, width: 0.23, scaleBarEnabled: true,
+      scaleBarStyle: "boxed", scaleBarSize: 1.5, scaleBarPosition: "top-right",
+      scaleBarMapPosition: { x: 0.6, y: 0.4 }, map: first },
     {
       id: "detail", title: "Détail", x: 0.7, y: 0.9, width: 0.29, map: second,
       visible: false, frame: false, showBoundary: true, showConnector: true,
@@ -61,6 +63,49 @@ test("les encarts conservent leurs cartes et leur disposition lors d’une resta
   delete project.exportSettings.mapInsets;
   restoreDromapEditorProjectSnapshot(project);
   assert.deepEqual(createDromapEditorProjectSnapshot().exportSettings.mapInsets, []);
+});
+
+test("l’échelle d’un encart suit ses propres limites et reste lisible sur un petit cadre", () => {
+  const { drawInsetScaleBar } = loadSource("editor/export-scale.ts");
+  const frame = { x: 400, y: 250, width: 100, height: 70 };
+  const labels = [];
+  const ctx = new Proxy({
+    fillText: (...args) => labels.push(args),
+  }, {
+    get: (target, key) => target[key] ?? (() => {}),
+  });
+  const inset = { map: { workspaceBounds: insetBounds } };
+  drawInsetScaleBar(ctx, inset, frame);
+  assert.equal(labels.length, 0);
+
+  drawInsetScaleBar(ctx, { ...inset, scaleBarEnabled: true }, frame);
+  drawInsetScaleBar(ctx, { ...inset, scaleBarEnabled: true, map: { workspaceBounds: mainBounds } }, frame);
+  assert.deepEqual(labels.map(([label]) => label), ["20 km", "50 km"]);
+  for (const [, x, y, maxWidth] of labels) {
+    assert.ok(x > frame.x && x + maxWidth < frame.x + frame.width);
+    assert.ok(y > frame.y + frame.height / 2 && y < frame.y + frame.height);
+  }
+});
+
+test("l’échelle reste dans l’encart après déplacement et agrandissement", () => {
+  const { getInsetScaleBarPlacement } = loadSource("editor/export-scale.ts");
+  const inset = {
+    map: { workspaceBounds: insetBounds },
+    scaleBarEnabled: true, scaleBarStyle: "boxed", scaleBarSize: 2,
+  };
+  for (const rect of [{ x: 400, y: 250, width: 110, height: 45 }, { x: 10, y: 20, width: 40, height: 20 }]) {
+    for (const [x, y] of [[-1, -1], [2, 2]]) {
+      const placement = getInsetScaleBarPlacement({
+        ...inset, scaleBarMapPosition: { x, y, space: "page" },
+      }, rect);
+      assert.ok(placement.x >= rect.x && placement.y >= rect.y);
+      assert.ok(placement.x + placement.boxWidth <= rect.x + rect.width);
+      assert.ok(placement.y + placement.boxHeight <= rect.y + rect.height);
+    }
+  }
+  const rect = { x: 0, y: 0, width: 250, height: 150 };
+  assert.ok(getInsetScaleBarPlacement(inset, rect).boxHeight >
+    getInsetScaleBarPlacement({ ...inset, scaleBarSize: 1 }, rect).boxHeight);
 });
 
 test("les poignées gardent le coin opposé fixe et conservent les proportions", () => {

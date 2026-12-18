@@ -33,6 +33,7 @@ import {
 } from "@/stores/editor-geojson-layers";
 import { useEditorSelectionStore } from "@/stores/editor-selection";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
+import { useEditorToolShortcutsStore } from "@/stores/editor-tool-shortcuts";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorMapLabelsStore } from "@/stores/editor-map-labels";
 import { useEditorCustomMarkersStore, type DroMapCustomMarkerDefinition } from "@/stores/editor-custom-markers";
@@ -805,6 +806,7 @@ export function ExportSetupPanel() {
       guestWatermarkText: useEditorExportStore.getState().guestWatermarkText,
       showCountryNeighborContext,
       basemapZoneColor: useEditorBasemapStore.getState().basemapZoneColor,
+      natoMarkerPresets: useEditorToolShortcutsStore.getState().natoMarkerPresets,
       showAllFeatureLabels,
       showAllGeoJsonFeatureLabels,
       featureMapLabelScale,
@@ -1355,11 +1357,16 @@ export function ExportSetupPanel() {
     const usedFeatureIds = new Set(features.map((feature) => feature.id));
     const featureIdMap = new Map<string, string>();
     const compositionPlacementIdMap = new Map<string, string>();
+    const featureGroupIdMap = new Map<string, string>();
     const importedFeatures = importedProject.features.map((feature) => {
       const id = createImportId("feature-import", feature.id, usedFeatureIds);
       featureIdMap.set(feature.id, id);
       const symbol = feature.properties.symbol;
       const composition = feature.properties.compositionLegend;
+      const featureGroupId = feature.properties.featureGroupId;
+      if (featureGroupId && !featureGroupIdMap.has(featureGroupId)) {
+        featureGroupIdMap.set(featureGroupId, crypto.randomUUID());
+      }
       if (composition && !compositionPlacementIdMap.has(composition.placementId)) {
         compositionPlacementIdMap.set(composition.placementId, crypto.randomUUID());
       }
@@ -1375,6 +1382,7 @@ export function ExportSetupPanel() {
             ? layerIdMap.get(feature.properties.layerId) ?? feature.properties.layerId
             : undefined,
           symbol: mappedSymbol,
+          ...(featureGroupId ? { featureGroupId: featureGroupIdMap.get(featureGroupId) } : {}),
           ...(composition ? {
             compositionLegend: {
               markerId: markerIdMap.get(composition.markerId) ?? composition.markerId,
@@ -1689,7 +1697,7 @@ export function ExportSetupPanel() {
         style={{ zIndex: panelZIndex }}
         onMouseDown={() => setPanelZIndex(bringFloatingPanelToFront())}
       >
-        <section className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+        <section className="dromap-window mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden border border-slate-200 bg-white">
           <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
             <div>
               <h2 className="text-lg font-semibold text-slate-950">Ajouter / Importer</h2>
@@ -1886,7 +1894,7 @@ export function ExportSetupPanel() {
 
         {pendingProjectImport ? (
           <div className="absolute inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
-            <section role="dialog" aria-modal="true" aria-labelledby="dromap-project-import-title" className="dromap-dialog-surface w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-lg">
+            <section role="dialog" aria-modal="true" aria-labelledby="dromap-project-import-title" className="dromap-dialog-surface w-full max-w-2xl border border-slate-200 bg-white">
               <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
                 <div>
                   <div className="text-xs font-black uppercase tracking-wide text-emerald-700">Projet DroMap analysé</div>
@@ -1930,7 +1938,7 @@ export function ExportSetupPanel() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="dromap-geojson-import-choice-title"
-              className="dromap-dialog-surface w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-lg"
+              className="dromap-dialog-surface w-full max-w-2xl border border-slate-200 bg-white"
             >
               <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
                 <div>
@@ -2055,7 +2063,7 @@ export function ExportSetupPanel() {
 
   const exportPanel = isExportPanelOpen || retainExportPreview ? (
     <div
-      className="dromap-export-page fixed inset-0 bg-slate-100"
+      className="dromap-window-controls dromap-export-page fixed inset-0 bg-slate-100"
       style={{ zIndex: Math.max(panelZIndex, 4000), visibility: isExportPanelOpen ? undefined : "hidden" }}
       inert={!isExportPanelOpen}
       aria-hidden={!isExportPanelOpen || undefined}
@@ -2120,7 +2128,7 @@ export function ExportSetupPanel() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="dromap-export-quality-title"
-              className="dromap-dialog-surface w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-lg"
+              className="dromap-dialog-surface w-full max-w-lg border border-slate-200 bg-white p-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 id="dromap-export-quality-title" className="text-base font-semibold text-slate-950">
@@ -2169,32 +2177,21 @@ export function ExportSetupPanel() {
                             : "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100",
                       ].join(" ")}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="font-semibold">{option.label}</div>
-                          <div className="mt-0.5 text-xs leading-relaxed">
-                            {option.description}
-                            {option.value !== "standard" &&
-                            !supportsHighQualityBasemapExport
-                              ? " Bloqué pour ce fond."
-                              : option.value !== "standard" &&
-                                  !capabilities.canExportHighQuality
-                                ? " Plus, Pro ou Export Max requis."
-                                : ""}
-                          </div>
-                        </div>
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                        <div className="font-semibold">{option.label}</div>
                         {option.value !== "standard" &&
                         !supportsHighQualityBasemapExport ? (
-                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
-                            Indisponible
+                          <span className="text-[11px] font-medium text-slate-600">
+                            Indisponible pour ce fond
                           </span>
                         ) : option.value !== "standard" &&
                           !capabilities.canExportHighQuality ? (
-                          <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-semibold text-teal-700">
-                            Plus / Export Max
+                          <span className="text-[11px] font-medium text-teal-800">
+                            Plus, Pro ou Export Max
                           </span>
                         ) : null}
                       </div>
+                      <div className="mt-0.5 text-xs leading-relaxed">{option.description}</div>
                     </button>
                   );
                 })}
@@ -2206,43 +2203,6 @@ export function ExportSetupPanel() {
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[min(42%,16rem)_minmax(17rem,1fr)] overflow-y-auto md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-1 md:overflow-hidden">
           <aside className="min-h-0 overflow-y-auto border-r border-slate-200 bg-slate-50 p-4">
             <div className="space-y-4">
-              <div className="rounded-xl bg-white p-3 text-sm text-slate-700 shadow-sm">
-                <div>
-                  Zone de travail :{" "}
-                  <span className="font-medium">
-                    {workspaceBounds ? "définie" : "non définie"}
-                  </span>
-                </div>
-
-                <div>
-                  Objets DroMap à exporter :{" "}
-                  <span className="font-medium">
-                    {renderableFeatures.length}
-                  </span>
-                </div>
-
-                <div>
-                  Calques GeoJSON visibles :{" "}
-                  <span className="font-medium">
-                    {renderableGeoJsonLayers.length}
-                  </span>
-                </div>
-
-                <div>
-                  Fond de carte :{" "}
-                  <span className="font-medium">{basemap.label}</span>
-                </div>
-
-                <div>
-                  Zoom fond mémorisé :{" "}
-                  <span className="font-medium">
-                    {workspaceBasemapZoom === null
-                      ? "auto"
-                      : workspaceBasemapZoom}
-                  </span>
-                </div>
-              </div>
-
               {sourceAttribution?.kind === "public-map" ? (
                 <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-950 shadow-sm">
                   <div className="font-black">Crédit du créateur</div>
@@ -2414,14 +2374,12 @@ export function ExportSetupPanel() {
                     </div>
                   ) : null}
                 </div>
-              </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                 <label
                   htmlFor="export-format"
                   className="mb-1.5 block text-sm font-medium text-slate-900"
                 >
-                  Format d’export
+                  Format de la carte
                 </label>
                 <select
                   id="export-format"
@@ -2490,7 +2448,7 @@ export function ExportSetupPanel() {
                       : "Compte requis pour l’édition avancée de la légende"
                   }
                 >
-                  <span>Édition avancée</span>
+                  <span>Édition avancée de la légende</span>
                   <span aria-hidden="true">
                     {capabilities.canUseAdvancedLegend ? "→" : "🔒"}
                   </span>
@@ -2498,45 +2456,30 @@ export function ExportSetupPanel() {
 
                 <div className="space-y-4">
                   {legendPosition !== "map" ? (
-                    <>
-                      <div>
-                        <div className="mb-1 block text-xs font-medium text-slate-700">
-                          Couleur de fond
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <ColorPicker
-                            value={legendBackgroundColor}
-                            onChange={setLegendBackgroundColor}
-                            ariaLabel="Couleur de fond de la légende"
-                            className="h-9 w-12"
-                          />
-
-                          <input
-                            type="text"
-                            value={legendBackgroundColor}
-                            onChange={(event) =>
-                              setLegendBackgroundColor(event.target.value)
-                            }
-                            className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-900 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
-                          />
-                        </div>
+                    <div>
+                      <div className="mb-1 block text-xs font-medium text-slate-700">
+                        Couleur de fond
                       </div>
 
-                      <div className="rounded-lg border border-teal-100 bg-teal-50 p-2 text-xs text-teal-900">
-                        Largeur / hauteur : tire directement la séparation entre
-                        la carte et la légende dans la prévisualisation.
+                      <div className="flex items-center gap-2">
+                        <ColorPicker
+                          value={legendBackgroundColor}
+                          onChange={setLegendBackgroundColor}
+                          ariaLabel="Couleur de fond de la légende"
+                          className="h-9 w-12"
+                        />
+
+                        <input
+                          type="text"
+                          value={legendBackgroundColor}
+                          onChange={(event) =>
+                            setLegendBackgroundColor(event.target.value)
+                          }
+                          className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-900 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
+                        />
                       </div>
-                    </>
-                  ) : (
-                    <div className="rounded-lg border border-teal-100 bg-teal-50 p-2 text-xs leading-relaxed text-teal-900">
-                      Sur la carte, le cadre s’adapte automatiquement aux
-                      labels, même longs. Maintiens le clic sur le titre ou la
-                      légende puis glisse pour les déplacer. Les réglages
-                      avancés permettent d’ajouter un cadre et des éléments
-                      manuels.
                     </div>
-                  )}
+                  ) : null}
 
                   <div>
                     <div className="mb-1 flex items-center justify-between gap-2 text-xs">
@@ -2674,12 +2617,6 @@ export function ExportSetupPanel() {
               </div>
 
               <div className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-relaxed text-teal-900 shadow-sm">
-                <div>
-                  Organisation de la légende : ajoute les sous-titres, renomme
-                  les groupes, masque des entrées et glisse les éléments
-                  directement dans la prévisualisation.
-                </div>
-
                 <button
                   type="button"
                   onClick={resetExportLegendConfig}
@@ -2717,7 +2654,7 @@ export function ExportSetupPanel() {
 
         {renderPreviewUrl ? (
           <div className="absolute inset-0 z-[2200] flex items-center justify-center bg-slate-950/70 p-6">
-            <div className="flex h-full max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+            <div className="dromap-window flex h-full max-h-full w-full max-w-6xl flex-col overflow-hidden border border-slate-200 bg-white">
               <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
                 <div>
                   <h3 className="text-base font-semibold text-slate-950">

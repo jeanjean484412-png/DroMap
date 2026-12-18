@@ -71,7 +71,7 @@ export function NatoCataloguePicker({
       <dialog
         ref={dialogRef}
         aria-labelledby={titleId}
-        className="m-auto max-h-[85dvh] w-[min(94vw,60rem)] max-w-none overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/45"
+        className="dromap-window m-auto max-h-[85dvh] w-[min(94vw,60rem)] max-w-none overflow-hidden border border-slate-200 bg-white p-0 text-slate-900 backdrop:bg-slate-950/45"
         onCancel={(event) => {
           event.preventDefault();
           close();
@@ -80,7 +80,7 @@ export function NatoCataloguePicker({
         onKeyDown={(event) => event.stopPropagation()}
       >
         {open && (
-          <div className="dromap-dialog-surface dromap-dialog-with-scroll flex flex-col [--dromap-dialog-max-height:85dvh]">
+          <div className="dromap-dialog-with-scroll flex flex-col max-h-[85dvh] min-w-0 overscroll-contain">
             <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
               <h2 id={titleId} className="text-base font-bold">Catalogue OTAN</h2>
               <button type="button" onClick={close} className="rounded-md border border-slate-200 px-3 py-1.5 text-sm">

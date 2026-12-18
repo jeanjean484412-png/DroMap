@@ -1,4 +1,5 @@
 import { getDromapRuntimeFontFamily } from "@/lib/dromap/font-family";
+import type { DromapMapInset } from "@/lib/dromap/map-insets";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import type {
   ExportMapElementCustomPosition,
@@ -7,6 +8,7 @@ import type {
 } from "@/stores/editor-export";
 import type { ExportCanvasRect } from "./export-layout";
 import { SCALE_BAR_ARTWORK } from "./export-map-element-artwork";
+import { measureExportTextWidth } from "./export-text-metrics";
 
 export type ExportScaleUnits = "metric" | "imperial";
 
@@ -91,10 +93,13 @@ export function createExportScaleBarModel(input: {
   mapRect: Pick<ExportCanvasRect, "width" | "height">;
   units?: ExportScaleUnits;
   size?: number;
+  compact?: boolean;
 }): ExportScaleBarModel | null {
   const { workspaceBounds, mapRect } = input;
 
-  if (!workspaceBounds || mapRect.width < 160 || mapRect.height < 120) {
+  const { compact = false } = input;
+  if (!workspaceBounds || mapRect.width <= 0 || mapRect.height <= 0 ||
+      (!compact && (mapRect.width < 160 || mapRect.height < 120))) {
     return null;
   }
 
@@ -114,11 +119,13 @@ export function createExportScaleBarModel(input: {
 
   const metersPerPixel = mapWidthMeters / mapRect.width;
   const size = clamp(Number(input.size ?? 1), 0.5, 2);
-  const targetWidth = clamp(
-    mapRect.width * TARGET_SCALE_BAR_RATIO * size,
-    MIN_SCALE_BAR_WIDTH * size,
-    MAX_SCALE_BAR_WIDTH * size,
-  );
+  const targetWidth = compact
+    ? Math.min(mapRect.width * Math.min(0.55, 0.32 * size), MAX_SCALE_BAR_WIDTH * size)
+    : clamp(
+        mapRect.width * TARGET_SCALE_BAR_RATIO * size,
+        MIN_SCALE_BAR_WIDTH * size,
+        MAX_SCALE_BAR_WIDTH * size,
+      );
   const targetDistanceMeters = metersPerPixel * targetWidth;
   const resolvedDistance = input.units === "imperial"
     ? getImperialNiceDistance(targetDistanceMeters)
@@ -128,12 +135,12 @@ export function createExportScaleBarModel(input: {
       })();
   const widthPx = resolvedDistance.meters / metersPerPixel;
 
-  if (!Number.isFinite(widthPx) || widthPx < 32) {
+  if (!Number.isFinite(widthPx) || widthPx < (compact ? 1 : 32)) {
     return null;
   }
 
   return {
-    widthPx: Math.round(widthPx),
+    widthPx: compact ? widthPx : Math.round(widthPx),
     label: resolvedDistance.label,
     segments: 4,
   };
@@ -167,9 +174,7 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-export function drawExportScaleBarOnCanvas(
-  ctx: CanvasRenderingContext2D,
-  input: {
+type ScaleBarRenderInput = {
     enabled: boolean;
     style: ExportScaleBarStyle;
     position: ExportMapElementPosition;
@@ -179,8 +184,10 @@ export function drawExportScaleBarOnCanvas(
     pageRect?: ExportCanvasRect;
     units?: ExportScaleUnits;
     size?: number;
-  },
-) {
+    compact?: boolean;
+};
+
+function getScaleBarPlacement(input: ScaleBarRenderInput) {
   if (!input.enabled) {
     return;
   }
@@ -190,19 +197,28 @@ export function drawExportScaleBarOnCanvas(
     mapRect: input.mapRect,
     units: input.units,
     size: input.size,
+    compact: input.compact,
   });
 
   if (!model) {
     return;
   }
 
-  const size = clamp(Number(input.size ?? 1), 0.5, 2);
-  const margin = 16;
+  const size = input.compact
+    ? Math.min(clamp(Number(input.size ?? 1), 0.5, 2), input.mapRect.width / 60, input.mapRect.height / 50)
+    : clamp(Number(input.size ?? 1), 0.5, 2);
+  const margin = input.compact ? 6 * size : 16;
   const paddingX = input.style === "boxed" ? 7 * size : 0;
   const paddingY = input.style === "boxed" ? 5 * size : 0;
   const barHeight = 8 * size;
   const labelHeight = 16 * size;
-  const boxWidth = model.widthPx + paddingX * 2;
+  const contentWidth = input.compact
+    ? Math.max(model.widthPx, Math.min(
+        input.mapRect.width - 2 * (margin + paddingX),
+        measureExportTextWidth(model.label, 12 * size, 600) + 2 * size,
+      ))
+    : model.widthPx;
+  const boxWidth = contentWidth + paddingX * 2;
   const boxHeight = labelHeight + barHeight + paddingY * 2 + 4 * size;
   const isRight = input.position.endsWith("right");
   const isBottom = input.position.startsWith("bottom");
@@ -239,8 +255,16 @@ export function drawExportScaleBarOnCanvas(
         maxY,
       )
     : fallbackY;
+  return { model, size, paddingX, paddingY, labelHeight, barHeight, boxWidth, boxHeight, x, y };
+}
+
+export function drawExportScaleBarOnCanvas(ctx: CanvasRenderingContext2D, input: ScaleBarRenderInput) {
+  const placement = getScaleBarPlacement(input);
+  if (!placement) return;
+  const { model, size, paddingX, paddingY, labelHeight, barHeight, boxWidth, boxHeight, x, y } = placement;
   const barX = x + paddingX;
   const barY = y + paddingY + labelHeight + 3 * size;
+  const labelMaxWidth = input.compact ? boxWidth - 2 * paddingX : undefined;
 
   ctx.save();
   ctx.font = `600 ${12 * size}px ${getDromapRuntimeFontFamily()}`;
@@ -257,9 +281,9 @@ export function drawExportScaleBarOnCanvas(
 
   ctx.strokeStyle = "rgba(255,255,255,0.96)";
   ctx.lineWidth = 4 * size;
-  ctx.strokeText(model.label, barX, y + paddingY);
+  ctx.strokeText(model.label, barX, y + paddingY, labelMaxWidth);
   ctx.fillStyle = "#0f172a";
-  ctx.fillText(model.label, barX, y + paddingY);
+  ctx.fillText(model.label, barX, y + paddingY, labelMaxWidth);
 
   const artwork = SCALE_BAR_ARTWORK[input.style];
   if (artwork) {
@@ -313,4 +337,31 @@ export function drawExportScaleBarOnCanvas(
   }
 
   ctx.restore();
+}
+
+function getInsetScaleBarInput(inset: DromapMapInset, rect: ExportCanvasRect, units?: ExportScaleUnits): ScaleBarRenderInput {
+  return {
+    enabled: inset.scaleBarEnabled === true,
+    style: inset.scaleBarStyle ?? "line",
+    position: inset.scaleBarPosition ?? "bottom-left",
+    mapPosition: inset.scaleBarMapPosition,
+    workspaceBounds: inset.map.workspaceBounds,
+    mapRect: rect,
+    size: inset.scaleBarSize,
+    units,
+    compact: true,
+  };
+}
+
+export function getInsetScaleBarPlacement(inset: DromapMapInset, rect: ExportCanvasRect, units?: ExportScaleUnits) {
+  return getScaleBarPlacement(getInsetScaleBarInput(inset, rect, units));
+}
+
+export function drawInsetScaleBar(
+  ctx: CanvasRenderingContext2D,
+  inset: DromapMapInset,
+  rect: ExportCanvasRect,
+  units?: ExportScaleUnits,
+) {
+  drawExportScaleBarOnCanvas(ctx, getInsetScaleBarInput(inset, rect, units));
 }
