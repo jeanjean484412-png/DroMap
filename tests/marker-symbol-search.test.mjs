@@ -10,6 +10,21 @@ function search(query) {
   return searchMarkerSymbols(MAIN_MARKER_LIBRARY_SYMBOLS, normalizeMarkerSearchText(query));
 }
 
+test("les drapeaux sont disponibles par pays et conservent leurs couleurs", async () => {
+  const { getFeatureMarkerSymbol, getBuiltinMarkerCompositionSvg, loadMarkerSymbolCatalog } =
+    loadSource("editor/marker-symbol.ts");
+  await loadMarkerSymbolCatalog();
+  const flags = MAIN_MARKER_LIBRARY_SYMBOLS.filter(({ categoryId }) => categoryId === "country-flags");
+  assert.equal(new Set(flags.map(({ id }) => id)).size, 250);
+  for (const [query, code] of [["drapeau france", "fr"], ["royaume uni", "gb"], ["USA", "us"], ["népal", "np"], ["kosovo", "xk"]]) {
+    const id = `country-flag-${code}`;
+    assert.ok(search(query).slice(0, 12).some((option) => option.id === id), query);
+    const symbol = { type: "builtin", id };
+    assert.deepEqual(getFeatureMarkerSymbol({ properties: { symbol } }), symbol);
+    assert.match(getBuiltinMarkerCompositionSvg(id, "#123456"), /<path[^>]+fill="#(?!123456)[a-f0-9]{6}"/);
+  }
+});
+
 test("les noms affichés, identifiants et mots dans un autre ordre retrouvent le pictogramme", () => {
   for (const [query, expected] of [
     ["l’arrêt bus", "bus-stop"],

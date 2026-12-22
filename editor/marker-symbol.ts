@@ -138,7 +138,7 @@ const FILLABLE_MARKER_SYMBOL_IDS = new Set<DroMapMarkerBuiltinSymbol>([
 export function markerSymbolSupportsStrokeWeight(
   symbolId: DroMapMarkerBuiltinSymbol,
 ) {
-  return !symbolId.startsWith("pinhead-") && BUILTIN_MARKER_METADATA.has(symbolId);
+  return !symbolId.startsWith("pinhead-") && !symbolId.startsWith("country-flag-") && BUILTIN_MARKER_METADATA.has(symbolId);
 }
 
 export function markerSymbolSupportsFill(symbolId: DroMapMarkerBuiltinSymbol) {
@@ -353,7 +353,7 @@ function escapeSvgAttribute(value: string) {
 function nodeToSvg(node: TablerNode, color: string) {
   if (node.tag === "path") {
     const dash = node.dash ? ` stroke-dasharray="${node.dash.join(" ")}" stroke-linecap="butt"` : "";
-    return `<path d="${escapeSvgAttribute(node.d)}"${node.solid ? ` fill="${escapeSvgAttribute(color)}" stroke="none"` : dash} />`;
+    return `<path d="${escapeSvgAttribute(node.d)}"${node.solid ? ` fill="${escapeSvgAttribute(node.fillColor ?? color)}" stroke="none"` : dash} />`;
   }
 
   if (node.tag === "text") {
@@ -701,7 +701,10 @@ function drawNode(ctx: CanvasRenderingContext2D, node: TablerNode) {
   if (node.tag === "path") {
     const path = new Path2D(node.d);
     if (node.solid) {
+      ctx.save();
+      if (node.fillColor) ctx.fillStyle = node.fillColor;
       ctx.fill(path);
+      ctx.restore();
     } else if (node.dash) {
       ctx.save();
       ctx.lineCap = "butt";

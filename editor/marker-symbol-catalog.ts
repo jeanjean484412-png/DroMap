@@ -4,6 +4,8 @@ import { NATO_CATALOGUE_INDEX } from "./nato-catalogue-index.generated";
 import { NATO_CATALOGUE_ARTWORK } from "./nato-catalogue-artwork.generated";
 import { MILITARY_MARKER_SYMBOLS } from "./military-marker-symbols";
 import { PINHEAD_MARKER_SYMBOLS } from "./pinhead-marker-symbols";
+import { COUNTRY_FLAGS } from "./country-flag-data";
+import { COUNTRY_FLAG_ARTWORK } from "./country-flag-artwork.generated";
 import { withMarkerSearchAliases } from "./marker-symbol-aliases";
 
 /*
@@ -31,6 +33,16 @@ import { withMarkerSearchAliases } from "./marker-symbol-aliases";
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
+
+const countryFlags = COUNTRY_FLAGS.map(([code, name, aliases]): MarkerDefinition => ({
+  id: `country-flag-${code}`,
+  sourceIcon: code,
+  label: `Drapeau — ${name}`,
+  categoryId: "country-flags",
+  keywords: ["drapeau", "pavillon", "flag"],
+  searchAliases: [name, ...aliases],
+  nodes: COUNTRY_FLAG_ARTWORK[code].map(([fillColor, d]) => ({ tag: "path", d, solid: true, fillColor })),
+}));
 
 const DEFINITIONS: MarkerDefinition[] = [
   {"id":"circle","label":"Cercle","categoryId":"basic","sourceIcon":"circle","nodes":[{"tag":"path","d":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"}],"keywords":[]},
@@ -1706,6 +1718,7 @@ const DEFINITIONS: MarkerDefinition[] = [
   {"id":"tabler-axis-y","label":"Axe Y","categoryId":"data","sourceIcon":"axis-y","nodes":[{"tag":"path","d":"M11 20h-.01"},{"tag":"path","d":"M15 20h-.01"},{"tag":"path","d":"M19 20h-.01"},{"tag":"path","d":"M4 7l3 -3l3 3"},{"tag":"path","d":"M7 20v-16"}],"keywords":["axis-y","axis","y","axe","données","graphique","statistiques","mathématiques","analyse"]},
   {"id":"tabler-baby-bottle","label":"Biberon","categoryId":"society","sourceIcon":"baby-bottle","nodes":[{"tag":"path","d":"M5 10h14"},{"tag":"path","d":"M12 2v2"},{"tag":"path","d":"M12 4a5 5 0 0 1 5 5v11a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-11a5 5 0 0 1 5 -5"}],"keywords":["baby-bottle","baby","bottle","biberon","société","personne","santé","éducation","vie quotidienne"]},
   ...PINHEAD_MARKER_SYMBOLS,
+  ...countryFlags,
   ...NATO_MARKER_SYMBOLS,
   ...NATO_MISSION_SYMBOLS,
   ...MILITARY_MARKER_SYMBOLS,

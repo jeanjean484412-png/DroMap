@@ -4,6 +4,7 @@ import { LEGACY_NATO_MISSION_SYMBOLS, NATO_MARKER_SYMBOLS, NATO_MISSION_SYMBOLS 
 import { NATO_CATALOGUE_INDEX } from "./nato-catalogue-index.generated";
 import { MILITARY_MARKER_SYMBOLS } from "./military-marker-symbols";
 import { PINHEAD_MARKER_SYMBOLS } from "./pinhead-marker-symbols";
+import { COUNTRY_FLAGS } from "./country-flag-data";
 
 /*
  * DroMap marker pictograms are based on Tabler Icons.
@@ -39,6 +40,7 @@ export type DroMapMarkerSymbolCategoryId =
   | "energy"
   | "environment"
   | "geopolitics"
+  | "country-flags"
   | "history"
   | "military"
   | "nato"
@@ -67,7 +69,7 @@ export type DroMapMarkerSymbolOption = {
 export const MARKER_LIBRARY_PAGE_SIZE = 64;
 
 export type TablerNode =
-  | ({ tag: "path"; d: string; solid?: boolean; frame?: boolean; dash?: [number, number] } & NatoFrameGeometry)
+  | ({ tag: "path"; d: string; solid?: boolean; fillColor?: string; frame?: boolean; dash?: [number, number] } & NatoFrameGeometry)
   | { tag: "text"; x: number; y: number; size: number; value: string; align?: "left" | "right" }
   | { tag: "line"; x1: number; y1: number; x2: number; y2: number }
   | { tag: "polyline" | "polygon"; points: string }
@@ -95,6 +97,7 @@ export const DROMAP_MARKER_SYMBOL_CATEGORIES: DroMapMarkerSymbolCategory[] = [
   { id: "energy", label: "Énergie et réseaux" },
   { id: "environment", label: "Nature, climat et environnement" },
   { id: "geopolitics", label: "Cartes, frontières et géopolitique" },
+  { id: "country-flags", label: "Drapeaux de pays" },
   { id: "history", label: "Histoire, patrimoine et documents" },
   { id: "military", label: "Militaire" },
   { id: "nato", label: "Symboles OTAN" },
@@ -111,6 +114,7 @@ export const BUILTIN_MARKER_METADATA = new Map<string, [label: string, category:
   ...NATO_CATALOGUE_INDEX.map(([sidc, label]): [string, [string, DroMapMarkerSymbolCategoryId]] => [`nato-${sidc}`, [label, "nato"]]),
   ...[...NATO_MARKER_SYMBOLS, ...NATO_MISSION_SYMBOLS, ...LEGACY_NATO_MISSION_SYMBOLS, ...MILITARY_MARKER_SYMBOLS].map(({ id, label, categoryId }): [string, [string, DroMapMarkerSymbolCategoryId]] => [id, [label, categoryId]]),
   ...PINHEAD_MARKER_SYMBOLS.map(({ id, label, categoryId }): [string, [string, DroMapMarkerSymbolCategoryId]] => [id, [label, categoryId]]),
+  ...COUNTRY_FLAGS.map(([code, name]): [string, [string, DroMapMarkerSymbolCategoryId]] => [`country-flag-${code}`, [`Drapeau — ${name}`, "country-flags"]]),
   ["circle",["Cercle","basic"]],
   ["square",["Carré","basic"]],
   ["diamond",["Losange","basic"]],

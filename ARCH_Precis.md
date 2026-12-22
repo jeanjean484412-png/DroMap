@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 22 décembre 2026 · Chargement de la carte sans délai minimum.
+Dernière mise à jour · 22 décembre 2026 · Drapeaux nationaux et notices de licence Pinhead et flag-icons.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -236,6 +236,8 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/color-picker.tsx`](editor/color-picker.tsx) · Sélecteur de couleur réutilisé par les outils. Repères `ColorPicker`.
 - [`editor/credits-panel.tsx`](editor/credits-panel.tsx) · Affiche les sources et attributions de la carte. Repères `CreditsPanel`.
 - [`editor/curved-line-tool-layer.tsx`](editor/curved-line-tool-layer.tsx) · Crée et manipule les courbes et leurs poignées. Repères `CurvedLineToolLayer`, `SelectedCurvedLineHandles`.
+- [`editor/country-flag-artwork.generated.ts`](editor/country-flag-artwork.generated.ts) · Tracés colorés adaptés des drapeaux flag-icons 7.5.0.
+- [`editor/country-flag-data.ts`](editor/country-flag-data.ts) · Codes et noms français des pays et territoires ISO 3166-1 et du Kosovo.
 - [`editor/custom-marker-composition.ts`](editor/custom-marker-composition.ts) · Modèle et opérations vectorielles de composition d’un marqueur. Repères `markerElementBounds`, `translateMarkerElement`, `alignMarkerElements`, `markerElementLabel`.
 - [`editor/custom-marker-designer-modal.tsx`](editor/custom-marker-designer-modal.tsx) · Dialogue de création et de modification d’un marqueur personnalisé. Le tiroir des symboles applique la recherche commune à la bibliothèque. Repère `CustomMarkerDesignerModal`.
 - [`editor/custom-marker-designer.module.css`](editor/custom-marker-designer.module.css) · Styles du créateur de marqueurs personnalisés.
@@ -329,10 +331,10 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/map-view-controller.tsx`](editor/map-view-controller.tsx) · Coordonne la vue Leaflet avec le centre, le zoom et les contraintes. Repères `MapViewController`.
 - [`editor/maplibre-basemap-layer.tsx`](editor/maplibre-basemap-layer.tsx) · Intègre un fond vectoriel MapLibre à la carte. Repères `MapLibreBasemapLayer`.
 - [`editor/marker-symbol-aliases.ts`](editor/marker-symbol-aliases.ts) · Associe les identifiants de marqueurs à leurs appellations usuelles et enrichit les variantes Tabler par famille et modificateur. Repère `withMarkerSearchAliases`.
-- [`editor/marker-symbol-catalog.ts`](editor/marker-symbol-catalog.ts) · Agrège les symboles proposés à la sélection et associe les alias à la bibliothèque principale. Repères `MAIN_MARKER_LIBRARY_SYMBOLS`, `EXTENDED_NATO_SYMBOLS`, `DROMAP_BUILTIN_MARKER_SYMBOLS`, `BUILTIN_MARKER_NODES`.
-- [`editor/marker-symbol-data.ts`](editor/marker-symbol-data.ts) · Métadonnées des symboles de marqueurs, y compris les identifiants Pinhead pour la restauration et les alias utilisés par la recherche. Repères `DroMapMarkerSymbolOption`, `BUILTIN_MARKER_METADATA`, `MARKER_LIBRARY_PAGE_SIZE`.
+- [`editor/marker-symbol-catalog.ts`](editor/marker-symbol-catalog.ts) · Agrège les symboles proposés à la sélection et assemble les drapeaux et associe les alias à la bibliothèque principale. Repères `MAIN_MARKER_LIBRARY_SYMBOLS`, `EXTENDED_NATO_SYMBOLS`, `DROMAP_BUILTIN_MARKER_SYMBOLS`, `BUILTIN_MARKER_NODES`.
+- [`editor/marker-symbol-data.ts`](editor/marker-symbol-data.ts) · Métadonnées des symboles de marqueurs, y compris les identifiants Pinhead et des drapeaux pour la restauration et les alias utilisés par la recherche. Repères `DroMapMarkerSymbolOption`, `BUILTIN_MARKER_METADATA`, `MARKER_LIBRARY_PAGE_SIZE`.
 - [`editor/marker-symbol-search.ts`](editor/marker-symbol-search.ts) · Normalise les requêtes et classe les correspondances par libellé, identifiant, alias, mots-clés, synonymes et proximité orthographique. Repères `normalizeMarkerSearchText`, `searchMarkerSymbols`.
-- [`editor/marker-symbol.ts`](editor/marker-symbol.ts) · Construction et représentation des symboles de marqueurs. Les silhouettes Pinhead s’affichent par leur remplissage coloré. Repères `getMarkerSymbolCategoryLabel`, `getMarkerSymbolOptionFullLabel`, `markerSymbolSupportsStrokeWeight`, `getLoadedMarkerCatalog`.
+- [`editor/marker-symbol.ts`](editor/marker-symbol.ts) · Construction et représentation des symboles de marqueurs. Les silhouettes Pinhead s’affichent par leur remplissage coloré. Les chemins des drapeaux conservent leurs couleurs en SVG et sur canvas. Repères `getMarkerSymbolCategoryLabel`, `getMarkerSymbolOptionFullLabel`, `markerSymbolSupportsStrokeWeight`, `getLoadedMarkerCatalog`.
 - [`editor/military-marker-symbols.ts`](editor/military-marker-symbols.ts) · Définitions et rendu des symboles militaires. Repères `MILITARY_MARKER_SYMBOLS`.
 - [`editor/mode-toolbar.tsx`](editor/mode-toolbar.tsx) · Barre d’outils, sélection du mode et raccourcis. La recherche de marqueurs classe les résultats sur toute la bibliothèque principale avant de les paginer et de les grouper par catégorie. Repère `ModeToolbar`.
 - [`editor/nato-catalogue-artwork.generated.ts`](editor/nato-catalogue-artwork.generated.ts) · Données vectorielles générées du catalogue OTAN.
@@ -561,7 +563,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`tests/fixtures/overture-buildings.parquet`](tests/fixtures/overture-buildings.parquet) · Échantillon Parquet de bâtiments pour les tests Overture et GeoArrow.
 - [`tests/geoarrow-wasm.test.mjs`](tests/geoarrow-wasm.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « GeoArrow navigateur : initialisation WASM, lecture GeoParquet par plages et filtrage spatial ».
 - [`tests/map-insets.test.mjs`](tests/map-insets.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « l’éditeur et le rendu de l’encart réutilisent le style Classique », « les encarts conservent leurs cartes et leur disposition lors d’une restauration », « l’échelle d’un encart suit ses propres limites et reste lisible sur un petit cadre ».
-- [`tests/marker-symbol-search.test.mjs`](tests/marker-symbol-search.test.mjs) · Régressions sur le catalogue principal réel pour les libellés, identifiants, alias, fautes, pluriels, pagination et requêtes sans résultat. Vérifie la couverture des mots-clés et le rendu des nouveaux pictogrammes Pinhead.
+- [`tests/marker-symbol-search.test.mjs`](tests/marker-symbol-search.test.mjs) · Régressions sur le catalogue principal réel pour les libellés, identifiants, alias, fautes, pluriels, pagination et requêtes sans résultat. Vérifie la couverture des mots-clés et le rendu des nouveaux pictogrammes Pinhead. Couvre aussi l’indexation et le rendu des drapeaux.
 - [`tests/nato-marker-presets.test.mjs`](tests/nato-marker-presets.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « les réglages OTAN du compte, du projet et du pictogramme se superposent », « un ancien raccourci garde les réglages qui diffèrent de son style d’origine ».
 - [`tests/project-persistence-performance.test.mjs`](tests/project-persistence-performance.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « un checkpoint conserve le contenu après rechargement sans réécrire les autres projets », « le codec garde les anciens formats gzip et base64 et les caractères UTF-8 ».
 - [`tests/project-quota.test.mjs`](tests/project-quota.test.mjs) · Tests Node du comportement et des régressions. Cas vérifiés parmi la suite « beta: tester can create a fourth map without changing existing maps », « beta: other plans retain the three active map limit », « complete mode remains unlimited and guest replacement remains explicit ».
@@ -642,7 +644,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`public/file.svg`](public/file.svg) · Pictogramme de fichier issu du modèle Next.js.
 - [`public/globe.svg`](public/globe.svg) · Pictogramme de globe issu du modèle Next.js.
 - [`public/next.svg`](public/next.svg) · Logo Next.js issu du modèle initial.
-- [`public/THIRD_PARTY_LICENSES.txt`](public/THIRD_PARTY_LICENSES.txt) · Avis de licences des ressources et dépendances tierces.
+- [`public/THIRD_PARTY_LICENSES.txt`](public/THIRD_PARTY_LICENSES.txt) · Avis de licences des ressources et dépendances tierces. Inclut les notices complètes de Pinhead 15.25.0 et de flag-icons 7.5.0.
 - [`public/vercel.svg`](public/vercel.svg) · Logo Vercel issu du modèle initial.
 - [`public/window.svg`](public/window.svg) · Pictogramme de fenêtre issu du modèle Next.js.
 
