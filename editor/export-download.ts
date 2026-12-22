@@ -75,7 +75,7 @@ import {
   getLineVisibleCanvasPoints,
 } from "./line-arrow";
 import { getAttachedFeatures, readLineAttachmentFrame, readLineAttachments } from "@/lib/dromap/line-attachments";
-import { drawMarkerSymbolOnCanvas, featureNeedsMarkerSymbolCatalog, getFeatureMarkerSymbol, loadMarkerSymbolCatalog } from "./marker-symbol";
+import { drawMarkerSymbolOnCanvas, featureNeedsMarkerSymbolCatalog, getFeatureMarkerSymbol, loadMarkerSymbolCatalog, preloadCountryFlagImages } from "./marker-symbol";
 import { getNatoMissionDimensions, isNatoMissionSymbol } from "@/lib/dromap/nato-marker-style";
 import { preloadCustomMarkerImagesForFeatures } from "./custom-marker-rendering";
 import {
@@ -5140,6 +5140,7 @@ async function drawInsetArtwork(
   }
   await Promise.all([
     preloadImages,
+    preloadCountryFlagImages(input.features),
     input.features.some(featureNeedsMarkerSymbolCatalog) ? loadMarkerSymbolCatalog() : undefined,
   ]);
 
@@ -5296,6 +5297,7 @@ async function renderCanvasExportToCanvas(
   await Promise.all([
     preloadCustomMarkerImagesForFeatures(input.features),
     preloadCustomMarkerImagesForFeatures(legendFeatures, true),
+    preloadCountryFlagImages([...input.features, ...legendFeatures]),
     needsMarkerCatalog ? loadMarkerSymbolCatalog() : undefined,
   ]);
 

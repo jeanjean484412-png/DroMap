@@ -47,6 +47,7 @@ import {
   getMarkerSymbolLabel,
   markerSymbolSupportsFill,
   markerSymbolSupportsStrokeWeight,
+  markerSymbolSupportsColor,
 } from "./marker-symbol";
 import { MARKER_LIBRARY_PAGE_SIZE, type DroMapMarkerSymbolCategory } from "./marker-symbol-data";
 import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
@@ -2186,7 +2187,7 @@ export default function ModeToolbar({
                   <NatoMissionAffiliation color={markerStyle.color} onChange={(color) => updateShortcutStyle("markerStyle", { color })} />
                 )}
 
-                {selectedMarkerIsBuiltin ? (
+                {selectedMarkerIsBuiltin ? (markerSymbolSupportsColor(selectedMarkerSymbolId) && (
                   <div className="flex items-center justify-between gap-3">
                     <span>Couleur</span>
                     <ColorPicker
@@ -2195,7 +2196,7 @@ export default function ModeToolbar({
                       ariaLabel="Couleur du marqueur"
                     />
                   </div>
-                ) : (
+                )) : (
                   <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-[11px] leading-relaxed text-teal-900">
                     Les couleurs de ce marqueur personnalisé sont conservées telles qu’elles ont été dessinées ou importées.
                   </div>

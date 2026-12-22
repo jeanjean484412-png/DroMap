@@ -141,6 +141,45 @@ export function markerSymbolSupportsStrokeWeight(
   return !symbolId.startsWith("pinhead-") && !symbolId.startsWith("country-flag-") && BUILTIN_MARKER_METADATA.has(symbolId);
 }
 
+export function markerSymbolSupportsColor(id: string) {
+  return !id.startsWith("country-flag-");
+}
+
+function getCountryFlagArtwork(id: string) {
+  return markerSymbolSupportsColor(id) ? undefined : catalog?.COUNTRY_FLAG_ARTWORK[id.slice("country-flag-".length)];
+}
+
+const countryFlagImages = new Map<string, HTMLImageElement>();
+
+export async function preloadCountryFlagImages(features: readonly DroMapFeature[]) {
+  const ids = new Set<string>();
+  for (const feature of features) {
+    const symbol = getFeatureMarkerSymbol(feature);
+    if (symbol.type === "builtin" && !markerSymbolSupportsColor(symbol.id)) ids.add(symbol.id);
+    for (const { decoration } of feature.properties.lineAttachments ?? []) {
+      if (decoration?.type === "marker" && decoration.symbolId && !markerSymbolSupportsColor(decoration.symbolId)) ids.add(decoration.symbolId);
+    }
+  }
+  if (!ids.size) return;
+  await loadMarkerSymbolCatalog();
+  await Promise.all([...ids].map(async (id) => {
+    const artwork = getCountryFlagArtwork(id);
+    if (!artwork) return;
+    let img = countryFlagImages.get(id);
+    if (!img) {
+      img = new Image();
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 24 24">${artwork}</svg>`)}`;
+      countryFlagImages.set(id, img);
+    }
+    try {
+      await img.decode();
+    } catch (error) {
+      countryFlagImages.delete(id);
+      throw error;
+    }
+  }));
+}
+
 export function markerSymbolSupportsFill(symbolId: DroMapMarkerBuiltinSymbol) {
   return FILLABLE_MARKER_SYMBOL_IDS.has(symbolId) || supportsNatoEchelon(symbolId);
 }
@@ -353,7 +392,7 @@ function escapeSvgAttribute(value: string) {
 function nodeToSvg(node: TablerNode, color: string) {
   if (node.tag === "path") {
     const dash = node.dash ? ` stroke-dasharray="${node.dash.join(" ")}" stroke-linecap="butt"` : "";
-    return `<path d="${escapeSvgAttribute(node.d)}"${node.solid ? ` fill="${escapeSvgAttribute(node.fillColor ?? color)}" stroke="none"` : dash} />`;
+    return `<path d="${escapeSvgAttribute(node.d)}"${node.solid ? ` fill="${escapeSvgAttribute(color)}" stroke="none"` : dash} />`;
   }
 
   if (node.tag === "text") {
@@ -483,6 +522,8 @@ function getBuiltinSvgShape(
   strokeWidth = 1.8,
   legendArtwork = false,
 ) {
+  const flag = getCountryFlagArtwork(symbolId);
+  if (flag) return flag;
   const nodes = getNatoMissionGeometry(symbolId, legendArtwork ? undefined : style)?.nodes ?? getBuiltinMarkerNodes(symbolId);
 
   if (!nodes) {
@@ -701,10 +742,7 @@ function drawNode(ctx: CanvasRenderingContext2D, node: TablerNode) {
   if (node.tag === "path") {
     const path = new Path2D(node.d);
     if (node.solid) {
-      ctx.save();
-      if (node.fillColor) ctx.fillStyle = node.fillColor;
       ctx.fill(path);
-      ctx.restore();
     } else if (node.dash) {
       ctx.save();
       ctx.lineCap = "butt";
@@ -940,6 +978,13 @@ export function drawMarkerSymbolOnCanvas(
     ctx.shadowColor = "rgba(0, 0, 0, 0.30)";
     ctx.shadowBlur = 7 / scale;
     ctx.shadowOffsetY = 3 / scale;
+  }
+
+  const flag = countryFlagImages.get(symbol.id);
+  if (flag) {
+    ctx.drawImage(flag, 0, 0, 24, 24);
+    ctx.restore();
+    return;
   }
 
   const frame = nodes.find((node) => node.tag === "path" && node.frame);

@@ -5,7 +5,7 @@ import { NATO_CATALOGUE_ARTWORK } from "./nato-catalogue-artwork.generated";
 import { MILITARY_MARKER_SYMBOLS } from "./military-marker-symbols";
 import { PINHEAD_MARKER_SYMBOLS } from "./pinhead-marker-symbols";
 import { COUNTRY_FLAGS } from "./country-flag-data";
-import { COUNTRY_FLAG_ARTWORK } from "./country-flag-artwork.generated";
+export { COUNTRY_FLAG_ARTWORK } from "./country-flag-artwork.generated";
 import { withMarkerSearchAliases } from "./marker-symbol-aliases";
 
 /*
@@ -41,7 +41,7 @@ const countryFlags = COUNTRY_FLAGS.map(([code, name, aliases]): MarkerDefinition
   categoryId: "country-flags",
   keywords: ["drapeau", "pavillon", "flag"],
   searchAliases: [name, ...aliases],
-  nodes: COUNTRY_FLAG_ARTWORK[code].map(([fillColor, d]) => ({ tag: "path", d, solid: true, fillColor })),
+  nodes: [],
 }));
 
 const DEFINITIONS: MarkerDefinition[] = [

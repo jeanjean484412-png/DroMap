@@ -69,7 +69,7 @@ export type DroMapMarkerSymbolOption = {
 export const MARKER_LIBRARY_PAGE_SIZE = 64;
 
 export type TablerNode =
-  | ({ tag: "path"; d: string; solid?: boolean; fillColor?: string; frame?: boolean; dash?: [number, number] } & NatoFrameGeometry)
+  | ({ tag: "path"; d: string; solid?: boolean; frame?: boolean; dash?: [number, number] } & NatoFrameGeometry)
   | { tag: "text"; x: number; y: number; size: number; value: string; align?: "left" | "right" }
   | { tag: "line"; x1: number; y1: number; x2: number; y2: number }
   | { tag: "polyline" | "polygon"; points: string }

@@ -46,6 +46,7 @@ import {
   getMarkerSymbolLabel,
   markerSymbolSupportsFill,
   markerSymbolSupportsStrokeWeight,
+  markerSymbolSupportsColor,
   type DroMapMarkerSymbolCategoryId,
 } from "./marker-symbol";
 import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
@@ -151,6 +152,11 @@ const MIN_MARKER_STROKE_WIDTH = 3;
 const MAX_MARKER_STROKE_WIDTH = 13;
 const DEFAULT_MARKER_STROKE_WIDTH = 7;
 const OBJECTS_PANEL_PAGE_SIZE = 40;
+
+function canChangeObjectColor(feature: DroMapFeature) {
+  const symbol = getFeatureMarkerSymbol(feature);
+  return !isImportedMarker(feature) && (symbol.type !== "builtin" || markerSymbolSupportsColor(symbol.id));
+}
 
 function getMarkerCategoryLabel(categoryId: DroMapMarkerSymbolCategoryId) {
   return (
@@ -893,7 +899,7 @@ export function LegendPanel({
   const textSizeLimits = getSharedSizeRange(textSizeReference, selectedTexts.map((feature) => ({
     size: getFeatureFontSize(feature), min: MIN_TEXT_FONT_SIZE, max: MAX_TEXT_FONT_SIZE,
   })));
-  const selectedColorFeatures = modifiableSelectedFeatures.filter((feature) => !isImportedMarker(feature));
+  const selectedColorFeatures = modifiableSelectedFeatures.filter(canChangeObjectColor);
   const selectedNonTextFeatures = modifiableSelectedFeatures.filter(
     (feature) => !isText(feature) && !isImportedMarker(feature),
   );
@@ -2297,7 +2303,7 @@ export function LegendPanel({
                       />
                     </div>
                   )}
-                  {!isImportedMarker(feature) && (!isZone(feature) || getZoneStrokeEnabled(feature)) && (
+                  {canChangeObjectColor(feature) && (!isZone(feature) || getZoneStrokeEnabled(feature)) && (
                     <div className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-2">
                       <span className="text-slate-600">
                         {isZone(feature) ? "Contour" : "Couleur"}

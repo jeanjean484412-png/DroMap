@@ -30,6 +30,7 @@ import { ColorPicker } from "./color-picker";
 import {
   DROMAP_MARKER_SYMBOL_CATEGORIES,
   getMarkerSymbolHtml,
+  markerSymbolSupportsColor,
 } from "./marker-symbol";
 import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
 import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
@@ -1786,11 +1787,13 @@ export function AdvancedLegendEditor({
                   step={0.5}
                   onChange={(value) => patchSelected({ weight: value })}
                 />
-                <ColorControl
-                  label="Couleur"
-                  value={selectedStyle.color ?? "#111827"}
-                  onChange={(value) => patchSelected({ color: value })}
-                />
+                {(selectedStyle.kind !== "marker" || markerSymbolSupportsColor(selectedStyle.markerSymbolId ?? "")) && (
+                  <ColorControl
+                    label="Couleur"
+                    value={selectedStyle.color ?? "#111827"}
+                    onChange={(value) => patchSelected({ color: value })}
+                  />
+                )}
                 <RangeControl
                   label="Opacité"
                   value={selectedStyle.opacity ?? 1}

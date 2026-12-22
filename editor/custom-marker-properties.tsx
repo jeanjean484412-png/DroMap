@@ -1,4 +1,5 @@
 import type { DroMapDrawnMarkerElement as Element } from "@/stores/editor-custom-markers";
+import { markerSymbolSupportsColor } from "./marker-symbol";
 import styles from "./custom-marker-designer.module.css";
 
 export function ColorField({
@@ -86,6 +87,9 @@ function primaryColor(e: Element) {
       ? e.fillColor
       : e.strokeColor;
 }
+function canChangeColor(e: Element) {
+  return e.type !== "shape" || !e.symbolId || markerSymbolSupportsColor(e.symbolId);
+}
 function setPrimaryColor(e: Element, value: string): Element {
   return e.type === "text"
     ? { ...e, color: value }
@@ -104,6 +108,7 @@ export function MarkerProperties({
   rememberColor: (v: string) => void;
   patch: (fn: (e: Element) => Element, key: string) => void;
 }) {
+  const colorable = selected.filter(canChangeColor);
   const current = selected.length === 1 ? selected[0] : null;
   const isLine =
     current &&
@@ -140,16 +145,16 @@ export function MarkerProperties({
   );
   return (
     <>
-      {selected.length > 1 && new Set(selected.map(primaryColor)).size > 1 && (
+      {colorable.length > 1 && new Set(colorable.map(primaryColor)).size > 1 && (
         <p className={styles.muted}>
           Couleurs différentes — choisir une couleur l’applique à toute la
           sélection.
         </p>
       )}
-      {colored(
+      {colorable.length > 0 && colored(
         shape ? "Remplissage" : "Couleur",
-        primaryColor(selected[0]),
-        setPrimaryColor,
+        primaryColor(colorable[0]),
+        (element, value) => canChangeColor(element) ? setPrimaryColor(element, value) : element,
       )}
       <label className={styles.field}>
         Opacité{" "}
