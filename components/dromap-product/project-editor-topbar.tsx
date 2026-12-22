@@ -2,8 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import mobileStyles from "./mobile-workspace.module.css";
-import { DROMAP_BETA } from "@/lib/dromap/release-mode";
-import { DromapLegalContactLink } from "./legal-contact-link";
 import { useRouter } from "next/navigation";
 
 import { UndoRedoControls } from "@/editor/undo-redo-controls";
@@ -96,7 +94,6 @@ export function DromapProjectEditorTopbar({
       </button>
 
       <div className={`${mobileStyles.desktopOnly} h-7 w-px shrink-0 bg-slate-200`} />
-      {DROMAP_BETA && <DromapLegalContactLink className={`${mobileStyles.desktopOnly} max-w-48 rounded-xl border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-950`}>Version de test · Signaler un bug ou proposer une amélioration</DromapLegalContactLink>}
 
       <div className="min-w-0 flex-1 basis-40">
         <input
@@ -178,9 +175,11 @@ export function DromapProjectEditorTopbar({
           </button>
         </div>
 
-        <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 2xl:inline-flex">
-          {userMode === "guest" ? "Invité" : "Compte de test"}
-        </span>
+        {userMode === "guest" && (
+          <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 2xl:inline-flex">
+            Invité
+          </span>
+        )}
 
         <button
           type="button"
@@ -203,7 +202,6 @@ export function DromapProjectEditorTopbar({
         >
           Légende & Rendu final
         </button>
-        {DROMAP_BETA ? <DromapLegalContactLink className={`${mobileStyles.mobileOnly} text-xs font-semibold text-amber-950`}>Signaler un bug / Faire une suggestion</DromapLegalContactLink> : null}
       </div>
     </header>
   );

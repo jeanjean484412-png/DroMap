@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 22 décembre 2026 · Drapeaux SVG à couleurs fixes sur la carte, dans la légende et à l’export.
+Dernière mise à jour · 22 décembre 2026 · Retrait du bouton de retour bêta et de la mention « Compte de test » dans la barre de l’éditeur.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
