@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 22 décembre 2026 · Animation du renommage dans Mes projets.
+Dernière mise à jour · 22 décembre 2026 · Chargement de la carte sans délai minimum.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -71,7 +71,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`app/dashboard/page.tsx`](app/dashboard/page.tsx) · Page Mes projets du tableau de bord. Repères `DashboardPage`. S’appuie sur `@/components/dromap-product/dashboard-client`.
 - [`app/dromap-select.css`](app/dromap-select.css) · Styles des contrôles de sélection DroMap.
 - [`app/editor/layout.tsx`](app/editor/layout.tsx) · Layout du parcours d’édition autonome. Repères `EditorLayout`. S’appuie sur `@/lib/dromap/seo`.
-- [`app/editor/page.tsx`](app/editor/page.tsx) · Monte `EditorSurface` en mode autonome et gère l’introduction bêta. Repère `StandaloneEditorPage`. S’appuie sur `@/editor/editor-surface` et `@/components/dromap-product/beta-editor-loading-overlay`.
+- [`app/editor/page.tsx`](app/editor/page.tsx) · Monte `EditorSurface` en mode autonome et affiche le chargement pendant la préparation de la carte. Repère `StandaloneEditorPage`. S’appuie sur `@/editor/editor-surface` et `@/components/dromap-product/editor-loading-overlay`.
 - [`app/forgot-password/page.tsx`](app/forgot-password/page.tsx) · Page de demande de récupération de mot de passe. Repères `ForgotPasswordPage`. S’appuie sur `@/components/dromap-product/forgot-password-client`.
 - [`app/globals.css`](app/globals.css) · Styles globaux, variables visuelles et règles partagées de l’application.
 - [`app/help/page.tsx`](app/help/page.tsx) · Page d’aide. Repères `HelpPage`. S’appuie sur `@/components/dromap-product/help-client`.
@@ -153,7 +153,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/ai-assistant-icon.tsx`](components/dromap-product/ai-assistant-icon.tsx) · Icône de l’assistant IA dans l’interface. Repères `DromapAiAssistantIcon`.
 - [`components/dromap-product/auth-shell.tsx`](components/dromap-product/auth-shell.tsx) · Enveloppe visuelle commune aux parcours d’authentification. Repères `DromapAuthShell`.
 - [`components/dromap-product/basemap-live-preview.tsx`](components/dromap-product/basemap-live-preview.tsx) · Aperçu cartographique interactif du fond sélectionné. Repères `BasemapLivePreview`.
-- [`components/dromap-product/beta-editor-loading-overlay.tsx`](components/dromap-product/beta-editor-loading-overlay.tsx) · Écran d’introduction au chargement de l’éditeur bêta. Repères `BetaEditorLoadingOverlay`.
+- [`components/dromap-product/editor-loading-overlay.tsx`](components/dromap-product/editor-loading-overlay.tsx) · Indicateur de préparation de la carte. Repères `EditorLoadingOverlay`.
 - [`components/dromap-product/beta-notice.tsx`](components/dromap-product/beta-notice.tsx) · Message de présentation ou d’avertissement lié à la bêta. Repères `DromapBetaNotice`.
 - [`components/dromap-product/checkout-confirmation-client.tsx`](components/dromap-product/checkout-confirmation-client.tsx) · Réconcilie le retour de paiement et présente le résultat. Repères `DromapCheckoutConfirmationClient`.
 - [`components/dromap-product/cloud-status-indicator.tsx`](components/dromap-product/cloud-status-indicator.tsx) · Affiche l’état de synchronisation cloud. Repères `DromapCloudStatusIndicator`.
@@ -463,7 +463,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`lib/dromap/project-thumbnail.ts`](lib/dromap/project-thumbnail.ts) · Construit les miniatures de projet depuis l’éditeur. Repères `createDromapProjectThumbnailDataUrl`.
 - [`lib/dromap/publication-source.ts`](lib/dromap/publication-source.ts) · Modèle, transformations et normalisation de la source publiable. Repères `fetchDromapPublicationSource`, `DromapPublicationSourceResult`.
 - [`lib/dromap/publications.ts`](lib/dromap/publications.ts) · Contrats et appels client pour les publications. Repères `isDromapSubscriberPlan`, `normalizeDromapPublicationAccessMode`, `getDromapPublicationAccessLabel`, `dromapPublicationModeAllowsExport`.
-- [`lib/dromap/release-mode.ts`](lib/dromap/release-mode.ts) · Interprète le mode de livraison et les indicateurs bêta. Repères `DROMAP_BETA`, `SHOW_BETA_EDITOR_INTRO`, `DROMAP_BETA_PROJECT_LIMIT`, `DROMAP_BETA_NOTICE`.
+- [`lib/dromap/release-mode.ts`](lib/dromap/release-mode.ts) · Interprète le mode de livraison et les indicateurs bêta. Repères `DROMAP_BETA`, `DROMAP_BETA_PROJECT_LIMIT`, `DROMAP_BETA_NOTICE`.
 - [`lib/dromap/remote-library.ts`](lib/dromap/remote-library.ts) · Client de lecture ou écriture de la bibliothèque et de ses fragments. Repères `RemoteLibraryConflictError`, `fetchRemoteLibraryManifest`, `fetchRemotePersonalLibrary`, `putRemotePersonalLibrary`.
 - [`lib/dromap/remote-projects.ts`](lib/dromap/remote-projects.ts) · Client de synchronisation des projets, révisions et fragments distants. Repères `RemoteProjectConflictError`, `createRemoteProjectMetadata`, `manifestToProjectSummary`, `putRemoteProject`.
 - [`lib/dromap/road-import.ts`](lib/dromap/road-import.ts) · Types, filtres et utilitaires métier de l’import de routes. Repères `isDromapRoadImportCategory`, `getDromapRoadImportCategoryDefinition`, `getDromapRoadCategoryForHighway`, `getDromapRoadImportHighwayValues`.

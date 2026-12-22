@@ -1,6 +1,6 @@
 # Architecture de DroMap
 
-Dernière mise à jour · 22 décembre 2026 · Animation du renommage dans Mes projets.
+Dernière mise à jour · 22 décembre 2026 · Chargement de la carte sans délai minimum.
 
 Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier fichier indiqué. Consulter ensuite les entrées utiles dans [ARCH_Precis.md](ARCH_Precis.md) pour identifier les dépendances et les tests. L’index exhaustif des chemins figure en bas de ce document.
 
@@ -180,7 +180,7 @@ components/dromap-product/account-client.tsx
 components/dromap-product/ai-assistant-icon.tsx
 components/dromap-product/auth-shell.tsx
 components/dromap-product/basemap-live-preview.tsx
-components/dromap-product/beta-editor-loading-overlay.tsx
+components/dromap-product/editor-loading-overlay.tsx
 components/dromap-product/beta-notice.tsx
 components/dromap-product/checkout-confirmation-client.tsx
 components/dromap-product/cloud-status-indicator.tsx
