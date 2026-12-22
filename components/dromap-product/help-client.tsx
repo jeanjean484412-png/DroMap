@@ -1,8 +1,9 @@
 "use client";
 
+import { useAnimate, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { DromapProductBootstrap } from "./product-bootstrap";
 import { DromapProductShell } from "./product-shell";
@@ -1334,7 +1335,7 @@ function fuzzyTokenScore(queryToken: string, candidateToken: string) {
   if (queryToken.startsWith(candidateToken) && candidateToken.length >= 4) {
     return 80;
   }
-  if (candidateToken.includes(queryToken) || queryToken.includes(candidateToken)) {
+  if (candidateToken.includes(queryToken) || (candidateToken.length >= 4 && queryToken.includes(candidateToken))) {
     return 70;
   }
 
@@ -1492,6 +1493,163 @@ function HelpBackToProject() {
   return <HelpBackLink projectId={projectId && /^[a-zA-Z0-9_-]{1,160}$/.test(projectId) ? projectId : undefined} />;
 }
 
+// Palette de recherche adaptée du Search Modal de Vengeance UI.
+function HelpSearchModal({
+  query,
+  articles,
+  onQueryChange,
+  onSelect,
+}: {
+  query: string;
+  articles: RankedHelpArticle[];
+  onQueryChange: (value: string) => void;
+  onSelect: (articleId: string) => void;
+}) {
+  const [dialog, animate] = useAnimate<HTMLDialogElement>();
+  const input = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const reduceMotion = useReducedMotion();
+  const selectedIndex = articles.length ? Math.min(activeIndex, articles.length - 1) : -1;
+  const selectedArticle = articles[selectedIndex]?.article;
+
+  const openSearch = useCallback(() => {
+    const sheet = dialog.current;
+    if (!sheet || sheet.open) return;
+
+    setActiveIndex(0);
+    sheet.showModal();
+    if (results.current) results.current.scrollTop = 0;
+    input.current?.focus();
+    input.current?.select();
+    if (!reduceMotion) {
+      void animate(sheet, { opacity: [0, 1], y: [-8, 0], scale: [0.98, 1] }, { duration: 0.18 });
+    }
+  }, [animate, dialog, reduceMotion]);
+
+  useEffect(() => {
+    function handleShortcut(event: globalThis.KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return;
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      openSearch();
+    }
+
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [openSearch]);
+
+  function choose(articleId: string) {
+    dialog.current?.close();
+    onSelect(articleId);
+  }
+
+  function handleSearchKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      dialog.current?.close();
+      return;
+    }
+
+    if (!selectedArticle) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      choose(selectedArticle.id);
+      return;
+    }
+
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    const direction = event.key === "ArrowDown" ? 1 : -1;
+    const nextIndex = (selectedIndex + direction + articles.length) % articles.length;
+    setActiveIndex(nextIndex);
+    document.getElementById(`help-search-option-${articles[nextIndex].article.id}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+k Meta+k"
+        onClick={openSearch}
+        className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-slate-300 px-4 py-2 text-left text-sm text-slate-600 transition hover:border-teal-500 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="shrink-0" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />
+        </svg>
+        <span className="min-w-0 flex-1 truncate">{query.trim() || "Rechercher un article"}</span>
+        <kbd className="hidden shrink-0 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs sm:inline">Ctrl/⌘ K</kbd>
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="help-search-title"
+        className="m-auto max-h-[85dvh] w-[calc(100%_-_24px)] max-w-2xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-950 shadow-2xl backdrop:bg-slate-950/45"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dialog.current?.close();
+        }}
+      >
+        <div className="flex max-h-[85dvh] flex-col overflow-hidden">
+          <header className="shrink-0 border-b border-slate-200 p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 id="help-search-title" className="font-semibold">Rechercher un article</h2>
+              <button type="button" aria-label="Fermer la recherche" onClick={() => dialog.current?.close()} className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">
+                Échap
+              </button>
+            </div>
+            <input
+              ref={input}
+              id="help-search"
+              type="search"
+              role="combobox"
+              aria-label="Mots-clés"
+              aria-autocomplete="list"
+              aria-expanded="true"
+              aria-controls="help-search-results"
+              aria-activedescendant={selectedArticle ? `help-search-option-${selectedArticle.id}` : undefined}
+              value={query}
+              onChange={(event) => {
+                setActiveIndex(0);
+                onQueryChange(event.target.value);
+                if (results.current) results.current.scrollTop = 0;
+              }}
+              onKeyDown={handleSearchKey}
+              placeholder="Ex. zone, légende, bâtiments, Ctrl + Z…"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-teal-600"
+            />
+          </header>
+          <div ref={results} className="min-h-0 overflow-y-auto overscroll-contain p-2">
+            <ul id="help-search-results" role="listbox" aria-label="Articles d’aide">
+              {articles.map(({ article }, index) => (
+                <li
+                  key={article.id}
+                  id={`help-search-option-${article.id}`}
+                  role="option"
+                  aria-selected={index === selectedIndex}
+                  onPointerMove={() => setActiveIndex(index)}
+                  onClick={() => choose(article.id)}
+                  className="cursor-pointer rounded-lg px-3 py-2.5 text-sm aria-selected:bg-teal-50"
+                >
+                  <span className="block font-semibold">{article.title}</span>
+                  <span className="mt-0.5 block text-xs text-slate-600">{article.category} · {article.summary}</span>
+                </li>
+              ))}
+            </ul>
+            {articles.length === 0 ? (
+              <p role="status" className="p-4 text-sm text-slate-600">Aucun article trouvé. Essayez un autre mot-clé.</p>
+            ) : null}
+          </div>
+          <div className="shrink-0 border-t border-slate-200 px-4 py-2.5 text-xs text-slate-600">
+            {articles.length} résultat{articles.length === 1 ? "" : "s"} · ↑ ↓ Naviguer · Entrée Ouvrir
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 function HelpContent() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Toutes");
@@ -1509,17 +1667,13 @@ function HelpContent() {
       .sort((a, b) => b.score - a.score || a.article.title.localeCompare(b.article.title, "fr"));
   }, [category, query]);
 
-  const suggestions = useMemo(
-    () => (query.trim() ? rankedArticles.slice(0, 4) : []),
-    [query, rankedArticles],
-  );
-
   function openSuggestion(articleId: string) {
     setOpenArticleId(articleId);
     window.requestAnimationFrame(() => {
-      document
-        .getElementById(`help-article-${articleId}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const article = document.getElementById(`help-article-${articleId}`);
+      article?.querySelector("button")?.focus({ preventScroll: true });
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      article?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "start" });
     });
   }
 
@@ -1534,56 +1688,14 @@ function HelpContent() {
       }
     >
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <label
-          className="block text-sm font-black text-slate-950"
-          htmlFor="help-search"
-        >
-          Rechercher une aide
-        </label>
-        <p className="mt-1 text-sm leading-6 text-slate-600">
-          Saisir quelques mots, même sans accents, sans majuscules ou avec une petite
-          faute. Par exemple : « legnde », « geojson lourd », « zoom precis »,
-          « marqueur perso » ou « ctrl z ».
-        </p>
-        <input
-          id="help-search"
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Ex. comment suivre une frontière, importer des bâtiments, titre carte…"
-          className="mt-3 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
-        />
-
-        {suggestions.length > 0 ? (
-          <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50/70 p-3">
-            <div className="text-xs font-black uppercase tracking-wide text-teal-700">
-              Suggestions les plus pertinentes
-            </div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {suggestions.map(({ article }) => (
-                <button
-                  key={`suggestion-${article.id}`}
-                  type="button"
-                  onClick={() => openSuggestion(article.id)}
-                  className="rounded-xl border border-teal-100 bg-white px-3 py-2 text-left transition hover:border-teal-300 hover:bg-teal-50"
-                >
-                  <span className="block text-sm font-black text-slate-950">
-                    {article.title}
-                  </span>
-                  <span className="mt-0.5 block text-xs leading-5 text-slate-600">
-                    {article.summary}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
+        <HelpSearchModal query={query} articles={rankedArticles} onQueryChange={setQuery} onSelect={openSuggestion} />
 
         <div className="mt-4 flex flex-wrap gap-2">
           {["Toutes", ...CATEGORIES].map((item) => (
             <button
               key={item}
               type="button"
+              aria-pressed={category === item}
               onClick={() => setCategory(item)}
               className={[
                 "rounded-full border px-3 py-1.5 text-xs font-bold transition",

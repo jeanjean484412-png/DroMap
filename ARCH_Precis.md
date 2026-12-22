@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 18 décembre 2026 · Synchronisation du cadre des groupes pendant le zoom et centrage des poignées sur les coins.
+Dernière mise à jour · 22 décembre 2026 · Animation du renommage dans Mes projets.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -159,7 +159,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/cloud-status-indicator.tsx`](components/dromap-product/cloud-status-indicator.tsx) · Affiche l’état de synchronisation cloud. Repères `DromapCloudStatusIndicator`.
 - [`components/dromap-product/contact-dialog.tsx`](components/dromap-product/contact-dialog.tsx) · Formulaire de contact et interface de pièce jointe. Repères `DromapContactDialog`.
 - [`components/dromap-product/credits-client.tsx`](components/dromap-product/credits-client.tsx) · Écran des crédits et attributions du produit. Repères `DromapCreditsClient`.
-- [`components/dromap-product/dashboard-client.tsx`](components/dromap-product/dashboard-client.tsx) · Tableau de bord, projets et actions de gestion. Repères `DromapDashboardClient`.
+- [`components/dromap-product/dashboard-client.tsx`](components/dromap-product/dashboard-client.tsx) · Tableau de bord, actions de gestion et animation réservée au renommage des projets. Repère `DromapDashboardClient`.
 - [`components/dromap-product/dashboard-project-card.module.css`](components/dromap-product/dashboard-project-card.module.css) · Styles des cartes de projet du tableau de bord.
 - [`components/dromap-product/dashboard-project-export-dialog.tsx`](components/dromap-product/dashboard-project-export-dialog.tsx) · Choix et lancement d’un export depuis le tableau de bord. Repères `createDashboardExportInput`, `DashboardProjectExportDialog`.
 - [`components/dromap-product/dashboard-project-publication-dialog.tsx`](components/dromap-product/dashboard-project-publication-dialog.tsx) · Réglage des droits et publication depuis le tableau de bord. Repères `DashboardProjectPublicationDialog`.
@@ -168,11 +168,12 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/editor-inspector.tsx`](components/dromap-product/editor-inspector.tsx) · Inspecteur de réglages contextuels de l’éditeur. Repères `DromapEditorInspector`.
 - [`components/dromap-product/editor-tour.tsx`](components/dromap-product/editor-tour.tsx) · Tutoriel guidé dans l’éditeur. Repères `DromapEditorTour`.
 - [`components/dromap-product/forgot-password-client.tsx`](components/dromap-product/forgot-password-client.tsx) · Saisie de l’adresse et demande de récupération. Repères `DromapForgotPasswordClient`.
-- [`components/dromap-product/help-client.tsx`](components/dromap-product/help-client.tsx) · Écran d’aide et accès aux ressources d’assistance. Repères `DromapHelpClient`.
+- [`components/dromap-product/help-client.tsx`](components/dromap-product/help-client.tsx) · Écran d’aide, classement des articles et palette de recherche au clavier. Repères `DromapHelpClient`, `HelpSearchModal`.
 - [`components/dromap-product/home-account-actions.tsx`](components/dromap-product/home-account-actions.tsx) · Actions de compte dans la navigation de l’accueil. Repères `DromapHomeAccountActions`.
-- [`components/dromap-product/home-page.module.css`](components/dromap-product/home-page.module.css) · Présentation publique de DroMap.
-- [`components/dromap-product/home-page.tsx`](components/dromap-product/home-page.tsx) · Présentation publique de DroMap. Repères `DromapHomePage`.
+- [`components/dromap-product/home-page.module.css`](components/dromap-product/home-page.module.css) · Présentation publique, navigation Spotlight responsive et reflet du bouton principal.
+- [`components/dromap-product/home-page.tsx`](components/dromap-product/home-page.tsx) · Présentation publique de DroMap, assemblage de sa navigation et lien principal de création. Repère `DromapHomePage`.
 - [`components/dromap-product/home-share-button.tsx`](components/dromap-product/home-share-button.tsx) · Action de partage de l’accueil. Repères `DromapHomeShareButton`.
+- [`components/dromap-product/home-spotlight-nav.tsx`](components/dromap-product/home-spotlight-nav.tsx) · Barre publique Spotlight qui regroupe les liens, le partage et le compte. Repère `DromapHomeSpotlightNav`.
 - [`components/dromap-product/legal-contact-link.tsx`](components/dromap-product/legal-contact-link.tsx) · Lien de contact intégré aux pages juridiques. Repères `DromapLegalContactLink`.
 - [`components/dromap-product/legal-page-shell.tsx`](components/dromap-product/legal-page-shell.tsx) · Enveloppe de présentation des pages juridiques. Repères `DromapLegalPageShell`, `LegalSection`, `LegalCallout`.
 - [`components/dromap-product/login-client.tsx`](components/dromap-product/login-client.tsx) · Formulaire et parcours de connexion. Repères `DromapLoginClient`.
@@ -188,7 +189,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/project-editor-client.tsx`](components/dromap-product/project-editor-client.tsx) · Charge le projet, installe la persistance et compose l’édition ou le rendu. Repères `DromapProjectEditorClient`.
 - [`components/dromap-product/project-editor-topbar.tsx`](components/dromap-product/project-editor-topbar.tsx) · Barre supérieure d’un projet, navigation entre ses vues et commandes contextuelles. Repères `DromapProjectEditorTopbar`.
 - [`components/dromap-product/project-info-dialog.tsx`](components/dromap-product/project-info-dialog.tsx) · Affichage et modification des informations d’un projet. Repères `DromapProjectInfoDialog`.
-- [`components/dromap-product/project-setup-client.tsx`](components/dromap-product/project-setup-client.tsx) · Création et réglages initiaux du projet, de sa zone et de son fond. Repères `DromapProjectSetupClient`.
+- [`components/dromap-product/project-setup-client.tsx`](components/dromap-product/project-setup-client.tsx) · Création et réglages initiaux du projet, de sa zone et de son fond. Transition directionnelle des panneaux, avec la carte hors de la zone animée. Repères `DromapProjectSetupClient`, `SetupMapStep`.
 - [`components/dromap-product/project-sync-conflict-dialog.tsx`](components/dromap-product/project-sync-conflict-dialog.tsx) · Interface de résolution de divergence entre versions locale et distante. Repères `DromapProjectSyncConflictDialog`.
 - [`components/dromap-product/public-library-client.tsx`](components/dromap-product/public-library-client.tsx) · Liste et exploration des cartes publiques. Repères `DromapPublicLibraryClient`.
 - [`components/dromap-product/public-map-client.tsx`](components/dromap-product/public-map-client.tsx) · Consultation, partage, copie ou export d’une carte publique selon ses droits. Repères `DromapPublicMapClient`.

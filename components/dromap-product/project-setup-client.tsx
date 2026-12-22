@@ -4,6 +4,7 @@ import { DromapLogoMark } from "@/components/dromap-product/dromap-brand";
 import mobileStyles from "./mobile-workspace.module.css";
 
 import dynamic from "next/dynamic";
+import { motion, useReducedMotion, type MotionProps } from "framer-motion";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
@@ -664,6 +665,7 @@ function SetupMapStep({
   canContinue,
   autoValidateInitialBounds,
   onCountryNeighborContextChange,
+  panelMotion,
 }: {
   projectId: string;
   basemapId: DromapBasemapId;
@@ -677,6 +679,7 @@ function SetupMapStep({
   canContinue: boolean;
   autoValidateInitialBounds: boolean;
   onCountryNeighborContextChange: (show: boolean) => void;
+  panelMotion: Pick<MotionProps, "initial" | "animate" | "transition">;
 }) {
   const workspaceBounds = useEditorWorkspaceStore(
     (state) => state.workspaceBounds,
@@ -850,7 +853,7 @@ function SetupMapStep({
         </GraphicZoomViewport>
       </div>
 
-      <aside data-options-open={optionsOpen} className={`dromap-window ${mobileStyles.setupPanel} absolute bottom-4 left-4 top-4 z-[1300] flex w-[350px] max-w-[calc(100%-2rem)] flex-col overflow-hidden border border-slate-200 bg-white`}>
+      <motion.aside {...panelMotion} data-options-open={optionsOpen} className={`dromap-window ${mobileStyles.setupPanel} absolute bottom-4 left-4 top-4 z-[1300] flex w-[350px] max-w-[calc(100%-2rem)] flex-col overflow-hidden border border-slate-200 bg-white`}>
         <div className={mobileStyles.setupSummary}>
           <div>
             <strong>Zone de travail</strong>
@@ -1024,7 +1027,7 @@ function SetupMapStep({
             {isWorkspaceValidated ? "Continuer" : currentMode === "edit" ? "Validation…" : "Valider la zone"}
           </DromapButton>
         </div>
-      </aside>
+      </motion.aside>
 
       <div className={`${mobileStyles.desktopOnly} pointer-events-none absolute bottom-4 left-1/2 z-[1200] -translate-x-1/2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-lg`}>
         {!workspaceBounds
@@ -1044,6 +1047,8 @@ function SetupMapStep({
 
 function SetupContent({ projectId }: { projectId: string }) {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
+  const [stepDirection, setStepDirection] = useState<-1 | 0 | 1>(0);
   const project = useDromapProductStore((state) =>
     state.projects.find((item) => item.id === projectId),
   );
@@ -1284,6 +1289,14 @@ function SetupContent({ projectId }: { projectId: string }) {
   }
 
   const step = activeProject.setup.currentStep;
+  const panelMotion: Pick<MotionProps, "initial" | "animate" | "transition"> =
+    stepDirection !== 0 && !reduceMotion
+      ? {
+          initial: { x: 24 * stepDirection, opacity: 0 },
+          animate: { x: 0, opacity: 1 },
+          transition: { duration: 0.2, ease: "easeOut" },
+        }
+      : { initial: false };
   const isBasemapStepBusy = step === 2 && isPreparingBasemapWorkspace;
   const workspaceValidation = validateWorkspaceBoundsRatio(workspaceDraft);
   const canContinue =
@@ -1362,6 +1375,11 @@ function SetupContent({ projectId }: { projectId: string }) {
     }
   }
 
+  function moveToStep(nextStep: 1 | 2 | 3 | 4) {
+    setStepDirection(nextStep > step ? 1 : -1);
+    setSetupStep(activeProject.id, nextStep);
+  }
+
   function goBack() {
     if (step === 1) {
       setQuitDialogOpen(true);
@@ -1372,7 +1390,7 @@ function SetupContent({ projectId }: { projectId: string }) {
     if (step === 3) {
       autoWorkspaceBasemapIdRef.current = null;
     }
-    setSetupStep(activeProject.id, (step - 1) as 1 | 2 | 3 | 4);
+    moveToStep((step - 1) as 1 | 2 | 3 | 4);
   }
 
   function continueSetup() {
@@ -1381,21 +1399,21 @@ function SetupContent({ projectId }: { projectId: string }) {
     if (step === 1) {
       renameProject(activeProject.id, nameDraft);
       completeSetupStep(activeProject.id, 1);
-      setSetupStep(activeProject.id, 2);
+      moveToStep(2);
       return;
     }
 
     if (step === 2) {
       persistCurrentStepDraft();
       completeSetupStep(activeProject.id, 2);
-      setSetupStep(activeProject.id, 3);
+      moveToStep(3);
       return;
     }
 
     if (step === 3 && workspaceDraft) {
       if (!persistWorkspaceDraft({ requireValidatedView: true })) return;
       completeSetupStep(activeProject.id, 3);
-      setSetupStep(activeProject.id, 4);
+      moveToStep(4);
       return;
     }
 
@@ -1542,9 +1560,9 @@ function SetupContent({ projectId }: { projectId: string }) {
         </div>
       </header>
 
-      <main className={step === 3 ? "relative min-h-0 w-full flex-1 overflow-hidden" : "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto p-4 sm:p-6"}>
+      <main className={step === 3 ? "relative min-h-0 w-full flex-1 overflow-hidden" : "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-x-hidden overflow-y-auto p-4 sm:p-6"}>
         {step === 1 ? (
-          <div className="mx-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+          <motion.div key={1} {...panelMotion} className="mx-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
             <div className="text-sm font-bold uppercase tracking-wide text-teal-600">Étape 1 sur 4</div>
             <h1 className="mt-2 text-2xl font-black">Nommer le projet</h1>
             <p className="mt-2 text-sm leading-6 text-slate-600">
@@ -1563,11 +1581,11 @@ function SetupContent({ projectId }: { projectId: string }) {
               className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-base outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
               autoFocus
             />
-          </div>
+          </motion.div>
         ) : null}
 
         {step === 2 ? (
-          <div className="mx-auto w-full max-w-4xl">
+          <motion.div key={2} {...panelMotion} className="mx-auto w-full max-w-4xl">
             <div className="mb-5">
               <div className="text-sm font-bold uppercase tracking-wide text-teal-600">Étape 2 sur 4</div>
               <h1 className="mt-2 text-2xl font-black">Choisir le fond de carte</h1>
@@ -1617,11 +1635,12 @@ function SetupContent({ projectId }: { projectId: string }) {
                 ) : null}
               </section>
             </div>
-          </div>
+          </motion.div>
         ) : null}
 
         {step === 3 ? (
           <SetupMapStep
+            panelMotion={panelMotion}
             projectId={activeProject.id}
             basemapId={selectedBasemapId}
             basemapZoneColor={basemapZoneColor}
@@ -1640,7 +1659,7 @@ function SetupContent({ projectId }: { projectId: string }) {
         ) : null}
 
         {step === 4 ? (
-          <div>
+          <motion.div key={4} {...panelMotion}>
             <div className="mb-5">
               <div className="text-sm font-bold uppercase tracking-wide text-teal-600">Étape 4 sur 4</div>
               <h1 className="mt-2 text-2xl font-black">Préparer les calques et les données</h1>
@@ -1763,7 +1782,7 @@ function SetupContent({ projectId }: { projectId: string }) {
                 )}
               </div>
             </div>
-          </div>
+          </motion.div>
         ) : null}
       </main>
 

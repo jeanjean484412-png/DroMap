@@ -1,10 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useAnimate, useReducedMotion } from "framer-motion";
 import styles from "./home-page.module.css";
 
+// Paramètres du Share Sheet de Vengeance UI, adaptés au dialogue natif.
+const sheetTransition = { type: "spring", stiffness: 410, damping: 34 } as const;
+
 export function DromapHomeShareButton({ url }: { url: string }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [dialog, animate] = useAnimate<HTMLDialogElement>();
+  const reduceMotion = useReducedMotion();
   const linkInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
   const title = "Découvrez DroMap";
@@ -21,6 +26,34 @@ export function DromapHomeShareButton({ url }: { url: string }) {
     "",
     "Bonne découverte !",
   ].join("\n");
+
+  function openDialog() {
+    const sheet = dialog.current;
+    if (!sheet || sheet.open) return;
+
+    setMessage("");
+    delete sheet.dataset.closing;
+    sheet.showModal();
+    void animate(
+      sheet,
+      { opacity: [0, 1], y: [reduceMotion ? 0 : 70, 0], scale: [reduceMotion ? 1 : 0.97, 1] },
+      reduceMotion ? { duration: 0 } : sheetTransition,
+    );
+  }
+
+  async function closeDialog() {
+    const sheet = dialog.current;
+    if (!sheet?.open || sheet.dataset.closing) return;
+
+    if (reduceMotion) {
+      sheet.close();
+      return;
+    }
+
+    sheet.dataset.closing = "true";
+    await animate(sheet, { opacity: 0, y: 50, scale: 0.98 }, sheetTransition);
+    sheet.close();
+  }
 
   async function copyLink() {
     try {
@@ -61,22 +94,30 @@ export function DromapHomeShareButton({ url }: { url: string }) {
 
   return (
     <>
-      <button type="button" className={styles.shareTrigger} aria-haspopup="dialog" onClick={() => {
-        setMessage("");
-        dialog.current?.showModal();
-      }}>
+      <button type="button" className={styles.shareTrigger} aria-haspopup="dialog" onClick={openDialog}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4" /></svg>
         Partager
       </button>
-      <dialog ref={dialog} className={styles.shareDialog} aria-labelledby="home-share-title" onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          const rect = event.currentTarget.getBoundingClientRect();
-          if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.current?.close();
-        }
-      }}>
+      <dialog
+        ref={dialog}
+        className={styles.shareDialog}
+        aria-labelledby="home-share-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          void closeDialog();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+              void closeDialog();
+            }
+          }
+        }}
+      >
         <div className={styles.shareHeading}>
           <h2 id="home-share-title">Faites découvrir DroMap</h2>
-          <button type="button" aria-label="Fermer" onClick={() => dialog.current?.close()}>×</button>
+          <button type="button" aria-label="Fermer" onClick={() => void closeDialog()}>×</button>
         </div>
         <p>Un proche, un collègue, un projet en commun ? Envoyez-leur le lien.</p>
         <div className={styles.shareOptions}>

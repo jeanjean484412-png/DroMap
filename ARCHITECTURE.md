@@ -1,6 +1,6 @@
 # Architecture de DroMap
 
-Dernière mise à jour · 18 décembre 2026 · Synchronisation du cadre des groupes pendant le zoom et centrage des poignées sur les coins.
+Dernière mise à jour · 22 décembre 2026 · Animation du renommage dans Mes projets.
 
 Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier fichier indiqué. Consulter ensuite les entrées utiles dans [ARCH_Precis.md](ARCH_Precis.md) pour identifier les dépendances et les tests. L’index exhaustif des chemins figure en bas de ce document.
 
@@ -27,7 +27,7 @@ Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier 
 | Publication, copie, image de partage ou bibliothèque publique | `components/dromap-product/dashboard-project-publication-dialog.tsx`, `public-library-client.tsx` ou `public-map-client.tsx` → `app/api/dromap/publications/` → `lib/dromap/server/publications.ts` et `publication-content.ts`. Images dans `app/library/[slug]/*-image/route.ts`. |
 | Offres, droits, bêta, paiement ou téléchargement acheté | `lib/dromap/product.ts`, `lib/dromap/plans.ts` et `lib/dromap/release-mode.ts` → `components/dromap-product/product-runtime.tsx` ou `pricing-client.tsx` → `app/api/dromap/billing/` et `lib/dromap/server/billing.ts`. Le retour de paiement passe par `app/confirmation/page.tsx`. Pour Stripe, voir `lib/dromap/server/stripe.ts` et la route `webhook/`. |
 | Sécurité des requêtes, accès aux données ou schéma PostgreSQL | Route concernée → `lib/dromap/server/request-security.ts`, `supabase-rest.ts` ou `security-rpc.ts` → `supabase/migrations/` → `tests/security/`. Pour conservation et purge, voir [le guide d’exploitation](docs/data-retention-operations.md). |
-| Aide, réglages, contact, confidentialité ou suivi d’audience | `components/dromap-product/help-client.tsx`, `settings-client.tsx`, `contact-dialog.tsx` ou `web-analytics.tsx`. Selon le problème, voir `app/api/dromap/contact/route.ts`, `lib/dromap/privacy-settings.ts` et les pages juridiques sous `app/`. |
+| Aide, réglages, contact, confidentialité ou suivi d’audience | `components/dromap-product/help-client.tsx` pour la palette et le classement des articles, `settings-client.tsx`, `contact-dialog.tsx` ou `web-analytics.tsx`. Selon le problème, voir `app/api/dromap/contact/route.ts`, `lib/dromap/privacy-settings.ts` et les pages juridiques sous `app/`. |
 | SEO, identité, icônes ou ressources statiques | `app/layout.tsx` → `lib/dromap/seo.ts`, `app/robots.ts`, `app/sitemap.ts` ou `app/manifest.ts`. Ressources dans `public/` et générateurs dans `scripts/`. |
 | Atlas pédagogique local | `atelier-local/index.html` → `atelier-local/course.js`, `curriculum.js` ou `atlas.js`. Données dans `atelier-local/maps/`, génération dans `atelier-local/build-atlas.mjs`, serveur dans `atelier-local/serve.mjs`. |
 
@@ -200,6 +200,7 @@ components/dromap-product/home-account-actions.tsx
 components/dromap-product/home-page.module.css
 components/dromap-product/home-page.tsx
 components/dromap-product/home-share-button.tsx
+components/dromap-product/home-spotlight-nav.tsx
 components/dromap-product/legal-contact-link.tsx
 components/dromap-product/legal-page-shell.tsx
 components/dromap-product/login-client.tsx

@@ -5,6 +5,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import { DromapHomeAccountActions } from "@/components/dromap-product/home-account-actions";
 import { DromapBrandBlock } from "@/components/dromap-product/dromap-brand";
 import { DromapHomeShareButton } from "@/components/dromap-product/home-share-button";
+import { DromapHomeSpotlightNav } from "@/components/dromap-product/home-spotlight-nav";
 import { getDromapSiteUrl } from "@/lib/dromap/site-url";
 import styles from "./home-page.module.css";
 
@@ -17,8 +18,13 @@ export function DromapHomePage() {
     <main className={`${homeFont.variable} ${styles.home}`}>
       <div className={styles.wrap}>
         <header className={styles.header}>
-          <Link href="/accueil" aria-label="Accueil DroMap"><DromapBrandBlock markClassName="h-12 w-auto sm:h-14" titleClassName="text-2xl font-semibold tracking-tight text-[#1c4355]" subtitle={null} /></Link>
-          <nav className={styles.nav} aria-label="Navigation publique"><Link href="/library">Les cartes</Link><Link href="/pricing">Les formules</Link><Link href="/help">Aide</Link><DromapHomeShareButton url={`${getDromapSiteUrl()}/accueil`} /><DromapHomeAccountActions /></nav>
+          <Link href="/accueil" aria-label="Accueil DroMap" aria-current="page" className={styles.headerBrand}>
+            <DromapBrandBlock markClassName="h-12 w-auto sm:h-14" titleClassName="text-2xl font-semibold tracking-tight text-[#1c4355]" subtitle={null} />
+          </Link>
+          <DromapHomeSpotlightNav>
+            <DromapHomeShareButton url={`${getDromapSiteUrl()}/accueil`} />
+            <DromapHomeAccountActions />
+          </DromapHomeSpotlightNav>
         </header>
         <section className={styles.hero}>
           <DromapBetaNotice prominent />
@@ -26,7 +32,7 @@ export function DromapHomePage() {
           <h1>Créez une carte<br /><span>personnalisée en ligne.</span></h1>
           <div className={styles.intro}>
             <p>Explorez un lieu, expliquez un projet ou partagez un itinéraire. Dans l’éditeur cartographique de DroMap, ajoutez vos données, dessinez ce qui compte et donnez forme à votre territoire.</p>
-            <div><div className={styles.actions}><Link className={styles.button} href="/projects/new">Commencer ma carte <span aria-hidden="true">↗</span></Link><Link className={styles.textLink} href="/library">Explorer les cartes</Link></div><div className={styles.note}>Créez une carte sans inscription. Export PNG standard disponible.</div></div>
+            <div><div className={styles.actions}><Link className={`${styles.button} ${styles.shineButton}`} href="/projects/new">Commencer ma carte <span aria-hidden="true">↗</span></Link><Link className={styles.textLink} href="/library">Explorer les cartes</Link></div><div className={styles.note}>Créez une carte sans inscription. Export PNG standard disponible.</div></div>
           </div>
         </section>
         <section className={styles.exampleGrid} aria-label="Exemples de cartes DroMap">

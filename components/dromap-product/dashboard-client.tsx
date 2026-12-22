@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -44,12 +45,16 @@ function ProjectCard({
   project,
   selectForSingleMap = false,
   viewMode = "grid",
+  renameAnimation,
+  onRenamed,
   publicPublication = null,
   onPublicationChanged,
 }: {
   project: DromapProject;
   selectForSingleMap?: boolean;
   viewMode?: DromapDashboardViewPreference;
+  renameAnimation?: number;
+  onRenamed: (projectId: string) => void;
   publicPublication?: DromapPublicPublication | null;
   onPublicationChanged?: (publication: DromapPublicPublication | null) => void;
 }) {
@@ -202,7 +207,15 @@ function ProjectCard({
           className="min-w-0 flex-1 text-left focus-visible:rounded focus-visible:outline-2 focus-visible:outline-teal-600"
           aria-label={`Ouvrir le projet ${project.name}`}
         >
-          <h2 className="truncate text-sm font-black text-slate-950">{project.name}</h2>
+          <motion.h2
+            key={renameAnimation}
+            initial={renameAnimation === undefined ? false : { opacity: 0.55, y: 3 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="truncate text-sm font-black text-slate-950"
+          >
+            {project.name}
+          </motion.h2>
           {!project.setupComplete ? (
             <span className="text-xs text-slate-500">Étape {project.setup.currentStep} sur 4</span>
           ) : null}
@@ -424,6 +437,7 @@ function ProjectCard({
               variant="primary"
               onClick={() => {
                 renameProject(project.id, nameDraft);
+                if ((nameDraft.trim() || "Projet sans titre") !== project.name) onRenamed(project.id);
                 setRenameOpen(false);
               }}
             >
@@ -457,6 +471,9 @@ function DashboardContent() {
     () => resolveDromapPreferences(accountPreferences),
     [accountPreferences],
   );
+  const systemReduceMotion = useReducedMotion();
+  const animateRename = !systemReduceMotion && !resolvedPreferences.reduceMotion;
+  const [lastRename, setLastRename] = useState<{ projectId: string; version: number } | null>(null);
   const projects = useMemo(() => {
     const sortPreference = resolvedPreferences.projectSort;
     const visibleProjects = allProjects.filter((project) => project.status !== "trashed");
@@ -670,21 +687,33 @@ function DashboardContent() {
       ) : (
         <div className={resolvedPreferences.dashboardView === "list" ? "space-y-3" : "grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}>
           {projects.map((project) => (
-            <ProjectCard
+            <motion.div
               key={project.id}
-              project={project}
-              selectForSingleMap={selectForSingleMap}
-              viewMode={resolvedPreferences.dashboardView}
-              publicPublication={publicationsByProjectId[project.id] ?? null}
-              onPublicationChanged={(publication) =>
-                setPublicationsByProjectId((current) => {
-                  const next = { ...current };
-                  if (publication) next[project.id] = publication;
-                  else delete next[project.id];
-                  return next;
-                })
-              }
-            />
+              layout={animateRename ? "position" : false}
+              layoutDependency={lastRename?.version ?? 0}
+              transition={{ layout: { duration: 0.26, ease: "easeOut" } }}
+              className="relative min-w-0 hover:z-10 focus-within:z-10"
+            >
+              <ProjectCard
+                project={project}
+                selectForSingleMap={selectForSingleMap}
+                viewMode={resolvedPreferences.dashboardView}
+                renameAnimation={animateRename && lastRename?.projectId === project.id ? lastRename.version : undefined}
+                onRenamed={(projectId) => setLastRename((previous) => ({
+                  projectId,
+                  version: (previous?.version ?? 0) + 1,
+                }))}
+                publicPublication={publicationsByProjectId[project.id] ?? null}
+                onPublicationChanged={(publication) =>
+                  setPublicationsByProjectId((current) => {
+                    const next = { ...current };
+                    if (publication) next[project.id] = publication;
+                    else delete next[project.id];
+                    return next;
+                  })
+                }
+              />
+            </motion.div>
           ))}
         </div>
       )}
