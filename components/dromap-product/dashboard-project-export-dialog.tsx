@@ -35,13 +35,14 @@ import {
 import { useEditorExportStore } from "@/stores/editor-export";
 import { setTransientCustomMarkers } from "@/stores/editor-custom-markers";
 import { useDromapProductStore } from "@/stores/dromap-product";
-import { resolveDromapPreferences, type DromapScaleUnitsPreference } from "@/lib/dromap/preferences";
+import { resolveDromapPreferences, type DromapCreditsPlacement, type DromapScaleUnitsPreference } from "@/lib/dromap/preferences";
 
 export function createDashboardExportInput(
   project: DromapProject,
   options: {
     includeHiddenLayers?: boolean;
     scaleUnits?: DromapScaleUnitsPreference;
+    creditsPlacement?: DromapCreditsPlacement;
   } = {},
 ): DownloadCanvasExportInput | null {
   const snapshot = project.editorSnapshot;
@@ -147,6 +148,7 @@ export function createDashboardExportInput(
       settings?.legendSymbolOverrides ?? defaults.legendSymbolOverrides,
     scaleBarEnabled: settings?.scaleBarEnabled ?? defaults.scaleBarEnabled,
     scaleUnits: options.scaleUnits,
+    creditsPlacement: options.creditsPlacement,
     scaleBarStyle: settings?.scaleBarStyle ?? defaults.scaleBarStyle,
     scaleBarPosition: settings?.scaleBarPosition ?? defaults.scaleBarPosition,
     scaleBarMapPosition:
@@ -312,6 +314,7 @@ export function DashboardProjectExportDialog({
       const project = await getLoadedProject();
       const input = createDashboardExportInput(project, {
         scaleUnits: resolvedPreferences.scaleUnits,
+        creditsPlacement: resolvedPreferences.creditsPlacement,
       });
       if (!input) throw new Error("Une zone de travail validée est nécessaire.");
       const clearTransientMarkers = setTransientCustomMarkers(
@@ -382,6 +385,7 @@ export function DashboardProjectExportDialog({
       const input = createDashboardExportInput(project, {
         includeHiddenLayers: format === "project",
         scaleUnits: resolvedPreferences.scaleUnits,
+        creditsPlacement: resolvedPreferences.creditsPlacement,
       });
       if (!input) throw new Error("Le projet ne contient pas encore de zone de travail validée.");
 

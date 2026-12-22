@@ -1,7 +1,7 @@
 "use client";
 
 import { ExportInsetControls, ExportInsetFrames, ExportMainMapFrame, InsetMarginControl, updateInset } from "./export-map-insets";
-import { drawCompositionCredits, getCompositionCredits } from "./export-attribution";
+import { drawCompositionCredits, getCompositionCredits, getCompositionCreditsLayout } from "./export-attribution";
 import type { DromapMapInset, MainMapPlacement } from "@/lib/dromap/map-insets";
 
 import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-line";
@@ -2571,20 +2571,21 @@ function ExportGuestWatermarkPreview(input: {
   );
 }
 
-function CompositionCredits({ width, height, credits }: {
+function CompositionCredits({ width, layout, credits }: {
   width: number;
-  height: number;
+  layout: ReturnType<typeof getCompositionCreditsLayout>;
   credits: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
-    ctx.clearRect(0, 0, width, height);
-    drawCompositionCredits(ctx, { width, height }, credits, false);
-  }, [width, height, credits]);
+    ctx.clearRect(0, 0, width, layout.height);
+    drawCompositionCredits(ctx, layout);
+  }, [width, layout]);
+  if (!credits) return null;
   return (
-    <canvas ref={ref} width={width} height={height} role="img"
+    <canvas ref={ref} width={width} height={layout.height} role="img"
       aria-label={credits} className="pointer-events-none absolute inset-0 z-[1300] h-full w-full" />
   );
 }
@@ -3641,6 +3642,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     ? mapInsets.find((inset) => inset.id === scaleInsetId && inset.visible !== false && inset.scaleBarEnabled)
     : undefined;
   const insetScaleUnits = useDromapProductStore((state) => resolveDromapPreferences(state.accountPreferences).scaleUnits);
+  const creditsPlacement = useDromapProductStore((state) => resolveDromapPreferences(state.accountPreferences).creditsPlacement);
   const hasVisibleInsets = mapInsets.some((inset) => inset.visible !== false);
   const guestWatermarkMapPosition = useEditorExportStore((state) => state.guestWatermarkMapPosition);
   const setGuestWatermarkMapPosition = useEditorExportStore((state) => state.setGuestWatermarkMapPosition);
@@ -3705,17 +3707,22 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     return getExportMapVisualZoom(workspaceBounds, layout.mapRect);
   }, [layout, workspaceBounds]);
 
+  const creditsLayout = useMemo(
+    () => layout ? getCompositionCreditsLayout(layout, credits, creditsPlacement, hasVisibleInsets) : null,
+    [layout, credits, creditsPlacement, hasVisibleInsets],
+  );
+
   const scale = useMemo(() => {
-    if (!layout) {
+    if (!layout || !creditsLayout) {
       return 1;
     }
 
     return Math.min(
       1,
       Math.max(1, viewportSize.width - 16) / layout.canvasWidth,
-      Math.max(1, viewportSize.height - 16) / layout.canvasHeight,
+      Math.max(1, viewportSize.height - 16) / creditsLayout.height,
     );
-  }, [layout, viewportSize.height, viewportSize.width]);
+  }, [layout, creditsLayout, viewportSize.height, viewportSize.width]);
 
   function handleBasemapDetailChange(
     event: ReactChangeEvent<HTMLInputElement>,
@@ -4166,7 +4173,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   useViewportPopover(canShowMenus && isMapTitleMenuOpen, titleTriggerRef, titleMenuRef);
   useViewportPopover(canShowMenus && isHiddenListOpen && hiddenEntriesCount > 0, hiddenTriggerRef, hiddenMenuRef);
 
-  if (!layout || !workspaceBounds) {
+  if (!layout || !creditsLayout || !workspaceBounds) {
     return (
       <div className="flex h-full min-h-0 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
         Aucune zone de travail à prévisualiser.
@@ -4599,9 +4606,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
             className="relative mx-auto"
             style={{
               width: layout.canvasWidth * scale,
-              height: layout.canvasHeight * scale,
+              height: creditsLayout.height * scale,
               minWidth: layout.canvasWidth * scale,
-              minHeight: layout.canvasHeight * scale,
+              minHeight: creditsLayout.height * scale,
             }}
           >
             <div
@@ -4609,7 +4616,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
               className="absolute left-0 top-0 overflow-hidden bg-white shadow-lg ring-1 ring-slate-300"
               style={{
                 width: layout.canvasWidth,
-                height: layout.canvasHeight,
+                height: creditsLayout.height,
                 transform: `scale(${scale})`,
                 transformOrigin: "top left",
               }}
@@ -4683,7 +4690,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 />
               </div>
 
-              <CompositionCredits width={layout.canvasWidth} height={layout.canvasHeight} credits={credits} />
+              <CompositionCredits width={layout.canvasWidth} layout={creditsLayout} credits={credits} />
               {showDromapGuestWatermark ? (
                 <div className="pointer-events-none absolute z-[1301]" style={rectToStyle(watermarkRect)}>
                   <ExportGuestWatermarkPreview

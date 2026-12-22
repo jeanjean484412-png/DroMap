@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { EventEmitter } from "node:events";
 import { fileURLToPath } from "node:url";
 import { compileFunction } from "node:vm";
 import { test } from "node:test";
@@ -42,6 +43,64 @@ function setupDom(t) {
   });
   return { root, document: dom.window.document, window: dom.window };
 }
+
+test("les exports OpenFreeMap réessaient une panne de tuiles et refusent un fond vide", async (t) => {
+  const { document, window } = setupDom(t);
+  const cachePolicies = [];
+  let mode = "transient";
+  let removed = 0;
+  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => ({ version: 8 }) }));
+  t.mock.method(window.HTMLCanvasElement.prototype, "getContext", () => ({
+    drawImage() {},
+    getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, mode === "transparent" ? 0 : 255]) }),
+  }));
+  window.maplibregl = {
+    Map: class extends EventEmitter {
+      constructor(options) {
+        super();
+        this.cache = options.transformRequest("https://tiles.openfreemap.org/planet/tiles/0/0/0.pbf").cache;
+        cachePolicies.push(this.cache);
+      }
+
+      setStyle() { this.emit("style.load"); }
+      getCanvas() { return document.createElement("canvas"); }
+      remove() { removed += 1; }
+
+      triggerRepaint() {
+        if (mode === "transient" && this.cache === "force-cache") {
+          this.emit("error", { error: new Error("Tile request failed"), tile: {} });
+        } else {
+          const tile = mode === "missing" ? {} : { latestFeatureIndex: { rawTileData: new ArrayBuffer(4) } };
+          this.emit("sourcedata", { tile, source: { type: "vector" } });
+        }
+        this.emit("idle");
+      }
+    },
+  };
+  const { renderMapLibreStyleToCanvas } = loadComponent("editor/openfreemap-maplibre.ts", {});
+  const input = {
+    bounds: { southWest: { lat: 48, lng: 2 }, northEast: { lat: 49, lng: 3 } },
+    width: 400,
+    height: 300,
+  };
+
+  for (const style of ["liberty", "positron"]) {
+    const canvas = await renderMapLibreStyleToCanvas({
+      ...input, styleUrl: `https://tiles.openfreemap.org/styles/${style}`,
+    });
+    assert.equal(canvas.width, 400);
+    assert.deepEqual(cachePolicies.splice(0), ["force-cache", "reload"]);
+  }
+
+  const styleUrl = "https://tiles.openfreemap.org/styles/liberty";
+  mode = "missing";
+  await assert.rejects(renderMapLibreStyleToCanvas({ ...input, styleUrl }), /Aucune tuile OpenFreeMap/);
+  mode = "transparent";
+  await assert.rejects(renderMapLibreStyleToCanvas({ ...input, styleUrl }), /n’a produit aucune image/);
+  await renderMapLibreStyleToCanvas({ ...input, styleUrl, pass: "symbols" });
+  assert.equal(removed, 9);
+  assert.equal(document.querySelectorAll('div[aria-hidden="true"]').length, 0);
+});
 
 test("les poignées du groupe redimensionnent les géométries et les figurés autour du même point", () => {
   const { resizeGroupedFeature } = loadComponent("editor/selected-feature-group-frame.tsx", {

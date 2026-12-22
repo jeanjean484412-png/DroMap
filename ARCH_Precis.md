@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 22 décembre 2026 · Accordéon Vengeance UI pour les articles du centre d’aide.
+Dernière mise à jour · 23 décembre 2026 · Validation du fond vectoriel des exports et nouvelle tentative de chargement des tuiles OpenFreeMap en cas d’échec.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -161,8 +161,8 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/credits-client.tsx`](components/dromap-product/credits-client.tsx) · Écran des crédits et attributions du produit. Repères `DromapCreditsClient`.
 - [`components/dromap-product/dashboard-client.tsx`](components/dromap-product/dashboard-client.tsx) · Tableau de bord, actions de gestion et animation réservée au renommage des projets. Repère `DromapDashboardClient`.
 - [`components/dromap-product/dashboard-project-card.module.css`](components/dromap-product/dashboard-project-card.module.css) · Styles des cartes de projet du tableau de bord.
-- [`components/dromap-product/dashboard-project-export-dialog.tsx`](components/dromap-product/dashboard-project-export-dialog.tsx) · Choix et lancement d’un export depuis le tableau de bord. Repères `createDashboardExportInput`, `DashboardProjectExportDialog`.
-- [`components/dromap-product/dashboard-project-publication-dialog.tsx`](components/dromap-product/dashboard-project-publication-dialog.tsx) · Réglage des droits et publication depuis le tableau de bord. Repères `DashboardProjectPublicationDialog`.
+- [`components/dromap-product/dashboard-project-export-dialog.tsx`](components/dromap-product/dashboard-project-export-dialog.tsx) · Choix et lancement d’un export depuis le tableau de bord avec les préférences de rendu du compte. Repères `createDashboardExportInput`, `DashboardProjectExportDialog`.
+- [`components/dromap-product/dashboard-project-publication-dialog.tsx`](components/dromap-product/dashboard-project-publication-dialog.tsx) · Réglage des droits et publication depuis le tableau de bord avec un aperçu qui suit le placement des crédits du compte. Repères `DashboardProjectPublicationDialog`.
 - [`components/dromap-product/dromap-brand.tsx`](components/dromap-product/dromap-brand.tsx) · Composants de marque DroMap. Repères `DromapLogoMark`, `DromapBrandBlock`.
 - [`components/dromap-product/editor-inspector.module.css`](components/dromap-product/editor-inspector.module.css) · Inspecteur de réglages contextuels de l’éditeur.
 - [`components/dromap-product/editor-inspector.tsx`](components/dromap-product/editor-inspector.tsx) · Inspecteur de réglages contextuels de l’éditeur. Repères `DromapEditorInspector`.
@@ -196,11 +196,11 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/resend-confirmation-client.tsx`](components/dromap-product/resend-confirmation-client.tsx) · Formulaire de renvoi de confirmation. Repères `DromapResendConfirmationClient`.
 - [`components/dromap-product/reset-password-client.tsx`](components/dromap-product/reset-password-client.tsx) · Saisie du nouveau mot de passe dans le parcours de récupération. Repères `DromapResetPasswordClient`.
 - [`components/dromap-product/restricted-ai-trigger.tsx`](components/dromap-product/restricted-ai-trigger.tsx) · Accès à l’assistant et présentation de ses restrictions. Repères `RestrictedAiTrigger`.
-- [`components/dromap-product/settings-client.tsx`](components/dromap-product/settings-client.tsx) · Écran des préférences du produit et de l’éditeur. Repères `DromapSettingsClient`.
+- [`components/dromap-product/settings-client.tsx`](components/dromap-product/settings-client.tsx) · Écran des préférences du produit et de l’éditeur, dont le placement des crédits cartographiques. Repères `DromapSettingsClient`.
 - [`components/dromap-product/settings-controls.module.css`](components/dromap-product/settings-controls.module.css) · Styles des contrôles de réglages.
 - [`components/dromap-product/signup-client.tsx`](components/dromap-product/signup-client.tsx) · Formulaire d’inscription et parcours de confirmation. Repères `DromapSignupClient`.
 - [`components/dromap-product/single-device-guard.tsx`](components/dromap-product/single-device-guard.tsx) · Contrôle de la session du navigateur et réaction à un conflit d’appareil. Repères `DromapSingleDeviceGuard`.
-- [`components/dromap-product/trash-client.tsx`](components/dromap-product/trash-client.tsx) · Affichage et actions de restauration ou suppression des projets en corbeille. Repères `DromapTrashClient`.
+- [`components/dromap-product/trash-client.tsx`](components/dromap-product/trash-client.tsx) · Restauration et suppression des projets en corbeille. Motion anime la disparition des lignes et leur repositionnement. Un appui prolongé confirme les suppressions définitives. Repères `DromapTrashClient`, `HoldToDeleteButton`.
 - [`components/dromap-product/web-analytics.tsx`](components/dromap-product/web-analytics.tsx) · Activation et rendu de la mesure web selon les réglages de confidentialité. Repères `DromapWebAnalytics`.
 
 <a id="fichiers-5"></a>
@@ -273,10 +273,10 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/editor-only/editor-geojson-layers-renderer.tsx`](editor/editor-only/editor-geojson-layers-renderer.tsx) · Rendu GeoJSON interactif propre à l’éditeur, avec index de vue et sélection. Repères `EditorGeoJsonLayersRenderer`.
 - [`editor/editor-only/geojson-viewport-index.ts`](editor/editor-only/geojson-viewport-index.ts) · Index spatial des éléments GeoJSON visibles. Repères `getGeoJsonEffectivePrecision`, `isGeoJsonViewportCanvasCandidate`, `canReuseGeoJsonViewportIndex`, `reuseGeoJsonViewportIndex`.
 - [`editor/editor-surface.tsx`](editor/editor-surface.tsx) · Compose l’interface d’édition, charge carte et panneaux et gère leur disposition. Repères `preloadEditorExportPanel`, `EditorSurface`.
-- [`editor/export-attribution.ts`](editor/export-attribution.ts) · Collecte et met en forme les attributions dans le rendu. Repères `getDromapExportDataAttributionText`, `getCompositionCredits`, `drawCompositionCredits`.
+- [`editor/export-attribution.ts`](editor/export-attribution.ts) · Collecte les attributions et les place sur la carte ou dans la marge inférieure. Repères `getDromapExportDataAttributionText`, `getCompositionCredits`, `getCompositionCreditsLayout`, `drawCompositionCredits`.
 - [`editor/export-controls.tsx`](editor/export-controls.tsx) · Commandes d’export, composition et déclenchement de la sortie. Repères `ExportControls`.
 - [`editor/export-custom-legend.ts`](editor/export-custom-legend.ts) · Modèle et normalisation des entrées personnalisées de légende. Repères `getCustomLegendGroupKey`, `normalizeLegendSymbolStyle`, `createLegendFeatureWithSymbolStyle`, `createCustomLegendEntries`.
-- [`editor/export-download.ts`](editor/export-download.ts) · Fabrique le fichier issu du rendu et déclenche le téléchargement. Repères `SatelliteCoverageError`, `downloadFeaturesAsCsv`, `getWorkspaceBoundsFromDromapFeatures`, `parseGeoJsonToDromapFeatures`. Le rendu canvas précharge les drapeaux utilisés par les objets, les décorations et les entrées de légende.
+- [`editor/export-download.ts`](editor/export-download.ts) · Fabrique le fichier issu du rendu et déclenche le téléchargement. Repères `SatelliteCoverageError`, `downloadFeaturesAsCsv`, `getWorkspaceBoundsFromDromapFeatures`, `parseGeoJsonToDromapFeatures`. Le rendu canvas applique le placement des crédits et précharge les drapeaux utilisés par les objets, les décorations et les entrées de légende.
 - [`editor/export-layout.ts`](editor/export-layout.ts) · Calcule le positionnement des éléments de la composition. Repères `clampExportNumber`, `normalizeExportHexColor`, `normalizeLegendAppearance`, `getWorkspaceBoundsPoints`.
 - [`editor/export-leaflet-preview.tsx`](editor/export-leaflet-preview.tsx) · Carte Leaflet dédiée à l’aperçu d’export. Repères `ExportLeafletPreview`.
 - [`editor/export-legend-controls.tsx`](editor/export-legend-controls.tsx) · Commandes de réglage des légendes d’export. Repères `ExportLegendControls`.
@@ -285,9 +285,9 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/export-map-insets.tsx`](editor/export-map-insets.tsx) · Rendu et positionnement des encarts de carte pour l’export. Repères `updateInset`, `ExportInsetControls`, `InsetMarginControl`, `ExportMainMapFrame`.
 - [`editor/export-north-arrow.ts`](editor/export-north-arrow.ts) · Construction du repère de nord exportable. Repères `createExportNorthArrowPlacement`, `drawExportNorthArrowOnCanvas`, `ExportNorthArrowPlacement`.
 - [`editor/export-preview-disposal.ts`](editor/export-preview-disposal.ts) · Libère les ressources utilisées par les aperçus d’export. Repères `isExportPreviewRetiring`, `disposeExportPreviewLayers`.
-- [`editor/export-preview-scene.tsx`](editor/export-preview-scene.tsx) · Compose l’aperçu de rendu avec carte, encarts et éléments de mise en page. Repères `ExportPreviewScene`.
+- [`editor/export-preview-scene.tsx`](editor/export-preview-scene.tsx) · Compose l’aperçu de rendu avec carte, encarts, crédits et éléments de mise en page. Repères `ExportPreviewScene`.
 - [`editor/export-scale.ts`](editor/export-scale.ts) · Calcule et dessine l’échelle de la carte exportée. Repères `createExportScaleBarModel`, `drawExportScaleBarOnCanvas`, `getInsetScaleBarPlacement`, `drawInsetScaleBar`.
-- [`editor/export-setup-panel.tsx`](editor/export-setup-panel.tsx) · Interface de réglage de la mise en page et du rendu. Repères `ExportSetupPanel`.
+- [`editor/export-setup-panel.tsx`](editor/export-setup-panel.tsx) · Interface de réglage de la mise en page et du rendu. Transmet la préférence de placement des crédits aux exports. Repères `ExportSetupPanel`.
 - [`editor/export-text-metrics.ts`](editor/export-text-metrics.ts) · Mesure le texte de la composition pour son placement. Repères `getExportCanvasFontFamily`, `measureExportTextWidth`, `wrapExportTextLines`, `EXPORT_LEGEND_FONT_FAMILY`.
 - [`editor/export-validation.ts`](editor/export-validation.ts) · Vérifie les réglages et dimensions du rendu. Repères `validateExportGeometry`.
 - [`editor/feature-duplication-map-bridge.tsx`](editor/feature-duplication-map-bridge.tsx) · Relie la duplication des objets à la vue cartographique. Repères `FeatureDuplicationMapBridge`.
@@ -396,7 +396,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 
 ## Stores Zustand
 
-- [`stores/dromap-product.ts`](stores/dromap-product.ts) · État produit et compte, projets locaux et distants, synchronisation, corbeille et persistance navigateur. Repères `retainOpenEditorProject`, `useDromapProductStore`.
+- [`stores/dromap-product.ts`](stores/dromap-product.ts) · État produit et compte, projets locaux et distants, synchronisation, corbeille et persistance navigateur. Les suppressions manuelles des projets d’un compte retirent chaque projet après la réponse positive du serveur. Repères `retainOpenEditorProject`, `useDromapProductStore`.
 - [`stores/editor-basemap.ts`](stores/editor-basemap.ts) · Fond actif et réglages cartographiques associés. Repères `useEditorBasemapStore`.
 - [`stores/editor-custom-markers.ts`](stores/editor-custom-markers.ts) · Bibliothèque personnelle des marqueurs et état associé. Repères `normalizeCustomMarkerDefinitions`, `preserveCustomMarkerRemoval`, `setTransientCustomMarkers`, `getCustomMarkerById`.
 - [`stores/editor-drawing-options.ts`](stores/editor-drawing-options.ts) · Paramètres de dessin et valeurs utilisées par les outils. Repères `applyDrawingPresetToFeature`, `useEditorDrawingOptionsStore`.
@@ -455,7 +455,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`lib/dromap/osm-overpass.ts`](lib/dromap/osm-overpass.ts) · Modèles et conversions des données OpenStreetMap issues d’Overpass. Repères `getDromapOsmPresetLayerStyle`, `convertDromapOverpassResponseToGeoJson`, `decorateDromapOsmGeoJson`, `DromapOverpassCoordinate`.
 - [`lib/dromap/place-search-coordinates.ts`](lib/dromap/place-search-coordinates.ts) · Interprète les saisies de coordonnées dans la recherche. Repères `parsePlaceSearchCoordinates`.
 - [`lib/dromap/plans.ts`](lib/dromap/plans.ts) · Catalogue des offres et identification des plans. Repères `normalizeDromapAccountPlan`, `getDromapAccountPlanLabel`, `DromapAccountPlan`, `DromapPublicPlanId`.
-- [`lib/dromap/preferences.ts`](lib/dromap/preferences.ts) · Modèle et utilitaires des préférences produit. Repères `resolveDromapPreferences`, `isQuickStartBasemapId`, `DromapProjectSortPreference`, `DromapDashboardViewPreference`.
+- [`lib/dromap/preferences.ts`](lib/dromap/preferences.ts) · Modèle et utilitaires des préférences produit, dont `DromapCreditsPlacement`. Repères `resolveDromapPreferences`, `isQuickStartBasemapId`, `DromapProjectSortPreference`, `DromapDashboardViewPreference`.
 - [`lib/dromap/privacy-settings.ts`](lib/dromap/privacy-settings.ts) · Persistance et lecture des préférences de confidentialité. Repères `OPEN_PRIVACY_SETTINGS_EVENT`.
 - [`lib/dromap/product.ts`](lib/dromap/product.ts) · Modèles du produit, parcours, projets et calcul des capacités. Repères `getDromapTrashDeletionAt`, `isDromapTrashExpired`, `getDromapTrashRemainingDays`, `getDromapCapabilities`.
 - [`lib/dromap/project-payload-codec.ts`](lib/dromap/project-payload-codec.ts) · Encode et décode le contenu projet et ses fragments. Repères `encodeProject`, `decodeProject`.

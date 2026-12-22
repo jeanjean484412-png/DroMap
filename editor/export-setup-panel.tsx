@@ -851,6 +851,7 @@ export function ExportSetupPanel() {
       legendSymbolOverrides,
       scaleBarEnabled,
       scaleUnits: resolvedProductPreferences.scaleUnits,
+      creditsPlacement: resolvedProductPreferences.creditsPlacement,
       scaleBarStyle,
       scaleBarPosition,
       scaleBarMapPosition,

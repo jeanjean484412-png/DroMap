@@ -283,6 +283,7 @@ export function DashboardProjectPublicationDialog({
       }
       const input = createDashboardExportInput(project, {
         scaleUnits: resolvedPreferences.scaleUnits,
+        creditsPlacement: resolvedPreferences.creditsPlacement,
       });
       if (!input) throw new Error("Une zone de travail validée est nécessaire pour publier la carte.");
 

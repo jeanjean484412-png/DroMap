@@ -5,6 +5,7 @@ export type DromapQuickStartBasemapPreference =
   | "openfreemap-liberty"
   | "openfreemap-positron"
   | "blank-white";
+export type DromapCreditsPlacement = "map" | "frame";
 export type DromapScaleUnitsPreference = "metric" | "imperial";
 
 export type DromapResolvedPreferences = {
@@ -14,6 +15,7 @@ export type DromapResolvedPreferences = {
   quickStartBasemapId: DromapQuickStartBasemapPreference;
   quickStartCreateLayer1: boolean;
   scaleUnits: DromapScaleUnitsPreference;
+  creditsPlacement: DromapCreditsPlacement;
   reduceMotion: boolean;
 };
 
@@ -42,6 +44,7 @@ export function resolveDromapPreferences(
     quickStartBasemapId,
     quickStartCreateLayer1: source.quickStartCreateLayer1 !== false,
     scaleUnits,
+    creditsPlacement: source.creditsPlacement === "map" ? "map" : "frame",
     reduceMotion: source.reduceMotion === true,
   };
 }

@@ -17,6 +17,7 @@ import {
 } from "@/lib/dromap/nato-marker-style";
 import {
   resolveDromapPreferences,
+  type DromapCreditsPlacement,
   type DromapDashboardViewPreference,
   type DromapProjectSortPreference,
   type DromapQuickStartBasemapPreference,
@@ -119,6 +120,7 @@ function SettingsContent() {
   const [quickStartCreateLayer1Draft, setQuickStartCreateLayer1Draft] = useState(true);
   const [scaleUnitsDraft, setScaleUnitsDraft] =
     useState<DromapScaleUnitsPreference>("metric");
+  const [creditsPlacementDraft, setCreditsPlacementDraft] = useState<DromapCreditsPlacement>("frame");
   const [reduceMotionDraft, setReduceMotionDraft] = useState(false);
   const [natoDefaults, setNatoDefaults] = useState<NatoMarkerDefaults>({});
   const [working, setWorking] = useState(false);
@@ -143,6 +145,7 @@ function SettingsContent() {
     setQuickStartBasemapDraft(resolved.quickStartBasemapId);
     setQuickStartCreateLayer1Draft(resolved.quickStartCreateLayer1);
     setScaleUnitsDraft(resolved.scaleUnits);
+    setCreditsPlacementDraft(resolved.creditsPlacement);
     setReduceMotionDraft(resolved.reduceMotion);
   }, [resolved]);
 
@@ -176,6 +179,7 @@ function SettingsContent() {
       quickStartBasemapId: quickStartBasemapDraft,
       quickStartCreateLayer1: quickStartCreateLayer1Draft,
       scaleUnits: scaleUnitsDraft,
+      creditsPlacement: creditsPlacementDraft,
       reduceMotion: reduceMotionDraft,
       natoMarkerDefaults: normalizeNatoMarkerDefaults(natoDefaults),
     };
@@ -447,6 +451,27 @@ function SettingsContent() {
                 title="Impérial"
                 description="Pieds et miles. Utile pour les cartes destinées à un public utilisant ces unités."
                 onClick={() => setScaleUnitsDraft("imperial")}
+              />
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <SectionHeader
+              title="Crédits cartographiques"
+              description="Choisis leur emplacement dans le rendu final et les cartes exportées."
+            />
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <ChoiceCard
+                selected={creditsPlacementDraft === "map"}
+                title="Sur la carte"
+                description="En bas à droite du fond de carte."
+                onClick={() => setCreditsPlacementDraft("map")}
+              />
+              <ChoiceCard
+                selected={creditsPlacementDraft === "frame"}
+                title="Dans le cadre de la carte"
+                description="Dans la marge inférieure de la composition."
+                onClick={() => setCreditsPlacementDraft("frame")}
               />
             </div>
           </section>

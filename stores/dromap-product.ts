@@ -159,8 +159,8 @@ type DromapProductState = {
   markProjectSyncPending: (projectId: string) => void;
   trashProject: (projectId: string) => void;
   restoreProject: (projectId: string) => void;
-  permanentlyDeleteProject: (projectId: string) => void;
-  emptyTrash: () => void;
+  permanentlyDeleteProject: (projectId: string) => Promise<boolean>;
+  emptyTrash: () => Promise<boolean>;
   purgeExpiredTrash: () => void;
   flushPersistence: () => Promise<void>;
 };
@@ -1127,38 +1127,52 @@ function cancelQueuedRemoteProjectSync(projectId: string) {
   remoteMetadataOnly.delete(projectId);
 }
 
-function queueRemoteProjectDeletion(
+async function queueRemoteProjectDeletion(
   projectId: string,
   removed: DromapProject,
   get: () => DromapProductState,
   set: (partial: Partial<DromapProductState> | ((state: DromapProductState) => Partial<DromapProductState>)) => void,
+  keepUntilConfirmed = false,
 ) {
+  if (remoteDeletePending.has(projectId)) return false;
+  const accountUserId = get().accountUserId;
+  const isSameAccount = () =>
+    get().userMode === "authenticated" && get().accountUserId === accountUserId;
   remoteDeletePending.add(projectId);
   cancelQueuedRemoteProjectSync(projectId);
 
-  void (async () => {
-    try {
-      // Une sauvegarde déjà partie avant le clic peut recréer la ligne distante.
-      // On attend donc sa fin, puis on effectue la suppression définitive en dernier.
-      const running = remoteSyncInFlight.get(projectId);
-      if (running) await running.catch(() => false);
+  try {
+    // Une sauvegarde déjà partie avant le clic peut recréer la ligne distante.
+    // On attend donc sa fin, puis on effectue la suppression définitive en dernier.
+    const running = remoteSyncInFlight.get(projectId);
+    if (running) await running.catch(() => false);
 
-      if (get().userMode !== "authenticated") return;
-      await deleteRemoteProject(projectId);
-      set({ lastSyncError: null });
-    } catch (error) {
+    if (!isSameAccount()) return false;
+    await deleteRemoteProject(projectId);
+    if (!isSameAccount()) return false;
+    if (keepUntilConfirmed) {
       set((state) => ({
-        lastSyncError:
-          error instanceof Error ? error.message : "Suppression en ligne impossible.",
-        projects: state.projects.some((project) => project.id === removed.id)
-          ? state.projects
-          : [...state.projects, removed],
+        activeProjectId: state.activeProjectId === projectId ? null : state.activeProjectId,
+        projects: state.projects.filter((project) => project.id !== projectId),
       }));
-      persistState(get());
-    } finally {
-      remoteDeletePending.delete(projectId);
+      schedulePersist(get);
+      void deleteProjectCache(projectId);
     }
-  })();
+    return true;
+  } catch (error) {
+    if (!isSameAccount()) return false;
+    set((state) => ({
+      lastSyncError:
+        error instanceof Error ? error.message : "Suppression en ligne impossible.",
+      projects: keepUntilConfirmed || state.projects.some((project) => project.id === removed.id)
+        ? state.projects
+        : [...state.projects, removed],
+    }));
+    persistState(get());
+    return false;
+  } finally {
+    remoteDeletePending.delete(projectId);
+  }
 }
 
 export const useDromapProductStore = create<DromapProductState>((set, get) => ({
@@ -2161,6 +2175,7 @@ export const useDromapProductStore = create<DromapProductState>((set, get) => ({
   },
 
   restoreProject: (projectId) => {
+    if (remoteDeletePending.has(projectId)) return;
     if (hasReachedDromapProjectQuota(get())) { set({ lastSyncError: "La version de test permet de conserver trois cartes. Place une carte dans la corbeille pour libérer une place." }); return; }
     const target = get().projects.find(p => p.id === projectId);
     if (target && isDromapTrashExpired(target)) { set({lastSyncError: "Le délai de restauration de cette carte est expiré."}); return; }
@@ -2177,36 +2192,34 @@ export const useDromapProductStore = create<DromapProductState>((set, get) => ({
     queueRemoteProjectSync(projectId, get, set, 0, true);
   },
 
-  permanentlyDeleteProject: (projectId) => {
-    const removed = get().projects.find((project) => project.id === projectId) ?? null;
+  permanentlyDeleteProject: async (projectId) => {
+    const removed = get().projects.find((project) => project.id === projectId && project.status === "trashed");
+    if (!removed) return false;
+    if (get().userMode === "authenticated") {
+      return queueRemoteProjectDeletion(projectId, removed, get, set, true);
+    }
     set((state) => ({
       activeProjectId: state.activeProjectId === projectId ? null : state.activeProjectId,
       projects: state.projects.filter((project) => project.id !== projectId),
     }));
     schedulePersist(get);
     void deleteProjectCache(projectId);
-    if (get().userMode === "authenticated" && removed) {
-      queueRemoteProjectDeletion(projectId, removed, get, set);
-    }
+    return true;
   },
 
-  emptyTrash: () => {
-    const removedProjects = get().projects.filter((project) => project.status === "trashed");
-    set((state) => ({
-      projects: state.projects.filter((project) => project.status !== "trashed"),
-    }));
-    schedulePersist(get);
-    for (const removed of removedProjects) {
-      void deleteProjectCache(removed.id);
-      if (get().userMode === "authenticated") {
-        queueRemoteProjectDeletion(removed.id, removed, get, set);
-      }
-    }
+  emptyTrash: async () => {
+    const trashedProjects = get().projects.filter((project) => project.status === "trashed");
+    const results = await Promise.all(
+      trashedProjects.map((project) => get().permanentlyDeleteProject(project.id)),
+    );
+    return results.every(Boolean);
   },
 
   purgeExpiredTrash: () => {
     const now = Date.now();
-    const expiredProjects = get().projects.filter((project) => isDromapTrashExpired(project, now));
+    const expiredProjects = get().projects.filter(
+      (project) => !remoteDeletePending.has(project.id) && isDromapTrashExpired(project, now),
+    );
     if (expiredProjects.length === 0) return;
 
     for (const removed of expiredProjects) cancelQueuedRemoteProjectSync(removed.id);
@@ -2226,7 +2239,7 @@ export const useDromapProductStore = create<DromapProductState>((set, get) => ({
     for (const removed of expiredProjects) {
       void deleteProjectCache(removed.id);
       if (get().userMode === "authenticated" && typeof navigator !== "undefined" && navigator.onLine) {
-        queueRemoteProjectDeletion(removed.id, removed, get, set);
+        void queueRemoteProjectDeletion(removed.id, removed, get, set);
       }
     }
   },

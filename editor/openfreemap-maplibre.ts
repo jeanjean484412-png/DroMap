@@ -35,6 +35,8 @@ const MAPLIBRE_EXPORT_TIMEOUT_MS = 45000;
 const TILE_SIZE = 256;
 const MAPLIBRE_LEAFLET_ZOOM_OFFSET = -1;
 const MAX_EXPORT_PIXEL_RATIO = 4;
+const OPENFREEMAP_STYLE_PREFIX = "https://tiles.openfreemap.org/styles/";
+const OPENFREEMAP_TILE_PREFIX = "https://tiles.openfreemap.org/planet/";
 
 type MapLibreConstructor = new (options: Record<string, unknown>) => any;
 
@@ -62,6 +64,8 @@ type MapLibreRuntimeError = Error & {
 
 type MapLibreRuntimeErrorEvent = {
   error?: MapLibreRuntimeError;
+  tile?: unknown;
+  source?: { type?: string };
 };
 
 type MapLibreErrorMonitor = {
@@ -202,7 +206,7 @@ function normalizeMapLibreStyle(
 export async function resolveDromapMapLibreStyle(
   styleUrl: string,
 ): Promise<string | MapLibreStyleDocument> {
-  if (!isIgnPlanVectorStyleUrl(styleUrl) && !styleUrl.startsWith("https://tiles.openfreemap.org/styles/")) {
+  if (!isIgnPlanVectorStyleUrl(styleUrl) && !styleUrl.startsWith(OPENFREEMAP_STYLE_PREFIX)) {
     return styleUrl;
   }
 
@@ -437,6 +441,11 @@ function isBenignMapLibreAbortError(event: unknown) {
 function shouldAbortMapLibreRender(event: unknown, styleUrl: string) {
   const error = getMapLibreRuntimeError(event);
   const errorUrl = typeof error?.url === "string" ? error.url : "";
+  if (styleUrl.startsWith(OPENFREEMAP_STYLE_PREFIX) && event && typeof event === "object") {
+    const { tile, source } = event as MapLibreRuntimeErrorEvent;
+    // MapLibre peut émettre idle même si les tuiles ont échoué.
+    return Boolean(tile || source?.type === "vector" || errorUrl.startsWith(OPENFREEMAP_TILE_PREFIX));
+  }
   const errorMessage = error?.message ?? "";
   const concernsPlanIgn =
     isIgnPlanVectorStyleUrl(styleUrl) ||
@@ -460,6 +469,11 @@ function createMapLibreErrorMonitor(
   let fatalError: Error | null = null;
   const listeners = new Set<(error: Error) => void>();
 
+  const fail = (error: Error) => {
+    fatalError ??= error;
+    for (const listener of listeners) listener(fatalError);
+  };
+  const handleContextLost = () => fail(new Error("Le contexte graphique du fond vectoriel a été perdu."));
   const handleError = (event: unknown) => {
     const error = getMapLibreRuntimeError(event);
 
@@ -470,16 +484,7 @@ function createMapLibreErrorMonitor(
     }
 
     if (shouldAbortMapLibreRender(event, styleUrl)) {
-      fatalError =
-        error ??
-        new Error(
-          "Le service vectoriel Plan IGN est temporairement indisponible.",
-        );
-
-      for (const listener of listeners) {
-        listener(fatalError);
-      }
-
+      fail(error ?? new Error("Les tuiles du fond vectoriel sont temporairement indisponibles."));
       return;
     }
 
@@ -489,6 +494,7 @@ function createMapLibreErrorMonitor(
   };
 
   map.on("error", handleError);
+  map.on("webglcontextlost", handleContextLost);
 
   return {
     getFatalError: () => fatalError,
@@ -502,6 +508,7 @@ function createMapLibreErrorMonitor(
     dispose: () => {
       listeners.clear();
       map.off("error", handleError);
+      map.off("webglcontextlost", handleContextLost);
     },
   };
 }
@@ -511,6 +518,7 @@ function waitForMapEvent(
   eventName: string,
   timeoutMs: number,
   errorMonitor: MapLibreErrorMonitor,
+  start: () => void,
 ) {
   return new Promise<void>((resolve, reject) => {
     let timeoutId: number | null = null;
@@ -552,6 +560,12 @@ function waitForMapEvent(
         ),
       );
     }, timeoutMs);
+    try {
+      start();
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
 }
 
@@ -671,7 +685,7 @@ export function applyMapLibreBasemapPass(
   }
 }
 
-export async function renderMapLibreStyleToCanvas(input: {
+type MapLibreCanvasRenderInput = {
   styleUrl: string;
   bounds: WorkspaceBoundsPoints;
   width: number;
@@ -679,15 +693,32 @@ export async function renderMapLibreStyleToCanvas(input: {
   detailLeafletZoom?: number | null;
   renderWorldCopies?: boolean;
   pass?: MapLibreBasemapPass;
-}) {
+};
+
+export async function renderMapLibreStyleToCanvas(input: MapLibreCanvasRenderInput) {
   const maplibregl = await ensureMapLibreGl();
   const resolvedStyle = await resolveDromapMapLibreStyle(input.styleUrl);
+  try {
+    return await captureMapLibreCanvas(maplibregl.Map, resolvedStyle, input, "force-cache");
+  } catch (error) {
+    if (!input.styleUrl.startsWith(OPENFREEMAP_STYLE_PREFIX)) throw error;
+    return captureMapLibreCanvas(maplibregl.Map, resolvedStyle, input, "reload");
+  }
+}
+
+async function captureMapLibreCanvas(
+  MapLibreMap: MapLibreConstructor,
+  resolvedStyle: string | MapLibreStyleDocument,
+  input: MapLibreCanvasRenderInput,
+  tileCache: RequestCache,
+) {
   const width = Math.max(1, Math.round(input.width));
   const height = Math.max(1, Math.round(input.height));
   const detailLeafletZoom = getSafeDetailZoom(input.detailLeafletZoom);
   const fallbackLeafletZoom = Math.max(0, Math.log2(Math.max(width, height) / TILE_SIZE));
   const renderLeafletZoom = detailLeafletZoom ?? fallbackLeafletZoom;
   const renderGeometry = getStaticRenderGeometry(input.bounds, renderLeafletZoom);
+  const expectsVectorTiles = input.styleUrl.startsWith(OPENFREEMAP_STYLE_PREFIX) && input.pass !== "symbols";
   const cssWidth = Math.max(1, Math.ceil(renderGeometry.width));
   const cssHeight = Math.max(1, Math.ceil(renderGeometry.height));
   const renderPixelRatio = clamp(
@@ -708,53 +739,62 @@ export async function renderMapLibreStyleToCanvas(input: {
   container.setAttribute("aria-hidden", "true");
   document.body.appendChild(container);
 
-  const map = new maplibregl.Map({
-    container,
-    interactive: false,
-    attributionControl: false,
-    renderWorldCopies: input.renderWorldCopies ?? true,
-    pixelRatio: renderPixelRatio,
-    transformRequest: (url: string) => ({
-      url,
-      ...(url.startsWith("https://tiles.openfreemap.org/planet/") && { cache: "force-cache" }),
-    }),
-    preserveDrawingBuffer: true,
-    canvasContextAttributes: {
-      preserveDrawingBuffer: true,
-    },
-    fadeDuration: 0,
-    center: [renderGeometry.center.lng, renderGeometry.center.lat],
-    zoom: getMapLibreZoomFromLeafletZoom(renderLeafletZoom),
-    bearing: 0,
-    pitch: 0,
-  });
-  const errorMonitor = createMapLibreErrorMonitor(map, input.styleUrl);
-
+  let map: InstanceType<MapLibreConstructor>;
+  let errorMonitor: MapLibreErrorMonitor | undefined;
+  let hasLoadedVectorTile = false;
+  const trackVectorTile = ({ tile, source }: {
+    tile?: { latestFeatureIndex?: { rawTileData?: ArrayBuffer } };
+    source?: { type?: string };
+  }) => {
+    // Dans MapLibre 5.10, un HTTP 404 émet aussi sourcedata, mais sans données de tuile.
+    if (source?.type === "vector" && tile?.latestFeatureIndex?.rawTileData) hasLoadedVectorTile = true;
+  };
   try {
+    map = new MapLibreMap({
+      container,
+      interactive: false,
+      attributionControl: false,
+      renderWorldCopies: input.renderWorldCopies ?? true,
+      pixelRatio: renderPixelRatio,
+      transformRequest: (url: string) => ({
+        url,
+        ...(url.startsWith(OPENFREEMAP_TILE_PREFIX) && { cache: tileCache }),
+      }),
+      canvasContextAttributes: { preserveDrawingBuffer: true },
+      fadeDuration: 0,
+      center: [renderGeometry.center.lng, renderGeometry.center.lat],
+      zoom: getMapLibreZoomFromLeafletZoom(renderLeafletZoom),
+      bearing: 0,
+      pitch: 0,
+    });
+    errorMonitor = createMapLibreErrorMonitor(map, input.styleUrl);
+    if (expectsVectorTiles) map.on("sourcedata", trackVectorTile);
     // Apply the pass before waiting for tiles, glyphs and sprites to finish.
-    const styleLoaded = waitForMapEvent(
+    await waitForMapEvent(
       map,
       "style.load",
       MAPLIBRE_EXPORT_TIMEOUT_MS,
       errorMonitor,
+      () => map.setStyle(resolvedStyle),
     );
-    map.setStyle(resolvedStyle);
-    await styleLoaded;
 
     applyMapLibreBasemapPass(map, input.pass ?? "full");
 
-    const tilesRendered = waitForMapEvent(
+    await waitForMapEvent(
       map,
       "idle",
       MAPLIBRE_EXPORT_TIMEOUT_MS,
       errorMonitor,
+      () => map.triggerRepaint(),
     );
-    map.triggerRepaint();
-    await tilesRendered;
-    map.triggerRepaint?.();
-    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
 
     const sourceCanvas = map.getCanvas() as HTMLCanvasElement;
+    const fatalError = errorMonitor.getFatalError();
+    if (fatalError) throw fatalError;
+    if (expectsVectorTiles) {
+      if (!hasLoadedVectorTile) throw new Error("Aucune tuile OpenFreeMap n’a été chargée.");
+      assertVisibleBasemapCanvas(sourceCanvas);
+    }
     const outputCanvas = document.createElement("canvas");
     outputCanvas.width = width;
     outputCanvas.height = height;
@@ -773,8 +813,28 @@ export async function renderMapLibreStyleToCanvas(input: {
   } finally {
     // Laisser le moniteur actif pendant remove() afin d'absorber les
     // annulations normales des requêtes encore en vol.
-    map.remove();
-    errorMonitor.dispose();
-    container.remove();
+    try {
+      if (expectsVectorTiles) map?.off("sourcedata", trackVectorTile);
+      map?.remove();
+    } finally {
+      errorMonitor?.dispose();
+      container.remove();
+    }
+  }
+}
+
+function assertVisibleBasemapCanvas(source: HTMLCanvasElement) {
+  const sample = document.createElement("canvas");
+  sample.width = 3;
+  sample.height = 3;
+  const context = sample.getContext("2d");
+  if (!source.width || !source.height || !context) {
+    throw new Error("Le fond vectoriel n’a produit aucune image.");
+  }
+
+  context.drawImage(source, 0, 0, sample.width, sample.height);
+  const { data } = context.getImageData(0, 0, sample.width, sample.height);
+  if (!data.some((value, index) => index % 4 === 3 && value > 0)) {
+    throw new Error("Le fond vectoriel n’a produit aucune image.");
   }
 }

@@ -44,7 +44,8 @@ import {
   type DromapGeoJsonLayer,
 } from "@/stores/editor-geojson-layers";
 
-import { drawCompositionCredits, getCompositionCredits } from "./export-attribution";
+import type { DromapCreditsPlacement } from "@/lib/dromap/preferences";
+import { drawCompositionCredits, getCompositionCredits, getCompositionCreditsLayout } from "./export-attribution";
 import {
   getGuestWatermarkFontSize,
   getGuestWatermarkLabel,
@@ -265,6 +266,7 @@ export type DownloadCanvasExportInput = {
 
   scaleBarEnabled?: boolean;
   scaleUnits?: ExportScaleUnits;
+  creditsPlacement?: DromapCreditsPlacement;
   scaleBarStyle?: ExportScaleBarStyle;
   scaleBarPosition?: ExportMapElementPosition;
   scaleBarMapPosition?: ExportMapElementCustomPosition | null;
@@ -5398,19 +5400,25 @@ async function renderCanvasExportToCanvas(
     throw new Error("Mise en page d’export impossible.");
   }
 
+  const visibleInsets = (input.mapInsets ?? []).filter((inset) => inset.visible !== false);
+  const credits = getCompositionCredits(
+    input.basemapId, input.features, input.geoJsonLayers ?? [], visibleInsets,
+    input.creatorAttribution?.required ? input.creatorAttribution.label : undefined,
+  );
+  const creditsLayout = getCompositionCreditsLayout(layout, credits, input.creditsPlacement, visibleInsets.length > 0);
   const safePixelRatio = basemap.id === "ign-satellite" && quality === "very-high"
     ? Math.max(
         MAX_EXPORT_PIXEL_RATIO,
         Math.min(
           pixelRatio,
-          MAX_SATELLITE_EXPORT_SIDE / Math.max(layout.canvasWidth, layout.canvasHeight),
-          Math.sqrt(MAX_SATELLITE_EXPORT_PIXELS / (layout.canvasWidth * layout.canvasHeight)),
+          MAX_SATELLITE_EXPORT_SIDE / Math.max(layout.canvasWidth, creditsLayout.height),
+          Math.sqrt(MAX_SATELLITE_EXPORT_PIXELS / (layout.canvasWidth * creditsLayout.height)),
         ),
       )
     : clamp(pixelRatio, 0.25, MAX_EXPORT_PIXEL_RATIO);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(layout.canvasWidth * safePixelRatio));
-  canvas.height = Math.max(1, Math.round(layout.canvasHeight * safePixelRatio));
+  canvas.height = Math.max(1, Math.round(creditsLayout.height * safePixelRatio));
 
   const ctx = canvas.getContext("2d");
 
@@ -5423,10 +5431,9 @@ async function renderCanvasExportToCanvas(
   ctx.imageSmoothingQuality = safePixelRatio >= 2 ? "high" : "medium";
 
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, layout.canvasWidth, layout.canvasHeight);
+  ctx.fillRect(0, 0, layout.canvasWidth, creditsLayout.height);
 
   const page = { width: layout.canvasWidth, height: layout.canvasHeight, reference: layout.insetReference };
-  const visibleInsets = (input.mapInsets ?? []).filter((inset) => inset.visible !== false);
   const pageRect = { x: 0, y: 0, width: page.width, height: page.height };
   const placeFurnitureOnPage = visibleInsets.length > 0 ||
     input.scaleBarMapPosition?.space === "page" || input.northArrowMapPosition?.space === "page";
@@ -5484,10 +5491,7 @@ async function renderCanvasExportToCanvas(
   // Le crédit d'une carte publique copiée est la dernière couche visuelle.
   // S'il est obligatoire, son absence n'est jamais proposée par l'interface.
   if (!input.creatorAttribution?.required) drawCreatorAttribution(ctx, layout.mapRect, input.creatorAttribution);
-  drawCompositionCredits(ctx, page, getCompositionCredits(
-    input.basemapId, input.features, input.geoJsonLayers ?? [], visibleInsets,
-    input.creatorAttribution?.required ? input.creatorAttribution.label : undefined,
-  ), false);
+  drawCompositionCredits(ctx, creditsLayout);
   if (showDromapGuestWatermark) {
     drawDromapGuestWatermark(
       ctx,
