@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 22 décembre 2026 · Retrait du bouton de retour bêta et de la mention « Compte de test » dans la barre de l’éditeur.
+Dernière mise à jour · 22 décembre 2026 · Accordéon Vengeance UI pour les articles du centre d’aide.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -168,7 +168,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/editor-inspector.tsx`](components/dromap-product/editor-inspector.tsx) · Inspecteur de réglages contextuels de l’éditeur. Repères `DromapEditorInspector`.
 - [`components/dromap-product/editor-tour.tsx`](components/dromap-product/editor-tour.tsx) · Tutoriel guidé dans l’éditeur. Repères `DromapEditorTour`.
 - [`components/dromap-product/forgot-password-client.tsx`](components/dromap-product/forgot-password-client.tsx) · Saisie de l’adresse et demande de récupération. Repères `DromapForgotPasswordClient`.
-- [`components/dromap-product/help-client.tsx`](components/dromap-product/help-client.tsx) · Écran d’aide, classement des articles et palette de recherche au clavier. Repères `DromapHelpClient`, `HelpSearchModal`.
+- [`components/dromap-product/help-client.tsx`](components/dromap-product/help-client.tsx) · Écran d’aide, classement des articles, palette de recherche et accordéon des réponses. Repères `DromapHelpClient`, `HelpSearchModal`, `HelpArticleCard`.
 - [`components/dromap-product/home-account-actions.tsx`](components/dromap-product/home-account-actions.tsx) · Actions de compte dans la navigation de l’accueil. Repères `DromapHomeAccountActions`.
 - [`components/dromap-product/home-page.module.css`](components/dromap-product/home-page.module.css) · Présentation publique, navigation Spotlight responsive et reflet du bouton principal.
 - [`components/dromap-product/home-page.tsx`](components/dromap-product/home-page.tsx) · Présentation publique de DroMap, assemblage de sa navigation et lien principal de création. Repère `DromapHomePage`.

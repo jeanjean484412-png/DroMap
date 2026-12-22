@@ -1415,6 +1415,7 @@ function scoreHelpArticle(article: HelpArticle, rawQuery: string) {
   return score;
 }
 
+// Rail latéral et ouverture par grille adaptés de FAQ Accordion (Vengeance UI).
 function HelpArticleCard({
   article,
   open,
@@ -1424,18 +1425,24 @@ function HelpArticleCard({
   open: boolean;
   onToggle: () => void;
 }) {
+  const answerId = `help-answer-${article.id}`;
+  const railStyle = open ? "border-l-teal-700 bg-teal-50/60" : "border-l-slate-300";
   return (
     <article
       id={`help-article-${article.id}`}
-      className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+      className="scroll-mt-24 border-b border-slate-200 bg-white last:border-b-0"
     >
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-start justify-between gap-4 px-5 py-4 text-left transition hover:bg-slate-50"
+        className={`relative flex min-h-16 w-full items-center gap-3 border-l-[6px] px-3 py-4 text-left hover:bg-teal-50/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700 motion-safe:transition-colors sm:gap-4 sm:border-l-[10px] sm:px-5 ${railStyle}`}
         aria-expanded={open}
+        aria-controls={answerId}
       >
-        <span>
+        <span aria-hidden="true" className={`w-6 shrink-0 text-center text-2xl leading-none ${open ? "text-teal-800" : "text-slate-500"}`}>
+          {open ? "−" : "+"}
+        </span>
+        <span className="min-w-0 flex-1">
           <span className="text-[11px] font-black uppercase tracking-wide text-teal-600">
             {article.category}
           </span>
@@ -1446,13 +1453,17 @@ function HelpArticleCard({
             {article.summary}
           </span>
         </span>
-        <span className="mt-1 text-xl font-black text-slate-400">
-          {open ? "−" : "+"}
-        </span>
+        <span aria-hidden="true" className={`mr-1 size-2 shrink-0 border-r-2 border-t-2 border-slate-500 motion-safe:transition-transform ${open ? "-rotate-45" : "rotate-135"}`} />
       </button>
 
-      {open ? (
-        <div className="border-t border-slate-100 bg-slate-50 px-5 py-4">
+      <div
+        id={answerId}
+        inert={!open}
+        aria-hidden={!open}
+        className={`grid border-l-[6px] motion-safe:transition-[grid-template-rows,background-color,border-color] motion-safe:duration-300 motion-safe:ease-in-out sm:border-l-[10px] ${railStyle} ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="px-3 pb-5 pl-12 sm:px-5 sm:pl-[60px]">
           <ol className="space-y-3">
             {article.steps.map((step, index) => (
               <li
@@ -1471,8 +1482,9 @@ function HelpArticleCard({
               {article.note}
             </div>
           ) : null}
+          </div>
         </div>
-      ) : null}
+      </div>
     </article>
   );
 }
@@ -1731,7 +1743,7 @@ function HelpContent() {
         ) : null}
       </div>
 
-      <div className="mt-3 grid gap-3">
+      <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {rankedArticles.map(({ article }) => (
           <HelpArticleCard
             key={article.id}

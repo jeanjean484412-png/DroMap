@@ -8,13 +8,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Délégation locale avec LocalAgentBridge
-
-- Traite les sous-tâches directement par défaut. Utilise LocalAgentBridge seulement si tu peux identifier un gain de temps probable, en comptant l’attente et la vérification, ou un apport concret qui te manque déjà, comme un cas limite ou un second regard sur une question précise. La simplicité d’une sous-tâche ne suffit pas à justifier une délégation.
-- Garde Codex comme superviseur. Codex décide de l’architecture, modifie les fichiers et valide les résultats. Traite directement les tâches sensibles, complexes ou irréversibles.
-- Regroupe les demandes liées et transmets uniquement les extraits nécessaires et assainis. Exclue les fichiers `.env`, les secrets, les identifiants et les données personnelles. Vérifie le brouillon, ses hypothèses et ses cas limites avant toute intégration.
-- Une fois la délégation lancée, attends son retour. Si elle échoue, expire ou fournit un résultat inutilisable, signale le blocage et attends les instructions de l’utilisateur avant de reprendre toi-même la sous-tâche. Si l’outil est indisponible avant l’appel, signale-le.
-
 ## Architecture de DroMap
 
 - Si la demande indique le fichier ou le symbole à corriger, commence par cet emplacement. Sinon, cherche le symptôme avec `rg -n` dans le tableau de [ARCHITECTURE.md](ARCHITECTURE.md). Cherche le chemin exact dans [ARCH_Precis.md](ARCH_Precis.md) si tu as besoin de connaître le rôle du fichier. Ouvre les plages de lignes utiles et élargis la recherche si elles ne suffisent pas.

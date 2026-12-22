@@ -1,6 +1,6 @@
 # Architecture de DroMap
 
-Dernière mise à jour · 22 décembre 2026 · Retrait du bouton de retour bêta et de la mention « Compte de test » dans la barre de l’éditeur.
+Dernière mise à jour · 22 décembre 2026 · Accordéon Vengeance UI pour les articles du centre d’aide.
 
 Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier fichier indiqué. Consulter ensuite les entrées utiles dans [ARCH_Precis.md](ARCH_Precis.md) pour identifier les dépendances et les tests. L’index exhaustif des chemins figure en bas de ce document.
 

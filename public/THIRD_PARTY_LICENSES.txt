@@ -8424,6 +8424,9 @@ Source: https://github.com/Ashutoshx11/VengeanceUI/blob/bef59e3bc95ee6f4bc173761
 Vengeance UI Search Modal (adapted component, same commit)
 Source: https://github.com/Ashutoshx11/VengeanceUI/blob/bef59e3bc95ee6f4bc17376152e7ff9a567e567b/public/r/search-modal.json
 
+Vengeance UI FAQ Accordion (adapted component, same commit)
+Source: https://github.com/Ashutoshx11/VengeanceUI/blob/bef59e3bc95ee6f4bc17376152e7ff9a567e567b/public/r/faq-accordion.json
+
 The following license applies to the Vengeance UI components listed above.
 
 MIT License
