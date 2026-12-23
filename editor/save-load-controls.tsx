@@ -44,6 +44,7 @@ import {
 } from "@/stores/editor-export";
 import { normalizeLegendSymbolStyle } from "./export-custom-legend";
 import { normalizeInsetMargin, normalizeMainMapPlacement, normalizeMapInsets, type DromapMapInset, type MainMapPlacement } from "@/lib/dromap/map-insets";
+import { DEFAULT_EXPORT_MARGIN, normalizeLegendMapBackgroundOpacity } from "./export-layout";
 import { activateDromapEditorMap } from "@/lib/dromap/editor-project-persistence";
 import {
   bringFloatingPanelToFront,
@@ -81,6 +82,7 @@ type LocalExportSettings = {
   legendLabelLineHeight: number;
   legendSectionGap: number;
   legendMapBorderEnabled: boolean;
+  legendMapBackgroundOpacity: number;
   legendMapBorderColor: string;
   legendMapBorderWidth: number;
   legendMapBorderRadius: number;
@@ -322,7 +324,7 @@ function parseMapElementPosition(
 function getDefaultLocalExportSettings(): LocalExportSettings {
   return {
     mapInsets: [],
-    insetMargin: 0,
+    insetMargin: DEFAULT_EXPORT_MARGIN,
     mainMapPlacement: null,
     legendPlacement: null,
     legendTitle: "Légende",
@@ -349,6 +351,7 @@ function getDefaultLocalExportSettings(): LocalExportSettings {
     legendLabelLineHeight: 1.2,
     legendSectionGap: 16,
     legendMapBorderEnabled: true,
+    legendMapBackgroundOpacity: 0.72,
     legendMapBorderColor: "#ffffff",
     legendMapBorderWidth: 1,
     legendMapBorderRadius: 12,
@@ -407,6 +410,7 @@ function createLocalExportSettingsSnapshot(): LocalExportSettings {
     legendLabelLineHeight: exportState.legendLabelLineHeight,
     legendSectionGap: exportState.legendSectionGap,
     legendMapBorderEnabled: exportState.legendMapBorderEnabled,
+    legendMapBackgroundOpacity: exportState.legendMapBackgroundOpacity,
     legendMapBorderColor: exportState.legendMapBorderColor,
     legendMapBorderWidth: exportState.legendMapBorderWidth,
     legendMapBorderRadius: exportState.legendMapBorderRadius,
@@ -560,6 +564,7 @@ function normalizeLocalExportSettings(value: unknown): LocalExportSettings {
       48,
     ),
     legendMapBorderEnabled: value.legendMapBorderEnabled !== false,
+    legendMapBackgroundOpacity: normalizeLegendMapBackgroundOpacity(value.legendMapBackgroundOpacity, value.legendMapBorderEnabled !== false),
     legendMapBorderColor:
       typeof value.legendMapBorderColor === "string"
         ? value.legendMapBorderColor

@@ -38,6 +38,7 @@ export type ExportLegendAppearance = {
   labelLineHeight: number;
   sectionGap: number;
   mapBorderEnabled: boolean;
+  mapBackgroundOpacity: number;
   mapBorderColor: string;
   mapBorderWidth: number;
   mapBorderRadius: number;
@@ -115,7 +116,7 @@ type ProjectedPoint = {
 
 const TILE_SIZE = 256;
 
-export const EXPORT_PAGE_PADDING = 36;
+export const DEFAULT_EXPORT_MARGIN = 0.03;
 export const EXPORT_LAYOUT_GAP = 32;
 const PAGE_TITLE_GAP = 16;
 
@@ -199,6 +200,12 @@ export function normalizeExportHexColor(value: string, fallback = "#ffffff") {
   return fallback;
 }
 
+export function normalizeLegendMapBackgroundOpacity(value: unknown, legacyBorderEnabled?: boolean) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? clampExportNumber(value, 0, 1)
+    : legacyBorderEnabled === false ? 0 : 0.72;
+}
+
 export function normalizeLegendAppearance(
   appearance: Partial<ExportLegendAppearance>,
 ): ExportLegendAppearance {
@@ -264,6 +271,7 @@ export function normalizeLegendAppearance(
       48,
     ),
     mapBorderEnabled: appearance.mapBorderEnabled !== false,
+    mapBackgroundOpacity: normalizeLegendMapBackgroundOpacity(appearance.mapBackgroundOpacity, appearance.mapBorderEnabled),
     mapBorderColor: normalizeExportHexColor(
       appearance.mapBorderColor ?? DEFAULT_LEGEND_MAP_BORDER_COLOR,
       DEFAULT_LEGEND_MAP_BORDER_COLOR,
@@ -938,16 +946,16 @@ function createAutoExportLayout(
 
   if (legendPosition === "map") {
     const mapRect = {
-      x: EXPORT_PAGE_PADDING,
-      y: EXPORT_PAGE_PADDING,
+      x: 0,
+      y: 0,
       width: mapSize.width,
       height: mapSize.height,
     };
 
     return withMapRenderScale(
       {
-        canvasWidth: EXPORT_PAGE_PADDING * 2 + mapSize.width,
-        canvasHeight: EXPORT_PAGE_PADDING * 2 + mapSize.height,
+        canvasWidth: mapSize.width,
+        canvasHeight: mapSize.height,
         contentRect: mapRect,
         mapAreaRect: mapRect,
         mapRect,
@@ -976,19 +984,18 @@ function createAutoExportLayout(
             getRequiredBottomLegendHeight(appearance, mapLegendContent),
           );
 
-    const canvasWidth = EXPORT_PAGE_PADDING * 2 + mapSize.width;
+    const canvasWidth = mapSize.width;
     const canvasHeight =
-      EXPORT_PAGE_PADDING * 2 +
       mapSize.height +
       EXPORT_LAYOUT_GAP +
       legendHeight;
     const isTop = legendPosition === "top";
 
     const mapRect = {
-      x: EXPORT_PAGE_PADDING,
+      x: 0,
       y: isTop
-        ? EXPORT_PAGE_PADDING + legendHeight + EXPORT_LAYOUT_GAP
-        : EXPORT_PAGE_PADDING,
+        ? legendHeight + EXPORT_LAYOUT_GAP
+        : 0,
       width: mapSize.width,
       height: mapSize.height,
     };
@@ -998,18 +1005,18 @@ function createAutoExportLayout(
         canvasWidth,
         canvasHeight,
         contentRect: {
-          x: EXPORT_PAGE_PADDING,
-          y: EXPORT_PAGE_PADDING,
+          x: 0,
+          y: 0,
           width: mapSize.width,
           height: mapSize.height + EXPORT_LAYOUT_GAP + legendHeight,
         },
         mapAreaRect: mapRect,
         mapRect,
         legendRect: {
-          x: EXPORT_PAGE_PADDING,
+          x: 0,
           y: isTop
-            ? EXPORT_PAGE_PADDING
-            : EXPORT_PAGE_PADDING + mapSize.height + EXPORT_LAYOUT_GAP,
+            ? 0
+            : mapSize.height + EXPORT_LAYOUT_GAP,
           width: mapSize.width,
           height: legendHeight,
         },
@@ -1027,16 +1034,15 @@ function createAutoExportLayout(
     MAX_LEGEND_SIDE_WIDTH,
   );
   const canvasWidth =
-    EXPORT_PAGE_PADDING * 2 +
     mapSize.width +
     EXPORT_LAYOUT_GAP +
     effectiveSideWidth;
-  const canvasHeight = EXPORT_PAGE_PADDING * 2 + mapSize.height;
+  const canvasHeight = mapSize.height;
 
   if (legendPosition === "left") {
     const mapRect = {
-      x: EXPORT_PAGE_PADDING + effectiveSideWidth + EXPORT_LAYOUT_GAP,
-      y: EXPORT_PAGE_PADDING,
+      x: effectiveSideWidth + EXPORT_LAYOUT_GAP,
+      y: 0,
       width: mapSize.width,
       height: mapSize.height,
     };
@@ -1046,16 +1052,16 @@ function createAutoExportLayout(
         canvasWidth,
         canvasHeight,
         contentRect: {
-          x: EXPORT_PAGE_PADDING,
-          y: EXPORT_PAGE_PADDING,
+          x: 0,
+          y: 0,
           width: effectiveSideWidth + EXPORT_LAYOUT_GAP + mapSize.width,
           height: mapSize.height,
         },
         mapAreaRect: mapRect,
         mapRect,
         legendRect: {
-          x: EXPORT_PAGE_PADDING,
-          y: EXPORT_PAGE_PADDING,
+          x: 0,
+          y: 0,
           width: effectiveSideWidth,
           height: mapSize.height,
         },
@@ -1065,8 +1071,8 @@ function createAutoExportLayout(
   }
 
   const mapRect = {
-    x: EXPORT_PAGE_PADDING,
-    y: EXPORT_PAGE_PADDING,
+    x: 0,
+    y: 0,
     width: mapSize.width,
     height: mapSize.height,
   };
@@ -1076,16 +1082,16 @@ function createAutoExportLayout(
       canvasWidth,
       canvasHeight,
       contentRect: {
-        x: EXPORT_PAGE_PADDING,
-        y: EXPORT_PAGE_PADDING,
+        x: 0,
+        y: 0,
         width: mapSize.width + EXPORT_LAYOUT_GAP + effectiveSideWidth,
         height: mapSize.height,
       },
       mapAreaRect: mapRect,
       mapRect,
       legendRect: {
-        x: EXPORT_PAGE_PADDING + mapSize.width + EXPORT_LAYOUT_GAP,
-        y: EXPORT_PAGE_PADDING,
+        x: mapSize.width + EXPORT_LAYOUT_GAP,
+        y: 0,
         width: effectiveSideWidth,
         height: mapSize.height,
       },
@@ -1109,10 +1115,10 @@ function createFixedExportLayout(
 
   const aspectRatio = getProjectedAspectRatio(points);
   const contentRect: ExportCanvasRect = {
-    x: EXPORT_PAGE_PADDING,
-    y: EXPORT_PAGE_PADDING + topInset,
-    width: canvasWidth - EXPORT_PAGE_PADDING * 2,
-    height: canvasHeight - EXPORT_PAGE_PADDING * 2 - topInset,
+    x: 0,
+    y: topInset,
+    width: canvasWidth,
+    height: canvasHeight - topInset,
   };
 
   if (legendPosition === "map") {
@@ -1150,7 +1156,7 @@ function createFixedExportLayout(
 
     const maxBottomHeight = Math.max(
       220,
-      Math.round(contentRect.height * 0.72),
+      Math.min(Math.round(contentRect.height * 0.72), contentRect.height - EXPORT_LAYOUT_GAP - 220),
     );
     const requiredBottomHeight = getRequiredBottomLegendHeight(
       appearance,
@@ -1196,7 +1202,7 @@ function createFixedExportLayout(
           x: contentRect.x,
           y: isTop
             ? contentRect.y
-            : canvasHeight - EXPORT_PAGE_PADDING - legendHeight,
+            : canvasHeight - legendHeight,
           width: contentRect.width,
           height: legendHeight,
         },
@@ -1297,8 +1303,8 @@ function createPageTitleLayout(
   const lineHeight = fontSize * 1.12;
   return {
     rect: {
-      x: EXPORT_PAGE_PADDING,
-      y: EXPORT_PAGE_PADDING,
+      x: 0,
+      y: 0,
       width,
       height: Math.ceil(lines.length * lineHeight),
     },
@@ -1369,8 +1375,8 @@ function createBaseExportLayout(
   const { width, height } = FIXED_EXPORT_SIZES[input.exportFormat];
   const pageTitle = createPageTitleLayout(
     input.pageTitle,
-    width - EXPORT_PAGE_PADDING * 2,
-    (height - EXPORT_PAGE_PADDING * 2) / 3,
+    width,
+    height / 3,
   );
   const layout = createFixedExportLayout(
     points,
@@ -1453,7 +1459,13 @@ export function createExportLayout(input: CreateExportLayoutInput): ExportLayout
       height,
     };
   };
-  if (input.mainMapPlacement) layout.mapRect = place(layout.mapRect, input.mainMapPlacement);
+  if (input.mainMapPlacement) {
+    const box = place(layout.mapRect, input.mainMapPlacement);
+    const scale = Math.min(box.width / layout.mapRect.width, box.height / layout.mapRect.height);
+    const width = layout.mapRect.width * scale;
+    const height = layout.mapRect.height * scale;
+    layout.mapRect = { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
+  }
   if (input.legendPlacement && layout.legendRect.width && layout.legendRect.height) {
     const initialWidth = layout.legendRect.width;
     layout.legendRect = place(layout.legendRect, input.legendPlacement);

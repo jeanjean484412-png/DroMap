@@ -74,7 +74,7 @@ import {
   isDefaultLegendSection,
   type ExportLegendDisplayItem,
 } from "./export-legend-layout";
-import { getLegendEntries, type LegendEntry } from "./legend-entry";
+import { getInsetLegendMarkers, getLegendEntries, type LegendEntry } from "./legend-entry";
 import { mergeLegendEntriesWithCustomEntries } from "./export-custom-legend";
 
 import { createExportScaleBarModel, drawInsetScaleBar, getInsetScaleBarPlacement, type ExportScaleUnits } from "./export-scale";
@@ -1602,9 +1602,7 @@ function ExportLegendPreview({
         touchAction: legendPosition === "map" ? "none" : undefined,
         backgroundColor:
           legendPosition === "map"
-            ? appearance.mapBorderEnabled
-              ? hexToRgba(appearance.mapBorderColor, 0.72)
-              : "transparent"
+            ? hexToRgba(appearance.mapBorderColor, appearance.mapBackgroundOpacity)
             : backgroundColor,
         borderStyle: "solid",
         borderWidth:
@@ -1620,7 +1618,7 @@ function ExportLegendPreview({
               : "transparent"
             : colors.borderColor,
         borderRadius:
-          legendPosition === "map" && appearance.mapBorderEnabled
+          legendPosition === "map"
             ? appearance.mapBorderRadius
             : 0,
         boxShadow:
@@ -3293,6 +3291,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   const legendMapBorderEnabled = useEditorExportStore(
     (state) => state.legendMapBorderEnabled,
   );
+  const legendMapBackgroundOpacity = useEditorExportStore((state) => state.legendMapBackgroundOpacity);
   const legendMapBorderColor = useEditorExportStore(
     (state) => state.legendMapBorderColor,
   );
@@ -3471,6 +3470,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
         labelLineHeight: legendLabelLineHeight,
         sectionGap: legendSectionGap,
         mapBorderEnabled: legendMapBorderEnabled,
+        mapBackgroundOpacity: legendMapBackgroundOpacity,
         mapBorderColor: legendMapBorderColor,
         mapBorderWidth: legendMapBorderWidth,
         mapBorderRadius: legendMapBorderRadius,
@@ -3489,6 +3489,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
       legendLabelLineHeight,
       legendSectionGap,
       legendMapBorderEnabled,
+      legendMapBackgroundOpacity,
       legendMapBorderColor,
       legendMapBorderWidth,
       legendMapBorderRadius,
@@ -3496,12 +3497,13 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     ],
   );
 
-  const allLegendFeatures = useMemo(
-    () => legendFeatureOrder.length > 0
-      ? getOrderedLegendFeatures(features, legendFeatureOrder)
-      : features,
-    [features, legendFeatureOrder],
-  );
+  const mapInsets = useEditorExportStore((state) => state.mapInsets);
+  const allLegendFeatures = useMemo(() => {
+    const compositionFeatures = [...features, ...getInsetLegendMarkers(mapInsets)];
+    return legendFeatureOrder.length > 0
+      ? getOrderedLegendFeatures(compositionFeatures, legendFeatureOrder)
+      : compositionFeatures;
+  }, [features, legendFeatureOrder, mapInsets]);
 
   const mapLegendEntries = useMemo(
     () =>
@@ -3637,7 +3639,6 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   }, [appearance.symbolSize, safeLegendTitle, visibleLegendDisplayItems, visibleLegendEntries]);
 
   const insetMargin = useEditorExportStore((state) => state.insetMargin);
-  const mapInsets = useEditorExportStore((state) => state.mapInsets);
   const scaleInset = openMapElementMenu === "scale" && scaleInsetId
     ? mapInsets.find((inset) => inset.id === scaleInsetId && inset.visible !== false && inset.scaleBarEnabled)
     : undefined;
@@ -4623,7 +4624,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
             >
               {layout.pageTitle ? <ExportPageTitlePreview title={layout.pageTitle} color={mapTitleColor} /> : null}
               <div
-                className="absolute overflow-hidden border border-slate-400 bg-slate-100"
+                className={`absolute overflow-hidden bg-slate-100 ${insetMargin > 0 ? "ring-1 ring-inset ring-slate-400" : ""}`}
                 style={rectToStyle(layout.mapRect)}
               >
                 <ExportLeafletPreview features={features} mapRef={previewMapRef} symbolScale={layout.mapRenderScale} hideAttribution />

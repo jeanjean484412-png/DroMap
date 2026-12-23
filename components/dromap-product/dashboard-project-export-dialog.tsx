@@ -135,6 +135,8 @@ export function createDashboardExportInput(
     legendSectionGap: settings?.legendSectionGap ?? defaults.legendSectionGap,
     legendMapBorderEnabled:
       settings?.legendMapBorderEnabled ?? defaults.legendMapBorderEnabled,
+    legendMapBackgroundOpacity: settings?.legendMapBackgroundOpacity ??
+      (settings?.legendMapBorderEnabled === false ? 0 : defaults.legendMapBackgroundOpacity),
     legendMapBorderColor:
       settings?.legendMapBorderColor ?? defaults.legendMapBorderColor,
     legendMapBorderWidth:

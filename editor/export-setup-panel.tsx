@@ -555,6 +555,8 @@ export function ExportSetupPanel() {
   const legendMapBorderEnabled = useEditorExportStore(
     (state) => state.legendMapBorderEnabled,
   );
+  const legendMapBackgroundOpacity = useEditorExportStore((state) => state.legendMapBackgroundOpacity);
+  const setLegendMapBackgroundOpacity = useEditorExportStore((state) => state.setLegendMapBackgroundOpacity);
   const legendMapBorderColor = useEditorExportStore(
     (state) => state.legendMapBorderColor,
   );
@@ -843,6 +845,7 @@ export function ExportSetupPanel() {
       legendLabelLineHeight,
       legendSectionGap,
       legendMapBorderEnabled,
+      legendMapBackgroundOpacity,
       legendMapBorderColor,
       legendMapBorderWidth,
       legendMapBorderRadius,
@@ -2427,6 +2430,15 @@ export function ExportSetupPanel() {
                 <div className="mb-3 text-sm font-medium text-slate-900">
                   Apparence de la légende
                 </div>
+
+                {legendPosition === "map" ? (
+                  <label className="mb-3 grid gap-1 text-xs font-medium text-slate-700">
+                    <span>Opacité du fond · {Math.round(legendMapBackgroundOpacity * 100)} %</span>
+                    <input type="range" min={0} max={100}
+                      value={Math.round(legendMapBackgroundOpacity * 100)}
+                      onChange={(event) => setLegendMapBackgroundOpacity(event.currentTarget.valueAsNumber / 100)} />
+                  </label>
+                ) : null}
 
                 <button
                   type="button"

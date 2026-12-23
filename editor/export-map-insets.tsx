@@ -7,7 +7,7 @@ import {
 } from "@/lib/dromap/map-insets";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import { useEditorExportStore } from "@/stores/editor-export";
-import type { ExportCanvasRect } from "./export-layout";
+import { getProjectedBounds, getWorkspaceBoundsPoints, type ExportCanvasRect } from "./export-layout";
 import { InsetArtwork } from "./inset-artwork";
 import { ColorPicker } from "./color-picker";
 
@@ -349,9 +349,8 @@ function InsetFrame({
           if (!delta) return;
           event.preventDefault();
           updateInset(inset.id, moveInset(rect, page, inset.width, delta[0] * page.width * 0.02, delta[1] * page.height * 0.02));
-        }}>
-        <InsetArtwork inset={inset} width={rect.width} height={rect.height} />
-      </button>
+        }} />
+      <InsetArtwork inset={inset} width={rect.width} height={rect.height} />
       {inset.frame !== false || inset.title.trim() ? (
         <canvas aria-hidden="true" ref={frameCanvas} width={Math.ceil(rect.width + 2 * framePadding)} height={Math.ceil(rect.height + 2 * framePadding)}
           className="pointer-events-none absolute"
@@ -392,10 +391,24 @@ export function ExportInsetFrames({ page, mainBounds, mainRect, scale, selectedI
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, page.width, page.height);
+    // Leaflet ajuste la zone au rectangle sans l’étirer, y compris si la carte a été redimensionnée.
+    const bounds = getWorkspaceBoundsPoints(mainBounds);
+    if (!bounds) return;
+    const projected = getProjectedBounds(bounds, 0);
+    if (!projected.width || !projected.height) return;
+    const fitScale = Math.min(mainRect.width / projected.width, mainRect.height / projected.height);
+    const width = projected.width * fitScale;
+    const height = projected.height * fitScale;
+    const mapViewport = {
+      x: mainRect.x + (mainRect.width - width) / 2,
+      y: mainRect.y + (mainRect.height - height) / 2,
+      width,
+      height,
+    };
     for (const original of insets) {
       if (original.visible === false) continue;
       const inset = draft?.id === original.id ? { ...original, ...draft.patch } : original;
-      drawInsetDelimitations(ctx, inset, getInsetRect(inset, page), mainBounds, mainRect);
+      drawInsetDelimitations(ctx, inset, getInsetRect(inset, page), mainBounds, mapViewport);
     }
   }, [insets, draft, page, mainBounds, mainRect]);
 

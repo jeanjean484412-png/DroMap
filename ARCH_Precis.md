@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 23 décembre 2026 · Rendu des fonds OpenFreeMap avec captures validées, réutilisation à court terme et mémoire graphique bornée en haute qualité. Actualisation des miniatures avec contrôle du fond.
+Dernière mise à jour · 23 décembre 2026 · Relance des aperçus d’encarts, projection de leurs délimitations et réglages de composition partagés entre aperçu et export.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -277,12 +277,12 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/export-controls.tsx`](editor/export-controls.tsx) · Commandes d’export, composition et déclenchement de la sortie. Repères `ExportControls`.
 - [`editor/export-custom-legend.ts`](editor/export-custom-legend.ts) · Modèle et normalisation des entrées personnalisées de légende. Repères `getCustomLegendGroupKey`, `normalizeLegendSymbolStyle`, `createLegendFeatureWithSymbolStyle`, `createCustomLegendEntries`.
 - [`editor/export-download.ts`](editor/export-download.ts) · Fabrique le fichier issu du rendu et déclenche le téléchargement. Repères `SatelliteCoverageError`, `downloadFeaturesAsCsv`, `getWorkspaceBoundsFromDromapFeatures`, `parseGeoJsonToDromapFeatures`. Le rendu canvas applique le placement des crédits et précharge les drapeaux utilisés par les objets, les décorations et les entrées de légende.
-- [`editor/export-layout.ts`](editor/export-layout.ts) · Calcule le positionnement des éléments de la composition. Repères `clampExportNumber`, `normalizeExportHexColor`, `normalizeLegendAppearance`, `getWorkspaceBoundsPoints`.
+- [`editor/export-layout.ts`](editor/export-layout.ts) · Calcule le positionnement des éléments et la marge de page. Normalise l’opacité du fond de la légende sur carte, y compris les anciens projets. Repères `DEFAULT_EXPORT_MARGIN`, `normalizeLegendAppearance`, `getWorkspaceBoundsPoints`.
 - [`editor/export-leaflet-preview.tsx`](editor/export-leaflet-preview.tsx) · Carte Leaflet dédiée à l’aperçu d’export. Repères `ExportLeafletPreview`.
 - [`editor/export-legend-controls.tsx`](editor/export-legend-controls.tsx) · Commandes de réglage des légendes d’export. Repères `ExportLegendControls`.
 - [`editor/export-legend-layout.ts`](editor/export-legend-layout.ts) · Mesure et dispose les symboles et textes de légende. Repères `getExportLegendGlobalSymbolScale`, `isDefaultLegendSection`, `createExportLegendDisplayItems`, `wrapLegendTextLines`.
 - [`editor/export-map-element-artwork.ts`](editor/export-map-element-artwork.ts) · Visuels des éléments cartographiques placés dans la composition. Repères `SCALE_BAR_ARTWORK`, `NORTH_ARROW_ARTWORK`.
-- [`editor/export-map-insets.tsx`](editor/export-map-insets.tsx) · Rendu et positionnement des encarts de carte pour l’export. Repères `updateInset`, `ExportInsetControls`, `InsetMarginControl`, `ExportMainMapFrame`.
+- [`editor/export-map-insets.tsx`](editor/export-map-insets.tsx) · Rendu et positionnement des encarts. Projette leurs délimitations sur la zone occupée par le fond dans l’aperçu. Repères `ExportInsetControls`, `ExportInsetFrames`, `InsetMarginControl`, `ExportMainMapFrame`.
 - [`editor/export-north-arrow.ts`](editor/export-north-arrow.ts) · Construction du repère de nord exportable. Repères `createExportNorthArrowPlacement`, `drawExportNorthArrowOnCanvas`, `ExportNorthArrowPlacement`.
 - [`editor/export-preview-disposal.ts`](editor/export-preview-disposal.ts) · Libère les ressources utilisées par les aperçus d’export. Repères `isExportPreviewRetiring`, `disposeExportPreviewLayers`.
 - [`editor/export-preview-scene.tsx`](editor/export-preview-scene.tsx) · Compose l’aperçu de rendu avec carte, encarts, crédits et éléments de mise en page. Repères `ExportPreviewScene`.
@@ -320,11 +320,11 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/graphic-zoom-controls.tsx`](editor/graphic-zoom-controls.tsx) · Commandes de zoom graphique. Repères `GraphicZoomControls`.
 - [`editor/graphic-zoom-viewport.tsx`](editor/graphic-zoom-viewport.tsx) · Applique le zoom graphique à la zone affichée. Repères `GraphicZoomViewport`.
 - [`editor/import-launcher-events.ts`](editor/import-launcher-events.ts) · Canal d’événements pour l’ouverture des outils d’import. Repères `DROMAP_OPEN_BUILDINGS_IMPORT_EVENT`, `DROMAP_OPEN_ROUTES_IMPORT_EVENT`.
-- [`editor/inset-artwork.tsx`](editor/inset-artwork.tsx) · Éléments graphiques et décoratifs des encarts. Repères `InsetArtwork`.
+- [`editor/inset-artwork.tsx`](editor/inset-artwork.tsx) · Charge l’image d’un encart et propose de relancer le chargement après un échec persistant. Repère `InsetArtwork`.
 - [`editor/inset-editing-workspace.tsx`](editor/inset-editing-workspace.tsx) · Isole l’édition de la carte d’un encart et ses interactions. Repères `InsetEditingWorkspace`.
 - [`editor/layers-panel.tsx`](editor/layers-panel.tsx) · Interface de gestion des calques, visibilité et ordre. Repères `LayersPanel`.
 - [`editor/leaflet-feature-zoom.ts`](editor/leaflet-feature-zoom.ts) · Cadre un objet Leaflet à partir de sa géométrie. Repères `getLeafletEventZoom`, `scaleLeafletPointArtwork`.
-- [`editor/legend-entry.ts`](editor/legend-entry.ts) · Contrat et utilitaires d’entrée de légende. Repères `getLegendFeatureLabel`, `getLegendFeatureTypeLabel`, `getLegendDedupeKey`, `getLegendEntries`.
+- [`editor/legend-entry.ts`](editor/legend-entry.ts) · Construit les entrées de légende et collecte les marqueurs des encarts visibles. Repères `getInsetLegendMarkers`, `getLegendDedupeKey`, `getLegendEntries`.
 - [`editor/legend-panel.tsx`](editor/legend-panel.tsx) · Légende et interactions dans l’éditeur de carte. Le choix du pictogramme d’un objet utilise la recherche commune. Repères `LegendPanel`, `LegendPanelMode`, `LegendPanelVariant`. Les réglages individuels et groupés excluent les drapeaux des changements de couleur.
 - [`editor/line-arrow.ts`](editor/line-arrow.ts) · Calcule et dessine les flèches des tracés. Repères `featureHasArrowStart`, `featureHasArrowEnd`, `featureHasLineArrow`, `featureHasNatoBoundary`.
 - [`editor/map-dock-button.tsx`](editor/map-dock-button.tsx) · Bouton réutilisé dans le dock de la carte. Repères `MapDockButton`.
@@ -342,7 +342,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/nato-catalogue-picker.tsx`](editor/nato-catalogue-picker.tsx) · Sélecteur et recherche dans le catalogue OTAN. Repères `NatoCataloguePicker`.
 - [`editor/nato-marker-options.tsx`](editor/nato-marker-options.tsx) · Interface de réglage des marqueurs OTAN. Repères `NatoFillOpacity`, `NatoBoundaryEchelon`, `NatoMissionAffiliation`, `NatoMarkerOptions`.
 - [`editor/nato-marker-symbols.ts`](editor/nato-marker-symbols.ts) · Résolution et construction des visuels de marqueurs OTAN. Repères `getNatoMissionGeometry`, `getNatoMissionBounds`, `NATO_MARKER_SYMBOLS`, `NATO_MISSION_SYMBOLS`.
-- [`editor/openfreemap-maplibre.ts`](editor/openfreemap-maplibre.ts) · Configuration des styles OpenFreeMap pour MapLibre. Repères `resolveDromapMapLibreStyle`, `ensureMapLibreGl`, `ensureMapLibreLeaflet`, `applyMapLibreBasemapPass`.
+- [`editor/openfreemap-maplibre.ts`](editor/openfreemap-maplibre.ts) · Charge les styles et capture les fonds vectoriels. Recadre les captures aux limites projetées de la zone. Repères `resolveDromapMapLibreStyle`, `ensureMapLibreGl`, `renderMapLibreStyleToCanvas`.
 - [`editor/overture-buildings-client.ts`](editor/overture-buildings-client.ts) · Lance les demandes de bâtiments Overture côté navigateur. Repères `downloadOvertureBuildings`, `enrichBuildingNamesFromOverturePlaces`.
 - [`editor/overture-buildings-protocol.ts`](editor/overture-buildings-protocol.ts) · Types de messages du worker de bâtiments Overture. Repères `OvertureWorkerRequest`, `OvertureWorkerResult`, `OvertureWorkerMessage`.
 - [`editor/overture-buildings-runtime.ts`](editor/overture-buildings-runtime.ts) · Charge et interroge les données de bâtiments Overture. Repères `OvertureBuildingsError`, `downloadOvertureBuildings`, `enrichBuildingNamesFromOverturePlaces`, `OvertureBuildingsResult`.

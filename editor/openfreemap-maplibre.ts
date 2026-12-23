@@ -750,7 +750,7 @@ async function captureMapLibreCanvas(
   const height = Math.max(1, Math.round(input.height));
   const detailLeafletZoom = getSafeDetailZoom(input.detailLeafletZoom);
   const fallbackLeafletZoom = Math.max(0, Math.log2(Math.max(width, height) / TILE_SIZE));
-  const renderLeafletZoom = detailLeafletZoom ?? fallbackLeafletZoom;
+  const renderLeafletZoom = Math.max(-MAPLIBRE_LEAFLET_ZOOM_OFFSET, detailLeafletZoom ?? fallbackLeafletZoom);
   const renderGeometry = getStaticRenderGeometry(input.bounds, renderLeafletZoom);
   const isOpenFreeMap = input.styleUrl.startsWith(OPENFREEMAP_STYLE_PREFIX);
   const expectsVectorTiles = isOpenFreeMap && input.pass !== "symbols";
@@ -848,7 +848,13 @@ async function captureMapLibreCanvas(
 
     outputContext.imageSmoothingEnabled = true;
     outputContext.imageSmoothingQuality = "high";
-    outputContext.drawImage(sourceCanvas, 0, 0, snapshotWidth, snapshotHeight);
+    // Le conteneur CSS est arrondi au pixel supérieur. Recadrer sur la zone
+    // projetée exacte avant la composition avec les limites et les objets.
+    const sourceWidth = renderGeometry.width / cssWidth * sourceCanvas.width;
+    const sourceHeight = renderGeometry.height / cssHeight * sourceCanvas.height;
+    outputContext.drawImage(sourceCanvas,
+      (sourceCanvas.width - sourceWidth) / 2, (sourceCanvas.height - sourceHeight) / 2,
+      sourceWidth, sourceHeight, 0, 0, snapshotWidth, snapshotHeight);
     if (expectsVectorTiles) assertVisibleBasemapCanvas(outputCanvas);
 
     return outputCanvas;
