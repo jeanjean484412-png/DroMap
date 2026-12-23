@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 23 décembre 2026 · Validation du fond vectoriel des exports et nouvelle tentative de chargement des tuiles OpenFreeMap en cas d’échec.
+Dernière mise à jour · 23 décembre 2026 · Rendu des fonds OpenFreeMap avec captures validées, réutilisation à court terme et mémoire graphique bornée en haute qualité. Actualisation des miniatures avec contrôle du fond.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -185,7 +185,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/product-navigation.tsx`](components/dromap-product/product-navigation.tsx) · Navigation commune des écrans produit. Repères `DromapProductNavigation`.
 - [`components/dromap-product/product-runtime.tsx`](components/dromap-product/product-runtime.tsx) · Contexte des capacités de l’éditeur, des restrictions et des droits d’export. Repères `DromapProductRuntimeProvider`, `useDromapProductRuntime`.
 - [`components/dromap-product/product-shell.tsx`](components/dromap-product/product-shell.tsx) · Enveloppe commune des écrans dans l’espace produit. Repères `DromapProductShell`.
-- [`components/dromap-product/project-autosave.tsx`](components/dromap-product/project-autosave.tsx) · Souscrit aux stores, crée les snapshots et coordonne sauvegarde locale, cloud et sauvegarde explicite. Repères `DromapProjectAutosaveProvider`, `useDromapProjectSave`.
+- [`components/dromap-product/project-autosave.tsx`](components/dromap-product/project-autosave.tsx) · Souscrit aux stores, crée les snapshots et coordonne sauvegarde locale, cloud et sauvegarde explicite. Actualise les miniatures à la première ouverture de chaque projet dans la session et conserve l’image précédente si le fond échoue. Repères `DromapProjectAutosaveProvider`, `useDromapProjectSave`.
 - [`components/dromap-product/project-editor-client.tsx`](components/dromap-product/project-editor-client.tsx) · Charge le projet, installe la persistance et compose l’édition ou le rendu. Repères `DromapProjectEditorClient`.
 - [`components/dromap-product/project-editor-topbar.tsx`](components/dromap-product/project-editor-topbar.tsx) · Barre supérieure d’un projet, navigation entre ses vues et commandes contextuelles. Repères `DromapProjectEditorTopbar`.
 - [`components/dromap-product/project-info-dialog.tsx`](components/dromap-product/project-info-dialog.tsx) · Affichage et modification des informations d’un projet. Repères `DromapProjectInfoDialog`.
@@ -462,7 +462,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`lib/dromap/project-payload-worker-client.ts`](lib/dromap/project-payload-worker-client.ts) · Client navigateur du worker d’encodage des projets. Repères `encodeProjectInWorker`.
 - [`lib/dromap/project-payload.worker.ts`](lib/dromap/project-payload.worker.ts) · Traite l’encodage ou le décodage de projets en arrière-plan.
 - [`lib/dromap/project-quota.ts`](lib/dromap/project-quota.ts) · Règles de quota et données du plafond de projets. Repères `hasReachedDromapProjectQuota`.
-- [`lib/dromap/project-thumbnail.ts`](lib/dromap/project-thumbnail.ts) · Construit les miniatures de projet depuis l’éditeur. Repères `createDromapProjectThumbnailDataUrl`.
+- [`lib/dromap/project-thumbnail.ts`](lib/dromap/project-thumbnail.ts) · Construit les miniatures de projet depuis l’éditeur et exige une couverture complète du fond raster, avec recours aux tuiles parentes. Repères `createDromapProjectThumbnailDataUrl`.
 - [`lib/dromap/publication-source.ts`](lib/dromap/publication-source.ts) · Modèle, transformations et normalisation de la source publiable. Repères `fetchDromapPublicationSource`, `DromapPublicationSourceResult`.
 - [`lib/dromap/publications.ts`](lib/dromap/publications.ts) · Contrats et appels client pour les publications. Repères `isDromapSubscriberPlan`, `normalizeDromapPublicationAccessMode`, `getDromapPublicationAccessLabel`, `dromapPublicationModeAllowsExport`.
 - [`lib/dromap/release-mode.ts`](lib/dromap/release-mode.ts) · Interprète le mode de livraison et les indicateurs bêta. Repères `DROMAP_BETA`, `DROMAP_BETA_PROJECT_LIMIT`, `DROMAP_BETA_NOTICE`.

@@ -46,24 +46,36 @@ function setupDom(t) {
 
 test("les exports OpenFreeMap réessaient une panne de tuiles et refusent un fond vide", async (t) => {
   const { document, window } = setupDom(t);
-  const cachePolicies = [];
+  const captureOptions = [];
   let mode = "transient";
   let removed = 0;
   t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => ({ version: 8 }) }));
-  t.mock.method(window.HTMLCanvasElement.prototype, "getContext", () => ({
-    drawImage() {},
-    getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, mode === "transparent" ? 0 : 255]) }),
-  }));
+  const canvasPixels = new WeakMap();
+  t.mock.method(window.HTMLCanvasElement.prototype, "getContext", function () {
+    return {
+      drawImage: (source) => canvasPixels.set(this, canvasPixels.get(source)),
+      getImageData: () => ({ data: new Uint8ClampedArray([0, 0, 0, canvasPixels.get(this) ?? 0]) }),
+    };
+  });
   window.maplibregl = {
     Map: class extends EventEmitter {
       constructor(options) {
         super();
         this.cache = options.transformRequest("https://tiles.openfreemap.org/planet/tiles/0/0/0.pbf").cache;
-        cachePolicies.push(this.cache);
+        captureOptions.push({
+          cache: this.cache,
+          pixels: parseInt(options.container.style.width) * parseInt(options.container.style.height) * options.pixelRatio ** 2,
+        });
       }
 
       setStyle() { this.emit("style.load"); }
-      getCanvas() { return document.createElement("canvas"); }
+      getCanvas() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 400;
+        canvas.height = 300;
+        canvasPixels.set(canvas, mode === "transparent" || mode === "graphics" && this.cache === "force-cache" ? 0 : 255);
+        return canvas;
+      }
       remove() { removed += 1; }
 
       triggerRepaint() {
@@ -82,23 +94,32 @@ test("les exports OpenFreeMap réessaient une panne de tuiles et refusent un fon
     bounds: { southWest: { lat: 48, lng: 2 }, northEast: { lat: 49, lng: 3 } },
     width: 400,
     height: 300,
+    fitToDrawingBuffer: true,
   };
 
   for (const style of ["liberty", "positron"]) {
-    const canvas = await renderMapLibreStyleToCanvas({
-      ...input, styleUrl: `https://tiles.openfreemap.org/styles/${style}`,
-    });
+    const request = { ...input, styleUrl: `https://tiles.openfreemap.org/styles/${style}` };
+    const canvas = await renderMapLibreStyleToCanvas(request);
     assert.equal(canvas.width, 400);
-    assert.deepEqual(cachePolicies.splice(0), ["force-cache", "reload"]);
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      assert.equal(await renderMapLibreStyleToCanvas(request), canvas);
+    }
+    assert.deepEqual(captureOptions.splice(0).map(({ cache }) => cache), ["force-cache", "reload"]);
   }
 
   const styleUrl = "https://tiles.openfreemap.org/styles/liberty";
   mode = "missing";
-  await assert.rejects(renderMapLibreStyleToCanvas({ ...input, styleUrl }), /Aucune tuile OpenFreeMap/);
+  await assert.rejects(renderMapLibreStyleToCanvas({ ...input, styleUrl, width: 401 }), /Aucune tuile OpenFreeMap/);
   mode = "transparent";
-  await assert.rejects(renderMapLibreStyleToCanvas({ ...input, styleUrl }), /n’a produit aucune image/);
+  await assert.rejects(renderMapLibreStyleToCanvas({ ...input, styleUrl, width: 402 }), /n’a produit aucune image/);
   await renderMapLibreStyleToCanvas({ ...input, styleUrl, pass: "symbols" });
-  assert.equal(removed, 9);
+  captureOptions.length = 0;
+  mode = "graphics";
+  await renderMapLibreStyleToCanvas({ ...input, styleUrl, width: 8800, height: 5200, detailLeafletZoom: 14 });
+  assert.deepEqual(captureOptions.map(({ cache }) => cache), ["force-cache", "reload"]);
+  assert.ok(captureOptions[0].pixels <= 8_388_609 && captureOptions[0].pixels > 2_097_153);
+  assert.ok(captureOptions[1].pixels <= 2_097_153);
+  assert.equal(removed, 11);
   assert.equal(document.querySelectorAll('div[aria-hidden="true"]').length, 0);
 });
 

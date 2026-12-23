@@ -95,6 +95,7 @@ export async function createDromapProjectThumbnailDataUrl(
     workspaceBasemapZoom: snapshot.workspaceBasemapZoom ?? null,
     workspaceBasemapBaseZoom: snapshot.workspaceBasemapBaseZoom ?? null,
     basemapId: snapshot.basemapId,
+    requireCompleteBasemap: true,
     showBasemapLabels:
       snapshot.showBasemapLabels ?? exportSettings.showBasemapLabels,
     mapTitle: exportSettings.mapTitle,

@@ -27,6 +27,7 @@ type SaveReason = "manual" | "automatic" | "navigation" | "unload";
 type ThumbnailSnapshot = Parameters<typeof createDromapProjectThumbnailDataUrl>[0];
 
 const latestThumbnailJobs = new Map<string, object>();
+const refreshedThumbnails = new Set<string>();
 
 type ProjectSaveContextValue = {
   saveNow: (reason?: SaveReason) => Promise<boolean>;
@@ -105,13 +106,19 @@ export function DromapProjectAutosaveProvider({
   ) => {
     const job = {};
     latestThumbnailJobs.set(projectId, job);
-    void createDromapProjectThumbnailDataUrl(snapshot)
+    return createDromapProjectThumbnailDataUrl(snapshot)
       .then((dataUrl) => {
         if (dataUrl && canPublish() && latestThumbnailJobs.get(projectId) === job) {
           setProjectThumbnail(projectId, dataUrl);
+          refreshedThumbnails.add(projectId);
+          return true;
         }
+        return false;
       })
-      .catch((error) => console.warn("DroMap : génération de la miniature impossible.", error))
+      .catch((error) => {
+        console.warn("DroMap : génération de la miniature impossible.", error);
+        return false;
+      })
       .finally(() => {
         if (latestThumbnailJobs.get(projectId) === job) latestThumbnailJobs.delete(projectId);
       });
@@ -203,24 +210,26 @@ export function DromapProjectAutosaveProvider({
   );
 
   useEffect(() => {
-    const hasThumbnail = () => Boolean(useDromapProductStore
-      .getState()
-      .projects.find((item) => item.id === projectId)?.thumbnailDataUrl);
-
-    if (hasThumbnail()) return;
+    if (refreshedThumbnails.has(projectId)) return;
 
     let cancelled = false;
+    let attempts = 0;
     let timerId: number | null = null;
     let idleId: number | null = null;
 
     const generateWhenStable = () => {
-      if (cancelled || hasThumbnail()) return;
+      if (cancelled || refreshedThumbnails.has(projectId)) return;
       if (isTourSimulationActive() || latestThumbnailJobs.has(projectId)) {
         timerId = window.setTimeout(generateWhenStable, 700);
         return;
       }
 
-      generateThumbnail(undefined, () => !cancelled);
+      attempts += 1;
+      void generateThumbnail(undefined, () => !cancelled).then((published) => {
+        if (!published && !cancelled && attempts < 2) {
+          timerId = window.setTimeout(generateWhenStable, 2500);
+        }
+      });
     };
 
     timerId = window.setTimeout(() => {

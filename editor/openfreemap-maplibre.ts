@@ -37,6 +37,11 @@ const MAPLIBRE_LEAFLET_ZOOM_OFFSET = -1;
 const MAX_EXPORT_PIXEL_RATIO = 4;
 const OPENFREEMAP_STYLE_PREFIX = "https://tiles.openfreemap.org/styles/";
 const OPENFREEMAP_TILE_PREFIX = "https://tiles.openfreemap.org/planet/";
+const MAX_CACHED_RENDER_PIXELS = 4_000_000;
+const RENDER_CACHE_TTL_MS = 60_000;
+const MAX_VECTOR_BUFFER_PIXELS = 8_388_608;
+const RETRY_VECTOR_BUFFER_PIXELS = 2_097_152;
+const recentRenders = new Map<string, { canvas: HTMLCanvasElement; expiresAt: number }>();
 
 type MapLibreConstructor = new (options: Record<string, unknown>) => any;
 
@@ -693,17 +698,46 @@ type MapLibreCanvasRenderInput = {
   detailLeafletZoom?: number | null;
   renderWorldCopies?: boolean;
   pass?: MapLibreBasemapPass;
+  fitToDrawingBuffer?: boolean;
 };
 
 export async function renderMapLibreStyleToCanvas(input: MapLibreCanvasRenderInput) {
+  const isOpenFreeMap = input.styleUrl.startsWith(OPENFREEMAP_STYLE_PREFIX);
+  const width = Math.max(1, Math.round(input.width));
+  const height = Math.max(1, Math.round(input.height));
+  const cacheKey = isOpenFreeMap && input.fitToDrawingBuffer && width * height <= MAX_CACHED_RENDER_PIXELS
+    ? JSON.stringify([
+      input.styleUrl, input.pass ?? "full", input.renderWorldCopies ?? true,
+      width, height, input.detailLeafletZoom ?? null,
+      input.bounds.southWest.lat, input.bounds.southWest.lng,
+      input.bounds.northEast.lat, input.bounds.northEast.lng,
+    ])
+    : null;
+  for (const [key, render] of recentRenders) {
+    if (render.expiresAt <= Date.now()) recentRenders.delete(key);
+  }
+  const cached = cacheKey && recentRenders.get(cacheKey);
+  if (cached) return cached.canvas;
+
   const maplibregl = await ensureMapLibreGl();
   const resolvedStyle = await resolveDromapMapLibreStyle(input.styleUrl);
+  let canvas: HTMLCanvasElement;
   try {
-    return await captureMapLibreCanvas(maplibregl.Map, resolvedStyle, input, "force-cache");
+    canvas = await captureMapLibreCanvas(maplibregl.Map, resolvedStyle, input, "force-cache");
   } catch (error) {
-    if (!input.styleUrl.startsWith(OPENFREEMAP_STYLE_PREFIX)) throw error;
-    return captureMapLibreCanvas(maplibregl.Map, resolvedStyle, input, "reload");
+    if (!isOpenFreeMap) throw error;
+    canvas = await captureMapLibreCanvas(maplibregl.Map, resolvedStyle, input, "reload");
   }
+
+  if (cacheKey) {
+    // Deux entrées permettent de conserver le fond et sa passe d’écritures.
+    recentRenders.set(cacheKey, { canvas, expiresAt: Date.now() + RENDER_CACHE_TTL_MS });
+    const oldestKey = recentRenders.keys().next().value;
+    if (recentRenders.size > 2 && oldestKey) recentRenders.delete(oldestKey);
+  }
+
+  // Le canvas appartient au moteur de rendu. Les appelants le dessinent sans le modifier.
+  return canvas;
 }
 
 async function captureMapLibreCanvas(
@@ -718,14 +752,19 @@ async function captureMapLibreCanvas(
   const fallbackLeafletZoom = Math.max(0, Math.log2(Math.max(width, height) / TILE_SIZE));
   const renderLeafletZoom = detailLeafletZoom ?? fallbackLeafletZoom;
   const renderGeometry = getStaticRenderGeometry(input.bounds, renderLeafletZoom);
-  const expectsVectorTiles = input.styleUrl.startsWith(OPENFREEMAP_STYLE_PREFIX) && input.pass !== "symbols";
+  const isOpenFreeMap = input.styleUrl.startsWith(OPENFREEMAP_STYLE_PREFIX);
+  const expectsVectorTiles = isOpenFreeMap && input.pass !== "symbols";
   const cssWidth = Math.max(1, Math.ceil(renderGeometry.width));
   const cssHeight = Math.max(1, Math.ceil(renderGeometry.height));
-  const renderPixelRatio = clamp(
+  const requestedRatio = clamp(
     Math.max(width / cssWidth, height / cssHeight, 1),
     1,
     MAX_EXPORT_PIXEL_RATIO,
   );
+  const bufferBudget = tileCache === "reload" ? RETRY_VECTOR_BUFFER_PIXELS : MAX_VECTOR_BUFFER_PIXELS;
+  const renderPixelRatio = isOpenFreeMap && input.fitToDrawingBuffer
+    ? Math.min(requestedRatio, Math.sqrt(bufferBudget / (cssWidth * cssHeight)))
+    : requestedRatio;
 
   const container = document.createElement("div");
   container.style.position = "fixed";
@@ -791,15 +830,17 @@ async function captureMapLibreCanvas(
     const sourceCanvas = map.getCanvas() as HTMLCanvasElement;
     const fatalError = errorMonitor.getFatalError();
     if (fatalError) throw fatalError;
-    if (expectsVectorTiles) {
-      if (!hasLoadedVectorTile) throw new Error("Aucune tuile OpenFreeMap n’a été chargée.");
-      assertVisibleBasemapCanvas(sourceCanvas);
-    }
+    if (expectsVectorTiles && !hasLoadedVectorTile) throw new Error("Aucune tuile OpenFreeMap n’a été chargée.");
+    if (!sourceCanvas.width || !sourceCanvas.height) throw new Error("Le fond vectoriel n’a produit aucune image.");
+    // Conserver les pixels rendus. La composition se charge de la taille finale.
+    const snapshotWidth = input.fitToDrawingBuffer ? Math.min(width, sourceCanvas.width) : width;
+    const snapshotHeight = input.fitToDrawingBuffer ? Math.min(height, sourceCanvas.height) : height;
     const outputCanvas = document.createElement("canvas");
-    outputCanvas.width = width;
-    outputCanvas.height = height;
+    outputCanvas.width = snapshotWidth;
+    outputCanvas.height = snapshotHeight;
 
-    const outputContext = outputCanvas.getContext("2d");
+    // Figé sur le CPU avant de libérer le contexte WebGL d’origine.
+    const outputContext = outputCanvas.getContext("2d", { willReadFrequently: true });
 
     if (!outputContext) {
       throw new Error("Impossible de créer le canvas du fond vectoriel.");
@@ -807,7 +848,8 @@ async function captureMapLibreCanvas(
 
     outputContext.imageSmoothingEnabled = true;
     outputContext.imageSmoothingQuality = "high";
-    outputContext.drawImage(sourceCanvas, 0, 0, width, height);
+    outputContext.drawImage(sourceCanvas, 0, 0, snapshotWidth, snapshotHeight);
+    if (expectsVectorTiles) assertVisibleBasemapCanvas(outputCanvas);
 
     return outputCanvas;
   } finally {

@@ -209,6 +209,7 @@ export type DownloadCanvasExportInput = {
   workspaceBasemapZoom: number | null;
   workspaceBasemapBaseZoom?: number | null;
   basemapId?: DromapBasemapId;
+  requireCompleteBasemap?: boolean;
   showBasemapLabels?: boolean;
   mapTitle?: string;
   mapTitlePosition?: ExportLegendMapPosition;
@@ -923,6 +924,7 @@ async function drawTiles(
   basemap: DromapBasemapConfig,
   quality: ExportVisualQuality,
   onProgress?: VisualExportProgressCallback,
+  requireCompleteBasemap = false,
 ) {
   const zoom = chooseTileZoom(
     points,
@@ -953,7 +955,7 @@ async function drawTiles(
     }),
   );
 
-  if (basemap.id === "ign-satellite" && missingTiles.length) {
+  if ((basemap.id === "ign-satellite" || requireCompleteBasemap) && missingTiles.length) {
     for (let fallbackZoom = zoom - 1; fallbackZoom >= 0 && missingTiles.length; fallbackZoom--) {
       const factor = 2 ** (zoom - fallbackZoom);
       const getParent = ({ tileX, tileY }: TileCoordinates) => ({
@@ -983,7 +985,7 @@ async function drawTiles(
           drawTile,
           (completed, total) => onProgress?.({
             percent: 75 + Math.floor(8 * (zoom - fallbackZoom - 1 + completed / total) / zoom),
-            label: "Complément des images satellite…",
+            label: "Complément du fond de carte…",
           }),
           [...parents.values()],
         );
@@ -997,6 +999,7 @@ async function drawTiles(
 
   ctx.restore();
   if (basemap.id === "ign-satellite" && missingTiles.length) throw new SatelliteCoverageError();
+  if (requireCompleteBasemap && missingTiles.length) throw new Error("Le fond de carte est incomplet.");
 
   return {
     zoom,
@@ -1018,6 +1021,7 @@ async function drawMapLibreBasemap(
   showBasemapLabels: boolean,
   stackBasemapSymbols: boolean,
   onProgress?: VisualExportProgressCallback,
+  requireCompleteBasemap = false,
 ) {
   const zoom = chooseMapLibreDetailZoom(
     points,
@@ -1046,6 +1050,7 @@ async function drawMapLibreBasemap(
         width: mapRect.width * pixelRatio,
         height: mapRect.height * pixelRatio,
         detailLeafletZoom: zoom,
+        fitToDrawingBuffer: true,
       };
       const splitSymbols = showBasemapLabels && stackBasemapSymbols;
       const mapCanvas = await renderMapLibreStyleToCanvas({
@@ -1060,7 +1065,6 @@ async function drawMapLibreBasemap(
         mapRect.width,
         mapRect.height,
       );
-      mapCanvas.width = 0;
 
       if (splitSymbols) {
         basemapSymbols = await renderMapLibreStyleToCanvas({ ...renderOptions, pass: "symbols" });
@@ -1093,6 +1097,7 @@ async function drawMapLibreBasemap(
         fallbackBasemap,
         quality,
         onProgress,
+        requireCompleteBasemap,
       );
     }
   }
@@ -1120,6 +1125,7 @@ async function drawBasemap(
   showBasemapLabels: boolean,
   stackBasemapSymbols: boolean,
   onProgress?: VisualExportProgressCallback,
+  requireCompleteBasemap = false,
 ): Promise<{
   zoom: number;
   projectedNorthWest: ProjectedPoint;
@@ -1140,6 +1146,7 @@ async function drawBasemap(
       showBasemapLabels,
       stackBasemapSymbols,
       onProgress,
+      requireCompleteBasemap,
     );
   }
 
@@ -1152,6 +1159,7 @@ async function drawBasemap(
     basemap,
     quality,
     onProgress,
+    requireCompleteBasemap,
   );
 }
 
@@ -4984,6 +4992,7 @@ async function drawMapArtwork(
     input.showBasemapLabels !== false,
     hasVisibleGeoJson || featuresBelowBasemapLabels.length > 0,
     onProgress,
+    input.requireCompleteBasemap,
   );
 
   onProgress?.({ percent: 86, label: "Composition de la carte et de la légende…" });
@@ -5042,7 +5051,6 @@ async function drawMapArtwork(
     if (projection.basemapSymbols) {
       const { x, y, width, height } = layout.mapRect;
       ctx.drawImage(projection.basemapSymbols, x, y, width, height);
-      projection.basemapSymbols.width = 0;
     }
 
     foregroundFeatures.forEach(drawMapFeature);
@@ -5205,7 +5213,11 @@ async function renderInsetArtwork(inset: DromapMapInset, { width, height }: { wi
 
 export async function createInsetPreview(inset: DromapMapInset, size: { width: number; height: number }) {
   const canvas = await getInsetArtwork(inset, size);
-  return canvas.toDataURL("image/png");
+  try {
+    return canvas.toDataURL("image/png");
+  } finally {
+    canvas.width = 0;
+  }
 }
 
 async function renderCanvasExportToCanvas(

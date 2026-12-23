@@ -1,6 +1,6 @@
 # Architecture de DroMap
 
-Dernière mise à jour · 23 décembre 2026 · Validation du fond vectoriel des exports et nouvelle tentative de chargement des tuiles OpenFreeMap en cas d’échec.
+Dernière mise à jour · 23 décembre 2026 · Rendu des fonds OpenFreeMap avec captures validées, réutilisation à court terme et mémoire graphique bornée en haute qualité. Actualisation des miniatures avec contrôle du fond.
 
 Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier fichier indiqué. Consulter ensuite les entrées utiles dans [ARCH_Precis.md](ARCH_Precis.md) pour identifier les dépendances et les tests. L’index exhaustif des chemins figure en bas de ce document.
 
@@ -34,7 +34,7 @@ Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier 
 ## Flux et frontières
 
 - **Interface.** Next.js App Router expose les pages et API dans `app/`. Les composants produit relient les parcours aux stores Zustand. `editor/` compose la carte côté navigateur avec React Leaflet, Leaflet, Geoman et, selon le fond, MapLibre. Le créateur de marqueurs utilise Fabric.js.
-- **Édition.** Les contrôleurs modifient les stores. Les composants de carte et de rendu lisent leurs états. Le modèle d’objet et les normalisations vivent dans `lib/dromap/`. Les imports GeoJSON et Overture disposent de workers. La page de rendu et l’éditeur de projet passent par le même client projet.
+- **Édition.** Les contrôleurs modifient les stores. Les composants de carte et de rendu lisent leurs états. Le modèle d’objet et les normalisations vivent dans `lib/dromap/`. Les miniatures de Mes projets sont actualisées à l’ouverture via l’autosauvegarde et ne remplacent l’image existante que si le fond est rendu. Les imports GeoJSON et Overture disposent de workers. La page de rendu et l’éditeur de projet passent par le même client projet.
 - **Persistance.** L’autosauvegarde prend un snapshot des stores. Le store produit utilise le stockage navigateur pour les données locales et appelle les API de projet pour un compte connecté. Le codec et son worker préparent le contenu, et les API gèrent les révisions, manifestes et fragments Supabase. La bibliothèque personnelle et les sources de publication ont leurs propres flux.
 - **Corbeille.** La page anime les lignes retirées du store produit. La restauration met à jour l’état local et programme la synchronisation habituelle. Pour une suppression définitive, la page exige un appui prolongé et le store attend la confirmation du serveur si le projet appartient à un compte.
 - **Services.** Supabase fournit l’authentification et les données, Stripe la facturation, OpenAI la planification IA et le serveur SMTP le formulaire Contact. Les routes géographiques relaient les sources utiles telles que Nominatim, Overpass et geoBoundaries selon le parcours. Le déploiement Next.js et la mesure d’audience s’appuient sur Vercel. Les migrations locales décrivent le schéma versionné. Voir [le mode bêta](docs/beta-release.md) pour les différences de droits.
