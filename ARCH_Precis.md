@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 23 décembre 2026 · Relance des aperçus d’encarts, projection de leurs délimitations et réglages de composition partagés entre aperçu et export.
+Dernière mise à jour · 24 décembre 2026 · Relance des aperçus d’encarts, projection de leurs délimitations et réglages de composition partagés entre aperçu et export. Balayage lumineux des squelettes de chargement.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -73,7 +73,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`app/editor/layout.tsx`](app/editor/layout.tsx) · Layout du parcours d’édition autonome. Repères `EditorLayout`. S’appuie sur `@/lib/dromap/seo`.
 - [`app/editor/page.tsx`](app/editor/page.tsx) · Monte `EditorSurface` en mode autonome et affiche le chargement pendant la préparation de la carte. Repère `StandaloneEditorPage`. S’appuie sur `@/editor/editor-surface` et `@/components/dromap-product/editor-loading-overlay`.
 - [`app/forgot-password/page.tsx`](app/forgot-password/page.tsx) · Page de demande de récupération de mot de passe. Repères `ForgotPasswordPage`. S’appuie sur `@/components/dromap-product/forgot-password-client`.
-- [`app/globals.css`](app/globals.css) · Styles globaux, variables visuelles et règles partagées de l’application.
+- [`app/globals.css`](app/globals.css) · Styles globaux, variables visuelles et règles partagées de l’application, dont le balayage des squelettes avec prise en charge du mouvement réduit.
 - [`app/help/page.tsx`](app/help/page.tsx) · Page d’aide. Repères `HelpPage`. S’appuie sur `@/components/dromap-product/help-client`.
 - [`app/icon.png`](app/icon.png) · Icône d’application gérée par la convention Next.js.
 - [`app/layout.tsx`](app/layout.tsx) · Layout racine, polices Geist, styles globaux, métadonnées et intégration de la mesure d’audience. Repères `RootLayout`, `viewport`. S’appuie sur `@/components/dromap-product/web-analytics`.

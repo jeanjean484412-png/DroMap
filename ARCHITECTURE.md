@@ -1,6 +1,6 @@
 # Architecture de DroMap
 
-Dernière mise à jour · 23 décembre 2026 · Relance des aperçus d’encarts, marqueurs des encarts dans la légende, opacité du fond de légende, crédits sur la carte et marge extérieure réglable jusqu’à zéro.
+Dernière mise à jour · 24 décembre 2026 · Relance des aperçus d’encarts, marqueurs des encarts dans la légende, opacité du fond de légende, crédits sur la carte et marge extérieure réglable jusqu’à zéro. Balayage lumineux des squelettes de chargement.
 
 Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier fichier indiqué. Consulter ensuite les entrées utiles dans [ARCH_Precis.md](ARCH_Precis.md) pour identifier les dépendances et les tests. L’index exhaustif des chemins figure en bas de ce document.
 
