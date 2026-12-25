@@ -44,7 +44,7 @@ export function resolveDromapPreferences(
     quickStartBasemapId,
     quickStartCreateLayer1: source.quickStartCreateLayer1 !== false,
     scaleUnits,
-    creditsPlacement: source.creditsPlacement === "map" ? "map" : "frame",
+    creditsPlacement: source.creditsPlacement === "frame" ? "frame" : "map",
     reduceMotion: source.reduceMotion === true,
   };
 }

@@ -145,7 +145,7 @@ export function getCompositionCredits(
 export function getCompositionCreditsLayout(
   layout: ExportLayout,
   credits: string,
-  placement: DromapCreditsPlacement = "frame",
+  placement: DromapCreditsPlacement = "map",
   hasInsets = false,
 ) {
   const onMap = placement === "map";

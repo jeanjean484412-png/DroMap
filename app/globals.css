@@ -112,19 +112,28 @@ html.dromap-reduce-motion [role="dialog"] {
   transition-duration: 0.01ms !important;
 }
 
-/* Skeleton commun : forme d'attente sobre, sans halo ni dégradé décoratif. */
 .dromap-skeleton {
-  background: #e7eeec;
-  animation: dromap-skeleton-pulse 1.35s ease-in-out infinite;
+  background-color: #e7eeec;
+  background-image: linear-gradient(90deg, transparent 38%, rgb(255 255 255 / 72%) 50%, transparent 62%);
+  background-size: 300% 100%;
+  background-position: right center;
+  animation: dromap-skeleton-shimmer 1.5s linear infinite;
 }
 
-@keyframes dromap-skeleton-pulse {
-  0%, 100% { opacity: 0.62; }
-  50% { opacity: 1; }
+@keyframes dromap-skeleton-shimmer {
+  to { background-position: left center; }
+}
+
+html.dromap-reduce-motion .dromap-skeleton {
+  animation: none;
+  background-image: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dromap-skeleton { animation: none; }
+  .dromap-skeleton {
+    animation: none;
+    background-image: none;
+  }
 }
 
 .dromap-workspace-handle {

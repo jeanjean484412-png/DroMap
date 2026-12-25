@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_EXPORT_MARGIN, normalizeLegendMapBackgroundOpacity } from "@/editor/export-layout";
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import { normalizeFeatureDrawOrdersForPersistence } from "@/lib/dromap/feature-order";
 import {
@@ -87,6 +88,7 @@ export type DromapEditorExportSettings = {
   legendLabelLineHeight: number;
   legendSectionGap: number;
   legendMapBorderEnabled: boolean;
+  legendMapBackgroundOpacity: number;
   legendMapBorderColor: string;
   legendMapBorderWidth: number;
   legendMapBorderRadius: number;
@@ -311,7 +313,7 @@ function parseMapElementPosition(
 export function getDefaultDromapEditorExportSettings(): DromapEditorExportSettings {
   return {
     mapInsets: [],
-    insetMargin: 0,
+    insetMargin: DEFAULT_EXPORT_MARGIN,
     mainMapPlacement: null,
     legendPlacement: null,
     legendTitle: "Légende",
@@ -340,6 +342,7 @@ export function getDefaultDromapEditorExportSettings(): DromapEditorExportSettin
     legendLabelLineHeight: 1.2,
     legendSectionGap: 16,
     legendMapBorderEnabled: true,
+    legendMapBackgroundOpacity: 0.72,
     legendMapBorderColor: "#ffffff",
     legendMapBorderWidth: 1,
     legendMapBorderRadius: 12,
@@ -402,6 +405,7 @@ export function createDromapEditorExportSettingsSnapshot(): DromapEditorExportSe
     legendLabelLineHeight: exportState.legendLabelLineHeight,
     legendSectionGap: exportState.legendSectionGap,
     legendMapBorderEnabled: exportState.legendMapBorderEnabled,
+    legendMapBackgroundOpacity: exportState.legendMapBackgroundOpacity,
     legendMapBorderColor: exportState.legendMapBorderColor,
     legendMapBorderWidth: exportState.legendMapBorderWidth,
     legendMapBorderRadius: exportState.legendMapBorderRadius,
@@ -557,6 +561,7 @@ export function normalizeDromapEditorExportSettings(
       80,
     ),
     legendMapBorderEnabled: value.legendMapBorderEnabled !== false,
+    legendMapBackgroundOpacity: normalizeLegendMapBackgroundOpacity(value.legendMapBackgroundOpacity, value.legendMapBorderEnabled !== false),
     legendMapBorderColor:
       typeof value.legendMapBorderColor === "string"
         ? value.legendMapBorderColor
@@ -846,6 +851,7 @@ export function createDromapEditorSnapshotFromImportedProject(
       legendLabelLineHeight: imported.legendLabelLineHeight,
       legendSectionGap: imported.legendSectionGap,
       legendMapBorderEnabled: imported.legendMapBorderEnabled,
+      legendMapBackgroundOpacity: imported.legendMapBackgroundOpacity,
       legendMapBorderColor: imported.legendMapBorderColor,
       legendMapBorderWidth: imported.legendMapBorderWidth,
       legendMapBorderRadius: imported.legendMapBorderRadius,

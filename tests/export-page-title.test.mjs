@@ -49,8 +49,8 @@ test("le titre dans le cadre préserve les dimensions des formats fixes", () => 
       assertTitleAboveContent(withTitle);
       assert.equal(withTitle.canvasWidth, initial.canvasWidth);
       assert.equal(withTitle.canvasHeight, initial.canvasHeight);
-      assert.ok(withTitle.mapRect.y + withTitle.mapRect.height < withTitle.canvasHeight);
-      assert.ok(withTitle.legendRect.y + withTitle.legendRect.height < withTitle.canvasHeight);
+      assert.ok(withTitle.mapRect.y + withTitle.mapRect.height <= withTitle.canvasHeight);
+      assert.ok(withTitle.legendRect.y + withTitle.legendRect.height <= withTitle.canvasHeight);
     }
   }
 });

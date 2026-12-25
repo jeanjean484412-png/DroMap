@@ -524,6 +524,7 @@ function FullLegendEditorOverview({
   backgroundColor,
   mapMode,
   mapBorderEnabled,
+  mapBackgroundOpacity,
   mapBorderColor,
   mapBorderWidth,
   mapBorderRadius,
@@ -545,6 +546,7 @@ function FullLegendEditorOverview({
   backgroundColor: string;
   mapMode: boolean;
   mapBorderEnabled: boolean;
+  mapBackgroundOpacity: number;
   mapBorderColor: string;
   mapBorderWidth: number;
   mapBorderRadius: number;
@@ -559,18 +561,16 @@ function FullLegendEditorOverview({
       style={{
         padding: mapMode ? mapPadding : 18,
         backgroundColor:
-          mapMode && mapBorderEnabled
-            ? `color-mix(in srgb, ${mapBorderColor} 72%, transparent)`
-            : mapMode
-              ? "transparent"
-              : backgroundColor,
+          mapMode
+            ? `color-mix(in srgb, ${mapBorderColor} ${mapBackgroundOpacity * 100}%, transparent)`
+            : backgroundColor,
         border:
           mapMode && mapBorderEnabled
             ? `${mapBorderWidth}px solid color-mix(in srgb, ${mapBorderColor} 92%, transparent)`
             : mapMode
               ? "none"
               : "1px solid rgba(148, 163, 184, 0.45)",
-        borderRadius: mapMode && mapBorderEnabled ? mapBorderRadius : 16,
+        borderRadius: mapMode ? mapBorderRadius : 16,
         boxShadow:
           mapMode && mapBorderEnabled
             ? "0 2px 12px rgba(15, 23, 42, 0.12)"
@@ -1120,6 +1120,8 @@ export function AdvancedLegendEditor({
   const legendMapBorderEnabled = useEditorExportStore(
     (state) => state.legendMapBorderEnabled,
   );
+  const legendMapBackgroundOpacity = useEditorExportStore((state) => state.legendMapBackgroundOpacity);
+  const setLegendMapBackgroundOpacity = useEditorExportStore((state) => state.setLegendMapBackgroundOpacity);
   const legendMapBorderColor = useEditorExportStore(
     (state) => state.legendMapBorderColor,
   );
@@ -1559,8 +1561,21 @@ export function AdvancedLegendEditor({
 
             {legendPosition === "map" ? (
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <RangeControl
+                  label="Opacité du fond"
+                  value={Math.round(legendMapBackgroundOpacity * 100)}
+                  min={0}
+                  max={100}
+                  suffix="%"
+                  onChange={(value) => setLegendMapBackgroundOpacity(value / 100)}
+                />
+                <ColorControl
+                  label="Couleur du fond et du cadre"
+                  value={legendMapBorderColor}
+                  onChange={setLegendMapBorderColor}
+                />
                 <label className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-800">
-                  <span>Fond blanc translucide</span>
+                  <span>Afficher le contour</span>
                   <input
                     type="checkbox"
                     checked={legendMapBorderEnabled}
@@ -1572,11 +1587,6 @@ export function AdvancedLegendEditor({
                 </label>
                 {legendMapBorderEnabled ? (
                   <>
-                    <ColorControl
-                      label="Couleur du fond et du cadre"
-                      value={legendMapBorderColor}
-                      onChange={setLegendMapBorderColor}
-                    />
                     <RangeControl
                       label="Épaisseur du contour"
                       value={legendMapBorderWidth}
@@ -2173,6 +2183,7 @@ export function AdvancedLegendEditor({
                   backgroundColor={legendBackgroundColor}
                   mapMode={legendPosition === "map"}
                   mapBorderEnabled={legendMapBorderEnabled}
+                  mapBackgroundOpacity={legendMapBackgroundOpacity}
                   mapBorderColor={legendMapBorderColor}
                   mapBorderWidth={legendMapBorderWidth}
                   mapBorderRadius={legendMapBorderRadius}

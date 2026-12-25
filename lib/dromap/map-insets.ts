@@ -1,7 +1,7 @@
 import type { DromapEditorProjectSnapshot } from "./editor-project-persistence";
 import type { WorkspaceBounds } from "./workspace-bounds";
 import type { ExportMapElementPosition, ExportScaleBarStyle } from "@/stores/editor-export";
-import { getProjectedBounds, getWorkspaceBoundsPoints, projectLatLng, type ExportCanvasRect } from "@/editor/export-layout";
+import { DEFAULT_EXPORT_MARGIN, getProjectedBounds, getWorkspaceBoundsPoints, projectLatLng, type ExportCanvasRect } from "@/editor/export-layout";
 
 export type DromapInsetMap = Omit<DromapEditorProjectSnapshot, "exportSettings" | "workspaceBounds"> & {
   workspaceBounds: WorkspaceBounds;
@@ -42,7 +42,7 @@ function bounded(value: unknown, min: number, max: number, fallback: number) {
 }
 
 export function normalizeInsetMargin(value: unknown) {
-  return bounded(value, 0, 0.5, 0);
+  return bounded(value, 0, 0.5, DEFAULT_EXPORT_MARGIN);
 }
 
 export type MainMapPlacement = { x: number; y: number; width: number; height?: number; reference?: "base" };

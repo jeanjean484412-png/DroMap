@@ -120,7 +120,7 @@ function SettingsContent() {
   const [quickStartCreateLayer1Draft, setQuickStartCreateLayer1Draft] = useState(true);
   const [scaleUnitsDraft, setScaleUnitsDraft] =
     useState<DromapScaleUnitsPreference>("metric");
-  const [creditsPlacementDraft, setCreditsPlacementDraft] = useState<DromapCreditsPlacement>("frame");
+  const [creditsPlacementDraft, setCreditsPlacementDraft] = useState<DromapCreditsPlacement>("map");
   const [reduceMotionDraft, setReduceMotionDraft] = useState(false);
   const [natoDefaults, setNatoDefaults] = useState<NatoMarkerDefaults>({});
   const [working, setWorking] = useState(false);

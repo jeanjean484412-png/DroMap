@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement } from "react";
 import ts from "typescript";
+import { loadSource } from "./security/load-source.mjs";
 
 const nativeRequire = createRequire(import.meta.url);
 function loadComponent(relativePath, mocks) {
@@ -43,6 +44,120 @@ function setupDom(t) {
   });
   return { root, document: dom.window.document, window: dom.window };
 }
+
+test("un encart relance automatiquement son aperçu puis permet un rechargement manuel", async (t) => {
+  const { root, document, window } = setupDom(t);
+  const timers = new Map();
+  let nextTimer = 0;
+  t.mock.method(window, "setTimeout", (callback) => {
+    timers.set(++nextTimer, callback);
+    return nextTimer;
+  });
+  t.mock.method(window, "clearTimeout", (id) => timers.delete(id));
+  t.mock.method(console, "warn", () => {});
+  let attempts = 0;
+  const createInsetPreview = t.mock.fn(async () => {
+    if (++attempts < 3) throw new Error("Fond indisponible");
+    return "data:image/png;base64,AA==";
+  });
+  const { InsetArtwork } = loadComponent("editor/inset-artwork.tsx", {
+    "./export-download": { createInsetPreview },
+  });
+  async function fireTimer() {
+    const [id, callback] = timers.entries().next().value;
+    timers.delete(id);
+    await act(async () => { await callback(); });
+  }
+  await act(() => root.render(createElement(InsetArtwork, { inset: { id: "inset", map: {} }, width: 100, height: 100 })));
+  await fireTimer();
+  assert.equal(document.querySelector("button"), null);
+  await fireTimer();
+  const reload = document.querySelector("button");
+  assert.equal(reload?.textContent, "Recharger l’encart");
+  await act(() => reload.click());
+  await fireTimer();
+  assert.ok(document.querySelector("img"));
+  assert.equal(createInsetPreview.mock.callCount(), 3);
+});
+
+test("l’aperçu d’un encart conserve son canvas pour le téléchargement PNG", async (t) => {
+  const { window } = setupDom(t);
+  const drawn = [];
+  t.mock.method(window.HTMLCanvasElement.prototype, "getContext", () => ({
+    scale() {},
+    fillRect() {},
+    strokeRect() {},
+    save() {},
+    restore() {},
+    beginPath() {},
+    rect() {},
+    clip() {},
+    drawImage(source) {
+      assert.ok(source.width > 0 && source.height > 0);
+      drawn.push(source);
+    },
+  }));
+  const encoded = [];
+  t.mock.method(window.HTMLCanvasElement.prototype, "toDataURL", function () {
+    assert.ok(this.width > 0 && this.height > 0);
+    encoded.push(this);
+    return "data:image/png;base64,";
+  });
+  t.mock.method(window.HTMLCanvasElement.prototype, "toBlob", (callback) => {
+    callback(new Blob(["png"], { type: "image/png" }));
+  });
+  const download = t.mock.method(window.HTMLAnchorElement.prototype, "click", function () {
+    assert.match(this.download, /\.png$/);
+  });
+
+  const { createInsetPreview, createCanvasExportPreviewDataUrl, downloadCanvasExportAsPng } =
+    loadSource("editor/export-download.ts");
+  const { createExportLayout, normalizeLegendAppearance } = loadSource("editor/export-layout.ts");
+  const { getDefaultDromapEditorExportSettings } = loadSource("lib/dromap/editor-project-persistence.ts");
+  const { getInsetRect } = loadSource("lib/dromap/map-insets.ts");
+  const settings = getDefaultDromapEditorExportSettings();
+  const workspaceBounds = { southWest: { lat: 45, lng: 1 }, northEast: { lat: 48, lng: 5 } };
+  const inset = {
+    id: "inset-preview-export",
+    title: "",
+    x: 0.75,
+    y: 0.25,
+    width: 0.3,
+    map: { basemapId: "blank-white", features: [], workspaceBounds },
+  };
+  const input = {
+    ...settings,
+    basemapId: "blank-white",
+    features: [],
+    legendTitle: "",
+    workspaceBounds,
+    workspaceBasemapZoom: null,
+    scaleBarEnabled: false,
+    northArrowEnabled: false,
+    mapInsets: [inset],
+  };
+  const layout = createExportLayout({
+    workspaceBounds,
+    legendPosition: "map",
+    legendFeaturesCount: 0,
+    exportFormat: settings.exportFormat,
+    appearance: normalizeLegendAppearance({}),
+  });
+  const { width, height } = getInsetRect(inset, {
+    width: layout.canvasWidth, height: layout.canvasHeight, reference: layout.insetReference,
+  });
+
+  await createInsetPreview(inset, { width, height });
+  await createInsetPreview(inset, { width, height });
+  await createCanvasExportPreviewDataUrl(input);
+  await downloadCanvasExportAsPng(input);
+
+  assert.equal(encoded[1], encoded[0]);
+  assert.ok(encoded[0].width > 0);
+  assert.equal(encoded[2].width, 0);
+  assert.deepEqual(drawn, [encoded[0], encoded[0]]);
+  assert.equal(download.mock.callCount(), 1);
+});
 
 test("les exports OpenFreeMap réessaient une panne de tuiles et refusent un fond vide", async (t) => {
   const { document, window } = setupDom(t);

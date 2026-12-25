@@ -135,6 +135,46 @@ test("les délimitations suivent la projection et s’arrêtent au cadre de la c
   assert.equal(outline.x, rect.x);
   assert.equal(outline.y, rect.y);
   assert.ok(outline.height > 0 && outline.height < rect.height);
+  const northernMain = { southWest: { lat: 60, lng: 0 }, northEast: { lat: 80, lng: 20 } };
+  const northernInset = { southWest: { lat: 65, lng: 5 }, northEast: { lat: 75, lng: 10 } };
+  const mercator = (latitude) => Math.asinh(Math.tan(latitude * Math.PI / 180));
+  const expectedY = (latitude) => rect.y + rect.height *
+    (mercator(80) - mercator(latitude)) / (mercator(80) - mercator(60));
+  const boundary = getInsetBoundary(northernInset, northernMain, rect);
+  assert.ok(Math.abs(boundary.x - (rect.x + rect.width * 0.25)) < 1e-8);
+  assert.ok(Math.abs(boundary.y - expectedY(75)) < 1e-8);
+  assert.ok(Math.abs(boundary.y + boundary.height - expectedY(65)) < 1e-8);
+});
+
+test("les marqueurs des encarts visibles rejoignent la légende avec des identifiants distincts", () => {
+  const { getInsetLegendMarkers } = loadSource("editor/legend-entry.ts");
+  const marker = {
+    id: "point",
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [150.4, -33.4] },
+    properties: { type: "marker", style: {} },
+  };
+  const map = { workspaceBounds: insetBounds, features: [marker,
+    { ...marker, id: "outside", geometry: { ...marker.geometry, coordinates: [0, 0] } },
+    { ...marker, id: "text", properties: { ...marker.properties, type: "text" } },
+  ] };
+  const entries = getInsetLegendMarkers([{ id: "a", map }, { id: "b", map }, { id: "hidden", map, visible: false }]);
+  assert.deepEqual(entries.map(({ id }) => JSON.parse(id.slice("inset:".length))), [["a", "point"], ["b", "point"]]);
+});
+
+test("les réglages de composition conservent une opacité et une marge à zéro", () => {
+  const { getDefaultDromapEditorExportSettings, normalizeDromapEditorExportSettings } =
+    loadSource("lib/dromap/editor-project-persistence.ts");
+  const { resolveDromapPreferences } = loadSource("lib/dromap/preferences.ts");
+  const defaults = getDefaultDromapEditorExportSettings();
+  assert.equal(defaults.insetMargin, 0.03);
+  assert.equal(resolveDromapPreferences({}).creditsPlacement, "map");
+  assert.equal(resolveDromapPreferences({ creditsPlacement: "frame" }).creditsPlacement, "frame");
+  const settings = normalizeDromapEditorExportSettings({ insetMargin: 0, legendMapBackgroundOpacity: 0 });
+  assert.equal(settings.insetMargin, 0);
+  assert.equal(settings.legendMapBackgroundOpacity, 0);
+  const legacy = normalizeDromapEditorExportSettings({ legendMapBorderEnabled: false });
+  assert.equal(legacy.legendMapBackgroundOpacity, 0);
 });
 
 test("les marges permettent de placer un encart hors carte et le cadre suit le bord tourné vers celle-ci", () => {
@@ -145,6 +185,7 @@ test("les marges permettent de placer un encart hors carte et le cadre suit le b
     legendFeaturesCount: 0, appearance: normalizeLegendAppearance({}),
   };
   const initial = createExportLayout(options);
+  assert.deepEqual(initial.mapRect, { x: 0, y: 0, width: initial.canvasWidth, height: initial.canvasHeight });
   const expanded = createExportLayout({ ...options, insetMargin: 0.5 });
   assert.equal(expanded.mapRect.width, initial.mapRect.width);
   assert.equal(expanded.mapRect.height, initial.mapRect.height);

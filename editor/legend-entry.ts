@@ -1,4 +1,7 @@
 import type { ExportLegendSymbolStyle } from "@/stores/editor-export";
+import type { DromapMapInset } from "@/lib/dromap/map-insets";
+import { getRenderableFeaturesForLayers } from "@/stores/editor-layers";
+import { getWorkspaceBoundsPoints } from "./export-layout";
 import {
   normalizeBasemapZoneColor,
   supportsDromapBasemapZoneColor,
@@ -36,6 +39,22 @@ import {
 } from "./marker-symbol";
 
 export const DEFAULT_LEGEND_SECTION_LABEL = "Général";
+
+export function getInsetLegendMarkers(insets: DromapMapInset[]) {
+  return insets.flatMap(({ id, map, visible }) => {
+    if (visible === false) return [];
+    const bounds = getWorkspaceBoundsPoints(map.workspaceBounds);
+    if (!bounds) return [];
+    const { southWest, northEast } = bounds;
+    return getRenderableFeaturesForLayers(map.features, map.layers ?? [])
+      .filter(({ properties, geometry }) => {
+        if (properties.type !== "marker" || geometry.type !== "Point") return false;
+        const [lng, lat] = geometry.coordinates;
+        return lng >= southWest.lng && lng <= northEast.lng && lat >= southWest.lat && lat <= northEast.lat;
+      })
+      .map((feature) => ({ ...feature, id: `inset:${JSON.stringify([id, feature.id])}` }));
+  });
+}
 
 export type LegendEntry = {
   id: string;

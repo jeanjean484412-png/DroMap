@@ -10,6 +10,7 @@ import { normalizeCustomMarkerDefinitions, type DroMapCustomMarkerDefinition } f
 import { normalizeDromapGeoJsonLayers, type DromapGeoJsonLayer } from "@/stores/editor-geojson-layers";
 import { DEFAULT_DROMAP_BASEMAP_ID, getDromapBasemapConfig, normalizeBasemapZoneColor, type DromapBasemapId } from "@/lib/dromap/basemap";
 import { normalizeLegendSymbolStyle } from "./export-custom-legend";
+import { normalizeLegendMapBackgroundOpacity } from "./export-layout";
 import { normalizeInsetMargin, normalizeMainMapPlacement, normalizeMapInsets, type DromapMapInset, type MainMapPlacement } from "@/lib/dromap/map-insets";
 
 function clamp(value: number, min: number, max: number) {
@@ -65,6 +66,7 @@ export type ImportedDromapProject = {
   legendLabelLineHeight: number;
   legendSectionGap: number;
   legendMapBorderEnabled: boolean;
+  legendMapBackgroundOpacity: number;
   legendMapBorderColor: string;
   legendMapBorderWidth: number;
   legendMapBorderRadius: number;
@@ -872,6 +874,10 @@ export function parseDromapProjectJson(
     ),
     legendMapBorderEnabled:
       getRecordValue(safeAppearance, "mapBorderEnabled") !== false,
+    legendMapBackgroundOpacity: normalizeLegendMapBackgroundOpacity(
+      getRecordValue(safeAppearance, "mapBackgroundOpacity"),
+      getRecordValue(safeAppearance, "mapBorderEnabled") !== false,
+    ),
     legendMapBorderColor: parseString(
       getRecordValue(safeAppearance, "mapBorderColor"),
       "#ffffff",

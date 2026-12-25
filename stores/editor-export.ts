@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { DEFAULT_EXPORT_MARGIN, normalizeLegendMapBackgroundOpacity } from "@/editor/export-layout";
 import type { DromapMapInset, MainMapPlacement } from "@/lib/dromap/map-insets";
 import { registerEditorHistoryParticipant } from "@/stores/editor-history-coordinator";
 import {
@@ -107,6 +108,7 @@ type EditorExportState = {
   legendLabelLineHeight: number;
   legendSectionGap: number;
   legendMapBorderEnabled: boolean;
+  legendMapBackgroundOpacity: number;
   legendMapBorderColor: string;
   legendMapBorderWidth: number;
   legendMapBorderRadius: number;
@@ -168,6 +170,7 @@ type EditorExportState = {
   setLegendLabelLineHeight: (lineHeight: number) => void;
   setLegendSectionGap: (gap: number) => void;
   setLegendMapBorderEnabled: (enabled: boolean) => void;
+  setLegendMapBackgroundOpacity: (opacity: number) => void;
   setLegendMapBorderColor: (color: string) => void;
   setLegendMapBorderWidth: (width: number) => void;
   setLegendMapBorderRadius: (radius: number) => void;
@@ -297,7 +300,7 @@ export const useEditorExportStore = create<EditorExportState>(
     isExportPanelOpen: false,
     isImportPanelOpen: false,
     mapInsets: [],
-    insetMargin: 0,
+    insetMargin: DEFAULT_EXPORT_MARGIN,
     mainMapPlacement: null,
     legendPlacement: null,
     legendTitle: "Légende",
@@ -327,6 +330,7 @@ export const useEditorExportStore = create<EditorExportState>(
     legendLabelLineHeight: 1.2,
     legendSectionGap: 16,
     legendMapBorderEnabled: true,
+    legendMapBackgroundOpacity: 0.72,
     legendMapBorderColor: "#ffffff",
     legendMapBorderWidth: 1,
     legendMapBorderRadius: 12,
@@ -501,6 +505,9 @@ export const useEditorExportStore = create<EditorExportState>(
 
     setLegendMapBorderEnabled: (enabled) => {
       set({ legendMapBorderEnabled: enabled });
+    },
+    setLegendMapBackgroundOpacity: (opacity) => {
+      set({ legendMapBackgroundOpacity: normalizeLegendMapBackgroundOpacity(opacity) });
     },
 
     setLegendMapBorderColor: (color) => {
@@ -904,6 +911,7 @@ export const useEditorExportStore = create<EditorExportState>(
         legendLabelLineHeight: 1.2,
         legendSectionGap: 16,
         legendMapBorderEnabled: true,
+        legendMapBackgroundOpacity: 0.72,
         legendMapBorderColor: "#ffffff",
         legendMapBorderWidth: 1,
         legendMapBorderRadius: 12,

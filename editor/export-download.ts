@@ -128,7 +128,7 @@ import {
   wrapLegendTextLines,
   type ExportLegendDisplayItem,
 } from "./export-legend-layout";
-import { getLegendEntries, type LegendEntry } from "./legend-entry";
+import { getInsetLegendMarkers, getLegendEntries, type LegendEntry } from "./legend-entry";
 import { mergeLegendEntriesWithGeoJsonLayers } from "./geojson-layer-legend";
 import {
   mergeLegendEntriesWithCustomEntries,
@@ -258,6 +258,7 @@ export type DownloadCanvasExportInput = {
   legendLabelLineHeight: number;
   legendSectionGap: number;
   legendMapBorderEnabled: boolean;
+  legendMapBackgroundOpacity?: number;
   legendMapBorderColor: string;
   legendMapBorderWidth: number;
   legendMapBorderRadius: number;
@@ -3031,27 +3032,30 @@ async function drawLegend(
       legendRect.height,
     );
   } else {
-    if (appearance.mapBorderEnabled) {
+    if (appearance.mapBorderEnabled || appearance.mapBackgroundOpacity > 0) {
+      const borderWidth = appearance.mapBorderEnabled ? appearance.mapBorderWidth : 0;
       ctx.save();
-      ctx.shadowColor = "rgba(15, 23, 42, 0.12)";
+      ctx.shadowColor = appearance.mapBorderEnabled ? "rgba(15, 23, 42, 0.12)" : "transparent";
       ctx.shadowBlur = 12;
       ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = 2;
-      ctx.fillStyle = hexToRgba(appearance.mapBorderColor, 0.72);
+      ctx.fillStyle = hexToRgba(appearance.mapBorderColor, appearance.mapBackgroundOpacity);
       ctx.beginPath();
       ctx.roundRect(
-        legendRect.x + appearance.mapBorderWidth / 2,
-        legendRect.y + appearance.mapBorderWidth / 2,
-        Math.max(1, legendRect.width - appearance.mapBorderWidth),
-        Math.max(1, legendRect.height - appearance.mapBorderWidth),
+        legendRect.x + borderWidth / 2,
+        legendRect.y + borderWidth / 2,
+        Math.max(1, legendRect.width - borderWidth),
+        Math.max(1, legendRect.height - borderWidth),
         appearance.mapBorderRadius,
       );
-      ctx.fill();
+      if (appearance.mapBackgroundOpacity > 0) ctx.fill();
 
       ctx.shadowColor = "transparent";
       ctx.strokeStyle = hexToRgba(appearance.mapBorderColor, 0.92);
-      ctx.lineWidth = appearance.mapBorderWidth;
-      ctx.stroke();
+      if (borderWidth) {
+        ctx.lineWidth = borderWidth;
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -3659,6 +3663,7 @@ function createProjectJson(input: DownloadCanvasExportInput) {
         labelLineHeight: input.legendLabelLineHeight,
         sectionGap: input.legendSectionGap,
         mapBorderEnabled: input.legendMapBorderEnabled,
+        mapBackgroundOpacity: input.legendMapBackgroundOpacity,
         mapBorderColor: input.legendMapBorderColor,
         mapBorderWidth: input.legendMapBorderWidth,
         mapBorderRadius: input.legendMapBorderRadius,
@@ -5057,7 +5062,7 @@ async function drawMapArtwork(
 
     if (!deferFurniture) drawMapFurniture(ctx, input, layout.mapRect);
 
-    if (!isolatedMarkers) drawMapBorder(ctx, layout.mapRect);
+    if (!isolatedMarkers && input.insetMargin !== 0) drawMapBorder(ctx, layout.mapRect);
 
     // Les étiquettes reprennent la taille et le décalage résolus dans
     // l'éditeur, puis appliquent uniquement l'écart d'échelle cartographique
@@ -5120,6 +5125,7 @@ function getInsetExportInput(inset: DromapMapInset): DownloadCanvasExportInput {
   return {
     ...getDefaultDromapEditorExportSettings(),
     ...map,
+    requireCompleteBasemap: true,
     features: getRenderableFeaturesForLayers(map.features, map.layers ?? [], {
       workspaceBounds: map.workspaceBounds,
     }),
@@ -5212,11 +5218,16 @@ async function renderInsetArtwork(inset: DromapMapInset, { width, height }: { wi
 }
 
 export async function createInsetPreview(inset: DromapMapInset, size: { width: number; height: number }) {
-  const canvas = await getInsetArtwork(inset, size);
+  const artwork = getInsetArtwork(inset, size);
+  const canvas = await artwork;
+  // L’encart en cache sert aussi à l’export final.
   try {
-    return canvas.toDataURL("image/png");
-  } finally {
-    canvas.width = 0;
+    const url = canvas.toDataURL("image/png");
+    if (url === "data:,") throw new Error("L’aperçu de l’encart n’a produit aucune image.");
+    return url;
+  } catch (error) {
+    if (insetArtworkCache.get(inset.id)?.artwork === artwork) insetArtworkCache.delete(inset.id);
+    throw error;
   }
 }
 
@@ -5250,6 +5261,7 @@ async function renderCanvasExportToCanvas(
     labelLineHeight: input.legendLabelLineHeight,
     sectionGap: input.legendSectionGap,
     mapBorderEnabled: input.legendMapBorderEnabled,
+    mapBackgroundOpacity: input.legendMapBackgroundOpacity,
     mapBorderColor: input.legendMapBorderColor,
     mapBorderWidth: input.legendMapBorderWidth,
     mapBorderRadius: input.legendMapBorderRadius,
@@ -5257,7 +5269,7 @@ async function renderCanvasExportToCanvas(
   });
 
   const allLegendFeatures = getVisibleLegendFeatures({
-    features: input.features,
+    features: [...input.features, ...getInsetLegendMarkers(input.mapInsets ?? [])],
     hiddenLegendFeatureIds: [],
     legendFeatureOrder: input.legendFeatureOrder,
   });
@@ -5528,7 +5540,11 @@ export async function createCanvasExportPreviewDataUrl(
     options.showDromapGuestWatermark === true,
   );
 
-  return canvas.toDataURL("image/png");
+  try {
+    return canvas.toDataURL("image/png");
+  } finally {
+    canvas.width = 0;
+  }
 }
 
 async function downloadVisualExport(
