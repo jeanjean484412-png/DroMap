@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 23 décembre 2026 · Rendu des fonds OpenFreeMap avec captures validées, réutilisation à court terme et mémoire graphique bornée en haute qualité. Actualisation des miniatures avec contrôle du fond.
+Dernière mise à jour · 25 décembre 2026 · Accueil, ajout des exports DroMap de l’île de la Cité et de la densité par région dans la galerie.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -39,7 +39,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`DROMAP_STRUCTURAL_RENAMING_REPORT.md`](DROMAP_STRUCTURAL_RENAMING_REPORT.md) · Rapport historique de renommage et de réorganisation du dépôt.
 - [`eslint.config.mjs`](eslint.config.mjs) · Configuration ESLint.
 - [`LICENSE`](LICENSE) · Licence du dépôt.
-- [`next.config.ts`](next.config.ts) · Configuration Next.js, dont les redirections et les en-têtes définis pour le site.
+- [`next.config.ts`](next.config.ts) · Configuration Next.js, dont les redirections, les en-têtes, les chemins locaux optimisables et les qualités d’image autorisées.
 - [`package.json`](package.json) · Dépendances et commandes de développement, vérification et build.
 - [`PERFORMANCE_AUDIT.md`](PERFORMANCE_AUDIT.md) · Audit des parcours et goulots de performance.
 - [`PERFORMANCE_PHASE1_RESULTS.md`](PERFORMANCE_PHASE1_RESULTS.md) · Résultats de la première phase d’optimisation.
@@ -169,11 +169,18 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/editor-tour.tsx`](components/dromap-product/editor-tour.tsx) · Tutoriel guidé dans l’éditeur. Repères `DromapEditorTour`.
 - [`components/dromap-product/forgot-password-client.tsx`](components/dromap-product/forgot-password-client.tsx) · Saisie de l’adresse et demande de récupération. Repères `DromapForgotPasswordClient`.
 - [`components/dromap-product/help-client.tsx`](components/dromap-product/help-client.tsx) · Écran d’aide, classement des articles, palette de recherche et accordéon des réponses. Repères `DromapHelpClient`, `HelpSearchModal`, `HelpArticleCard`.
-- [`components/dromap-product/home-account-actions.tsx`](components/dromap-product/home-account-actions.tsx) · Actions de compte dans la navigation de l’accueil. Repères `DromapHomeAccountActions`.
-- [`components/dromap-product/home-page.module.css`](components/dromap-product/home-page.module.css) · Présentation publique, navigation Spotlight responsive et reflet du bouton principal.
-- [`components/dromap-product/home-page.tsx`](components/dromap-product/home-page.tsx) · Présentation publique de DroMap, assemblage de sa navigation et lien principal de création. Repère `DromapHomePage`.
+- [`components/dromap-product/home-account-actions.tsx`](components/dromap-product/home-account-actions.tsx) · `DromapHomeSession` partage la vérification de session entre `DromapHomeAccountActions` et `DromapHomeClosingActions`. Les visiteurs voient les liens d’inscription et de connexion. Une session confirmée affiche les projets et le compte.
+- [`components/dromap-product/home-map-galleries.tsx`](components/dromap-product/home-map-galleries.tsx) · `HomeMapGallery` fait défiler les quatre exports DroMap (Union européenne, trail, quartier parisien et densité régionale) en aller-retour et reprend deux secondes après le centrage de la carte visée. `HomeBasemapGallery` tourne dès son entrée à l’écran. La position horizontale du pointeur règle le sens et la vitesse. Les commandes restent fixes et les trois aperçus proches du premier plan sont préchargés. `ArtworkDialog` agrandit la carte choisie.
+- [`components/dromap-product/home-map-demonstrations.tsx`](components/dromap-product/home-map-demonstrations.tsx) · `markerFrame` synchronise le curseur, les poignées et les flèches pendant le dessin et l’étirement du marqueur dans la Manche. `GeoJsonImport` simule le dépôt d’un fichier et anime les treize contours de `public/basemap-france-regions-preview.svg`. `MapInset` zoome sur Limoges, simule la capture, dézoome, place l’encart puis trace la liaison en pointillés. `MapPointer` dessine le curseur commun.
+- [`components/dromap-product/home-buildings.tsx`](components/dromap-product/home-buildings.tsx) · `BuildingImport` superpose les emprises du quartier des Carmes au fond de Limoges, puis sélectionne et stylise les cinq bâtiments avant de poser deux étiquettes.
+- [`components/dromap-product/home-editor-legend.tsx`](components/dromap-product/home-editor-legend.tsx) · Prépare les figurés et les étapes de saisie de la démonstration avec les entrées et le composant de légende de l’éditeur.
+- [`components/dromap-product/home-map-output.tsx`](components/dromap-product/home-map-output.tsx) · `LegendPreview` charge la légende à l’approche de la section et anime la saisie et le placement de la légende autour de la carte. `ExportPreview` reprend cette composition et simule le choix du PDF et son téléchargement.
+- [`components/dromap-product/home-map-story.tsx`](components/dromap-product/home-map-story.tsx) · Ordonne les démonstrations de création de carte. `MarkerScene` fait défiler la bibliothèque avant la pose des marqueurs. `AnimatedMapScene` dessine les tracés et les zones en alternance. `FinalDetail` affiche la partie modifiée de chaque export. `MapScene` synchronise les démonstrations de bâtiments, de légende et d’export avec la lecture commune.
+- [`components/dromap-product/home-scene-playback.ts`](components/dromap-product/home-scene-playback.ts) · `useHomeReducedMotion` lit la préférence de réduction des animations après hydratation. `useCenteredScene` intercepte le défilement descendant qui franchit le centre, en fin de parcours pour la bibliothèque. La remontée libère immédiatement le défilement. Chaque scène applique des seuils de 760, 460 puis 220 px à la molette (40 % au tactile), puis laisse défiler librement jusqu’au rechargement. À la remontée, la bibliothèque conserve la rangée visible et saute la portion déjà parcourue. `useScenePlayback` pilote les démonstrations, leur remise à zéro hors écran et jusqu’à trois lectures avec fondu entre les reprises. Échap ferme l’aperçu ouvert sans avancer la galerie.
+- [`components/dromap-product/home-page.module.css`](components/dromap-product/home-page.module.css) · Affichage des cartes de la galerie à leurs proportions d’origine, composition responsive des scènes, bibliothèque de marqueurs épinglée pendant son défilement, superposition des tracés et zones SVG, dimensions des démonstrations et origine du zoom sur l’encart de Limoges. La couche visuelle Spotlight est rognée aux limites du cartouche. Les trois dernières scènes adaptent leur cadre aux proportions de la carte et affichent les crédits en dessous. Les éléments de légende se déplacent lors du réagencement et les boutons d’édition sont masqués dans l’export. Les actions de compte s’adaptent aux petits écrans.
+- [`components/dromap-product/home-page.tsx`](components/dromap-product/home-page.tsx) · Assemblage serveur de l’accueil public et de ses galeries, liens de création et d’exploration, police Plus Jakarta Sans. Repère `DromapHomePage`. La navigation et la section finale utilisent le même état de session.
 - [`components/dromap-product/home-share-button.tsx`](components/dromap-product/home-share-button.tsx) · Action de partage de l’accueil. Repères `DromapHomeShareButton`.
-- [`components/dromap-product/home-spotlight-nav.tsx`](components/dromap-product/home-spotlight-nav.tsx) · Barre publique Spotlight qui regroupe les liens, le partage et le compte. Repère `DromapHomeSpotlightNav`.
+- [`components/dromap-product/home-spotlight-nav.tsx`](components/dromap-product/home-spotlight-nav.tsx) · Barre publique Spotlight qui regroupe les liens, le partage et le compte. Le halo et le soulignement partagent une couche rognée au contour du cartouche. Repère `DromapHomeSpotlightNav`.
 - [`components/dromap-product/legal-contact-link.tsx`](components/dromap-product/legal-contact-link.tsx) · Lien de contact intégré aux pages juridiques. Repères `DromapLegalContactLink`.
 - [`components/dromap-product/legal-page-shell.tsx`](components/dromap-product/legal-page-shell.tsx) · Enveloppe de présentation des pages juridiques. Repères `DromapLegalPageShell`, `LegalSection`, `LegalCallout`.
 - [`components/dromap-product/login-client.tsx`](components/dromap-product/login-client.tsx) · Formulaire et parcours de connexion. Repères `DromapLoginClient`.
@@ -187,7 +194,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/product-shell.tsx`](components/dromap-product/product-shell.tsx) · Enveloppe commune des écrans dans l’espace produit. Repères `DromapProductShell`.
 - [`components/dromap-product/project-autosave.tsx`](components/dromap-product/project-autosave.tsx) · Souscrit aux stores, crée les snapshots et coordonne sauvegarde locale, cloud et sauvegarde explicite. Actualise les miniatures à la première ouverture de chaque projet dans la session et conserve l’image précédente si le fond échoue. Repères `DromapProjectAutosaveProvider`, `useDromapProjectSave`.
 - [`components/dromap-product/project-editor-client.tsx`](components/dromap-product/project-editor-client.tsx) · Charge le projet, installe la persistance et compose l’édition ou le rendu. Repères `DromapProjectEditorClient`.
-- [`components/dromap-product/project-editor-topbar.tsx`](components/dromap-product/project-editor-topbar.tsx) · Barre supérieure d’un projet, navigation entre ses vues et commandes contextuelles. Repères `DromapProjectEditorTopbar`.
+- [`components/dromap-product/project-editor-topbar.tsx`](components/dromap-product/project-editor-topbar.tsx) · Barre supérieure d’un projet, navigation entre ses vues et commandes contextuelles. Repères `DromapProjectEditorTopbar`. Utilise le bouton partagé `RenderButton`.
 - [`components/dromap-product/project-info-dialog.tsx`](components/dromap-product/project-info-dialog.tsx) · Affichage et modification des informations d’un projet. Repères `DromapProjectInfoDialog`.
 - [`components/dromap-product/project-setup-client.tsx`](components/dromap-product/project-setup-client.tsx) · Création et réglages initiaux du projet, de sa zone et de son fond. Transition directionnelle des panneaux, avec la carte hors de la zone animée. Repères `DromapProjectSetupClient`, `SetupMapStep`.
 - [`components/dromap-product/project-sync-conflict-dialog.tsx`](components/dromap-product/project-sync-conflict-dialog.tsx) · Interface de résolution de divergence entre versions locale et distante. Repères `DromapProjectSyncConflictDialog`.
@@ -268,6 +275,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/dromap-ai-validator.ts`](editor/dromap-ai-validator.ts) · Vérifie les plans IA et retourne leurs diagnostics. Repères `validateAiPlanRequest`, `getAiPlanDependents`, `validateAiPlan`, `AiPlanIssue`.
 - [`editor/dromap-ai-vector-source.ts`](editor/dromap-ai-vector-source.ts) · Prépare et transforme des données vectorielles utilisées par les commandes IA. Repères `readAiVectorGeometry`, `loadAiPlaceVectorGeometry`, `getAiVectorSource`, `getAiVectorPolygons`.
 - [`editor/dromap-layer-to-geojson-conversion.ts`](editor/dromap-layer-to-geojson-conversion.ts) · Convertit les objets d’un calque DroMap en GeoJSON. Repères `convertFeaturesToGeoJsonFeatures`, `canConvertDromapLayerToGeoJsonLayer`, `convertDromapLayerToGeoJsonLayer`.
+- [`editor/editor-action-buttons.tsx`](editor/editor-action-buttons.tsx) · `BuildingsButton` et `RenderButton` fournissent les mêmes boutons à l’éditeur et aux démonstrations de l’accueil.
 - [`editor/editor-keyboard-shortcuts.tsx`](editor/editor-keyboard-shortcuts.tsx) · Raccourcis clavier actifs pendant l’édition. Repères `EditorKeyboardShortcuts`.
 - [`editor/editor-map.tsx`](editor/editor-map.tsx) · Compose la carte Leaflet, ses fonds, contrôleurs, objets et interactions. Repères `EditorMap`.
 - [`editor/editor-only/editor-geojson-layers-renderer.tsx`](editor/editor-only/editor-geojson-layers-renderer.tsx) · Rendu GeoJSON interactif propre à l’éditeur, avec index de vue et sélection. Repères `EditorGeoJsonLayersRenderer`.
@@ -285,7 +293,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/export-map-insets.tsx`](editor/export-map-insets.tsx) · Rendu et positionnement des encarts de carte pour l’export. Repères `updateInset`, `ExportInsetControls`, `InsetMarginControl`, `ExportMainMapFrame`.
 - [`editor/export-north-arrow.ts`](editor/export-north-arrow.ts) · Construction du repère de nord exportable. Repères `createExportNorthArrowPlacement`, `drawExportNorthArrowOnCanvas`, `ExportNorthArrowPlacement`.
 - [`editor/export-preview-disposal.ts`](editor/export-preview-disposal.ts) · Libère les ressources utilisées par les aperçus d’export. Repères `isExportPreviewRetiring`, `disposeExportPreviewLayers`.
-- [`editor/export-preview-scene.tsx`](editor/export-preview-scene.tsx) · Compose l’aperçu de rendu avec carte, encarts, crédits et éléments de mise en page. Repères `ExportPreviewScene`.
+- [`editor/export-preview-scene.tsx`](editor/export-preview-scene.tsx) · Compose l’aperçu de rendu avec carte, encarts, crédits et éléments de mise en page. Repères `ExportPreviewScene`. `ExportLegendPreview` est partagé avec la démonstration de l’accueil.
 - [`editor/export-scale.ts`](editor/export-scale.ts) · Calcule et dessine l’échelle de la carte exportée. Repères `createExportScaleBarModel`, `drawExportScaleBarOnCanvas`, `getInsetScaleBarPlacement`, `drawInsetScaleBar`.
 - [`editor/export-setup-panel.tsx`](editor/export-setup-panel.tsx) · Interface de réglage de la mise en page et du rendu. Transmet la préférence de placement des crédits aux exports. Repères `ExportSetupPanel`.
 - [`editor/export-text-metrics.ts`](editor/export-text-metrics.ts) · Mesure le texte de la composition pour son placement. Repères `getExportCanvasFontFamily`, `measureExportTextWidth`, `wrapExportTextLines`, `EXPORT_LEGEND_FONT_FAMILY`.
@@ -336,7 +344,8 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/marker-symbol-search.ts`](editor/marker-symbol-search.ts) · Normalise les requêtes et classe les correspondances par libellé, identifiant, alias, mots-clés, synonymes et proximité orthographique. Repères `normalizeMarkerSearchText`, `searchMarkerSymbols`.
 - [`editor/marker-symbol.ts`](editor/marker-symbol.ts) · Construction et représentation des symboles de marqueurs. Les silhouettes Pinhead s’affichent par leur remplissage coloré. Les chemins des drapeaux conservent leurs couleurs en SVG et sur canvas. Repères `getMarkerSymbolCategoryLabel`, `getMarkerSymbolOptionFullLabel`, `markerSymbolSupportsStrokeWeight`, `getLoadedMarkerCatalog`. Le rendu des drapeaux intègre leur SVG et précharge les images pour le rendu sur canvas.
 - [`editor/military-marker-symbols.ts`](editor/military-marker-symbols.ts) · Définitions et rendu des symboles militaires. Repères `MILITARY_MARKER_SYMBOLS`.
-- [`editor/mode-toolbar.tsx`](editor/mode-toolbar.tsx) · Barre d’outils, sélection du mode et raccourcis. La recherche de marqueurs classe les résultats sur toute la bibliothèque principale avant de les paginer et de les grouper par catégorie. Repère `ModeToolbar`. Les paramètres de pose masquent la couleur des drapeaux.
+- [`editor/marker-symbol-library.tsx`](editor/marker-symbol-library.tsx) · Grille de la bibliothèque et aperçu SVG des marqueurs, partagés entre la barre d’outils et la démonstration d’accueil. Repères `MarkerSymbolLibraryGrid`, `MarkerSymbolPreview`, `groupMarkerSymbols`.
+- [`editor/mode-toolbar.tsx`](editor/mode-toolbar.tsx) · Barre d’outils, sélection du mode et raccourcis. La recherche de marqueurs classe les résultats sur la bibliothèque principale avant de les paginer et les afficher dans la grille partagée. Repère `ModeToolbar`. Les paramètres de pose masquent la couleur des drapeaux. `BuildingsButton` ouvre l’import des bâtiments.
 - [`editor/nato-catalogue-artwork.generated.ts`](editor/nato-catalogue-artwork.generated.ts) · Données vectorielles générées du catalogue OTAN.
 - [`editor/nato-catalogue-index.generated.ts`](editor/nato-catalogue-index.generated.ts) · Index généré des catégories et entrées OTAN.
 - [`editor/nato-catalogue-picker.tsx`](editor/nato-catalogue-picker.tsx) · Sélecteur et recherche dans le catalogue OTAN. Repères `NatoCataloguePicker`.
@@ -640,6 +649,40 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`public/dromap-logo.svg`](public/dromap-logo.svg) · Logo DroMap au format vectoriel.
 - [`public/dromap-share.png`](public/dromap-share.png) · Image de partage DroMap par défaut.
 - [`public/examples/exemple-1.webp`](public/examples/exemple-1.webp) · Image d’exemple cartographique.
+- [`public/examples/accueil/batiments-neutres.webp`](public/examples/accueil/batiments-neutres.webp) · Quartier des Carmes recadré à 3 458 × 2 166 pixels avec les cinq bâtiments importés.
+- [`public/examples/accueil/batiments-styles.webp`](public/examples/accueil/batiments-styles.webp) · Même vue après personnalisation des bâtiments, utilisée aussi dans l’encart du rendu final.
+- [`public/examples/accueil/densite-regions.webp`](public/examples/accueil/densite-regions.webp) · Quatrième exemple, export WebP DroMap de 7 352 × 5 760 pixels. Densité par région métropolitaine (Insee, RP 2023) sur les contours IGN Admin Express COG 2018 diffusés par Grégoire David.
+- [`public/examples/accueil/encart-limoges.webp`](public/examples/accueil/encart-limoges.webp) · Carte avec encart sur Limoges.
+- [`public/examples/accueil/marqueur-perso-france.webp`](public/examples/accueil/marqueur-perso-france.webp) · Carte de France avec le symbole à flèches posé.
+- [`public/examples/accueil/TraitsAjout.webp`](public/examples/accueil/TraitsAjout.webp) · État final du trait jaune et de la flèche turquoise à deux pointes.
+- [`public/examples/accueil/ZonesAjout.webp`](public/examples/accueil/ZonesAjout.webp) · État final de la zone côtière violette et du polygone hachuré.
+- [`public/examples/accueil/trait-fleche-courbe.webp`](public/examples/accueil/trait-fleche-courbe.webp) · Carte de France avec le trait et la flèche courbe.
+- [`public/examples/accueil/trait-fleche-style.webp`](public/examples/accueil/trait-fleche-style.webp) · Même carte avec les styles de trait et flèche modifiés.
+- [`public/examples/accueil/zones-styles.webp`](public/examples/accueil/zones-styles.webp) · Zones après personnalisation du remplissage.
+- [`public/examples/accueil/zones.webp`](public/examples/accueil/zones.webp) · Carte avec les zones délimitées avant personnalisation.
+- [`public/examples/accueil/fond-blanc-monde-detail.webp`](public/examples/accueil/fond-blanc-monde-detail.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/fond-blanc-monde.webp`](public/examples/accueil/fond-blanc-monde.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/fond-blanc-sans-voisins.webp`](public/examples/accueil/fond-blanc-sans-voisins.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/fond-blanc.webp`](public/examples/accueil/fond-blanc.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/fond-clair-sans-ecritures.webp`](public/examples/accueil/fond-clair-sans-ecritures.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/fond-clair.webp`](public/examples/accueil/fond-clair.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/fond-classique-sans-ecritures.webp`](public/examples/accueil/fond-classique-sans-ecritures.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/fond-classique.webp`](public/examples/accueil/fond-classique.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/france-cadrage.webp`](public/examples/accueil/france-cadrage.webp) · Vue de l’Europe centrée sur la France, 5 400 × 2 400 px. Rendu du fond OpenFreeMap Liberty par le moteur MapLibre de DroMap pour le cadrage de l’accueil.
+- [`public/examples/accueil/fond-ign-sans-ecritures.webp`](public/examples/accueil/fond-ign-sans-ecritures.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/fond-ign-zoom.webp`](public/examples/accueil/fond-ign-zoom.webp) · Fond IGN rapproché pour la scène des bâtiments.
+- [`public/examples/accueil/fond-ign.webp`](public/examples/accueil/fond-ign.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/fond-satellite.webp`](public/examples/accueil/fond-satellite.webp) · Variante de fond dans le barillet de l’accueil.
+- [`public/examples/accueil/france-marqueur-1.webp`](public/examples/accueil/france-marqueur-1.webp) · État intermédiaire de la pose des marqueurs.
+- [`public/examples/accueil/france-marqueur-2.webp`](public/examples/accueil/france-marqueur-2.webp) · État intermédiaire de la pose des marqueurs.
+- [`public/examples/accueil/france-marqueur-3.webp`](public/examples/accueil/france-marqueur-3.webp) · État intermédiaire de la pose des marqueurs.
+- [`public/examples/accueil/marqueur-fleches.png`](public/examples/accueil/marqueur-fleches.png) · État du symbole personnalisé à flèches.
+- [`public/examples/accueil/marqueur-pose.webp`](public/examples/accueil/marqueur-pose.webp) · État du symbole personnalisé à flèches.
+- [`public/examples/accueil/marqueur-proprietes.png`](public/examples/accueil/marqueur-proprietes.png) · État du symbole personnalisé à flèches.
+- [`public/examples/accueil/quartier-paris.webp`](public/examples/accueil/quartier-paris.webp) · Troisième exemple, export WebP DroMap de 8 452 × 5 772 pixels. Plan de l’île de la Cité avec dix repères sur le fond Classique sans écritures.
+- [`public/examples/accueil/selection-zone.png`](public/examples/accueil/selection-zone.png) · Capture du cadrage de la France.
+- [`public/examples/accueil/trail-hiver.webp`](public/examples/accueil/trail-hiver.webp) · Export de randonnée dans la galerie.
+- [`public/examples/accueil/trait-courbe.png`](public/examples/accueil/trait-courbe.png) · Capture du support du symbole personnalisé.
 - [`public/favicon.ico`](public/favicon.ico) · Favicon du site au format ICO.
 - [`public/file.svg`](public/file.svg) · Pictogramme de fichier issu du modèle Next.js.
 - [`public/globe.svg`](public/globe.svg) · Pictogramme de globe issu du modèle Next.js.

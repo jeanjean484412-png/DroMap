@@ -1143,7 +1143,7 @@ function EditableLegendText({
   return <input {...sharedProps} type="text" />;
 }
 
-function ExportLegendPreview({
+export function ExportLegendPreview({
   title,
   entries,
   displayItems,

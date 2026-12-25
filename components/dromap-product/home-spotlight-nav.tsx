@@ -96,8 +96,10 @@ export function DromapHomeSpotlightNav({ children }: { children: ReactNode }) {
         ))}
       </div>
       <div className={styles.navActions}>{children}</div>
-      <motion.span aria-hidden="true" className={styles.spotlightGlow} style={{ background: spotlight }} />
-      <motion.span aria-hidden="true" className={styles.spotlightBeam} style={{ background: beam }} />
+      <div aria-hidden="true" className={styles.spotlightEffects}>
+        <motion.span className={styles.spotlightGlow} style={{ background: spotlight }} />
+        <motion.span className={styles.spotlightBeam} style={{ background: beam }} />
+      </div>
     </nav>
   );
 }

@@ -1,31 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { getDromapSession, type DromapAccountSession } from "@/lib/dromap/account";
+import styles from "./home-page.module.css";
 
 type SessionState =
   | { status: "loading"; account: null }
   | { status: "guest"; account: null }
-  | { status: "unavailable"; account: null }
   | { status: "authenticated"; account: DromapAccountSession };
 
-export function DromapHomeAccountActions() {
+const HomeSession = createContext<SessionState>({ status: "loading", account: null });
+
+export function DromapHomeSession({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState>({ status: "loading", account: null });
+  const request = useRef<ReturnType<typeof getDromapSession> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
-    void getDromapSession().then((result) => {
+    request.current ??= getDromapSession();
+    void request.current.then((result) => {
       if (cancelled) return;
       if (result.authenticated && result.account) {
         setSession({ status: "authenticated", account: result.account });
-      } else if (result.error) {
-        // Une panne temporaire de l'API ne prouve pas que l'utilisateur est
-        // déconnecté. Garder l'accès au compte évite d'afficher « Connexion »
-        // à tort ; les pages privées revérifient toujours la session côté serveur.
-        setSession({ status: "unavailable", account: null });
       } else {
         setSession({ status: "guest", account: null });
       }
@@ -36,6 +35,22 @@ export function DromapHomeAccountActions() {
     };
   }, []);
 
+  return <HomeSession.Provider value={session}>{children}</HomeSession.Provider>;
+}
+
+export function DromapHomeClosingActions() {
+  const session = useContext(HomeSession);
+  if (session.status !== "guest") return null;
+  return (
+    <>
+      <Link href="/signup" className={styles.textLink}>Créer un compte</Link>
+      <p>Vous pouvez commencer sans inscription.</p>
+    </>
+  );
+}
+
+export function DromapHomeAccountActions() {
+  const session = useContext(HomeSession);
   if (session.status === "loading") {
     return (
       <span
@@ -47,22 +62,16 @@ export function DromapHomeAccountActions() {
     );
   }
 
-  if (session.status === "authenticated" || session.status === "unavailable") {
-    const accountLabel = session.status === "authenticated" && session.account.firstName?.trim()
+  if (session.status === "authenticated") {
+    const accountLabel = session.account.firstName?.trim()
       ? `Mon compte — ${session.account.firstName.trim()}`
       : "Mon compte";
 
     return (
       <>
-        {session.status === "authenticated" ? (
-          <Link
-            href="/dashboard"
-            data-home-projects-link="true"
-            className="rounded-lg border border-[#1c4355]/25 bg-[#1c4355] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#2e6170]"
-          >
-            Mes projets
-          </Link>
-        ) : null}
+        <Link href="/dashboard" data-home-projects-link="true" className={styles.accountButton}>
+          Mes projets
+        </Link>
         <Link
           href="/account"
           aria-label={accountLabel}
@@ -75,11 +84,14 @@ export function DromapHomeAccountActions() {
   }
 
   return (
-    <Link
-      href="/login"
-      className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
-    >
-      Connexion
-    </Link>
+    <>
+      <Link href="/signup" className={styles.accountButton}>Créer un compte</Link>
+      <Link
+        href="/login"
+        className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
+      >
+        Connexion
+      </Link>
+    </>
   );
 }

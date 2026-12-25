@@ -5,6 +5,7 @@ import mobileStyles from "./mobile-workspace.module.css";
 import { useRouter } from "next/navigation";
 
 import { UndoRedoControls } from "@/editor/undo-redo-controls";
+import { RenderButton } from "@/editor/editor-action-buttons";
 import { preloadEditorExportPanel } from "@/editor/editor-surface";
 import { getProjectStatusLabel } from "@/lib/dromap/product";
 import { useDromapProductStore } from "@/stores/dromap-product";
@@ -192,16 +193,12 @@ export function DromapProjectEditorTopbar({
           {activeProject.status === "saving" ? "Enregistrement…" : localSaveError ? "Réessayer" : "Enregistrer"}
         </button>
 
-        <button
-          type="button"
+        <RenderButton
           data-dromap-tour="render"
           onPointerEnter={preloadEditorExportPanel}
           onFocus={preloadEditorExportPanel}
           onClick={openRenderPage}
-          className="h-9 shrink-0 rounded-xl bg-teal-600 px-3 text-xs font-black text-white shadow-sm transition hover:bg-teal-500 sm:px-4 sm:text-sm"
-        >
-          Légende & Rendu final
-        </button>
+        />
       </div>
     </header>
   );

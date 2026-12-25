@@ -1,6 +1,6 @@
 # Architecture de DroMap
 
-Dernière mise à jour · 23 décembre 2026 · Rendu des fonds OpenFreeMap avec captures validées, réutilisation à court terme et mémoire graphique bornée en haute qualité. Actualisation des miniatures avec contrôle du fond.
+Dernière mise à jour · 25 décembre 2026 · Accueil, ajout des exports DroMap de l’île de la Cité et de la densité par région dans la galerie.
 
 Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier fichier indiqué. Consulter ensuite les entrées utiles dans [ARCH_Precis.md](ARCH_Precis.md) pour identifier les dépendances et les tests. L’index exhaustif des chemins figure en bas de ce document.
 
@@ -8,7 +8,7 @@ Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier 
 
 | Symptôme ou changement | Fichiers à ouvrir en premier, dans l’ordre |
 | --- | --- |
-| Accueil, navigation, écran mobile ou styles partagés | `app/page.tsx` ou `app/accueil/page.tsx` → `components/dromap-product/home-page.tsx` ou `product-navigation.tsx`. Pour l’éditeur mobile, voir `editor/editor-surface.tsx` et `components/dromap-product/mobile-workspace.module.css`. Styles globaux dans `app/globals.css`, briques dans `components/dromap-ui/`. |
+| Accueil, navigation, écran mobile ou styles partagés | `app/page.tsx` ou `app/accueil/page.tsx` → `components/dromap-product/home-page.tsx` → `home-map-galleries.tsx` pour les quatre exemples exportés avec DroMap, les fonds de carte et leurs aperçus, puis `home-map-story.tsx` pour les démonstrations. `home-account-actions.tsx` partage la session entre la navigation et la fin de page. `home-scene-playback.ts` gère le centrage et la résistance au défilement des exemples et des démonstrations. `home-buildings.tsx` et `home-map-output.tsx` animent les trois dernières étapes avec les boutons partagés dans `editor/editor-action-buttons.tsx`. `home-editor-legend.tsx` reprend `ExportLegendPreview` pour la légende et l’export. La galerie des fonds de carte tourne dès son entrée à l’écran avec défilement libre de la page. La démonstration de marqueurs emploie la grille de `editor/marker-symbol-library.tsx`, également utilisée dans la barre d’outils. |
 | Connexion, confirmation, récupération, session ou compte | Écran correspondant dans `components/dromap-product/` → `lib/dromap/account.ts` → `app/api/dromap/auth/` ou `app/api/dromap/account/`. Hydratation dans `product-bootstrap.tsx`, session appareil dans `single-device-guard.tsx`, accès serveur dans `lib/dromap/server/supabase-rest.ts`. |
 | Tableau de bord, création, quota ou corbeille | `components/dromap-product/dashboard-client.tsx`, `project-setup-client.tsx` ou `trash-client.tsx` → `stores/dromap-product.ts` → `lib/dromap/project-quota.ts` et `app/api/dromap/projects/`. |
 | Montage de l’éditeur, panneau, inspecteur ou tutoriel | `components/dromap-product/project-editor-client.tsx` → `editor/editor-surface.tsx` → `editor/editor-map.tsx`. Selon l’écran, voir `project-editor-topbar.tsx`, `editor-inspector.tsx` ou `editor-tour.tsx` dans `components/dromap-product/`. |
@@ -200,6 +200,13 @@ components/dromap-product/help-client.tsx
 components/dromap-product/home-account-actions.tsx
 components/dromap-product/home-page.module.css
 components/dromap-product/home-page.tsx
+components/dromap-product/home-map-galleries.tsx
+components/dromap-product/home-map-demonstrations.tsx
+components/dromap-product/home-buildings.tsx
+components/dromap-product/home-editor-legend.tsx
+components/dromap-product/home-map-output.tsx
+components/dromap-product/home-map-story.tsx
+components/dromap-product/home-scene-playback.ts
 components/dromap-product/home-share-button.tsx
 components/dromap-product/home-spotlight-nav.tsx
 components/dromap-product/legal-contact-link.tsx
@@ -302,6 +309,7 @@ editor/dromap-ai-types.ts
 editor/dromap-ai-validator.ts
 editor/dromap-ai-vector-source.ts
 editor/dromap-layer-to-geojson-conversion.ts
+editor/editor-action-buttons.tsx
 editor/editor-keyboard-shortcuts.tsx
 editor/editor-map.tsx
 editor/editor-only/editor-geojson-layers-renderer.tsx
@@ -366,6 +374,7 @@ editor/map-view-controller.tsx
 editor/maplibre-basemap-layer.tsx
 editor/marker-symbol-aliases.ts
 editor/marker-symbol-catalog.ts
+editor/marker-symbol-library.tsx
 editor/marker-symbol-data.ts
 editor/marker-symbol-search.ts
 editor/marker-symbol.ts
@@ -701,6 +710,40 @@ public/dromap-logo.png
 public/dromap-logo.svg
 public/dromap-share.png
 public/examples/exemple-1.webp
+public/examples/accueil/batiments-neutres.webp
+public/examples/accueil/batiments-styles.webp
+public/examples/accueil/densite-regions.webp
+public/examples/accueil/encart-limoges.webp
+public/examples/accueil/marqueur-perso-france.webp
+public/examples/accueil/TraitsAjout.webp
+public/examples/accueil/ZonesAjout.webp
+public/examples/accueil/trait-fleche-courbe.webp
+public/examples/accueil/trait-fleche-style.webp
+public/examples/accueil/zones-styles.webp
+public/examples/accueil/zones.webp
+public/examples/accueil/fond-blanc-monde-detail.webp
+public/examples/accueil/fond-blanc-monde.webp
+public/examples/accueil/fond-blanc-sans-voisins.webp
+public/examples/accueil/fond-blanc.webp
+public/examples/accueil/fond-clair-sans-ecritures.webp
+public/examples/accueil/fond-clair.webp
+public/examples/accueil/fond-classique-sans-ecritures.webp
+public/examples/accueil/fond-classique.webp
+public/examples/accueil/france-cadrage.webp
+public/examples/accueil/fond-ign-sans-ecritures.webp
+public/examples/accueil/fond-ign-zoom.webp
+public/examples/accueil/fond-ign.webp
+public/examples/accueil/fond-satellite.webp
+public/examples/accueil/france-marqueur-1.webp
+public/examples/accueil/france-marqueur-2.webp
+public/examples/accueil/france-marqueur-3.webp
+public/examples/accueil/marqueur-fleches.png
+public/examples/accueil/marqueur-pose.webp
+public/examples/accueil/marqueur-proprietes.png
+public/examples/accueil/quartier-paris.webp
+public/examples/accueil/selection-zone.png
+public/examples/accueil/trail-hiver.webp
+public/examples/accueil/trait-courbe.png
 public/favicon.ico
 public/file.svg
 public/globe.svg

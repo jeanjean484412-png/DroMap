@@ -41,19 +41,16 @@ import {
 import {
   DROMAP_MARKER_SYMBOL_CATEGORIES,
   loadMarkerSymbolCatalog,
-  markerSymbolNeedsCatalog,
-  type DroMapMarkerSymbolOption,
-  getMarkerSymbolHtml,
   getMarkerSymbolLabel,
   markerSymbolSupportsFill,
   markerSymbolSupportsStrokeWeight,
   markerSymbolSupportsColor,
 } from "./marker-symbol";
-import { MARKER_LIBRARY_PAGE_SIZE, type DroMapMarkerSymbolCategory } from "./marker-symbol-data";
+import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
 import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
-import { NatoCataloguePicker } from "./nato-catalogue-picker";
+import { getMarkerCategoryElementId, groupMarkerSymbols, MarkerSymbolLibraryGrid, MarkerSymbolPreview } from "./marker-symbol-library";
 import { MAX_TEXT_BORDER_WIDTH, MIN_TEXT_BORDER_WIDTH } from "./text-rendering";
-import { DEFAULT_NATO_BOUNDARY_ECHELON, DEFAULT_NATO_SYMBOL_STROKE_WIDTH, DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, getNatoPlacementStyle, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, normalizeNatoMarkerDefaults, resolveNatoPlacementStyle, supportsNatoEchelon, type NatoMarkerDefaults, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
+import { DEFAULT_NATO_BOUNDARY_ECHELON, DEFAULT_NATO_SYMBOL_STROKE_WIDTH, DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, getNatoPlacementStyle, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, normalizeNatoMarkerDefaults, resolveNatoPlacementStyle, supportsNatoEchelon, type NatoMarkerDefaults } from "@/lib/dromap/nato-marker-style";
 import { useDromapProductStore } from "@/stores/dromap-product";
 import { NatoBoundaryEchelon, NatoFillOpacity, NatoMarkerOptions, NatoMissionAffiliation } from "./nato-marker-options";
 import { UndoRedoControls } from "./undo-redo-controls";
@@ -80,6 +77,7 @@ import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
 import { CustomMarkerDesignerModal, CustomMarkerLibrary } from "./custom-marker-library";
 import { DEFAULT_EDITABLE_MARKER_SIZE } from "./custom-marker-placement";
 import motionStyles from "./tool-button-motion.module.css";
+import { BuildingsButton } from "./editor-action-buttons";
 import controlStyles from "./settings-controls.module.css";
 import {
   DROMAP_OPEN_BUILDINGS_IMPORT_EVENT,
@@ -279,25 +277,6 @@ function CustomMarkerGlyph() {
     <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path className={motionStyles.outline} pathLength={1} d="M4 20h13" />
       <path className={motionStyles.markerPencil} d="m5 17 4-1L19 6a2.1 2.1 0 0 0-3-3L6 13l-1 4Zm9-12 3 3" />
-    </svg>
-  );
-}
-
-function BuildingsGlyph() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-6 w-6"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 21V8l8-5 8 5v13" />
-      <path d="M9 21v-6h6v6" />
-      <path d="M8 10h.01M12 10h.01M16 10h.01" />
     </svg>
   );
 }
@@ -645,28 +624,6 @@ const POPULAR_MARKER_SYMBOL_IDS = new Set([
   "navigation",
 ]);
 
-function groupMarkerSymbols(options: readonly DroMapMarkerSymbolOption[], searching: boolean) {
-  type Group = { category: DroMapMarkerSymbolCategory; options: DroMapMarkerSymbolOption[] };
-  const groups = new Map<DroMapMarkerSymbolOption["categoryId"], Group>(DROMAP_MARKER_SYMBOL_CATEGORIES.map((category) => [
-    category.id, { category, options: [] },
-  ]));
-  const rankedGroups = new Set<Group>();
-  for (const option of options) {
-    const group = groups.get(option.categoryId);
-    if (group) {
-      group.options.push(option);
-      rankedGroups.add(group);
-    }
-  }
-  return searching
-    ? [...rankedGroups]
-    : [...groups.values()].filter((group) => group.options.length > 0);
-}
-
-function getMarkerCategoryElementId(categoryId: string) {
-  return `dromap-marker-category-${categoryId}`;
-}
-
 function getActiveToolLabel(
   tool: EditorActiveTool,
   shapeKind: DroMapZoneShapeKind,
@@ -774,69 +731,6 @@ function ToolButtonRow({
         </span>
       </button>
     </div>
-  );
-}
-
-type MarkerSymbolPreviewProps = NatoUnitStyle & {
-  symbol: DroMapMarkerSymbol;
-  color: string;
-  opacity?: number;
-  size: number;
-  weight?: number;
-  markerFilled?: boolean;
-  fillOpacity?: number;
-  legendArtwork?: boolean;
-};
-
-function MarkerSymbolPreview({
-  symbol,
-  color,
-  opacity = 1,
-  size,
-  weight,
-  markerFilled = false,
-  fillOpacity,
-  legendArtwork = false,
-  natoEchelon,
-  natoTaskForce,
-  natoDesignation,
-  natoHigherFormation,
-}: MarkerSymbolPreviewProps) {
-  const markerCatalog = useMarkerSymbolCatalog(markerSymbolNeedsCatalog(symbol));
-  const customMarker = useEditorCustomMarkersStore((state) =>
-    symbol.type === "builtin" ? undefined : state.customMarkers.find((marker) => marker.id === symbol.id),
-  );
-  const html = useMemo(
-    () =>
-      getMarkerSymbolHtml(
-        {
-          properties: {
-            style: {
-              color,
-              opacity,
-              markerSize: size,
-              weight,
-              markerFilled,
-              fillOpacity,
-              natoEchelon,
-              natoTaskForce,
-              natoDesignation,
-              natoHigherFormation,
-            },
-            symbol,
-          },
-        },
-        { size, legendArtwork },
-      ),
-    [color, markerFilled, fillOpacity, opacity, size, symbol, weight, markerCatalog, customMarker, legendArtwork, natoEchelon, natoTaskForce, natoDesignation, natoHigherFormation],
-  );
-
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none inline-flex items-center justify-center leading-none"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
   );
 }
 
@@ -1840,32 +1734,11 @@ export default function ModeToolbar({
           </div>
 
           <div className="min-h-0 space-y-2 overflow-y-auto overscroll-contain p-3">
-            <button
-              type="button"
+            <BuildingsButton
               data-dromap-tour="imports-buildings"
               onClick={openBuildingsImport}
-              className={`${motionStyles.libraryChoice} flex w-full items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-left font-bold text-amber-950`}
-              title={
-                productRuntimeEnabled && !capabilities.canImportBuildings
-                  ? "Importer des bâtiments — accès premium"
-                  : "Importer les bâtiments de la zone"
-              }
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-amber-800 shadow-sm">
-                <span className={motionStyles.libraryIcon}><BuildingsGlyph /></span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block">
-                  Bâtiments
-                  {productRuntimeEnabled && !capabilities.canImportBuildings
-                    ? " 🔒"
-                    : ""}
-                </span>
-                <span className="mt-0.5 block text-[10px] font-medium leading-snug text-amber-800/80">
-                  IGN en France, Overture Maps ailleurs.
-                </span>
-              </span>
-            </button>
+              locked={productRuntimeEnabled && !capabilities.canImportBuildings}
+            />
 
             <button
               type="button"
@@ -2049,63 +1922,12 @@ export default function ModeToolbar({
                   className="max-h-[56vh] space-y-4 overflow-y-auto pr-1"
                 >
 
-                  {markerSymbolGroups.map(({ category, options }) => {
-                    return (
-                      <section
-                        key={category.id}
-                        id={getMarkerCategoryElementId(category.id)}
-                        className="scroll-mt-3 space-y-2"
-                      >
-                        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-                          {category.label}
-                        </h3>
-
-                        <div className="grid grid-cols-4 gap-2">
-                          {options.map((option) => {
-                            const isSelected =
-                              selectedMarkerIsBuiltin &&
-                              selectedMarkerSymbolId === option.id;
-
-                            return (
-                              <button
-                                key={option.id}
-                                type="button"
-                                onClick={() => chooseBuiltinMarker(option.id)}
-                                className={[
-                                  motionStyles.libraryChoice,
-                                  "flex min-h-[5.25rem] flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-center",
-                                  isSelected
-                                    ? "border-blue-500 bg-blue-50 text-blue-700"
-                                    : "border-neutral-200 bg-white text-neutral-700",
-                                ].join(" ")}
-                                title={option.label}
-                              >
-                                <span className={motionStyles.libraryIcon}>
-                                  <MarkerSymbolPreview
-                                    symbol={{ type: "builtin", id: option.id }}
-                                    color={getLibraryMarkerColor(option.id)}
-                                    opacity={1}
-                                    size={30}
-                                    weight={isNatoLibrarySymbol(option.id) ? DEFAULT_NATO_SYMBOL_STROKE_WIDTH : DEFAULT_MARKER_STROKE_WIDTH}
-                                    markerFilled={markerSymbolSupportsFill(option.id)}
-                                  />
-                                </span>
-                                <span className="line-clamp-2 text-[10px] leading-tight">
-                                  {option.label}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {category.id === "nato" && (
-                          <NatoCataloguePicker
-                            onSelect={chooseBuiltinMarker}
-                            selectedId={selectedMarkerIsBuiltin ? markerSymbol.id : undefined}
-                          />
-                        )}
-                      </section>
-                    );
-                  })}
+                  <MarkerSymbolLibraryGrid
+                    groups={markerSymbolGroups}
+                    selectedId={selectedMarkerIsBuiltin ? selectedMarkerSymbolId : undefined}
+                    onSelect={chooseBuiltinMarker}
+                    defaultStrokeWidth={DEFAULT_MARKER_STROKE_WIDTH}
+                  />
                   {markerSearchQuery && visibleMarkerSymbolCount < markerSymbolOptions.length && (
                     <button
                       type="button"
