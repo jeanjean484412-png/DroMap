@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 25 décembre 2026 · Refonte de l’accueil et ajout des deux cartes à la galerie. Relance des aperçus d’encarts, projection de leurs délimitations et réglages de composition partagés entre aperçu et export. Balayage lumineux des squelettes de chargement.
+Dernière mise à jour · 25 décembre 2026 · Adaptation de Pricing Tiers aux formules DroMap. Refonte de l’accueil et ajout des deux cartes à la galerie. Relance des aperçus d’encarts, projection de leurs délimitations et réglages de composition partagés entre aperçu et export. Balayage lumineux des squelettes de chargement.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -186,7 +186,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`components/dromap-product/login-client.tsx`](components/dromap-product/login-client.tsx) · Formulaire et parcours de connexion. Repères `DromapLoginClient`.
 - [`components/dromap-product/mobile-workspace.module.css`](components/dromap-product/mobile-workspace.module.css) · Adaptation CSS de l’espace d’édition aux petits écrans.
 - [`components/dromap-product/personal-library-sync.tsx`](components/dromap-product/personal-library-sync.tsx) · Démarre la synchronisation client de la bibliothèque personnelle. Repères `DromapPersonalLibrarySync`.
-- [`components/dromap-product/pricing-client.tsx`](components/dromap-product/pricing-client.tsx) · Offres, achat et gestion de la facturation. Repères `DromapPricingClient`.
+- [`components/dromap-product/pricing-client.tsx`](components/dromap-product/pricing-client.tsx) · Adaptation de Vengeance UI Pricing Tiers. `PricingContent` affiche les offres, le comparatif et les actions selon le compte et le projet. `SubscriptionPrice` anime les tarifs et calcule les économies annuelles à partir du catalogue. `PlanFeatures` présente les avantages. Repères `DromapPricingClient`, `startSubscription`, `startSingleMapPurchase`.
 - [`components/dromap-product/product-bootstrap.tsx`](components/dromap-product/product-bootstrap.tsx) · Hydrate et initialise l’état produit et la session côté navigateur. Repères `DromapProductBootstrap`.
 - [`components/dromap-product/product-navigation.module.css`](components/dromap-product/product-navigation.module.css) · Navigation commune des écrans produit.
 - [`components/dromap-product/product-navigation.tsx`](components/dromap-product/product-navigation.tsx) · Navigation commune des écrans produit. Repères `DromapProductNavigation`.

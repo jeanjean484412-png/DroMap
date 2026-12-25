@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import {
   createDromapSubscriptionCheckout,
 } from "@/lib/dromap/billing";
 import { useDromapProductStore } from "@/stores/dromap-product";
+import { resolveDromapPreferences } from "@/lib/dromap/preferences";
 import {
   DROMAP_PLAN_DEFINITIONS,
   getDromapAccountPlanLabel,
@@ -26,18 +28,71 @@ function formatEuro(value: number) {
   }).format(value);
 }
 
-function planHighlightsList(plan: DromapPlanDefinition) {
+const priceMotion = {
+  enter: (direction: number) => ({ y: direction * 14, opacity: 0 }),
+  center: { y: 0, opacity: 1 },
+  exit: (direction: number) => ({ y: direction * -14, opacity: 0 }),
+};
+
+function SubscriptionPrice({ plan, interval }: {
+  plan: DromapPlanDefinition;
+  interval: "month" | "year";
+}) {
+  const systemReduceMotion = useReducedMotion();
+  const preferences = useDromapProductStore((state) => state.accountPreferences);
+  const reducedMotion = systemReduceMotion || resolveDromapPreferences(preferences).reduceMotion;
+  const yearly = interval === "year";
+  const price = yearly ? plan.yearlyPriceEur : plan.monthlyPriceEur;
+  if (price === null) return null;
+
+  const savings = (plan.monthlyPriceEur ?? 0) * 12 - price;
+  const direction = reducedMotion ? 0 : yearly ? 1 : -1;
   return (
-    <ul className="mt-4 space-y-2 border-t border-slate-100 pt-4 text-sm leading-6 text-slate-600">
+    <div aria-live="polite" aria-atomic="true">
+      <div className="flex items-baseline gap-2">
+        <span className="relative inline-flex text-4xl font-extrabold tracking-tight tabular-nums">
+          <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+            <motion.span
+              key={price}
+              custom={direction}
+              variants={priceMotion}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: reducedMotion ? 0 : 0.32, ease: "easeOut" }}
+            >
+              {formatEuro(price)}
+            </motion.span>
+          </AnimatePresence>
+        </span>
+        <span className="text-sm font-medium">/ {yearly ? "an" : "mois"}</span>
+      </div>
+      <p className="mt-1 text-sm font-medium">
+        {yearly ? `${formatEuro(savings)} économisés par an` : "Facturation mensuelle"}
+      </p>
+    </div>
+  );
+}
+
+function PlanFeatures({ plan, featured = false, columns = false }: {
+  plan: DromapPlanDefinition;
+  featured?: boolean;
+  columns?: boolean;
+}) {
+  return (
+    <ul className={`${columns ? "grid gap-4 @3xl:grid-cols-2" : "space-y-3"} text-sm leading-5 ${featured ? "text-slate-100" : "text-slate-700"}`}>
       {plan.highlights.map((highlight) => (
-        <li key={highlight} className="flex gap-2">
-          <span aria-hidden="true" className="text-slate-300">—</span>
+        <li key={highlight} className="flex gap-2.5">
+          <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${featured ? "bg-teal-200" : "bg-teal-700"}`} />
           <span>{highlight}</span>
         </li>
       ))}
     </ul>
   );
 }
+
+const actionClass = "flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-2 text-center text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500 disabled:cursor-wait disabled:opacity-60";
+const primaryAction = `${actionClass} bg-[#123a59] text-white hover:bg-[#0f304a]`;
 
 function PricingContent() {
   const router = useRouter();
@@ -50,7 +105,9 @@ function PricingContent() {
   const refreshAccountSession = useDromapProductStore(
     (state) => state.refreshAccountSession,
   );
-  const [interval, setInterval] = useState<"month" | "year">("month");
+  const [interval, setInterval] = useState<"month" | "year">(
+    searchParams.get("interval") === "year" ? "year" : "month",
+  );
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,12 +141,15 @@ function PricingContent() {
   const pricingReturnPath = useMemo(() => {
     const params = new URLSearchParams();
     if (purchaseIntent) params.set("purchase", purchaseIntent);
-    if (planIntent) params.set("plan", planIntent);
+    if (planIntent) {
+      params.set("plan", planIntent);
+      params.set("interval", interval);
+    }
     if (projectId) params.set("projectId", projectId);
     if (repurchaseIntent) params.set("repurchase", "1");
     const query = params.toString();
     return query ? `/pricing?${query}` : "/pricing";
-  }, [planIntent, projectId, purchaseIntent, repurchaseIntent]);
+  }, [interval, planIntent, projectId, purchaseIntent, repurchaseIntent]);
 
   useEffect(() => {
     if (checkoutState === "cancelled") {
@@ -126,14 +186,14 @@ function PricingContent() {
         router.replace(`/projects/${encodeURIComponent(projectId)}/render`);
         return;
       }
-      setMessage("Abonnement activé. Tes nouveaux droits sont disponibles.");
+      setMessage("Abonnement activé. Vos nouveaux droits sont disponibles.");
       router.replace(pricingReturnPath, { scroll: false });
     })();
   }, [checkoutState, pricingReturnPath, refreshAccountSession, router, sessionId, userMode, projectId]);
 
   async function startSubscription(plan: "plus" | "pro") {
     if (userMode !== "authenticated") {
-      const returnTo = `/pricing?plan=${plan}`;
+      const returnTo = `/pricing?plan=${plan}&interval=${interval}`;
       router.push(`/signup?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
@@ -184,59 +244,60 @@ function PricingContent() {
     window.location.assign(result.data.url);
   }
 
-  function recurringPrice(plan: DromapPlanDefinition) {
-    if (plan.monthlyPriceEur === null || plan.monthlyPriceEur <= 0) return null;
-    return interval === "year" ? plan.yearlyPriceEur : plan.monthlyPriceEur;
-  }
+  const subscriptions = [plusPlan, proPlan] as const;
+  const tiers = [freePlan, ...subscriptions];
+  const featuredPlan = planIntent === "pro" ? proPlan : plusPlan;
 
-  function subscriptionHighlighted(planId: "plus" | "pro") {
-    return planIntent === planId || (!planIntent && planId === "plus");
-  }
-
-  function renderCurrentPlanState(planId: DromapPlanDefinition["id"]) {
-    if (planId === "guest") {
-      if (userMode === "guest") {
-        return (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-black text-emerald-800">
-            Mode actuel
-          </div>
-        );
-      }
-      return null;
-    }
-
-    if (planId === "free") {
-      if (userMode === "authenticated" && accountPlan === "free") {
-        return (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-black text-emerald-800">
-            Formule actuelle
-          </div>
-        );
-      }
-      return null;
-    }
-
-    if ((planId === "plus" || planId === "pro") && userMode === "authenticated" && accountPlan === planId) {
+  function planAction(plan: DromapPlanDefinition) {
+    const { id, name } = plan;
+    const current = userMode === "authenticated" && accountPlan === id;
+    if (current || (id === "single-map" && userMode === "authenticated" && singleMapAlreadyIncluded)) {
       return (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-black text-emerald-800">
-          Formule actuelle
-        </div>
+        <span className={`${actionClass} bg-teal-100 text-teal-900`}>
+          {current ? "Formule actuelle" : premiumPlan ? "Inclus dans votre formule" : "Déjà débloqué"}
+        </span>
       );
     }
 
-    if (planId === "single-map" && userMode === "authenticated" && singleMapAlreadyIncluded) {
-      return (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-black text-emerald-800">
-          {premiumPlan ? "Inclus dans la formule actuelle" : "Déjà débloqué"}
-        </div>
+    if (id === "free") {
+      return userMode === "guest" ? (
+        <Link href="/signup" className={primaryAction}>Créer un compte gratuit</Link>
+      ) : (
+        <span className={`${actionClass} bg-white text-slate-600`}>Inclus avec votre compte</span>
       );
     }
 
+    if (id === "single-map") {
+      return (
+        <button
+          type="button"
+          className={primaryAction}
+          disabled={workingId !== null}
+          onClick={() => void startSingleMapPurchase()}
+        >
+          {workingId === id ? "Ouverture de Stripe…" : repurchaseIntent
+            ? "Racheter cette carte"
+            : projectId ? "Acheter cette carte" : "Choisir une carte"}
+        </button>
+      );
+    }
+
+    if (id === "plus" || id === "pro") {
+      return (
+        <button
+          type="button"
+          className={plan === featuredPlan
+            ? `${actionClass} bg-teal-300 text-[#123a59] hover:bg-teal-200`
+            : primaryAction}
+          disabled={workingId !== null}
+          onClick={() => void startSubscription(id)}
+        >
+          {workingId === `${id}-${interval}` ? "Ouverture de Stripe…" : `Choisir ${name}`}
+        </button>
+      );
+    }
     return null;
   }
-
-  const plusPrice = recurringPrice(plusPlan);
-  const proPrice = recurringPrice(proPlan);
 
   const comparisonRows = [
     {
@@ -269,16 +330,12 @@ function PricingContent() {
   return (
     <DromapProductShell
       title="Formules"
-      description="Choisissez un accès gratuit, un abonnement, ou débloquez Export Max sur une seule carte."
+      description="Créez vos cartes gratuitement, choisissez un abonnement ou débloquez Export Max pour une carte."
     >
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
         {singleMapIntent ? (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm leading-6 text-emerald-950">
             <strong>Export Max pour cette carte.</strong> Le paiement unique débloque les formats visuels, la qualité maximale, le détail du fond et l’affichage des écritures du fond pour ce projet, sans abonnement.
-          </div>
-        ) : planIntent === "plus" || planIntent === "pro" ? (
-          <div className="rounded-2xl border border-[#cfe7e3] bg-[#eef9f7] px-5 py-4 text-sm leading-6 text-[#123a59]">
-            <strong>Abonnement DroMap.</strong> Comparez Plus et Pro pour choisir la formule adaptée au rythme de production.
           </div>
         ) : null}
 
@@ -289,174 +346,136 @@ function PricingContent() {
         ) : null}
 
         {message ? (
-          <div className="rounded-[1.5rem] border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-900">
+          <div role="status" className="rounded-[1.5rem] border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-900">
             {message}
           </div>
         ) : null}
         {error ? (
-          <div className="rounded-[1.5rem] border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-900">
+          <div role="alert" className="rounded-[1.5rem] border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-900">
             {error}
           </div>
         ) : null}
 
-        <div className="rounded-[1.5rem] border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600 shadow-sm">
-          Le paiement est finalisé sur la page sécurisée de Stripe. Les <Link href="/conditions-generales" target="_blank" className="font-bold text-[#123a59] hover:underline">conditions générales applicables à la commande</Link> y sont présentées et leur acceptation est demandée juste avant le paiement.
-        </div>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <div className="max-w-3xl">
-            <div className="text-xs font-black uppercase tracking-[0.18em] text-[#2b8e88]">Accès gratuit</div>
-            <h2 className="mt-3 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Essayer DroMap, puis créer un compte si nécessaire.</h2>
-            <p className="mt-3 text-sm leading-7 text-slate-600">
-              Le parcours gratuit est séparé entre l’essai sans compte et le compte gratuit, pour distinguer clairement l’usage temporaire et la sauvegarde en ligne.
-            </p>
-          </div>
-
-          <div className={`mt-8 grid gap-4 ${userMode === "authenticated" ? "lg:grid-cols-1" : "lg:grid-cols-2"}`}>
-            {userMode !== "authenticated" ? (
-              <article className="rounded-[1.5rem] border border-slate-200 bg-[#fbfcfb] p-5">
-                <div className="text-sm font-black text-slate-950">{guestPlan.name}</div>
-                <p className="mt-1 text-sm leading-6 text-slate-600">{guestPlan.shortDescription}</p>
-                <div className="mt-5 text-3xl font-black text-slate-950">Gratuit</div>
-                {planHighlightsList(guestPlan)}
-                <div className="mt-6">
-                  {renderCurrentPlanState("guest") ?? (
-                    <Link
-                      href="/dashboard"
-                      className="flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-800 hover:bg-slate-50"
-                    >
-                      Continuer sans compte
-                    </Link>
-                  )}
-                </div>
-              </article>
-            ) : null}
-
-            <article className="rounded-[1.5rem] border border-slate-200 bg-[#fbfcfb] p-5">
-              <div className="text-sm font-black text-slate-950">{freePlan.name}</div>
-              <p className="mt-1 text-sm leading-6 text-slate-600">{freePlan.shortDescription}</p>
-              <div className="mt-5 text-3xl font-black text-slate-950">Gratuit</div>
-              {planHighlightsList(freePlan)}
-              <div className="mt-6">
-                {renderCurrentPlanState("free") ?? (
-                  userMode === "guest" ? (
-                    <Link
-                      href="/signup"
-                      className="flex min-h-11 items-center justify-center rounded-full bg-[#123a59] px-4 py-2 text-sm font-bold text-white hover:bg-[#0f304a]"
-                    >
-                      Créer un compte gratuit
-                    </Link>
-                  ) : (
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm font-bold text-slate-500">
-                      Incluse avec le compte
-                    </div>
-                  )
-                )}
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-3xl">
-              <div className="text-xs font-black uppercase tracking-[0.18em] text-[#2b8e88]">Abonnements</div>
-              <h2 className="mt-3 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Plus et Pro pour les usages premium.</h2>
-              <p className="mt-3 text-sm leading-7 text-slate-600">
-                Les abonnements sont comparés ensemble. Pro inclut la base fonctionnelle de Plus, avec des capacités renforcées pour un usage intensif.
-              </p>
-            </div>
-
-            <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-1">
-              <button
-                type="button"
-                onClick={() => setInterval("month")}
-                className={[
-                  "rounded-full px-4 py-2 text-sm font-black transition",
-                  interval === "month" ? "bg-[#123a59] text-white" : "text-slate-600 hover:bg-white",
-                ].join(" ")}
-              >
-                Mensuel
-              </button>
-              <button
-                type="button"
-                onClick={() => setInterval("year")}
-                className={[
-                  "rounded-full px-4 py-2 text-sm font-black transition",
-                  interval === "year" ? "bg-[#123a59] text-white" : "text-slate-600 hover:bg-white",
-                ].join(" ")}
-              >
-                Annuel
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-8 grid gap-4 lg:grid-cols-2">
-            {[plusPlan, proPlan].map((plan) => {
-              const price = recurringPrice(plan);
-              const highlighted = subscriptionHighlighted(plan.id as "plus" | "pro");
-              const currentState = renderCurrentPlanState(plan.id);
-              return (
-                <article
-                  key={plan.id}
-                  className={[
-                    "rounded-[1.5rem] border p-5",
-                    highlighted ? "border-[#cfe7e3] bg-[#f7fcfb]" : "border-slate-200 bg-[#fbfcfb]",
-                  ].join(" ")}
+        <section aria-label="Formules DroMap" className="@container">
+          <div className="mb-6 flex flex-col items-center gap-5 text-center">
+            <h2 className="text-3xl font-extrabold tracking-tight text-[#123a59] sm:text-4xl">
+              Choisissez votre formule
+            </h2>
+            <div role="group" aria-label="Période de facturation"
+              className="relative grid w-full max-w-72 grid-cols-2 rounded-2xl bg-[#e3eceb] p-1">
+              <span aria-hidden="true"
+                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-white shadow-sm transition-transform duration-300 motion-reduce:transition-none ${interval === "year" ? "translate-x-full" : ""}`}
+              />
+              {(["month", "year"] as const).map((cycle) => (
+                <button
+                  key={cycle}
+                  type="button"
+                  aria-pressed={interval === cycle}
+                  onClick={() => setInterval(cycle)}
+                  className="relative min-h-11 rounded-xl text-sm font-bold text-slate-600 aria-pressed:text-[#123a59] focus-visible:outline-2 focus-visible:outline-teal-700"
                 >
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <div className="text-sm font-black text-slate-950">{plan.name}</div>
-                      <p className="mt-1 text-sm leading-6 text-slate-600">{plan.shortDescription}</p>
+                  {cycle === "month" ? "Mensuel" : "Annuel"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 @3xl:grid-cols-3 @3xl:gap-y-0 @5xl:gap-x-6">
+            {tiers.map((plan) => {
+              const featured = plan === featuredPlan;
+              return (
+                <article key={plan.id} className={`rounded-3xl p-1 @3xl:row-span-2 @3xl:grid @3xl:grid-rows-subgrid ${featured
+                  ? "bg-[#123a59] text-white shadow-lg shadow-[#123a59]/15"
+                  : "bg-[#eaf0ef] text-[#123a59]"}`}>
+                  <header className={`rounded-[20px] px-5 py-5 @5xl:px-6 ${featured
+                    ? "bg-white/10" : "bg-white shadow-sm"}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-2xl font-extrabold tracking-tight">{plan.name}</h3>
+                      {featured && (
+                        <span className="rounded-full bg-teal-300 px-3 py-1 text-xs font-bold text-[#123a59]">
+                          Recommandé
+                        </span>
+                      )}
                     </div>
-                    {highlighted ? (
-                      <span className="rounded-full border border-[#cfe7e3] bg-[#eef9f7] px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-[#123a59]">
-                        Recommandé
-                      </span>
-                    ) : null}
-                  </div>
+                    <p className={`mt-2 text-sm leading-5 ${featured ? "text-slate-100" : "text-slate-600"}`}>
+                      {plan.shortDescription}
+                    </p>
+                  </header>
 
-                  <div className="mt-5">
-                    {price !== null ? (
+                  <div className="px-5 py-6 @5xl:px-6">
+                    {plan.id === "free" ? (
                       <div>
-                        <span className="text-4xl font-black tracking-tight text-slate-950">{formatEuro(price)}</span>
-                        <span className="ml-2 text-sm font-semibold text-slate-500">/ {interval === "year" ? "an" : "mois"}</span>
+                        <p className="text-4xl font-extrabold tracking-tight">{formatEuro(plan.monthlyPriceEur ?? 0)}</p>
+                        <p className="mt-1 text-sm font-medium">Sans abonnement</p>
                       </div>
-                    ) : null}
-                  </div>
-
-                  {planHighlightsList(plan)}
-
-                  <div className="mt-6">
-                    {currentState ?? (
-                      <button
-                        type="button"
-                        disabled={workingId !== null}
-                        onClick={() => void startSubscription(plan.id as "plus" | "pro")}
-                        className="flex min-h-11 w-full items-center justify-center rounded-full bg-[#123a59] px-4 py-2 text-sm font-bold text-white hover:bg-[#0f304a] disabled:cursor-wait disabled:opacity-60"
-                      >
-                        {workingId === `${plan.id}-${interval}` ? "Ouverture de Stripe…" : `Choisir ${plan.name}`}
-                      </button>
+                    ) : (
+                      <SubscriptionPrice plan={plan} interval={interval} />
                     )}
+                    <div className="mt-5">{planAction(plan)}</div>
+                    <div className={`my-6 border-t-2 border-dotted ${featured ? "border-white/30" : "border-slate-300"}`} />
+                    <PlanFeatures plan={plan} featured={featured} />
                   </div>
                 </article>
               );
             })}
           </div>
 
-          <div className="mt-8 overflow-x-auto rounded-[1.5rem] border border-slate-200">
-            <table className="min-w-[44rem] border-collapse bg-white text-sm">
+          <article className={`mt-5 grid gap-5 rounded-3xl p-1 @3xl:grid-cols-[1fr_2fr] ${singleMapIntent
+            ? "bg-teal-100 ring-2 ring-teal-600" : "bg-[#eaf0ef]"}`}>
+            <div className="flex flex-col justify-center rounded-[20px] bg-white p-5 text-[#123a59] shadow-sm @5xl:p-6">
+              <h3 className="text-xl font-extrabold tracking-tight">{singleMapPlan.name}</h3>
+              <p className="mt-2 text-sm leading-5 text-slate-600">{singleMapPlan.shortDescription}</p>
+              <p className="my-4 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold">{formatEuro(singleMapPlan.oneTimePriceEur ?? 0)}</span>
+                <span className="text-sm font-medium">par carte</span>
+              </p>
+              {planAction(singleMapPlan)}
+            </div>
+            <div className="self-center px-5 pb-5 @3xl:py-5 @3xl:pl-0 @5xl:pr-6">
+              <PlanFeatures plan={singleMapPlan} columns />
+            </div>
+          </article>
+
+          {userMode === "guest" && (
+            <article className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 @3xl:grid @3xl:grid-cols-[1fr_2fr] @3xl:items-center @3xl:gap-6">
+              <div>
+                <h3 className="text-xl font-extrabold text-[#123a59]">{guestPlan.name}</h3>
+                <p className="mt-2 text-sm text-slate-600">{guestPlan.shortDescription}</p>
+                <Link href="/dashboard" className={`${actionClass} mt-4 bg-teal-50 text-teal-900 hover:bg-teal-100`}>
+                  Continuer sans compte
+                </Link>
+              </div>
+              <div className="mt-5 @3xl:mt-0"><PlanFeatures plan={guestPlan} /></div>
+            </article>
+          )}
+        </section>
+
+        <p className="text-center text-xs leading-5 text-slate-600">
+          Le paiement est sécurisé par Stripe. Vous acceptez les{" "}
+          <Link href="/conditions-generales" target="_blank" className="font-bold text-[#123a59] underline">
+            conditions générales
+          </Link>{" "}
+          avant de régler votre commande.
+        </p>
+
+        <details className="rounded-2xl border border-slate-200 bg-white p-5">
+          <summary className="cursor-pointer font-bold text-[#123a59]">Comparer Plus et Pro</summary>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
+            <table className="min-w-[36rem] border-collapse bg-white text-sm">
               <thead className="bg-[#fbfcfb]">
                 <tr>
-                  <th className="border-b border-slate-200 px-4 py-3 text-left font-black text-slate-950">Comparaison</th>
-                  <th className="border-b border-slate-200 px-4 py-3 text-left font-black text-slate-950">Plus {plusPrice !== null ? `· ${formatEuro(plusPrice)} / ${interval === "year" ? "an" : "mois"}` : ""}</th>
-                  <th className="border-b border-slate-200 px-4 py-3 text-left font-black text-slate-950">Pro {proPrice !== null ? `· ${formatEuro(proPrice)} / ${interval === "year" ? "an" : "mois"}` : ""}</th>
+                  <th scope="col" className="px-4 py-3 text-left">Fonctionnalités</th>
+                  {subscriptions.map((plan) => (
+                    <th key={plan.id} scope="col" className="px-4 py-3 text-left">
+                      {plan.name} · {formatEuro((interval === "year" ? plan.yearlyPriceEur : plan.monthlyPriceEur) ?? 0)} / {interval === "year" ? "an" : "mois"}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {comparisonRows.map((row) => (
                   <tr key={row.label} className="align-top even:bg-[#fcfdfd]">
-                    <th className="border-b border-slate-200 px-4 py-4 text-left font-semibold text-slate-900">{row.label}</th>
+                    <th scope="row" className="border-b border-slate-200 px-4 py-4 text-left font-semibold text-slate-900">{row.label}</th>
                     <td className="border-b border-slate-200 px-4 py-4 leading-6 text-slate-600">{row.plus}</td>
                     <td className="border-b border-slate-200 px-4 py-4 leading-6 text-slate-600">{row.pro}</td>
                   </tr>
@@ -464,54 +483,13 @@ function PricingContent() {
               </tbody>
             </table>
           </div>
-        </section>
+        </details>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_14rem] lg:items-start">
-            <div>
-              <div className="text-xs font-black uppercase tracking-[0.18em] text-[#2b8e88]">Achat ponctuel</div>
-              <h2 className="mt-3 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">Export Max à l’unité.</h2>
-              <p className="mt-3 text-sm leading-7 text-slate-600">
-                Cette option est séparée des abonnements car il ne s’agit pas d’une formule récurrente : elle débloque la qualité maximale sur une seule carte.
-              </p>
-              {planHighlightsList(singleMapPlan)}
-            </div>
-
-            <article className={`rounded-[1.5rem] border p-5 ${singleMapIntent ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-[#fbfcfb]"}`}>
-              <div className="text-sm font-black text-slate-950">{singleMapPlan.name}</div>
-              <p className="mt-1 text-sm leading-6 text-slate-600">{singleMapPlan.shortDescription}</p>
-              <div className="mt-5">
-                <span className="text-4xl font-black tracking-tight text-slate-950">{formatEuro(singleMapPlan.oneTimePriceEur ?? 0)}</span>
-                <span className="ml-2 text-sm font-semibold text-slate-500">par carte</span>
-              </div>
-              <div className="mt-6">
-                {renderCurrentPlanState("single-map") ?? (
-                  <button
-                    type="button"
-                    disabled={workingId !== null}
-                    onClick={() => void startSingleMapPurchase()}
-                    className="flex min-h-11 w-full items-center justify-center rounded-full bg-[#123a59] px-4 py-2 text-sm font-bold text-white hover:bg-[#0f304a] disabled:cursor-wait disabled:opacity-60"
-                  >
-                    {workingId === "single-map"
-                      ? "Ouverture de Stripe…"
-                      : repurchaseIntent
-                        ? "Racheter cette carte — 3 €"
-                        : projectId
-                          ? "Acheter cette carte — 3 €"
-                          : "Choisir une carte à débloquer"}
-                  </button>
-                )}
-              </div>
-            </article>
-          </div>
-        </section>
-
-        {userMode === "authenticated" ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs leading-5 text-slate-500">
-            <span>Formule actuelle : {getDromapAccountPlanLabel(accountPlan)}.</span>
-            <span>Paiement sécurisé sur la page hébergée par Stripe.</span>
-          </div>
-        ) : null}
+        {userMode === "authenticated" && (
+          <p className="text-center text-sm text-slate-600">
+            Votre formule actuelle est {getDromapAccountPlanLabel(accountPlan)}.
+          </p>
+        )}
       </div>
     </DromapProductShell>
   );
