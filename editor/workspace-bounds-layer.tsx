@@ -67,15 +67,6 @@ export default function WorkspaceBoundsLayer() {
   const workspaceZoneEditLocked = useEditorWorkspaceStore((s) => s.workspaceZoneEditLocked);
 
   useEffect(() => {
-    if (currentMode !== "workspace-select") return;
-    const tooltipPane = map.getPane("tooltipPane");
-    if (!tooltipPane) return;
-    const previousZIndex = tooltipPane.style.zIndex;
-    tooltipPane.style.zIndex = "23000";
-    return () => { tooltipPane.style.zIndex = previousZIndex; };
-  }, [map, currentMode]);
-
-  useEffect(() => {
     if (currentMode === "workspace-select" && workspaceBounds) {
       ensureWorkspaceRectangleOnMap(map, workspaceBounds);
       return;
@@ -108,7 +99,9 @@ export default function WorkspaceBoundsLayer() {
     for (const handle of RESIZE_HANDLES) {
       const marker = L.marker(getHandleLatLng(map, workspaceBounds, handle), {
         draggable: true,
-        autoPan: false,
+        autoPan: true,
+        autoPanPadding: L.point(44, 44),
+        autoPanSpeed: 8,
         bubblingMouseEvents: false,
         zIndexOffset: 10000,
         keyboard: false,

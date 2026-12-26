@@ -85,7 +85,7 @@ export function DromapHomeAccountActions() {
 
   return (
     <>
-      <Link href="/signup" className={styles.accountButton}>Créer un compte</Link>
+      <Link href="/signup" className={`${styles.accountButton} ${styles.signupButton}`}>Créer un compte</Link>
       <Link
         href="/login"
         className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"

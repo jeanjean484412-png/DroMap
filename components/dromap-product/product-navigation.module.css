@@ -1,3 +1,13 @@
+@media (prefers-reduced-motion: reduce) {
+  .item:hover:not([aria-current]) {
+    background-color: rgb(255 255 255 / 10%);
+  }
+}
+
+:global(.dromap-reduce-motion) .item:hover:not([aria-current]) {
+  background-color: rgb(255 255 255 / 10%);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .item :is(.tile, .lid, .question, .flap, .card, .head, .sliderTop, .sliderBottom) {
     transform-box: fill-box;

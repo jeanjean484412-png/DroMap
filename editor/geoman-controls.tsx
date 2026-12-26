@@ -45,6 +45,14 @@ type LastPointerPosition = {
   metaKey: boolean;
 };
 
+function getEdgePanOffset(position: number, size: number) {
+  const margin = Math.min(44, size / 4);
+  const distance = Math.min(position, size - position);
+  if (distance >= margin || distance < 0) return 0;
+  const offset = Math.ceil(8 * (1 - distance / margin));
+  return position < size / 2 ? -offset : offset;
+}
+
 function replayPointerPosition(
   map: L.Map,
   pointerPosition: LastPointerPosition | null,
@@ -101,10 +109,7 @@ function replayPointerPosition(
 
   eventTarget.dispatchEvent(syntheticEvent);
 
-  const containerPoint = L.point(
-    pointerPosition.clientX - rect.left,
-    pointerPosition.clientY - rect.top,
-  );
+  const containerPoint = map.mouseEventToContainerPoint(syntheticEvent);
   const layerPoint = map.containerPointToLayerPoint(containerPoint);
 
   map.fire("mousemove", {
@@ -123,8 +128,6 @@ export default function GeomanControls() {
   useEffect(() => {
     configureLeafletIcons();
 
-    let workspaceRectangleCornerIndex = 0;
-    let updateWorkspaceRectangleTooltip = () => {};
 
     map.pm.setGlobalOptions({
       markerStyle: { icon: defaultMarkerIcon },
@@ -154,10 +157,7 @@ export default function GeomanControls() {
             getWorkspaceClampBoundsFromLatLngBounds(workspaceClampBounds),
           );
           useEditorWorkspaceStore.getState().setWorkspaceBounds(bounds);
-          workspaceRectangleCornerIndex = 0;
-
           window.setTimeout(() => {
-            updateWorkspaceRectangleTooltip();
             const latestMode = useEditorModeStore.getState().currentMode;
 
             if (latestMode === "workspace-select") {
@@ -203,73 +203,51 @@ export default function GeomanControls() {
     };
 
     const container = map.getContainer();
-    const WORKSPACE_TOOLTIP_FIRST = "Click pour poser 1er angle";
-    const WORKSPACE_TOOLTIP_SECOND = "Click pour poser angle opposé";
-
-    updateWorkspaceRectangleTooltip = () => {
-      if (useEditorModeStore.getState().currentMode !== "workspace-select") {
-        return;
-      }
-
-      const expectedText =
-        workspaceRectangleCornerIndex === 0
-          ? WORKSPACE_TOOLTIP_FIRST
-          : WORKSPACE_TOOLTIP_SECOND;
-
-      for (const tooltip of container.querySelectorAll<HTMLElement>(
-        ".leaflet-tooltip-pane .leaflet-tooltip",
-      )) {
-        if (tooltip.textContent !== expectedText) {
-          tooltip.textContent = expectedText;
-        }
-      }
+    let workingRectangle: L.Layer | null = null;
+    let edgeFrame: number | null = null;
+    const stopEdgePan = () => {
+      if (edgeFrame !== null) window.cancelAnimationFrame(edgeFrame);
+      edgeFrame = null;
+    };
+    const onDrawStart = (event: L.LeafletEvent) => {
+      workingRectangle = "shape" in event && event.shape === "Rectangle" &&
+        "workingLayer" in event && event.workingLayer instanceof L.Layer ? event.workingLayer : null;
+    };
+    const onDrawEnd = () => {
+      workingRectangle = null;
+      stopEdgePan();
     };
 
-    const onWorkspaceMapClick = (event: MouseEvent) => {
-      if (useEditorModeStore.getState().currentMode !== "workspace-select") {
+    function panAtEdge() {
+      const pointer = lastPointerPositionRef.current;
+      // Geoman n’ajoute le rectangle provisoire à la carte qu’au premier angle.
+      if (!pointer || !workingRectangle || !map.hasLayer(workingRectangle)) {
+        stopEdgePan();
         return;
       }
-
-      if (!(event.target instanceof Element)) {
+      const rect = container.getBoundingClientRect();
+      const dx = getEdgePanOffset(pointer.clientX - rect.left, rect.width);
+      const dy = getEdgePanOffset(pointer.clientY - rect.top, rect.height);
+      if (!dx && !dy) {
+        stopEdgePan();
         return;
       }
-
-      if (
-        event.target.closest(
-          ".leaflet-control, .leaflet-top, .leaflet-bottom, [data-dromap-ignore-shortcuts]",
-        )
-      ) {
+      const before = map.getCenter();
+      map.panBy([dx, dy], { animate: false });
+      if (before.equals(map.getCenter())) {
+        stopEdgePan();
         return;
       }
-
-      workspaceRectangleCornerIndex =
-        workspaceRectangleCornerIndex === 0 ? 1 : 0;
-
-      window.requestAnimationFrame(updateWorkspaceRectangleTooltip);
-      window.setTimeout(updateWorkspaceRectangleTooltip, 0);
-    };
-
-    const tooltipObserver = new MutationObserver(() => {
-      updateWorkspaceRectangleTooltip();
-    });
-
-    tooltipObserver.observe(container, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-    });
-
-    container.addEventListener("click", onWorkspaceMapClick, true);
-    updateWorkspaceRectangleTooltip();
+      replayPointerNow();
+      edgeFrame = window.requestAnimationFrame(panAtEdge);
+    }
 
     const unsubscribeWorkspace = useEditorWorkspaceStore.subscribe((state, previous) => {
       if (state.workspaceBounds || !previous.workspaceBounds || useEditorModeStore.getState().currentMode !== "workspace-select") {
         return;
       }
 
-      workspaceRectangleCornerIndex = 0;
       applyGeomanForEditorMode(map, "workspace-select");
-      updateWorkspaceRectangleTooltip();
     });
 
     let replayAnimationFrameId: number | null = null;
@@ -286,6 +264,7 @@ export default function GeomanControls() {
           ".leaflet-control, .leaflet-top, .leaflet-bottom",
         )
       ) {
+        clearPointerPosition();
         return;
       }
 
@@ -299,10 +278,14 @@ export default function GeomanControls() {
         altKey: event.altKey,
         metaKey: event.metaKey,
       };
+      if (edgeFrame === null && workingRectangle && map.hasLayer(workingRectangle)) {
+        edgeFrame = window.requestAnimationFrame(panAtEdge);
+      }
     };
 
     const clearPointerPosition = () => {
       lastPointerPositionRef.current = null;
+      stopEdgePan();
     };
 
     const replayPointerNow = () => {
@@ -314,6 +297,7 @@ export default function GeomanControls() {
     };
 
     const schedulePointerReplay = () => {
+      if (edgeFrame !== null) return;
       if (replayAnimationFrameId !== null) {
         window.cancelAnimationFrame(replayAnimationFrameId);
       }
@@ -325,6 +309,7 @@ export default function GeomanControls() {
     };
 
     const replayPointerAfterZoom = () => {
+      if (edgeFrame !== null) return;
       for (const delay of [0, 50, 120]) {
         const timeoutId = window.setTimeout(() => {
           replayTimeoutIds.delete(timeoutId);
@@ -337,6 +322,9 @@ export default function GeomanControls() {
 
     container.addEventListener("mousemove", rememberPointerPosition, true);
     container.addEventListener("mouseleave", clearPointerPosition, true);
+    window.addEventListener("blur", clearPointerPosition);
+    map.on("pm:drawstart", onDrawStart);
+    map.on("pm:drawend", onDrawEnd);
     map.on("pm:create", onCreate);
     map.on("pm:edit", onEdit);
     map.on("pm:remove", onRemove);
@@ -356,9 +344,11 @@ export default function GeomanControls() {
       }
       replayTimeoutIds.clear();
 
-      tooltipObserver.disconnect();
+      stopEdgePan();
       unsubscribeWorkspace();
-      container.removeEventListener("click", onWorkspaceMapClick, true);
+      window.removeEventListener("blur", clearPointerPosition);
+      map.off("pm:drawstart", onDrawStart);
+      map.off("pm:drawend", onDrawEnd);
       container.removeEventListener("mousemove", rememberPointerPosition, true);
       container.removeEventListener("mouseleave", clearPointerPosition, true);
       map.off("pm:create", onCreate);

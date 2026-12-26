@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { DromapProductBootstrap } from "./product-bootstrap";
+import { PasswordField } from "./password-field";
 import { DromapProductShell } from "./product-shell";
 import { DromapButton } from "@/components/dromap-ui/button";
 import { DromapDialog } from "@/components/dromap-ui/dialog";
@@ -617,13 +618,40 @@ function AccountContent() {
                     <section className="rounded-2xl border border-slate-200 p-5 sm:p-6">
                       <div className="flex items-start gap-4"><div className="rounded-xl bg-slate-100 p-2.5 text-slate-600"><AccountSectionIcon section="security" /></div><div><h3 className="font-black text-slate-950">Changer l’adresse e-mail</h3><p className="mt-1 text-sm leading-6 text-slate-600">Adresse actuelle : <strong className="text-slate-800">{accountEmail ?? "—"}</strong>. Une confirmation sera envoyée avant que la nouvelle adresse devienne active.</p></div></div>
                       <label className="mt-5 block text-sm font-semibold text-slate-800">Nouvelle adresse e-mail<input type="email" autoComplete="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100" /></label>
-                      <label className="mt-4 block text-sm font-semibold text-slate-800">Mot de passe actuel<input type="password" autoComplete="current-password" value={emailCurrentPassword} onChange={(event) => setEmailCurrentPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100" /></label>
+                      <PasswordField
+                        label="Mot de passe actuel"
+                        className="mt-4"
+                        autoComplete="current-password"
+                        value={emailCurrentPassword}
+                        onChange={(event) => setEmailCurrentPassword(event.target.value)}
+                      />
                       <DromapButton className="mt-4" onClick={() => void saveEmailChange()} disabled={working || !newEmail}>Changer l’adresse e-mail</DromapButton>
                     </section>
                     <section className="rounded-2xl border border-slate-200 p-5 sm:p-6">
                       <h3 className="font-black text-slate-950">Changer le mot de passe</h3><p className="mt-1 text-sm leading-6 text-slate-600">Choisis un nouveau mot de passe d’au moins 8 caractères.</p>
-                      <label className="mt-5 block text-sm font-semibold text-slate-800">Mot de passe actuel<input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100" /></label>
-                      <div className="mt-4 grid gap-4 sm:grid-cols-2"><label className="block text-sm font-semibold text-slate-800">Nouveau mot de passe<input type="password" minLength={8} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100" /></label><label className="block text-sm font-semibold text-slate-800">Confirmer le mot de passe<input type="password" minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100" /></label></div>
+                      <PasswordField
+                        label="Mot de passe actuel"
+                        className="mt-5"
+                        autoComplete="current-password"
+                        value={currentPassword}
+                        onChange={(event) => setCurrentPassword(event.target.value)}
+                      />
+                      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                        <PasswordField
+                          label="Nouveau mot de passe"
+                          minLength={8}
+                          autoComplete="new-password"
+                          value={newPassword}
+                          onChange={(event) => setNewPassword(event.target.value)}
+                        />
+                        <PasswordField
+                          label="Confirmer le mot de passe"
+                          minLength={8}
+                          autoComplete="new-password"
+                          value={confirmPassword}
+                          onChange={(event) => setConfirmPassword(event.target.value)}
+                        />
+                      </div>
                       <DromapButton className="mt-4" onClick={() => void savePassword()} disabled={working || !newPassword}>Modifier le mot de passe</DromapButton>
                     </section>
                     <section className="rounded-2xl border border-red-200 bg-red-50/40 p-5 sm:p-6"><h3 className="font-black text-red-900">Supprimer le compte</h3><p className="mt-2 text-sm leading-6 text-slate-700">Cette action supprime définitivement ton compte, tes projets en ligne et ta bibliothèque personnelle. Elle est irréversible.</p><DromapButton variant="danger" className="mt-4" onClick={() => setDeleteOpen(true)}>Supprimer mon compte</DromapButton></section>
@@ -660,7 +688,13 @@ function AccountContent() {
             </>
           }
         >
-          <label className="block text-sm font-semibold text-slate-800">Mot de passe actuel<input type="password" autoComplete="current-password" value={deleteCurrentPassword} onChange={(event) => setDeleteCurrentPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-red-300 px-3 py-2.5 outline-none focus:border-red-500 focus:ring-4 focus:ring-red-100" /></label>
+          <PasswordField
+            label="Mot de passe actuel"
+            danger
+            autoComplete="current-password"
+            value={deleteCurrentPassword}
+            onChange={(event) => setDeleteCurrentPassword(event.target.value)}
+          />
           <p className="mt-4 text-sm leading-6 text-slate-700">Saisis <strong>SUPPRIMER</strong> pour confirmer.</p>
           <input value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} className="mt-3 w-full rounded-xl border border-red-300 bg-white px-3 py-2.5 font-semibold text-slate-950 caret-red-600 outline-none placeholder:text-slate-400 focus:border-red-500 focus:ring-4 focus:ring-red-100" autoFocus />
         </DromapDialog>

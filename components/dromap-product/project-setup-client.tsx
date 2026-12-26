@@ -660,6 +660,7 @@ function SetupMapStep({
   onBoundsChange,
   onValidationChange,
   onBack,
+  onQuit,
   onContinue,
   onSkip,
   canContinue,
@@ -674,6 +675,7 @@ function SetupMapStep({
   onBoundsChange: (bounds: WorkspaceBounds | null) => void;
   onValidationChange: (validated: boolean) => void;
   onBack: () => void;
+  onQuit: () => void;
   onContinue: () => void;
   onSkip: () => void;
   canContinue: boolean;
@@ -720,6 +722,8 @@ function SetupMapStep({
   const [optionsOpen, setOptionsOpen] = useState(false);
   const requestIdRef = useRef(0);
   const initialBoundsRef = useRef(initialBounds);
+  const previousBounds = useRef<WorkspaceBounds[]>([]);
+  const undoing = useRef(false);
   const allowSelectWholeWorld = canSelectWholeWorldFromSetup(basemapId);
 
   useEffect(() => {
@@ -764,6 +768,16 @@ function SetupMapStep({
     validateWorkspaceZone,
     autoValidateInitialBounds,
   ]);
+
+  useEffect(() => {
+    previousBounds.current = [];
+    return useEditorWorkspaceStore.subscribe((state, previous) => {
+      if (undoing.current || state.workspaceBounds === previous.workspaceBounds) return;
+      if (state.workspaceBounds && previous.workspaceBounds && useEditorModeStore.getState().currentMode === "workspace-select") {
+        previousBounds.current.push(previous.workspaceBounds);
+      }
+    });
+  }, [projectId, basemapId]);
 
   useEffect(() => {
     onBoundsChange(workspaceBounds);
@@ -834,13 +848,25 @@ function SetupMapStep({
     // celle produite après le fitBounds de validation.
     useEditorMapViewStore.getState().setCurrentView(null);
     onValidationChange(false);
+    previousBounds.current = [];
     validateWorkspaceZone();
+  }
+
+  function undoWorkspaceDraft() {
+    undoing.current = true;
+    try {
+      const previous = previousBounds.current.pop();
+      if (previous) setWorkspaceBounds(previous);
+      else useEditorWorkspaceStore.getState().cancelWorkspaceZoneModification();
+    } finally {
+      undoing.current = false;
+    }
   }
 
   function handleModifyWorkspace() {
     if (!workspaceBounds) return;
 
-    useEditorMapViewStore.getState().setCurrentView(null);
+    previousBounds.current = [];
     onValidationChange(false);
     modifyWorkspaceZone();
   }
@@ -853,11 +879,21 @@ function SetupMapStep({
         </GraphicZoomViewport>
       </div>
 
+      {currentMode === "edit" && workspaceBounds ? (
+        <aside className="dromap-window absolute bottom-4 left-4 z-[1300] max-w-[calc(100%-2rem)] overflow-hidden border border-slate-200 bg-white">
+          <div className={`${mobileStyles.setupActions} flex flex-wrap items-center gap-2 p-3`}>
+            <DromapButton onClick={handleModifyWorkspace}>Modifier la zone</DromapButton>
+            <DromapButton onClick={onQuit}>Quitter</DromapButton>
+            <DromapButton onClick={onSkip}>Passer les étapes</DromapButton>
+            <DromapButton variant="primary" onClick={onContinue} disabled={!canContinue}>Continuer</DromapButton>
+          </div>
+        </aside>
+      ) : (
       <motion.aside {...panelMotion} data-options-open={optionsOpen} className={`dromap-window ${mobileStyles.setupPanel} absolute bottom-4 left-4 top-4 z-[1300] flex w-[350px] max-w-[calc(100%-2rem)] flex-col overflow-hidden border border-slate-200 bg-white`}>
         <div className={mobileStyles.setupSummary}>
           <div>
             <strong>Zone de travail</strong>
-            <p role="status">{isWorkspaceValidated ? "Zone validée" : workspaceBounds ? workspaceValidation.isValid ? "Zone sélectionnée" : workspaceValidation.message : "Trace un rectangle sur la carte."}</p>
+            <p role="status">{workspaceBounds ? workspaceValidation.isValid ? "Zone sélectionnée" : workspaceValidation.message : "Trace un rectangle sur la carte."}</p>
           </div>
           <button type="button" aria-expanded={optionsOpen} aria-controls="setup-zone-options" onClick={() => setOptionsOpen((open) => !open)}>
             {optionsOpen ? "Réduire" : "Rechercher / Options"}
@@ -949,31 +985,8 @@ function SetupMapStep({
 
           {workspaceBounds ? (
             <div className={`${mobileStyles.desktopOnly} mt-5 border-t border-slate-200 pt-4`}>
-              {isWorkspaceValidated ? (
-                <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3">
-                  <div className="flex items-start gap-2">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-black text-white">
-                      ✓
-                    </span>
-                    <div className="min-w-0">
-                      <strong className="block text-sm text-emerald-950">
-                        Zone validée
-                      </strong>
-                      <p className="mt-1 text-xs leading-5 text-emerald-800">
-                        Vous pouvez maintenant continuer.
-                      </p>
-                    </div>
-                  </div>
-                  <DromapButton
-                    fullWidth
-                    className="mt-3"
-                    onClick={handleModifyWorkspace}
-                  >
-                    Modifier la zone
-                  </DromapButton>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3">
+                <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
+                  <DromapButton fullWidth onClick={undoWorkspaceDraft}>Annuler</DromapButton>
                   <DromapButton
                     fullWidth
                     variant="primary"
@@ -988,7 +1001,6 @@ function SetupMapStep({
                     </p>
                   ) : null}
                 </div>
-              )}
             </div>
           ) : null}
 
@@ -1006,40 +1018,21 @@ function SetupMapStep({
           >
             Passer les étapes
           </button>
-          <DromapButton
-            fullWidth
-            className={mobileStyles.desktopOnly}
-            variant="primary"
-            onClick={onContinue}
-            disabled={!canContinue}
-          >
-            Continuer
-          </DromapButton>
-          {isWorkspaceValidated ? (
-            <DromapButton className={mobileStyles.mobileOnly} onClick={handleModifyWorkspace}>Modifier</DromapButton>
+          {workspaceBounds ? (
+            <DromapButton className={mobileStyles.mobileOnly} onClick={undoWorkspaceDraft}>Annuler</DromapButton>
           ) : null}
           <DromapButton
             className={`${mobileStyles.mobileOnly} flex-1`}
             variant="primary"
-            onClick={isWorkspaceValidated ? onContinue : handleValidateWorkspace}
-            disabled={isWorkspaceValidated ? !canContinue : !workspaceBounds || !workspaceValidation.isValid || currentMode === "edit"}
+            onClick={handleValidateWorkspace}
+            disabled={!workspaceBounds || !workspaceValidation.isValid}
           >
-            {isWorkspaceValidated ? "Continuer" : currentMode === "edit" ? "Validation…" : "Valider la zone"}
+            Valider la zone
           </DromapButton>
         </div>
       </motion.aside>
 
-      <div className={`${mobileStyles.desktopOnly} pointer-events-none absolute bottom-4 left-1/2 z-[1200] -translate-x-1/2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-lg`}>
-        {!workspaceBounds
-          ? allowSelectWholeWorld
-            ? "Trace un rectangle ou choisis le monde entier"
-            : "Trace un rectangle ou recherche un territoire"
-          : isWorkspaceValidated
-            ? "Zone validée — vous pouvez continuer."
-            : currentMode === "edit"
-              ? "Validation de la zone…"
-              : "Zone sélectionnée — clique maintenant sur « Valider pour continuer »."}
-      </div>
+      )}
     </div>
 
   );
@@ -1526,6 +1519,7 @@ function SetupContent({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-[#f7f9f8] text-slate-950">
+      {!(step === 3 && workspaceValidated) && (
       <header className={`${mobileStyles.setupHeader} shrink-0 border-b border-slate-200 bg-white px-3 py-2 shadow-sm sm:flex sm:min-h-14 sm:items-center sm:py-0`}>
         <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:justify-between sm:gap-4">
           <div className="flex items-center gap-3">
@@ -1559,6 +1553,7 @@ function SetupContent({ projectId }: { projectId: string }) {
           </div>
         </div>
       </header>
+      )}
 
       <main className={step === 3 ? "relative min-h-0 w-full flex-1 overflow-hidden" : "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-x-hidden overflow-y-auto p-4 sm:p-6"}>
         {step === 1 ? (
@@ -1648,6 +1643,7 @@ function SetupContent({ projectId }: { projectId: string }) {
             onBoundsChange={setWorkspaceDraft}
             onValidationChange={setWorkspaceValidated}
             onBack={goBack}
+            onQuit={() => setQuitDialogOpen(true)}
             onContinue={continueSetup}
             onSkip={skipSetupAndOpenEditor}
             canContinue={canContinue}

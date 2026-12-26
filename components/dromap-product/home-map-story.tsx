@@ -2,13 +2,13 @@
 
 import Image, { getImageProps } from "next/image";
 import {
-  easeInOut, motion, useMotionValue, useMotionValueEvent, type MotionValue, useTransform,
+  easeInOut, motion, useInView, useMotionValue, useMotionValueEvent, type MotionValue, useTransform,
 } from "framer-motion";
 import { useId, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import { DROMAP_CSS_FONT_FAMILY } from "@/lib/dromap/font-family";
 import { BuildingImport } from "./home-buildings";
 import { ExportPreview, LegendPreview } from "./home-map-output";
-import { useScenePlayback } from "./home-scene-playback";
+import { useHomeReducedMotion, useScenePlayback } from "./home-scene-playback";
 import { MapDemonstration, MapPointer } from "./home-map-demonstrations";
 import { groupMarkerSymbols, MarkerSymbolLibraryGrid } from "@/editor/marker-symbol-library";
 import { useMarkerSymbolCatalog } from "@/editor/use-marker-symbol-catalog";
@@ -19,7 +19,7 @@ const scenes = [
   {
     id: "batiments",
     title: "Faites ressortir des bâtiments",
-    description: "Importez les contours des bâtiments et sélectionnez ce que vous voulez faire apparaître sur la carte. Donnez-leur ensuite l’apparence de votre choix.",
+    description: "Importez les contours des bâtiments et sélectionnez ceux que vous souhaitez afficher sur la carte. Donnez-leur ensuite l’apparence de votre choix.",
     layout: "reverse", duration: 10.4, Content: BuildingImport,
   },
   {
@@ -352,11 +352,24 @@ function MapScene({ scene }: { scene: typeof scenes[number] }) {
 }
 
 export function HomeMapStory() {
+  const heading = useRef<HTMLDivElement>(null);
+  const visible = useInView(heading);
+  const reduced = useHomeReducedMotion();
+
   return (
     <section className={styles.story} aria-labelledby="home-story-title">
-      <div className={styles.storyHeading}>
-        <h2 id="home-story-title">Du territoire<br /> à la carte finale.</h2>
-        <p>Construisez une carte, du premier cadrage à l’export.</p>
+      <div ref={heading} className={styles.storyHeading}>
+        <h2 id="home-story-title">Les fonctionnalités principales de DroMap</h2>
+        <a href="#etape-cadrage" className={styles.storyArrow} aria-label="Découvrir les fonctionnalités de DroMap">
+          <motion.svg
+            width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor"
+            strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+            animate={visible && !reduced ? { y: [0, 7, 0] } : { y: 0 }}
+            transition={visible && !reduced ? { duration: 1.15, repeat: Infinity, repeatDelay: 0.6 } : { duration: 0 }}
+          >
+            <path d="M18 5v25m-11-11 11 11 11-11" />
+          </motion.svg>
+        </a>
       </div>
       <WorkspaceScene />
       <HomeBasemapGallery />

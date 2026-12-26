@@ -10,6 +10,7 @@ import { DROMAP_TERMS_VERSION } from "@/lib/dromap/legal-public";
 import { useDromapProductStore } from "@/stores/dromap-product";
 import { DromapProductBootstrap } from "./product-bootstrap";
 import { DromapAuthShell } from "./auth-shell";
+import { PasswordField } from "./password-field";
 
 import { safeReturnTo } from "@/lib/dromap/safe-return-to";
 
@@ -133,31 +134,24 @@ function SignupForm() {
           />
           {emailError ? <span id="signup-email-error" role="alert" className="mt-1 block text-xs font-normal text-red-700">{emailError}</span> : null}
         </label>
-        <label className="block text-sm font-semibold text-slate-800">
-          Mot de passe
-          <input
-            type="password"
-            minLength={8}
-            autoComplete="new-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-          />
-          <span className="mt-1 block text-xs font-normal text-slate-500">8 caractères minimum.</span>
-        </label>
-        <label className="block text-sm font-semibold text-slate-800">
-          Confirmer le mot de passe
-          <input
-            type="password"
-            minLength={8}
-            autoComplete="new-password"
-            required
-            value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
-            className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-          />
-        </label>
+        <PasswordField
+          label="Mot de passe"
+          minLength={8}
+          autoComplete="new-password"
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        >
+          <span className="mt-1 block text-xs text-slate-500">8 caractères minimum.</span>
+        </PasswordField>
+        <PasswordField
+          label="Confirmer le mot de passe"
+          minLength={8}
+          autoComplete="new-password"
+          required
+          value={confirmPassword}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+        />
         <p className="text-xs leading-5 text-slate-500">
           En créant ton compte, tu acceptes les <Link href="/conditions-generales" target="_blank" className="font-bold text-teal-700 hover:underline">conditions générales d’utilisation</Link> et reconnais avoir pris connaissance de la <Link href="/confidentialite" target="_blank" className="font-bold text-teal-700 hover:underline">politique de confidentialité</Link>. Les conditions de vente sont acceptées séparément sur Stripe lorsqu’un paiement est effectué.
         </p>

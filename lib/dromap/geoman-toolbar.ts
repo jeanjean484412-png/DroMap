@@ -50,6 +50,7 @@ export function applyGeomanForEditorMode(map: L.Map, mode: EditorMode): void {
 
   if (mode === "workspace-select") {
     pm.enableDraw("Rectangle", {
+      tooltips: false,
       snappable: true,
       snapDistance: DROMAP_SNAP_DISTANCE,
       pathOptions: {

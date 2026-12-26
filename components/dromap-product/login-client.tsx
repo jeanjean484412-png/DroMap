@@ -9,6 +9,7 @@ import { adoptDromapRecoverySession, signInDromapAccount } from "@/lib/dromap/ac
 import { useDromapProductStore } from "@/stores/dromap-product";
 import { DromapProductBootstrap } from "./product-bootstrap";
 import { DromapAuthShell } from "./auth-shell";
+import { PasswordField } from "./password-field";
 
 import { safeReturnTo } from "@/lib/dromap/safe-return-to";
 
@@ -98,17 +99,13 @@ function LoginForm() {
             className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
           />
         </label>
-        <label className="block text-sm font-semibold text-slate-800">
-          Mot de passe
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-          />
-        </label>
+        <PasswordField
+          label="Mot de passe"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
         <div className="flex flex-wrap justify-between gap-2">
           <Link href="/resend-confirmation" className="text-sm font-semibold text-teal-700 hover:text-teal-600">
             E-mail de confirmation perdu ?

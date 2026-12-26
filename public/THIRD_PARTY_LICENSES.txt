@@ -8430,6 +8430,12 @@ Source: https://github.com/Ashutoshx11/VengeanceUI/blob/bef59e3bc95ee6f4bc173761
 Vengeance UI Pricing Tiers (adapted component, commit bef59e3bc95ee6f4bc17376152e7ff9a567e567b)
 Source: https://github.com/Ashutoshx11/VengeanceUI/blob/bef59e3bc95ee6f4bc17376152e7ff9a567e567b/public/r/pricing-tiers.json
 
+Vengeance UI Sidebar (adapted hover effect, commit bef59e3bc95ee6f4bc17376152e7ff9a567e567b)
+Source: https://github.com/Ashutoshx11/VengeanceUI/blob/bef59e3bc95ee6f4bc17376152e7ff9a567e567b/src/components/layout/sidebar.tsx
+
+Vengeance UI Table of Contents (adapted route and moving indicator, commit bef59e3bc95ee6f4bc17376152e7ff9a567e567b)
+Source: https://github.com/Ashutoshx11/VengeanceUI/blob/bef59e3bc95ee6f4bc17376152e7ff9a567e567b/src/components/layout/toc.tsx
+
 The following license applies to the Vengeance UI components listed above.
 
 MIT License

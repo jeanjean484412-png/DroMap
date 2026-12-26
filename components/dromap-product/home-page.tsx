@@ -5,6 +5,7 @@ import { DromapHomeAccountActions, DromapHomeClosingActions, DromapHomeSession }
 import { DromapBrandBlock } from "./dromap-brand";
 import { DromapHomeShareButton } from "./home-share-button";
 import { DromapHomeSpotlightNav } from "./home-spotlight-nav";
+import { HomeStepNav } from "./home-step-nav";
 import { HomeMapGallery } from "./home-map-galleries";
 import { HomeMapStory } from "./home-map-story";
 import { getDromapSiteUrl } from "@/lib/dromap/site-url";
@@ -28,7 +29,8 @@ export function DromapHomePage() {
   return (
     <DromapHomeSession>
       <main className={`${homeFont.variable} ${styles.home}`}>
-        <header className={`${styles.wrap} ${styles.header}`}>
+        <HomeStepNav />
+        <header id="presentation" className={`${styles.wrap} ${styles.header}`}>
           <Link href="/accueil" aria-label="Accueil DroMap" aria-current="page" className={styles.headerBrand}>
             <DromapBrandBlock markClassName="h-12 w-auto sm:h-14" titleClassName="text-2xl font-semibold tracking-tight text-[#1c4355]" subtitle={null} />
           </Link>
@@ -39,13 +41,10 @@ export function DromapHomePage() {
         </header>
 
         <section className={`${styles.wrap} ${styles.hero}`}>
-          <h1>Éditez une carte et<br /> sa légende en ligne.</h1>
+          <h1>Éditez une carte et<br /> sa légende en ligne</h1>
           <div className={styles.intro}>
-            <p>DroMap est un éditeur de carte avec une prise en main simple, adapté aux étudiants, aux enseignants et à bien d’autres profils ayant besoin de réaliser des cartes et leur légende rapidement avec une qualité de rendu professionnel.</p>
-            <div className={styles.actions}>
-              <CreateMapLink />
-              <Link className={styles.textLink} href="/library">Explorer les cartes</Link>
-            </div>
+            <p>DroMap est un éditeur de carte avec une prise en main simple, adapté aux étudiants, aux enseignants et à bien d’autres profils ayant besoin de réaliser des cartes et leur légende rapidement avec une qualité professionnelle.</p>
+            <CreateMapLink />
           </div>
         </section>
 
@@ -53,7 +52,7 @@ export function DromapHomePage() {
 
         <div className={styles.wrap}>
           <HomeMapStory />
-          <section className={styles.closing}>
+          <section id="creer-ma-carte" className={styles.closing}>
             <h2>À vos ateliers<br /> de cartographie !</h2>
             <div>
               <CreateMapLink />

@@ -275,9 +275,9 @@ export function HomeMapGallery() {
   }
 
   return (
-    <section ref={host} className={styles.galleryBand} aria-labelledby="home-gallery-title">
+    <section id="exemples" ref={host} className={styles.galleryBand} aria-labelledby="home-gallery-title">
       <div className={styles.filmSticky}>
-        <div className={`${styles.wrap} ${styles.galleryHeading}`}>
+        <div className={styles.galleryHeading}>
           <h2 id="home-gallery-title">Des cartes réalisées avec DroMap</h2>
         </div>
         <div className={styles.filmStage} onPointerMove={pointAtCard}
@@ -287,7 +287,7 @@ export function HomeMapGallery() {
               onOpen={(anchor) => openCard(index, anchor)} />
           ))}
         </div>
-        <div className={`${styles.wrap} ${styles.cueSheet}`} aria-label="Ouvrir une carte">
+        <div className={styles.cueSheet} aria-label="Ouvrir une carte">
           {examples.map((artwork, index) => (
             <button type="button" key={artwork.title} aria-current={index === selected ? "true" : undefined}
               onClick={(event) => openCard(index, cards.current[index] ?? event.currentTarget)}>{artwork.title}</button>
@@ -350,7 +350,7 @@ export function HomeBasemapGallery() {
   }
 
   return (
-    <section ref={host} className={styles.basemapScene} aria-labelledby="home-basemap-title">
+    <section ref={host} id="etape-fonds" className={styles.basemapScene} aria-labelledby="home-basemap-title">
       <div className={styles.sceneCopy}>
         <h3 id="home-basemap-title">Choisissez un fond de carte</h3>
         <p>Comparez les styles disponibles, du fond classique au plan IGN en passant par les vues sans écritures.</p>

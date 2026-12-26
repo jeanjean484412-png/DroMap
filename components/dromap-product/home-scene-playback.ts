@@ -157,7 +157,8 @@ export function useCenteredScene(host: RefObject<HTMLElement | null>, library?: 
         return;
       }
       if (started && Math.abs(offset) > 1) release();
-      if (library && ascending && offset > 0) {
+      // A direct jump to the beginning of the track must land on the first row.
+      if (library && ascending && offset > 0 && bounds.top < -1) {
         // Skip the consumed part of the sticky track while keeping the same row on screen.
         const remaining = bounds.height - sceneHeight - offset;
         if (!leavingLibrary && remaining > 0) {
