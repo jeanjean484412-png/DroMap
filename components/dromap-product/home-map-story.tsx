@@ -259,7 +259,7 @@ function AnimatedMapScene({ zones = false }: { zones?: boolean }) {
           <h3>{zones ? "Dessinez vos zones" : "Tracez et personnalisez"}</h3>
           <p>{zones
             ? "Délimitez une zone libre ou précise, puis faites ressortir chaque surface avec ses propres couleurs, points ou hachures."
-            : "Dessinez un trait ou une flèche, puis modifiez son style et sa couleur sur la carte."}</p>
+            : "Dessinez un trait ou une flèche et choisissez son apparence."}</p>
         </div>
         <div className={styles.sceneDemo}>
           <div className={styles.stage}>
@@ -313,7 +313,7 @@ function MarkerScene() {
       <div className={styles.scene} data-layout="reverse" data-scene="marqueurs">
         <div className={styles.sceneCopy}>
           <h3>Posez des marqueurs</h3>
-          <p>Choisissez un symbole dans la bibliothèque DroMap, puis ajoutez vos repères sur la carte.</p>
+          <p>Choisissez un symbole dans la bibliothèque DroMap, puis ajoutez-le sur la carte.</p>
         </div>
         <FranceMap playback={reduced ? placed : progress} libraryProgress={library} fade={fade} />
       </div>
