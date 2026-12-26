@@ -98,6 +98,7 @@ type SignOutResult = { ok: true } | { ok: false; error: string };
 
 type DromapProductState = {
   hydrated: boolean;
+  pendingProjectLists: number;
   userMode: DromapUserMode;
   accountName: string;
   accountEmail: string | null;
@@ -1177,6 +1178,7 @@ async function queueRemoteProjectDeletion(
 
 export const useDromapProductStore = create<DromapProductState>((set, get) => ({
   hydrated: false,
+  pendingProjectLists: 0,
   userMode: "guest",
   accountName: "Utilisateur DroMap",
   accountEmail: null,
@@ -1357,6 +1359,7 @@ export const useDromapProductStore = create<DromapProductState>((set, get) => ({
 
     // Ne pas bloquer l’affichage du dashboard sur Supabase : le cache local
     // est rendu immédiatement, puis les métadonnées légères arrivent en arrière-plan.
+    set((state) => ({ pendingProjectLists: state.pendingProjectLists + 1 }));
     void (async () => {
       try {
         const remoteProjects = await fetchRemoteProjectSummaries();
@@ -1401,6 +1404,8 @@ export const useDromapProductStore = create<DromapProductState>((set, get) => ({
         for (const localProject of localProjects) {
           queueRemoteProjectSync(localProject.id, get, set, 250);
         }
+      } finally {
+        set((state) => ({ pendingProjectLists: state.pendingProjectLists - 1 }));
       }
     })();
   },
@@ -1545,6 +1550,7 @@ export const useDromapProductStore = create<DromapProductState>((set, get) => ({
   refreshRemoteProjects: async () => {
     if (get().userMode !== "authenticated") return true;
     const ownerId = get().accountUserId;
+    set((state) => ({ pendingProjectLists: state.pendingProjectLists + 1 }));
     try {
       const remoteProjects = await fetchRemoteProjectSummaries();
       if (get().accountUserId !== ownerId) return false;
@@ -1649,6 +1655,8 @@ export const useDromapProductStore = create<DromapProductState>((set, get) => ({
     } catch (error) {
       set({ lastSyncError: error instanceof Error ? error.message : "Actualisation des projets impossible." });
       return false;
+    } finally {
+      set((state) => ({ pendingProjectLists: state.pendingProjectLists - 1 }));
     }
   },
 

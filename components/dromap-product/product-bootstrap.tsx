@@ -17,9 +17,11 @@ const PRODUCT_REMOTE_REFRESH_FAILURE_BACKOFF_MS = 45_000;
 export function DromapProductBootstrap({
   children,
   renderWhileHydrating = false,
+  loadingFallback,
 }: {
   children: ReactNode;
   renderWhileHydrating?: boolean;
+  loadingFallback?: ReactNode;
 }) {
   const hydrated = useDromapProductStore((state) => state.hydrated);
   const bootstrap = useDromapProductStore((state) => state.bootstrap);
@@ -119,7 +121,7 @@ export function DromapProductBootstrap({
   }, [flushPersistence, hydrated, purgeExpiredTrash, refreshRemoteProjects, syncAllProjects, userMode]);
 
   if (!hydrated && !renderWhileHydrating) {
-    return <DromapPageSkeleton />;
+    return loadingFallback ?? <DromapPageSkeleton />;
   }
 
   return (

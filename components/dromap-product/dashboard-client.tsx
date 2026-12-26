@@ -41,6 +41,30 @@ function formatDate(value: string) {
   }
 }
 
+function projectLayout(viewMode: DromapDashboardViewPreference) {
+  return viewMode === "list" ? "space-y-3" : "grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
+}
+
+function previewSize(viewMode: DromapDashboardViewPreference) {
+  return viewMode === "list" ? "h-36" : "aspect-[16/9]";
+}
+
+function ProjectListSkeleton({ viewMode = "grid" }: { viewMode?: DromapDashboardViewPreference }) {
+  return (
+    <div role="status" aria-label="Chargement des projets" className={projectLayout(viewMode)}>
+      {Array.from({ length: viewMode === "list" ? 3 : 8 }, (_, index) => (
+        <div key={index} aria-hidden="true" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className={`dromap-skeleton ${previewSize(viewMode)}`} />
+          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
+            <div className="dromap-skeleton h-4 w-2/3 rounded-md" />
+            <div className="dromap-skeleton h-9 w-9 rounded-lg" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ProjectCard({
   project,
   selectForSingleMap = false,
@@ -78,6 +102,7 @@ function ProjectCard({
   const [publicationOpen, setPublicationOpen] = useState(false);
   const [publicationVisited, setPublicationVisited] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.name);
+  const [thumbnail, setThumbnail] = useState<{ source: string; failed: boolean } | null>(null);
 
   useViewportPopover(menuOpen, menuAnchorRef, menuPanelRef, "below-end");
 
@@ -116,7 +141,8 @@ function ProjectCard({
       ? `/projects/${project.id}/editor`
       : `/projects/${project.id}/setup`;
 
-  const listView = viewMode === "list";
+  const source = project.thumbnailDataUrl;
+  const loaded = thumbnail?.source === source;
 
   async function handleDuplicate() {
     setDuplicating(true);
@@ -145,16 +171,20 @@ function ProjectCard({
         aria-label={`Ouvrir le projet ${project.name}`}
         className="block w-full text-left"
       >
-        <div className={listView ? "relative h-36 overflow-hidden bg-[#edf4f2]" : "relative aspect-[16/9] overflow-hidden bg-[#edf4f2]"}>
-          {project.thumbnailDataUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={project.thumbnailDataUrl}
-              alt={`Aperçu du projet ${project.name}`}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full bg-slate-100 object-contain"
-            />
+        <div className={`relative overflow-hidden bg-[#edf4f2] ${previewSize(viewMode)}`}>
+          {source && !(loaded && thumbnail.failed) ? (
+            <div className={`absolute inset-0 ${loaded ? "" : "dromap-skeleton"}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={source}
+                alt={`Aperçu du projet ${project.name}`}
+                loading="lazy"
+                decoding="async"
+                onLoad={() => setThumbnail({ source, failed: false })}
+                onError={() => setThumbnail({ source, failed: true })}
+                className={`h-full w-full bg-slate-100 object-contain ${loaded ? "" : "opacity-0"}`}
+              />
+            </div>
           ) : (
             <div
               className="absolute inset-0 grid place-items-center px-5 text-center"
@@ -466,6 +496,7 @@ function DashboardContent() {
   const searchParams = useSearchParams();
   const selectForSingleMap = searchParams.get("selectFor") === "single-map";
   const allProjects = useDromapProductStore((state) => state.projects);
+  const loadingProjects = useDromapProductStore((state) => state.pendingProjectLists > 0);
   const accountPreferences = useDromapProductStore((state) => state.accountPreferences);
   const resolvedPreferences = useMemo(
     () => resolveDromapPreferences(accountPreferences),
@@ -673,7 +704,9 @@ function DashboardContent() {
         </div>
       ) : null}
 
-      {projects.length === 0 ? (
+      {projects.length === 0 && userMode === "authenticated" && loadingProjects ? (
+        <ProjectListSkeleton viewMode={resolvedPreferences.dashboardView} />
+      ) : projects.length === 0 ? (
         <DromapEmptyState
           title="Crée ta première carte"
           description=""
@@ -685,7 +718,7 @@ function DashboardContent() {
           icon="⌖"
         />
       ) : (
-        <div className={resolvedPreferences.dashboardView === "list" ? "space-y-3" : "grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}>
+        <div className={projectLayout(resolvedPreferences.dashboardView)}>
           {projects.map((project) => (
             <motion.div
               key={project.id}
@@ -862,7 +895,14 @@ function DashboardContent() {
 
 export function DromapDashboardClient() {
   return (
-    <DromapProductBootstrap>
+    <DromapProductBootstrap
+      loadingFallback={
+        <div className="min-h-screen bg-[#f7f9f8] p-4 sm:p-6 lg:p-7">
+          <div className="dromap-skeleton mb-6 h-6 w-40 rounded-md" aria-hidden="true" />
+          <ProjectListSkeleton />
+        </div>
+      }
+    >
       <DashboardContent />
     </DromapProductBootstrap>
   );
