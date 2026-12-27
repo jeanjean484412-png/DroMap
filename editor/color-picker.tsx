@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import {
   useCallback,
   useEffect,
@@ -179,6 +180,7 @@ export function ColorPicker({
   onInteractionStart,
   onInteractionEnd,
 }: ColorPickerProps) {
+  const { t } = useLanguage();
   const normalizedValue = normalizeHex(value);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -355,9 +357,9 @@ export function ColorPicker({
             >
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-bold text-slate-900">Couleur</div>
+                  <div className="text-sm font-bold text-slate-900">{t("Couleur")}</div>
                   <div className="text-[11px] text-slate-500">
-                    La modification n’est appliquée qu’après validation.
+                    {t("La modification n’est appliquée qu’après validation.")}
                   </div>
                 </div>
                 <span
@@ -400,7 +402,7 @@ export function ColorPicker({
 
               <label className="mt-3 block">
                 <span className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <span>Teinte</span>
+                  <span>{t("Teinte")}</span>
                   <span>{Math.round(hsv.h)}°</span>
                 </span>
                 <input
@@ -422,7 +424,7 @@ export function ColorPicker({
 
               <label className="mt-3 block">
                 <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Code hexadécimal
+                  {t("Code hexadécimal")}
                 </span>
                 <input
                   type="text"
@@ -441,7 +443,7 @@ export function ColorPicker({
               {recentColors.length > 0 ? (
                 <div className="mt-3 rounded-xl border border-teal-100 bg-teal-50/70 p-2.5">
                   <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-teal-700">
-                    Couleurs récentes
+                    {t("Couleurs récentes")}
                   </div>
                   <div className="grid grid-cols-8 gap-2">
                     {recentColors.map((recentColor) => (
@@ -457,7 +459,7 @@ export function ColorPicker({
                         ].join(" ")}
                         style={{ backgroundColor: recentColor }}
                         title={recentColor.toUpperCase()}
-                        aria-label={`Réutiliser ${recentColor}`}
+                        aria-label={t("Réutiliser {0}", recentColor)}
                       />
                     ))}
                   </div>
@@ -466,7 +468,7 @@ export function ColorPicker({
 
               <div className="mt-3">
                 <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Couleurs rapides
+                  {t("Couleurs rapides")}
                 </div>
                 <div className="grid grid-cols-10 gap-1.5">
                   {PRESET_COLORS.map((preset) => (
@@ -481,7 +483,7 @@ export function ColorPicker({
                           : "border-black/10",
                       ].join(" ")}
                       style={{ backgroundColor: preset }}
-                      aria-label={`Choisir ${preset}`}
+                      aria-label={t("Choisir {0}", preset)}
                     />
                   ))}
                 </div>
@@ -493,14 +495,14 @@ export function ColorPicker({
                   onClick={closeWithoutApplying}
                   className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
                 >
-                  Annuler
+                  {t("Annuler")}
                 </button>
                 <button
                   type="button"
                   onClick={validateColor}
                   className="rounded-xl border border-teal-700 bg-teal-600 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-teal-700"
                 >
-                  {hasChanges ? "Valider la couleur" : "Valider"}
+                  {hasChanges ? t("Valider la couleur") : t("Valider")}
                 </button>
               </div>
             </div>,

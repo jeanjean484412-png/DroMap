@@ -1,23 +1,14 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { useMemo, useState } from "react";
 
 import { DromapButton } from "@/components/dromap-ui/button";
 import { DromapDialog } from "@/components/dromap-ui/dialog";
 import { useDromapProductStore } from "@/stores/dromap-product";
 
-function formatDate(value: string) {
-  try {
-    return new Intl.DateTimeFormat("fr-FR", {
-      dateStyle: "short",
-      timeStyle: "short",
-    }).format(new Date(value));
-  } catch {
-    return value;
-  }
-}
-
 export function DromapProjectSyncConflictDialog() {
+  const { t, formatDate } = useLanguage();
   const conflicts = useDromapProductStore((state) => state.projectConflicts);
   const projects = useDromapProductStore((state) => state.projects);
   const resolve = useDromapProductStore((state) => state.resolveProjectConflict);
@@ -65,37 +56,36 @@ export function DromapProjectSyncConflictDialog() {
   return (
     <DromapDialog
       open
-      title="Deux versions de ce projet existent"
-      description="Ce projet a été modifié sur un autre appareil. DroMap ne remplace aucune version sans ton choix."
+      title={t("Deux versions de ce projet existent")}
+      description={t("Ce projet a été modifié sur un autre appareil. DroMap ne remplace aucune version sans ton choix.")}
       onClose={() => undefined}
       footer={
         <>
           <DromapButton disabled={working !== null} onClick={() => void choose("remote")}>
-            {working === "remote" ? "Chargement…" : "Utiliser la version en ligne"}
+            {working === "remote" ? t("Chargement…") : t("Utiliser la version en ligne")}
           </DromapButton>
           <DromapButton
             variant="primary"
             disabled={working !== null}
             onClick={() => void choose("local")}
           >
-            {working === "local" ? "Enregistrement…" : "Conserver ma version"}
+            {working === "local" ? t("Enregistrement…") : t("Conserver ma version")}
           </DromapButton>
         </>
       }
     >
       <div className="space-y-3 text-sm text-slate-700">
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <div className="font-bold text-slate-950">{conflict.project?.name ?? "Projet DroMap"}</div>
+          <div className="font-bold text-slate-950">{conflict.project?.name ?? t("Projet DroMap")}</div>
           <div className="mt-1 text-xs text-slate-600">
-            Ma copie : {formatDate(conflict.details.localUpdatedAt)}
+            {t("Ma copie :")} {formatDate(conflict.details.localUpdatedAt)}
           </div>
           <div className="text-xs text-slate-600">
-            Version en ligne : {formatDate(conflict.details.remote.updatedAt)}
+            {t("Version en ligne :")} {formatDate(conflict.details.remote.updatedAt)}
           </div>
         </div>
         <p>
-          « Utiliser la version en ligne » remplace la copie de cet appareil. « Conserver ma version » publie
-          explicitement ta copie locale par-dessus la version actuellement en ligne.
+          {t("« Utiliser la version en ligne » remplace la copie de cet appareil. « Conserver ma version » publie explicitement ta copie locale par-dessus la version actuellement en ligne.")}
         </p>
       </div>
     </DromapDialog>

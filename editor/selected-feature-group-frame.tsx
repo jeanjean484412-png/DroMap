@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent } from "react";
 import { useMap } from "react-leaflet";
 import L, { type Map as LeafletMap } from "leaflet";
@@ -95,6 +96,7 @@ export function resizeGroupedFeature(feature: DroMapFeature, map: LeafletMap, an
 }
 
 export function SelectedFeatureGroupFrame({ features }: { features: DroMapFeature[] }) {
+  const { t } = useLanguage();
   const map = useMap();
   const layers = useEditorLayersStore((state) => state.layers);
   const editing = useEditorModeStore((state) => state.currentMode === "edit");
@@ -240,7 +242,7 @@ export function SelectedFeatureGroupFrame({ features }: { features: DroMapFeatur
   return (
     <div ref={bindFrame} hidden className="pointer-events-none absolute z-[1050] outline-2 -outline-offset-1 outline-teal-500">
       {movable && corners.map((corner) => (
-        <button key={corner.label} type="button" aria-label={`Redimensionner le groupe, coin ${corner.label}`}
+        <button key={corner.label} type="button" aria-label={t("Redimensionner le groupe, coin {0}", corner.label)}
           className="pointer-events-auto absolute h-3.5 w-3.5 touch-none rounded-sm border border-teal-800 bg-white focus-visible:outline-2 focus-visible:outline-teal-700"
           style={{
             left: corner.right ? "100%" : 0,

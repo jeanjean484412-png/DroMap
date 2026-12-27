@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import dynamic from "next/dynamic";
 
 import { type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -86,6 +87,7 @@ export function CustomMarkerLibrary({
   selectionOnly = false,
   listRef,
 }: CustomMarkerLibraryProps) {
+  const { t } = useLanguage();
   const runtime = useDromapProductRuntime();
   const keepsPersonalLibrary =
     !runtime.enabled ||
@@ -136,7 +138,7 @@ export function CustomMarkerLibrary({
     const { id, name } = markerToRemove;
     deleteDialog.current?.close();
     removeCustomMarker(id);
-    setImportStatus(`« ${name} » a été supprimé de Mes marqueurs.`);
+    setImportStatus(t("« {0} » a été supprimé de Mes marqueurs.", name));
     if (selectedSymbol?.type !== "builtin" && selectedSymbol?.id === id) {
       onSelect({ type: "builtin", id: "circle" });
     }
@@ -144,9 +146,9 @@ export function CustomMarkerLibrary({
 
   function requestCustomMarkerAccess() {
     runtime.requestRestriction({
-      title: "Marqueurs personnalisés réservés",
+      title: t("Marqueurs personnalisés réservés"),
       description:
-        "La création, l’import et la modification de marqueurs personnalisés sont disponibles avec les formules Plus et Pro.",
+        t("La création, l’import et la modification de marqueurs personnalisés sont disponibles avec les formules Plus et Pro."),
     });
   }
 
@@ -159,7 +161,7 @@ export function CustomMarkerLibrary({
 
     try {
       setIsImporting(true);
-      setImportStatus("Préparation de l’image…");
+      setImportStatus(t("Préparation de l’image…"));
       const dataUrl = await normalizeImportedMarkerImage(file);
       const name =
         file.name.replace(/\.[^.]+$/, "").trim() || "Marqueur importé";
@@ -172,14 +174,14 @@ export function CustomMarkerLibrary({
       onSelect({ type: "custom-image", id: marker.id });
       setImportStatus(
         keepsPersonalLibrary
-          ? `« ${marker.name} » ajouté à Mes marqueurs.`
-          : `« ${marker.name} » ajouté au projet temporaire.`,
+          ? t("« {0} » ajouté à Mes marqueurs.", marker.name)
+          : t("« {0} » ajouté au projet temporaire.", marker.name),
       );
     } catch (error) {
       setImportStatus(
         error instanceof Error
           ? error.message
-          : "L’image n’a pas pu être importée.",
+          : t("L’image n’a pas pu être importée."),
       );
     } finally {
       setIsImporting(false);
@@ -192,11 +194,11 @@ export function CustomMarkerLibrary({
         <div className="mb-2 flex items-center justify-between gap-2">
           <div>
             <strong className="flex items-center gap-1.5 text-xs text-slate-900">
-              Mes marqueurs
+              {t("Mes marqueurs")}
               {personalLibraryLocked ? (
                 <span
                   className="inline-flex text-amber-700"
-                  title="Bibliothèque personnelle réservée aux formules Plus et Pro"
+                  title={t("Bibliothèque personnelle réservée aux formules Plus et Pro")}
                 >
                   <LockIcon className="h-3.5 w-3.5" />
                 </span>
@@ -204,10 +206,10 @@ export function CustomMarkerLibrary({
             </strong>
             <span className="text-[10px] text-slate-500">
               {keepsPersonalLibrary
-                ? "Tes marqueurs enregistrés apparaissent ici en priorité pour être réutilisés rapidement."
+                ? t("Tes marqueurs enregistrés apparaissent ici en priorité pour être réutilisés rapidement.")
                 : canCreateCustomMarkers
-                  ? "Conservés uniquement dans le projet courant."
-                  : "Les marqueurs déjà présents restent affichés, mais la création est réservée aux formules Plus et Pro."}
+                  ? t("Conservés uniquement dans le projet courant.")
+                  : t("Les marqueurs déjà présents restent affichés, mais la création est réservée aux formules Plus et Pro.")}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -216,8 +218,8 @@ export function CustomMarkerLibrary({
                 type="button"
                 onClick={requestCustomMarkerAccess}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-300 bg-amber-100 text-amber-800 transition hover:bg-amber-200"
-                title="Débloquer Mes marqueurs"
-                aria-label="Débloquer Mes marqueurs"
+                title={t("Débloquer Mes marqueurs")}
+                aria-label={t("Débloquer Mes marqueurs")}
               >
                 <LockIcon className="h-3.5 w-3.5" />
               </button>
@@ -235,17 +237,17 @@ export function CustomMarkerLibrary({
             className="mb-2 flex w-full items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-left text-[10px] font-semibold leading-relaxed text-amber-950 hover:border-amber-400 hover:bg-amber-100"
           >
             <LockIcon className="h-4 w-4 shrink-0" />
-            La bibliothèque personnelle de marqueurs est réservée aux formules Plus et Pro.
+            {t("La bibliothèque personnelle de marqueurs est réservée aux formules Plus et Pro.")}
           </button>
         ) : !keepsPersonalLibrary ? (
           <div className="mb-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-[10px] leading-relaxed text-teal-900">
-            Les marqueurs de ce projet ne sont pas enregistrés dans une bibliothèque personnelle.
+            {t("Les marqueurs de ce projet ne sont pas enregistrés dans une bibliothèque personnelle.")}
           </div>
         ) : null}
 
         {visibleCustomMarkers.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-5 text-center text-[11px] leading-relaxed text-slate-500">
-            Aucun marqueur personnel enregistré pour le moment.
+            {t("Aucun marqueur personnel enregistré pour le moment.")}
           </div>
         ) : (
           <div ref={listRef} className="grid max-h-64 grid-cols-3 gap-2 overflow-y-auto pr-1">
@@ -300,8 +302,8 @@ export function CustomMarkerLibrary({
                         setMarkerToRemove(marker);
                       }}
                       className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-md border border-red-200 bg-white text-red-600 shadow-sm hover:border-red-400 hover:bg-red-50"
-                      title="Supprimer de Mes marqueurs"
-                      aria-label={`Supprimer ${marker.name} de Mes marqueurs`}
+                      title={t("Supprimer de Mes marqueurs")}
+                      aria-label={t("Supprimer {0} de Mes marqueurs", marker.name)}
                     >
                       <svg aria-hidden="true" viewBox="0 0 16 16" className="block h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                         <path d="M4 4l8 8M12 4l-8 8" />
@@ -321,8 +323,8 @@ export function CustomMarkerLibrary({
                         setDesignerMarker(marker);
                       }}
                       className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-[11px] font-black text-slate-600 shadow-sm hover:border-teal-300 hover:text-teal-700"
-                      title="Modifier ce marqueur dessiné"
-                      aria-label={`Modifier ${marker.name}`}
+                      title={t("Modifier ce marqueur dessiné")}
+                      aria-label={t("Modifier {0}", marker.name)}
                     >
                       ✎
                     </button>
@@ -349,7 +351,7 @@ export function CustomMarkerLibrary({
               className={`${motionStyles.libraryChoice} relative flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-teal-300 bg-white px-2 py-3 text-center text-teal-800 shadow-sm`}
             >
               <span className={`${motionStyles.libraryIcon} text-2xl`} aria-hidden="true">✎</span>
-              <strong className="text-[11px]">Dessiner un marqueur</strong>
+              <strong className="text-[11px]">{t("Dessiner un marqueur")}</strong>
               {!canCreateCustomMarkers ? (
                 <span className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-amber-800 ring-1 ring-amber-300">
                   <LockIcon className="h-3.5 w-3.5" />
@@ -370,7 +372,7 @@ export function CustomMarkerLibrary({
             >
               <span className={`${motionStyles.libraryIcon} text-2xl`} aria-hidden="true">⇧</span>
               <strong className="text-[11px]">
-                {isImporting ? "Import en cours…" : "Importer un marqueur"}
+                {isImporting ? t("Import en cours…") : t("Importer un marqueur")}
               </strong>
               {!canCreateCustomMarkers ? (
                 <span className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-amber-800 ring-1 ring-amber-300">
@@ -408,16 +410,16 @@ export function CustomMarkerLibrary({
           onClose={() => setMarkerToRemove(null)}
           className="dromap-window fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-auto overscroll-contain max-w-sm border border-slate-200 bg-white p-5 text-slate-900 backdrop:bg-slate-950/45"
         >
-          <h2 id={deleteTitleId} className="text-base font-bold">Supprimer le marqueur ?</h2>
+          <h2 id={deleteTitleId} className="text-base font-bold">{t("Supprimer le marqueur ?")}</h2>
           <p id={deleteDescriptionId} className="mt-2 break-words text-sm text-slate-600">
-            « {markerToRemove?.name} » sera retiré de ta bibliothèque. Les exemplaires déjà placés restent sur tes cartes.
+            « {markerToRemove?.name} {t("» sera retiré de ta bibliothèque. Les exemplaires déjà placés restent sur tes cartes.")}
           </p>
           <div className="mt-5 flex flex-wrap justify-end gap-2">
             <button type="button" autoFocus onClick={() => deleteDialog.current?.close()} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50">
-              Annuler
+              {t("Annuler")}
             </button>
             <button type="button" onClick={confirmRemoval} className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white hover:bg-red-800">
-              Supprimer
+              {t("Supprimer")}
             </button>
           </div>
         </dialog>

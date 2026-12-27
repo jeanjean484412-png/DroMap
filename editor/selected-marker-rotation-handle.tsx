@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMap } from "react-leaflet";
@@ -82,6 +83,7 @@ export function SelectedMarkerRotationHandle({
 }: {
   featureId?: string;
 } = {}) {
+  const { t } = useLanguage();
   const map = useMap();
   const [, setViewportVersion] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -406,8 +408,8 @@ export function SelectedMarkerRotationHandle({
           />
           <button
             type="button"
-            title="Tourner le marqueur"
-            aria-label="Tourner le marqueur"
+            title={t("Tourner le marqueur")}
+            aria-label={t("Tourner le marqueur")}
             onPointerDown={(event) => startDrag(event, updateRotation, "rotation")}
             onClick={(event) => {
               event.preventDefault();
@@ -502,8 +504,8 @@ export function SelectedMarkerRotationHandle({
           <button
             key={index}
             type="button"
-            title="Redimensionner le marqueur"
-            aria-label="Redimensionner le marqueur"
+            title={t("Redimensionner le marqueur")}
+            aria-label={t("Redimensionner le marqueur")}
             onPointerDown={(event) => startResize(event, x, y)}
             onClick={(event) => { event.stopPropagation(); suppressNextMapClick(); }}
             onKeyDown={(event) => {

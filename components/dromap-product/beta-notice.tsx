@@ -1,6 +1,7 @@
+import { BetaBanner } from "./beta-banner";
 import Link from "next/link";
 
-import { DROMAP_BETA, DROMAP_BETA_NOTICE } from "@/lib/dromap/release-mode";
+import { DROMAP_BETA } from "@/lib/dromap/release-mode";
 import { DromapLegalContactLink } from "./legal-contact-link";
 
 export function DromapBetaNotice({ prominent = false }: { prominent?: boolean }) {
@@ -23,9 +24,5 @@ export function DromapBetaNotice({ prominent = false }: { prominent?: boolean })
       <DromapLegalContactLink className="mt-4 inline-flex rounded-lg bg-[#1c4355] px-5 py-3 text-base font-semibold text-white transition hover:bg-[#348279]">Signaler un bug ou proposer une amélioration</DromapLegalContactLink>
     </div>
   </aside>;
-  return <aside className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-950">
-    <p className="font-bold">{DROMAP_BETA_NOTICE}</p>
-    <p className="mt-2">Avec un compte, tous les outils disponibles et toutes les qualités d’export sont gratuits pendant les tests, avec trois cartes enregistrées. Vos retours via Contact sont essentiels. Assistant IA réservé aux comptes de test autorisés ; abonnements payants à venir.</p>
-    <DromapLegalContactLink className="mt-3 font-bold underline">Signaler un bug ou proposer une amélioration</DromapLegalContactLink>
-  </aside>;
+  return <BetaBanner />;
 }

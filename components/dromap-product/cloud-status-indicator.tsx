@@ -1,10 +1,12 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { useEffect, useMemo, useState } from "react";
 
 import { useDromapProductStore } from "@/stores/dromap-product";
 
 export function DromapCloudStatusIndicator({ compact = false }: { compact?: boolean }) {
+  const { language, locale, messages: { sync } } = useLanguage();
   const userMode = useDromapProductStore((state) => state.userMode);
   const projects = useDromapProductStore((state) => state.projects);
   const lastSyncError = useDromapProductStore((state) => state.lastSyncError);
@@ -39,12 +41,12 @@ export function DromapCloudStatusIndicator({ compact = false }: { compact?: bool
 
   if (userMode === "guest") {
     return (
-      <span
+      <span lang={language}
         className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-600"
-        title="Ce projet est conservé sur cet appareil."
+        title={sync.device}
       >
         <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
-        {compact ? "Local" : "Enregistré sur cet appareil"}
+        {compact ? sync.local : sync.saved}
       </span>
     );
   }
@@ -52,19 +54,19 @@ export function DromapCloudStatusIndicator({ compact = false }: { compact?: bool
   const hasProblem = !online || pendingCount > 0 || Boolean(lastSyncError);
   const label = !online
     ? compact
-      ? "Hors ligne"
-      : "Hors ligne · sauvegarde locale"
+      ? sync.offline
+      : sync.offlineSaved
     : pendingCount > 0
       ? compact
-        ? `${pendingCount} en attente`
-        : `${pendingCount} projet${pendingCount > 1 ? "s" : ""} à synchroniser`
+        ? sync.pending(pendingCount.toLocaleString(locale))
+        : sync.projects(pendingCount, pendingCount.toLocaleString(locale))
       : lastSyncError
         ? compact
-          ? "À resynchroniser"
-          : "Synchronisation à reprendre"
+          ? sync.retry
+          : sync.retryLong
         : compact
-          ? "Synchronisé"
-          : "Compte synchronisé";
+          ? sync.synced
+          : sync.account;
 
   async function retrySync() {
     if (!online || working) return;
@@ -78,29 +80,29 @@ export function DromapCloudStatusIndicator({ compact = false }: { compact?: bool
 
   if (hasProblem && online) {
     return (
-      <button
+      <button lang={language}
         type="button"
         onClick={() => void retrySync()}
         disabled={working}
         className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-black text-amber-800 transition hover:bg-amber-100 disabled:cursor-wait disabled:opacity-70"
-        title={lastSyncError ?? "Cliquer pour relancer la synchronisation."}
+        title={lastSyncError ?? sync.retryAction}
       >
         <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
-        {working ? "Synchronisation…" : label}
+        {working ? sync.syncing : label}
       </button>
     );
   }
 
   return (
-    <span
+    <span lang={language}
       className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
         online
           ? "border-emerald-200 bg-emerald-50 text-emerald-800"
           : "border-amber-200 bg-amber-50 text-amber-800"
       }`}
-      title={online ? "Tes changements enregistrés sont synchronisés en ligne." : "DroMap continue de conserver les changements sur cet appareil."}
+      title={online ? sync.online : sync.localChanges}
     >
-      <span
+      <span lang={language}
         className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-amber-500"}`}
         aria-hidden="true"
       />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMap } from "react-leaflet";
@@ -43,6 +44,7 @@ function isTextPointFeature(
 }
 
 export function SelectedTextInlineEditor() {
+  const { t } = useLanguage();
   const map = useMap();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const finishingRef = useRef(false);
@@ -176,7 +178,7 @@ export function SelectedTextInlineEditor() {
   return createPortal(
     <textarea
       ref={textareaRef}
-      aria-label="Modifier le texte directement sur la carte"
+      aria-label={t("Modifier le texte directement sur la carte")}
       value={draftValue}
       onChange={(event) => setDraftValue(event.target.value)}
       onBlur={() => finishEditing(true)}

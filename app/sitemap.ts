@@ -21,13 +21,19 @@ const STATIC_PUBLIC_ROUTES: Array<{
   changeFrequency: "daily" | "weekly" | "monthly" | "yearly";
   priority: number;
 }> = [
-  { path: "/", changeFrequency: "weekly", priority: 1 },
+  { path: "/fr", changeFrequency: "weekly", priority: 1 },
+  { path: "/en", changeFrequency: "weekly", priority: 1 },
   { path: "/library", changeFrequency: "daily", priority: 0.9 },
-  { path: "/pricing", changeFrequency: "monthly", priority: 0.8 },
-  { path: "/help", changeFrequency: "monthly", priority: 0.7 },
-  { path: "/credits", changeFrequency: "yearly", priority: 0.4 },
-  { path: "/confidentialite", changeFrequency: "yearly", priority: 0.4 },
-  { path: "/conditions-generales", changeFrequency: "yearly", priority: 0.4 },
+  { path: "/fr/pricing", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/en/pricing", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/fr/help", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/en/help", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/fr/credits", changeFrequency: "yearly", priority: 0.4 },
+  { path: "/en/credits", changeFrequency: "yearly", priority: 0.4 },
+  { path: "/fr/confidentialite", changeFrequency: "yearly", priority: 0.4 },
+  { path: "/en/confidentialite", changeFrequency: "yearly", priority: 0.4 },
+  { path: "/fr/conditions-generales", changeFrequency: "yearly", priority: 0.4 },
+  { path: "/en/conditions-generales", changeFrequency: "yearly", priority: 0.4 },
 ];
 
 function cleanString(value: unknown) {

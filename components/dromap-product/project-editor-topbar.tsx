@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { useEffect, useRef, useState } from "react";
 import mobileStyles from "./mobile-workspace.module.css";
 import { useRouter } from "next/navigation";
@@ -21,6 +22,7 @@ type DromapProjectEditorTopbarProps = {
 export function DromapProjectEditorTopbar({
   projectId,
 }: DromapProjectEditorTopbarProps) {
+  const { t, language, locale, messages: { status } } = useLanguage();
   const router = useRouter();
   const project = useDromapProductStore((state) =>
     state.projects.find((item) => item.id === projectId),
@@ -87,11 +89,11 @@ export function DromapProjectEditorTopbar({
       <button
         type="button"
         onClick={() => void leaveEditor("/dashboard")}
-        aria-label="Retour au menu principal"
+        aria-label={t("Retour au menu principal")}
         className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
       >
         <span aria-hidden="true">←</span>
-        <span className="hidden xl:inline">Menu principal</span>
+        <span className="hidden xl:inline">{t("Menu principal")}</span>
       </button>
 
       <div className={`${mobileStyles.desktopOnly} h-7 w-px shrink-0 bg-slate-200`} />
@@ -104,13 +106,13 @@ export function DromapProjectEditorTopbar({
           onKeyDown={(event) => {
             if (event.key === "Enter") event.currentTarget.blur();
           }}
-          aria-label="Nom du projet"
+          aria-label={t("Nom du projet")}
           className="w-full max-w-md rounded-lg border border-transparent px-2 py-1 text-sm font-black text-slate-950 outline-none transition hover:border-slate-200 focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
         />
         <div className="hidden truncate px-2 text-[11px] text-slate-500 sm:block">
-          {getProjectStatusLabel(activeProject, userMode)}
+          {getProjectStatusLabel(activeProject, userMode, status)}
           {activeProject.lastSavedAt
-            ? ` · ${new Date(activeProject.lastSavedAt).toLocaleTimeString("fr-FR", {
+            ? ` · ${new Date(activeProject.lastSavedAt).toLocaleTimeString(locale, {
                 hour: "2-digit",
                 minute: "2-digit",
               })}`
@@ -123,7 +125,7 @@ export function DromapProjectEditorTopbar({
       </div>
 
       <button type="button" className={mobileStyles.menuToggle} aria-expanded={menuOpen} aria-controls="editor-project-actions" onClick={() => setMenuOpen((open) => !open)}>
-        {menuOpen ? "Fermer" : "Menu"}
+        {menuOpen ? t("Fermer") : t("Menu")}
       </button>
       <div id="editor-project-actions" className={`${mobileStyles.projectActions} order-3 flex w-full shrink-0 items-center gap-1.5 overflow-x-auto border-t border-slate-100 pt-2 sm:order-none sm:w-auto sm:overflow-visible sm:border-0 sm:pt-0`}
         onClick={(event) => {
@@ -135,7 +137,7 @@ export function DromapProjectEditorTopbar({
           data-dromap-tour="import"
           className="h-9 shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-black text-emerald-800 transition hover:bg-emerald-100"
         >
-          Ajouter / Importer
+          {t("Ajouter / Importer")}
         </button>
 
         <div
@@ -147,21 +149,21 @@ export function DromapProjectEditorTopbar({
             onClick={openProjectInformation}
             data-dromap-tour="project-info"
             className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-700 transition hover:bg-slate-100"
-            title="Informations du projet"
-            aria-label="Informations du projet"
+            title={t("Informations du projet")}
+            aria-label={t("Informations du projet")}
           >
             !
           </button>
 
           <button
             type="button"
-            onClick={() => void leaveEditor(`/help?projectId=${encodeURIComponent(projectId)}`)}
+            onClick={() => void leaveEditor(`/${language}/help?projectId=${encodeURIComponent(projectId)}`)}
             data-dromap-tour="help"
             className="hidden h-9 items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-100 md:inline-flex"
-            title="Ouvrir le centre d’aide"
-            aria-label="Ouvrir le centre d’aide"
+            title={t("Ouvrir le centre d’aide")}
+            aria-label={t("Ouvrir le centre d’aide")}
           >
-            Aide
+            {t("Aide")}
           </button>
 
           <button
@@ -169,8 +171,8 @@ export function DromapProjectEditorTopbar({
             onClick={startGuidedTour}
             data-dromap-tour="tour"
             className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-white text-sm font-black text-slate-700 transition hover:bg-slate-100"
-            title="Relancer la visite guidée"
-            aria-label="Relancer la visite guidée"
+            title={t("Relancer la visite guidée")}
+            aria-label={t("Relancer la visite guidée")}
           >
             ?
           </button>
@@ -178,7 +180,7 @@ export function DromapProjectEditorTopbar({
 
         {userMode === "guest" && (
           <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 2xl:inline-flex">
-            Invité
+            {t("Invité")}
           </span>
         )}
 
@@ -187,10 +189,10 @@ export function DromapProjectEditorTopbar({
           onClick={() => void saveNow("manual")}
           disabled={activeProject.status === "saving"}
           title={localSaveError}
-          aria-label={localSaveError ? `Réessayer. ${localSaveError}` : undefined}
+          aria-label={localSaveError ? t("Réessayer. {0}", localSaveError) : undefined}
           className="h-9 shrink-0 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-wait disabled:text-slate-400"
         >
-          {activeProject.status === "saving" ? "Enregistrement…" : localSaveError ? "Réessayer" : "Enregistrer"}
+          {activeProject.status === "saving" ? t("Enregistrement…") : localSaveError ? t("Réessayer") : t("Enregistrer")}
         </button>
 
         <RenderButton

@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Local vector data URLs must use the same native SVG renderer as saved markers. */
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type {
@@ -107,6 +108,7 @@ export function CustomMarkerDesignerModal({
   onCancel,
   onSave,
 }: Props) {
+  const { t } = useLanguage();
   const [elements, setElements] = useState<Element[]>(() =>
     clone(initialMarker?.elements ?? []),
   );
@@ -415,15 +417,15 @@ export function CustomMarkerDesignerModal({
     const markerElements = editingLegend ? mapDrawing.current?.elements ?? [] : elements;
     const customLegendElements = editingLegend && hasCustomLegend ? elements : legendElements;
     if (!markerElements.length) {
-      setError("Ajoutez au moins un élément avant d’enregistrer.");
+      setError(t("Ajoutez au moins un élément avant d’enregistrer."));
       return;
     }
     if (customLegendElements?.length === 0) {
-      setError("Ajoutez un élément au symbole de légende ou utilisez le dessin de la carte.");
+      setError(t("Ajoutez un élément au symbole de légende ou utilisez le dessin de la carte."));
       return;
     }
     if (!name.trim()) {
-      setError("Donnez un nom à votre marqueur.");
+      setError(t("Donnez un nom à votre marqueur."));
       dialog.current
         ?.querySelector<HTMLInputElement>('[name="marker-name"]')
         ?.focus();
@@ -448,7 +450,7 @@ export function CustomMarkerDesignerModal({
       setError(
         error instanceof Error
           ? error.message
-          : "Impossible de préparer le marqueur.",
+          : t("Impossible de préparer le marqueur."),
       );
     } finally {
       setSaving(false);
@@ -485,7 +487,7 @@ export function CustomMarkerDesignerModal({
             <header className={styles.header}>
               <div>
                 <h2 id="marker-designer-title">
-                  {initialMarker ? "Modifier le marqueur" : "Créer un marqueur"}
+                  {initialMarker ? t("Modifier le marqueur") : t("Créer un marqueur")}
                 </h2>
               </div>
               <div className={styles.actions}>
@@ -493,49 +495,49 @@ export function CustomMarkerDesignerModal({
                   type="button"
                   disabled={index.current === 0}
                   onClick={() => travel(-1)}
-                  title="Annuler — Ctrl+Z"
+                  title={t("Annuler — Ctrl+Z")}
                 >
-                  ↶ Annuler
+                  {t("↶ Annuler")}
                 </button>
                 <button
                   type="button"
                   disabled={index.current === history.current.length - 1}
                   onClick={() => travel(1)}
-                  title="Rétablir — Ctrl+Y"
+                  title={t("Rétablir — Ctrl+Y")}
                 >
-                  ↷ Rétablir
+                  {t("↷ Rétablir")}
                 </button>
                 <button
                   type="button"
                   onClick={onCancel}
-                  aria-label="Fermer le créateur"
+                  aria-label={t("Fermer le créateur")}
                 >
                   ×
                 </button>
               </div>
             </header>
             <div className={styles.representationBar}>
-              <div className={styles.representationSwitch} role="group" aria-label="Représentation à modifier">
+              <div className={styles.representationSwitch} role="group" aria-label={t("Représentation à modifier")}>
                 <button type="button" aria-pressed={!editingLegend} onClick={() => switchDrawing(false)}>
-                  Dessin sur la carte
+                  {t("Dessin sur la carte")}
                 </button>
                 <button type="button" aria-pressed={editingLegend} onClick={() => switchDrawing(true)}>
-                  Symbole de légende
+                  {t("Symbole de légende")}
                 </button>
               </div>
               <p className={styles.representationHint} role="status">
                 {editingLegend
                   ? hasCustomLegend
-                    ? "Ce symbole personnalisé apparaît dans la légende."
-                    : "La légende reprend le dessin de la carte. Modifiez-le ici pour créer un symbole distinct."
-                  : "Ce dessin apparaît sur la carte."}
+                    ? t("Ce symbole personnalisé apparaît dans la légende.")
+                    : t("La légende reprend le dessin de la carte. Modifiez-le ici pour créer un symbole distinct.")
+                  : t("Ce dessin apparaît sur la carte.")}
               </p>
               {editingLegend && hasCustomLegend && (
-                <button type="button" onClick={reuseMapDrawing}>Reprendre le dessin de la carte</button>
+                <button type="button" onClick={reuseMapDrawing}>{t("Reprendre le dessin de la carte")}</button>
               )}
             </div>
             <div className={styles.workspace}>
-              <aside className={styles.tools} aria-label="Ajouter au marqueur">
+              <aside className={styles.tools} aria-label={t("Ajouter au marqueur")}>
                 {button(
                   "Sélection",
                   "↖",
@@ -612,7 +614,7 @@ export function CustomMarkerDesignerModal({
                     width: 200,
                     height: 70,
                     rotation: 0,
-                    text: "Texte",
+                    text: t("Texte"),
                     fontSize: 42,
                     fontWeight: 700,
                     textAlign: "center",
@@ -631,13 +633,13 @@ export function CustomMarkerDesignerModal({
                 {drawer === "symbols" && (
                   <section
                     className={styles.symbols}
-                    aria-label="Bibliothèque de symboles"
+                    aria-label={t("Bibliothèque de symboles")}
                   >
                     <div className={styles.symbolSearch}>
                       <input
                         autoFocus
-                        aria-label="Rechercher un symbole"
-                        placeholder="Église, gare, croix…"
+                        aria-label={t("Rechercher un symbole")}
+                        placeholder={t("Église, gare, croix…")}
                         value={search}
                         onChange={(e) => {
                           setSearch(e.target.value);
@@ -647,7 +649,7 @@ export function CustomMarkerDesignerModal({
                       <button
                         type="button"
                         onClick={() => setDrawer(null)}
-                        aria-label="Fermer les symboles"
+                        aria-label={t("Fermer les symboles")}
                       >
                         ×
                       </button>
@@ -662,7 +664,7 @@ export function CustomMarkerDesignerModal({
                           type="button"
                           key={s.id}
                           title={s.label}
-                          aria-label={`Ajouter ${s.label}`}
+                          aria-label={t("Ajouter {0}", s.label)}
                           onClick={() => {
                             shape("rectangle", 0, s.id);
                             setDrawer(null);
@@ -675,11 +677,11 @@ export function CustomMarkerDesignerModal({
                           <span>{s.label}</span>
                         </button>
                       ))}
-                      {!markerCatalog ? <p>Chargement des symboles…</p> : !results.length && <p>Aucun symbole trouvé.</p>}
+                      {!markerCatalog ? <p>{t("Chargement des symboles…")}</p> : !results.length && <p>{t("Aucun symbole trouvé.")}</p>}
                       {visibleSymbolCount < results.length && (
                         <button type="button" className="col-span-full"
                           onClick={() => setVisibleSymbolCount((count) => count + MARKER_LIBRARY_PAGE_SIZE)}>
-                          Afficher plus de symboles
+                          {t("Afficher plus de symboles")}
                         </button>
                       )}
                     </div>
@@ -700,48 +702,47 @@ export function CustomMarkerDesignerModal({
                   />
                   {elements.length === 0 && tool === "select" && (
                     <p className={styles.empty}>
-                      Ajoutez une forme, un symbole, du texte ou dessinez
-                      directement.
+                      {t("Ajoutez une forme, un symbole, du texte ou dessinez directement.")}
                     </p>
                   )}
                 </div>
                 <p className={styles.hint}>
                   {tool === "polygon"
-                    ? "Cliquez pour ajouter un sommet. Double-cliquez ou cliquez sur le premier point pour terminer. Échap pour annuler."
+                    ? t("Cliquez pour ajouter un sommet. Double-cliquez ou cliquez sur le premier point pour terminer. Échap pour annuler.")
                     : tool === "line" || tool === "curved-line" || tool === "arrow"
                       ? tool === "curved-line"
-                        ? "Cliquez au départ, puis à l’arrivée. Déplacez ensuite la poignée centrale ; double-cliquez sur le trait pour en ajouter une."
-                        : "Cliquez au départ, puis à l’arrivée. Les directions parallèles et à 90° s’aimantent. Échap pour annuler."
+                        ? t("Cliquez au départ, puis à l’arrivée. Déplacez ensuite la poignée centrale ; double-cliquez sur le trait pour en ajouter une.")
+                        : t("Cliquez au départ, puis à l’arrivée. Les directions parallèles et à 90° s’aimantent. Échap pour annuler.")
                       : tool === "freehand-zone"
-                        ? "Dessinez le contour en glissant. Relâchez pour fermer la zone."
+                        ? t("Dessinez le contour en glissant. Relâchez pour fermer la zone.")
                         : tool === "freehand-line"
-                          ? "Cliquez et glissez pour dessiner. Relâchez pour terminer."
+                          ? t("Cliquez et glissez pour dessiner. Relâchez pour terminer.")
                           : tool === "rectangle" || tool === "circle" || tool === "ellipse"
-                            ? "Cliquez et glissez pour tracer la forme aux dimensions souhaitées."
-                            : "Déplacez, redimensionnez et tournez avec les poignées. Fond transparent."}
+                            ? t("Cliquez et glissez pour tracer la forme aux dimensions souhaitées.")
+                            : t("Déplacez, redimensionnez et tournez avec les poignées. Fond transparent.")}
                 </p>
               </main>
               <aside
                 className={styles.properties}
-                aria-label="Réglages du marqueur"
+                aria-label={t("Réglages du marqueur")}
               >
                 {editingLegend ? (
                   <div className={styles.section}>
                     <label className={`${styles.field} ${styles.legendLabel}`}>
-                      Libellé de légende
-                      <input value={legendLabel} onChange={(event) => setLegendLabel(event.target.value)} placeholder={name.trim() || "Nom du marqueur"} maxLength={100} />
+                      {t("Libellé de légende")}
+                      <input value={legendLabel} onChange={(event) => setLegendLabel(event.target.value)} placeholder={name.trim() || t("Nom du marqueur")} maxLength={100} />
                     </label>
                     <div className={styles.legendPreview}>
                       <img src={svgUrl} width={44} height={44} alt="" />
-                      <span>{legendLabel.trim() || name.trim() || "Nom du marqueur"}</span>
+                      <span>{legendLabel.trim() || name.trim() || t("Nom du marqueur")}</span>
                     </div>
                   </div>
                 ) : (
                 <label className={styles.editablePlacement}>
                   <input type="checkbox" checked={preserveObjectProperties} onChange={(event) => setPreserveObjectProperties(event.target.checked)} />
                   <span>
-                    <strong>Conserver les propriétés de l’objet</strong>
-                    <small>Accrochez des éléments au bord d’une forme ou à un trait. Sur la carte, ils suivent le contour. Les séries régulières s’ajustent quand vous agrandissez le support.</small>
+                    <strong>{t("Conserver les propriétés de l’objet")}</strong>
+                    <small>{t("Accrochez des éléments au bord d’une forme ou à un trait. Sur la carte, ils suivent le contour. Les séries régulières s’ajustent quand vous agrandissez le support.")}</small>
                   </span>
                 </label>
                 )}
@@ -749,19 +750,19 @@ export function CustomMarkerDesignerModal({
                   {current
                     ? markerElementLabel(current)
                     : selected.length
-                      ? `${selected.length} éléments sélectionnés`
-                      : "Votre sélection"}
+                      ? t("{0} éléments sélectionnés", selected.length)
+                      : t("Votre sélection")}
                 </h3>
                 {!selected.length && tool === "select" && (
                   <p className={styles.muted}>
-                    Cliquez sur un élément du dessin pour le modifier.
+                    {t("Cliquez sur un élément du dessin pour le modifier.")}
                   </p>
                 )}
                 {!selected.length &&
                   ["line", "curved-line", "arrow", "freehand-line"].includes(tool) && (
                     <>
                       <ColorField
-                        label="Couleur du trait"
+                        label={t("Couleur du trait")}
                         value={linePreset.color}
                         recent={recent}
                         onChange={(color) =>
@@ -769,7 +770,7 @@ export function CustomMarkerDesignerModal({
                         }
                       />
                       <NumberField
-                        label="Épaisseur"
+                        label={t("Épaisseur")}
                         value={linePreset.weight}
                         min={1}
                         max={24}
@@ -793,10 +794,10 @@ export function CustomMarkerDesignerModal({
                     />
                     <div className={styles.section}>
                       <h4>
-                        Aligner{" "}
+                        {t("Aligner")}{" "}
                         {selected.length === 1
-                          ? "sur le marqueur"
-                          : "la sélection"}
+                          ? t("sur le marqueur")
+                          : t("la sélection")}
                       </h4>
                       <div className={styles.smallGrid}>
                         {ALIGN.filter(
@@ -822,7 +823,7 @@ export function CustomMarkerDesignerModal({
                       </div>
                     </div>
                     <div className={styles.section}>
-                      <h4>Superposition</h4>
+                      <h4>{t("Superposition")}</h4>
                       <div className={styles.smallGrid}>
                         {(
                           [
@@ -845,7 +846,7 @@ export function CustomMarkerDesignerModal({
                     <div className={styles.smallGrid}>
                       {selected.length > 1 && (
                         <button type="button" onClick={group}>
-                          Grouper
+                          {t("Grouper")}
                         </button>
                       )}
                       {selected.some((e) => e.groupId) && (
@@ -858,21 +859,21 @@ export function CustomMarkerDesignerModal({
                             )
                           }
                         >
-                          Dégrouper
+                          {t("Dégrouper")}
                         </button>
                       )}
                       <button type="button" onClick={() => paste(selected)}>
-                        Dupliquer
+                        {t("Dupliquer")}
                       </button>
                       <button type="button" onClick={remove}>
-                        Supprimer
+                        {t("Supprimer")}
                       </button>
                     </div>
                   </>
                 )}
                 {!!elements.length && (
                   <details className={styles.section}>
-                    <summary>Éléments ({elements.length})</summary>
+                    <summary>{t("Éléments (")}{elements.length})</summary>
                     <div className={styles.elementList}>
                       {elements
                         .filter(
@@ -905,7 +906,7 @@ export function CustomMarkerDesignerModal({
                   </details>
                 )}
                 {!editingLegend && <div className={styles.preview}>
-                  <h4>Aperçu sur la carte</h4>
+                  <h4>{t("Aperçu sur la carte")}</h4>
                   <div>
                     {([24, 40, 64] as const).map((size, i) => (
                       <figure key={size}>
@@ -913,7 +914,7 @@ export function CustomMarkerDesignerModal({
                           src={svgUrl}
                           width={size}
                           height={size}
-                          alt={`Aperçu ${["petit", "normal", "grand"][i]}`}
+                          alt={t("Aperçu {0}", ["petit", "normal", "grand"][i])}
                         />
                         <figcaption>
                           {["Petit", "Normal", "Grand"][i]}
@@ -927,8 +928,7 @@ export function CustomMarkerDesignerModal({
             <footer className={styles.footer}>
               <div>
                 <p className={styles.shortcuts}>
-                  Maj + clic : sélection multiple · Suppr : supprimer · Ctrl+Z :
-                  annuler
+                  {t("Maj + clic : sélection multiple · Suppr : supprimer · Ctrl+Z : annuler")}
                 </p>
                 {error && (
                   <p role="alert" className={styles.error}>
@@ -937,12 +937,12 @@ export function CustomMarkerDesignerModal({
                 )}
               </div>
               <label>
-                Nom du marqueur
+                {t("Nom du marqueur")}
                 <input
                   name="marker-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Mon marqueur"
+                  placeholder={t("Mon marqueur")}
                   maxLength={100}
                 />
               </label>
@@ -952,7 +952,7 @@ export function CustomMarkerDesignerModal({
                 disabled={saving}
                 onClick={save}
               >
-                {saving ? "Enregistrement…" : "Enregistrer le marqueur"}
+                {saving ? t("Enregistrement…") : t("Enregistrer le marqueur")}
               </button>
             </footer>
           </section>

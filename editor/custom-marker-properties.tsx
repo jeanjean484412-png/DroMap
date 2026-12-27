@@ -1,3 +1,4 @@
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import type { DroMapDrawnMarkerElement as Element } from "@/stores/editor-custom-markers";
 import { markerSymbolSupportsColor } from "./marker-symbol";
 import styles from "./custom-marker-designer.module.css";
@@ -13,6 +14,7 @@ export function ColorField({
   recent: string[];
   onChange: (value: string) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <div className={styles.field}>
       <div className={styles.colorRow}>
@@ -26,7 +28,7 @@ export function ColorField({
           />
         </label>
         <input
-          aria-label={`${label} HEX`}
+          aria-label={t("{0} HEX", label)}
           key={value}
           defaultValue={value}
           maxLength={7}
@@ -41,8 +43,8 @@ export function ColorField({
           <button
             key={c}
             type="button"
-            title={`Utiliser ${c} pour ${label.toLowerCase()}`}
-            aria-label={`Utiliser ${c} pour ${label.toLowerCase()}`}
+            title={t("Utiliser {0} pour {1}", c, label.toLowerCase())}
+            aria-label={t("Utiliser {0} pour {1}", c, label.toLowerCase())}
             style={{ background: c }}
             onClick={() => onChange(c)}
           />
@@ -108,6 +110,7 @@ export function MarkerProperties({
   rememberColor: (v: string) => void;
   patch: (fn: (e: Element) => Element, key: string) => void;
 }) {
+  const { t } = useLanguage();
   const colorable = selected.filter(canChangeColor);
   const current = selected.length === 1 ? selected[0] : null;
   const isLine =
@@ -147,8 +150,7 @@ export function MarkerProperties({
     <>
       {colorable.length > 1 && new Set(colorable.map(primaryColor)).size > 1 && (
         <p className={styles.muted}>
-          Couleurs différentes — choisir une couleur l’applique à toute la
-          sélection.
+          {t("Couleurs différentes — choisir une couleur l’applique à toute la sélection.")}
         </p>
       )}
       {colorable.length > 0 && colored(
@@ -157,9 +159,9 @@ export function MarkerProperties({
         (element, value) => canChangeColor(element) ? setPrimaryColor(element, value) : element,
       )}
       <label className={styles.field}>
-        Opacité{" "}
+        {t("Opacité")}{" "}
         <input
-          aria-label="Opacité"
+          aria-label={t("Opacité")}
           type="range"
           min={0}
           max={100}
@@ -190,7 +192,7 @@ export function MarkerProperties({
                 )
               }
             />
-            Remplissage
+            {t("Remplissage")}
           </label>
           <label className={styles.check}>
             <input
@@ -206,13 +208,13 @@ export function MarkerProperties({
                 )
               }
             />
-            Contour
+            {t("Contour")}
           </label>
           {colored("Couleur du contour", shape.strokeColor, (e, strokeColor) =>
             e.type !== "text" ? { ...e, strokeColor } : e,
           )}
           <NumberField
-            label="Épaisseur du contour"
+            label={t("Épaisseur du contour")}
             value={shape.strokeWidth}
             max={40}
             onChange={(strokeWidth) =>
@@ -224,7 +226,7 @@ export function MarkerProperties({
           />
           {shape.type === "shape" && shape.shape === "rectangle" && (
             <NumberField
-              label="Arrondi"
+              label={t("Arrondi")}
               value={
                 shape.cornerRadius ??
                 Math.min(18, shape.width / 8, shape.height / 8)
@@ -247,7 +249,7 @@ export function MarkerProperties({
           current.type === "path") && (
           <>
             <NumberField
-              label="Épaisseur"
+              label={t("Épaisseur")}
               value={current.strokeWidth}
               min={1}
               max={40}
@@ -259,7 +261,7 @@ export function MarkerProperties({
               }
             />
             <label className={styles.field}>
-              Style
+              {t("Style")}
               <select
                 value={current.dashStyle ?? "solid"}
                 onChange={(ev) =>
@@ -278,9 +280,9 @@ export function MarkerProperties({
                   )
                 }
               >
-                <option value="solid">Plein</option>
-                <option value="dashed">Tirets</option>
-                <option value="dotted">Pointillés</option>
+                <option value="solid">{t("Plein")}</option>
+                <option value="dashed">{t("Tirets")}</option>
+                <option value="dotted">{t("Pointillés")}</option>
               </select>
             </label>
             {(["arrowStart", "arrowEnd"] as const).map((key) => (
@@ -309,8 +311,8 @@ export function MarkerProperties({
                   }
                 />
                 {key === "arrowStart"
-                  ? "Flèche au départ"
-                  : "Flèche à l’arrivée"}
+                  ? t("Flèche au départ")
+                  : t("Flèche à l’arrivée")}
               </label>
             ))}
           </>
@@ -318,9 +320,9 @@ export function MarkerProperties({
       {current?.type === "text" && (
         <>
           <label className={styles.field}>
-            Contenu
+            {t("Contenu")}
             <textarea
-              aria-label="Contenu du texte"
+              aria-label={t("Contenu du texte")}
               value={current.text}
               onChange={(ev) =>
                 patch(
@@ -332,7 +334,7 @@ export function MarkerProperties({
             />
           </label>
           <NumberField
-            label="Taille du texte"
+            label={t("Taille du texte")}
             value={current.fontSize}
             min={10}
             max={1200}
@@ -344,7 +346,7 @@ export function MarkerProperties({
             }
           />
           <label className={styles.field}>
-            Graisse
+            {t("Graisse")}
             <select
               value={current.fontWeight ?? 700}
               onChange={(ev) =>
@@ -357,12 +359,12 @@ export function MarkerProperties({
                 )
               }
             >
-              <option value={400}>Normal</option>
-              <option value={700}>Gras</option>
+              <option value={400}>{t("Normal")}</option>
+              <option value={700}>{t("Gras")}</option>
             </select>
           </label>
           <label className={styles.field}>
-            Alignement du texte
+            {t("Alignement du texte")}
             <select
               value={current.textAlign ?? "center"}
               onChange={(ev) =>
@@ -381,9 +383,9 @@ export function MarkerProperties({
                 )
               }
             >
-              <option value="left">Gauche</option>
-              <option value="center">Centré</option>
-              <option value="right">Droite</option>
+              <option value="left">{t("Gauche")}</option>
+              <option value="center">{t("Centré")}</option>
+              <option value="right">{t("Droite")}</option>
             </select>
           </label>
         </>

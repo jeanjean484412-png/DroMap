@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-line";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -693,10 +694,11 @@ function MapLabelVisibilityControl({
   visible: boolean;
   onChange: (value: DroMapFeatureMapLabelVisibility) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <SegmentedRadioGroup
       className="col-span-2"
-      label="Étiquette du nom sur la carte"
+      label={t("Étiquette du nom sur la carte")}
       status={visible ? "visible" : "masquée"}
       options={MAP_LABEL_VISIBILITY_OPTIONS}
       value={value}
@@ -709,6 +711,7 @@ export function LegendPanel({
   variant = "floating",
   mode,
 }: LegendPanelProps = {}) {
+  const { t } = useLanguage();
   const embedded = variant === "embedded";
   const [isOpen, setIsOpen] = useState(false);
   const [panelZIndex, setPanelZIndex] = useState(
@@ -1014,9 +1017,9 @@ export function LegendPanel({
         })}
         className="col-span-2 flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2 py-2 text-left font-semibold text-slate-700 hover:border-emerald-500 aria-pressed:border-emerald-500 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900 disabled:cursor-not-allowed"
       >
-        Sous les écritures du fond
+        {t("Sous les écritures du fond")}
         <span aria-hidden="true" className="text-[10px]">
-          {isMixed ? "Mixte" : allBelow ? "Activé" : "Désactivé"}
+          {isMixed ? t("Mixte") : allBelow ? t("Activé") : t("Désactivé")}
         </span>
       </button>
     );
@@ -1320,7 +1323,7 @@ export function LegendPanel({
         }}
         className="absolute bottom-4 right-4 z-[1000] rounded-xl border border-black/10 bg-white/95 px-4 py-2 text-sm font-medium text-slate-800 shadow-lg backdrop-blur transition hover:bg-slate-50"
       >
-        Objets
+        {t("Objets")}
         <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
           {features.length}
         </span>
@@ -1356,7 +1359,7 @@ export function LegendPanel({
         <>
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
             <div className="flex items-center gap-2">
-              <h2 className="font-semibold text-slate-900">Objets</h2>
+              <h2 className="font-semibold text-slate-900">{t("Objets")}</h2>
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
                 {features.length}
               </span>
@@ -1367,7 +1370,7 @@ export function LegendPanel({
               onClick={() => setIsOpen(false)}
               className="rounded-md px-2 py-1 text-xs text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
             >
-              Replier
+              {t("Replier")}
             </button>
           </div>
 
@@ -1383,7 +1386,7 @@ export function LegendPanel({
                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
             ].join(" ")}
           >
-            Sélection ({selectedFeatures.length})
+            {t("Sélection (")}{selectedFeatures.length})
           </button>
           <button
             type="button"
@@ -1395,7 +1398,7 @@ export function LegendPanel({
                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
             ].join(" ")}
           >
-            Tous les objets
+            {t("Tous les objets")}
           </button>
           <button
             type="button"
@@ -1407,7 +1410,7 @@ export function LegendPanel({
                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
             ].join(" ")}
           >
-            Étiquettes
+            {t("Étiquettes")}
           </button>
             </div>
           </div>
@@ -1419,12 +1422,12 @@ export function LegendPanel({
           <section className="space-y-3">
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
               <h3 className="text-sm font-extrabold text-emerald-950">
-                Réglages des étiquettes
+                {t("Réglages des étiquettes")}
               </h3>
             </div>
 
             <label className="flex items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 px-3 py-3 text-xs font-semibold text-teal-950">
-              <span>Afficher toutes les étiquettes</span>
+              <span>{t("Afficher toutes les étiquettes")}</span>
               <input
                 type="checkbox"
                 checked={showAllFeatureLabels}
@@ -1436,7 +1439,7 @@ export function LegendPanel({
             </label>
 
             <label className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3 text-xs font-semibold text-emerald-900">
-              <span>Afficher toutes les étiquettes GeoJSON</span>
+              <span>{t("Afficher toutes les étiquettes GeoJSON")}</span>
               <input
                 type="checkbox"
                 checked={showAllGeoJsonFeatureLabels}
@@ -1450,7 +1453,7 @@ export function LegendPanel({
 
             <label className="block rounded-lg border border-sky-200 bg-sky-50 px-3 py-3 text-xs text-sky-950">
               <div className="mb-2 flex items-center justify-between gap-3">
-                <span className="font-semibold">Taille de toutes les étiquettes</span>
+                <span className="font-semibold">{t("Taille de toutes les étiquettes")}</span>
                 <span className="tabular-nums font-bold">
                   {Math.round(featureMapLabelScale * 100)}%
                 </span>
@@ -1470,10 +1473,10 @@ export function LegendPanel({
 
             <label className="block rounded-lg border border-slate-200 bg-white px-3 py-3 text-xs text-slate-800">
               <div className="mb-2 flex items-center justify-between gap-3">
-                <span className="font-semibold">Contour blanc des étiquettes</span>
+                <span className="font-semibold">{t("Contour blanc des étiquettes")}</span>
                 <span className="tabular-nums font-bold">
                   {featureMapLabelOutlineWidth === 0
-                    ? "Aucun"
+                    ? t("Aucun")
                     : `${featureMapLabelOutlineWidth}px`}
                 </span>
               </div>
@@ -1489,7 +1492,7 @@ export function LegendPanel({
                 className="w-full"
               />
               <div className="mt-1 text-[10px] text-slate-500">
-                0 px retire complètement le contour.
+                {t("0 px retire complètement le contour.")}
               </div>
             </label>
           </section>
@@ -1503,10 +1506,10 @@ export function LegendPanel({
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-extrabold text-teal-950">
-                      Sélection multiple
+                      {t("Sélection multiple")}
                     </div>
                     <div className="mt-0.5 text-[10px] leading-snug text-teal-700">
-                      Une fois activée, clique sur les objets à sélectionner.
+                      {t("Une fois activée, clique sur les objets à sélectionner.")}
                     </div>
                   </div>
                   <button
@@ -1519,7 +1522,7 @@ export function LegendPanel({
                         : "border-teal-200 bg-white text-teal-800",
                     ].join(" ")}
                   >
-                    {multiSelectionEnabled ? "Terminer" : "Activer"}
+                    {multiSelectionEnabled ? t("Terminer") : t("Activer")}
                   </button>
                 </div>
                 <div className="mt-3 border-t border-slate-200 pt-3">
@@ -1541,23 +1544,23 @@ export function LegendPanel({
                     <svg data-inspector-icon="area" viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
                       <rect x="3" y="4" width="14" height="12" rx="2" pathLength={1} />
                     </svg>
-                    {areaSelectionEnabled ? "Annuler la sélection par zone" : "Sélectionner par zone"}
+                    {areaSelectionEnabled ? t("Annuler la sélection par zone") : t("Sélectionner par zone")}
                   </button>
                   <div className="mt-1 text-[10px] leading-snug text-teal-700">
                     {areaSelectionEnabled
-                      ? "Glisse un rectangle sur la carte."
-                      : "Trace un rectangle pour sélectionner les objets qu’il contient."}
+                      ? t("Glisse un rectangle sur la carte.")
+                      : t("Trace un rectangle pour sélectionner les objets qu’il contient.")}
                   </div>
                 </div>
                 {selectedFeatures.length > 0 ? (
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-teal-200 pt-2 text-[10px] font-semibold text-teal-800">
-                    <span>{selectedFeatures.length} objet(s) sélectionné(s)</span>
+                    <span>{selectedFeatures.length} {t("objet(s) sélectionné(s)")}</span>
                     <button
                       type="button"
                       onClick={clearSelectedFeatureId}
                       className="rounded-md border border-teal-200 bg-white px-2 py-1 font-bold"
                     >
-                      Tout désélectionner
+                      {t("Tout désélectionner")}
                     </button>
                   </div>
                 ) : null}
@@ -1574,7 +1577,7 @@ export function LegendPanel({
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Rechercher un nom ou un type…"
+                placeholder={t("Rechercher un nom ou un type…")}
                 className="mb-4 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
               />
             ) : null}
@@ -1582,8 +1585,8 @@ export function LegendPanel({
             {displayedFeatures.length === 0 ? (
               <p className="text-xs leading-relaxed text-slate-500">
                 {effectivePanelMode === "selected"
-                  ? "Clique sur un objet de la carte pour afficher ses réglages."
-                  : "Aucun élément pour le moment. Passe en mode édition puis dessine un marqueur, une ligne, une zone ou un texte."}
+                  ? t("Clique sur un objet de la carte pour afficher ses réglages.")
+                  : t("Aucun élément pour le moment. Passe en mode édition puis dessine un marqueur, une ligne, une zone ou un texte.")}
               </p>
             ) : (
               <>
@@ -1591,10 +1594,10 @@ export function LegendPanel({
               <section className="mb-4 rounded-xl border-2 border-teal-300 bg-teal-50 p-3 shadow-sm">
                 <div className="mb-3">
                   <div className="text-sm font-extrabold text-teal-950">
-                    Modification groupée · {selectedFeatures.length} objets
+                    {t("Modification groupée ·")} {selectedFeatures.length} objets
                   </div>
                   <p className="mt-1 text-[10px] leading-snug text-teal-700">
-                    Les réglages ci-dessous s’appliquent en une fois à tous les objets compatibles et non verrouillés de la sélection.
+                    {t("Les réglages ci-dessous s’appliquent en une fois à tous les objets compatibles et non verrouillés de la sélection.")}
                   </p>
                 </div>
 
@@ -1605,7 +1608,7 @@ export function LegendPanel({
 
                   {selectedColorFeatures.length > 0 ? (
                     <div className="flex items-center justify-between gap-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
-                      <span className="font-semibold text-slate-700">Couleur</span>
+                      <span className="font-semibold text-slate-700">{t("Couleur")}</span>
                       <ColorPicker
                         value={getFeatureColor(selectedColorFeatures[0])}
                         onChange={(color) =>
@@ -1630,7 +1633,7 @@ export function LegendPanel({
 
                   {selectedZones.length > 0 ? (
                     <div className="flex items-center justify-between gap-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
-                      <span className="font-semibold text-slate-700">Fond zones</span>
+                      <span className="font-semibold text-slate-700">{t("Fond zones")}</span>
                       <ColorPicker
                         value={getFeatureFillColor(selectedZones[0])}
                         onChange={(fillColor) =>
@@ -1656,7 +1659,7 @@ export function LegendPanel({
 
                   {selectedZones.length > 0 ? (
                     <label className="col-span-2 flex items-center justify-between gap-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
-                      <span className="font-semibold text-slate-700">Contour des zones sélectionnées</span>
+                      <span className="font-semibold text-slate-700">{t("Contour des zones sélectionnées")}</span>
                       <input
                         type="checkbox"
                         checked={selectedZones.every(getZoneStrokeEnabled)}
@@ -1684,7 +1687,7 @@ export function LegendPanel({
                   {selectedZones.length > 0 ? (
                     <label className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-700">Opacité du fond</span>
+                        <span className="font-semibold text-slate-700">{t("Opacité du fond")}</span>
                         <span className="tabular-nums text-slate-500">
                           {Math.round(getFeatureFillOpacity(selectedZones[0]) * 100)}%
                         </span>
@@ -1719,7 +1722,7 @@ export function LegendPanel({
                   {modifiableSelectedFeatures.length > 0 ? (
                     <label className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-700">Opacité</span>
+                        <span className="font-semibold text-slate-700">{t("Opacité")}</span>
                         <span className="tabular-nums text-slate-500">
                           {Math.round(getFeatureOpacity(modifiableSelectedFeatures[0]) * 100)}%
                         </span>
@@ -1754,7 +1757,7 @@ export function LegendPanel({
                   {selectedMarkers.length > 0 ? (
                     <label className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-700">Taille des marqueurs (variation commune)</span>
+                        <span className="font-semibold text-slate-700">{t("Taille des marqueurs (variation commune)")}</span>
                         <span className="tabular-nums text-slate-500">
                           {getFeatureMarkerSize(selectedMarkers[0])} px
                         </span>
@@ -1768,7 +1771,7 @@ export function LegendPanel({
                           value={getFeatureMarkerSize(selectedMarkers[0])}
                           onChange={(event) => resizeSelection("markerSize", event.currentTarget.valueAsNumber)}
                           className="w-full"
-                          aria-label="Taille des marqueurs sélectionnés"
+                          aria-label={t("Taille des marqueurs sélectionnés")}
                         />
                         <input
                           type="number"
@@ -1778,7 +1781,7 @@ export function LegendPanel({
                           value={getFeatureMarkerSize(selectedMarkers[0])}
                           onChange={(event) => resizeSelection("markerSize", event.currentTarget.valueAsNumber)}
                           className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
-                          aria-label="Taille exacte des marqueurs sélectionnés"
+                          aria-label={t("Taille exacte des marqueurs sélectionnés")}
                         />
                       </div>
                     </label>
@@ -1787,7 +1790,7 @@ export function LegendPanel({
                   {selectedTexts.length > 0 ? (
                     <div className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-700">Police des textes (variation commune)</span>
+                        <span className="font-semibold text-slate-700">{t("Police des textes (variation commune)")}</span>
                         <span className="tabular-nums text-slate-500">
                           {getFeatureFontSize(selectedTexts[0])} px
                         </span>
@@ -1797,7 +1800,7 @@ export function LegendPanel({
                           value={getFeatureFontSize(selectedTexts[0])}
                           onChange={(event) => resizeSelection("fontSize", Number(event.currentTarget.value))}
                           className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
-                          aria-label="Taille prédéfinie des textes sélectionnés"
+                          aria-label={t("Taille prédéfinie des textes sélectionnés")}
                         >
                           {!(TEXT_FONT_SIZE_OPTIONS as readonly number[]).includes(
                             getFeatureFontSize(selectedTexts[0]),
@@ -1818,7 +1821,7 @@ export function LegendPanel({
                           value={getFeatureFontSize(selectedTexts[0])}
                           onChange={(event) => resizeSelection("fontSize", event.currentTarget.valueAsNumber)}
                           className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
-                          aria-label="Taille exacte des textes sélectionnés"
+                          aria-label={t("Taille exacte des textes sélectionnés")}
                         />
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -1847,7 +1850,7 @@ export function LegendPanel({
                               : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
                           ].join(" ")}
                         >
-                          Gras
+                          {t("Gras")}
                         </button>
                         <button
                           type="button"
@@ -1874,7 +1877,7 @@ export function LegendPanel({
                               : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
                           ].join(" ")}
                         >
-                          Italique
+                          {t("Italique")}
                         </button>
                       </div>
                     </div>
@@ -1883,7 +1886,7 @@ export function LegendPanel({
                   {selectedLines.length + selectedZones.length > 0 ? (
                     <label className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-700">Épaisseur traits et contours</span>
+                        <span className="font-semibold text-slate-700">{t("Épaisseur traits et contours")}</span>
                         <span className="tabular-nums text-slate-500">
                           {getFeatureWeight((selectedLines[0] ?? selectedZones[0]) as LegendFeature)} px
                         </span>
@@ -1933,7 +1936,7 @@ export function LegendPanel({
                         }
                         className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-2 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-100"
                       >
-                        Afficher les étiquettes
+                        {t("Afficher les étiquettes")}
                       </button>
                       <button
                         type="button"
@@ -1951,7 +1954,7 @@ export function LegendPanel({
                         }
                         className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-[11px] font-extrabold text-slate-700 hover:bg-slate-50"
                       >
-                        Masquer les étiquettes
+                        {t("Masquer les étiquettes")}
                       </button>
                     </div>
                   ) : null}
@@ -2001,8 +2004,8 @@ export function LegendPanel({
                         <label className="block">
                           <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-slate-400">
                             {isText(feature)
-                              ? "Texte affiché sur la carte"
-                              : "Nom sur l’étiquette"}
+                              ? t("Texte affiché sur la carte")
+                              : t("Nom sur l’étiquette")}
                           </span>
 
                           {isText(feature) ? (
@@ -2016,7 +2019,7 @@ export function LegendPanel({
                                   event.target.value,
                                 );
                               }}
-                              placeholder={"Texte affiché\nsur plusieurs lignes"}
+                              placeholder={t("Texte affiché sur plusieurs lignes")}
                               rows={3}
                             />
                           ) : (
@@ -2037,7 +2040,7 @@ export function LegendPanel({
 
                         <label className="block">
                           <span className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                            Nom dans la légende
+                            {t("Nom dans la légende")}
                           </span>
                           <input
                             disabled={isFeatureEffectivelyLocked(feature, layers)}
@@ -2056,7 +2059,7 @@ export function LegendPanel({
                         <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
                           <span>
                             {getFeatureTypeLabel(feature)}
-                            {getFeatureLockStatusLabel(feature, layers)}
+                            {t(getFeatureLockStatusLabel(feature, layers))}
                           </span>
                           <button
                             type="button"
@@ -2072,7 +2075,7 @@ export function LegendPanel({
                                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100",
                             ].join(" ")}
                           >
-                            {getFeatureLockButtonLabel(feature)}
+                            {t(getFeatureLockButtonLabel(feature))}
                           </button>
                         </div>
                       </div>
@@ -2088,7 +2091,7 @@ export function LegendPanel({
                           }}
                           className="rounded-md border border-red-300 bg-red-50 px-2 py-2 text-[11px] font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                         >
-                          Supprimer
+                          {t("Supprimer")}
                         </button>
 
                         <button
@@ -2099,8 +2102,8 @@ export function LegendPanel({
                           }
                           title={
                             isFeatureGeometryLocked(feature)
-                              ? "Un bâtiment importé conserve sa forme et sa position réelles."
-                              : "Dupliquer l’objet"
+                              ? t("Un bâtiment importé conserve sa forme et sa position réelles.")
+                              : t("Dupliquer l’objet")
                           }
                           onClick={(event) => {
                             event.preventDefault();
@@ -2109,7 +2112,7 @@ export function LegendPanel({
                           }}
                           className="rounded-md border border-blue-300 bg-blue-50 px-2 py-2 text-[11px] font-bold text-blue-800 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                         >
-                          Dupliquer
+                          {t("Dupliquer")}
                         </button>
                       </div>
                     </div>
@@ -2144,7 +2147,7 @@ export function LegendPanel({
                   {isZone(feature) && isQuickShapeZoneFeature(feature) && (
                     <>
                       <label className="col-span-2 rounded-md bg-white px-2 py-2">
-                        <div className="mb-1 text-slate-600">Forme</div>
+                        <div className="mb-1 text-slate-600">{t("Forme")}</div>
                         <select
                           className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                           value={getQuickShapeKind(feature)}
@@ -2164,7 +2167,7 @@ export function LegendPanel({
                         >
                           {DROMAP_QUICK_SHAPES.map((option) => (
                             <option key={option.value} value={option.value}>
-                              {option.label}
+                              {t(option.label)}
                             </option>
                           ))}
                         </select>
@@ -2172,8 +2175,8 @@ export function LegendPanel({
 
                       <div className="col-span-2 rounded-md bg-blue-50 px-2 py-2 text-[11px] leading-snug text-blue-700">
                         {getQuickShapeKind(feature) === "circle"
-                          ? "Le cercle se redimensionne avec sa poignée sur le contour. Il n’a pas de rotation."
-                          : `Rotation actuelle : ${getQuickShapeRotationLabel(feature)}. Utilise les poignées bleues sur la carte pour modifier la taille ou tourner la forme.`}
+                          ? t("Le cercle se redimensionne avec sa poignée sur le contour. Il n’a pas de rotation.")
+                          : t("Rotation actuelle : {0}. Utilise les poignées bleues sur la carte pour modifier la taille ou tourner la forme.", getQuickShapeRotationLabel(feature))}
                       </div>
                     </>
                   )}
@@ -2203,21 +2206,21 @@ export function LegendPanel({
                       <span>
                         <span className="block font-semibold">
                           {isMarker(feature)
-                            ? "Modifier tous les marqueurs du même type dans ce calque"
+                            ? t("Modifier tous les marqueurs du même type dans ce calque")
                             : isLine(feature)
-                              ? "Modifier tous les traits du même type dans ce calque"
+                              ? t("Modifier tous les traits du même type dans ce calque")
                               : isZone(feature)
-                                ? "Modifier toutes les zones du même type dans ce calque"
-                                : "Modifier tous les textes du même type dans ce calque"}
+                                ? t("Modifier toutes les zones du même type dans ce calque")
+                                : t("Modifier tous les textes du même type dans ce calque")}
                         </span>
                         <span className="mt-0.5 block text-[10px] leading-snug text-teal-700">
-                          {getScopedFeatureIds(feature).length} objet(s) modifiable(s) concerné(s).
+                          {getScopedFeatureIds(feature).length} {t("objet(s) modifiable(s) concerné(s).")}
                           {isLine(feature)
-                            ? " Le type distingue trait classique, trait courbe, dessin libre et suivi de trait."
+                            ? t("Le type distingue trait classique, trait courbe, dessin libre et suivi de trait.")
                             : isZone(feature)
-                              ? " Le type distingue zone classique, zone libre, remplissage et chaque forme rapide."
+                              ? t("Le type distingue zone classique, zone libre, remplissage et chaque forme rapide.")
                               : isText(feature)
-                                ? " Tous les textes de ce calque sont considérés comme le même type."
+                                ? t("Tous les textes de ce calque sont considérés comme le même type.")
                                 : ""}
                         </span>
                       </span>
@@ -2227,7 +2230,7 @@ export function LegendPanel({
                   {isZone(feature) && (
                     <div className="col-span-2 grid grid-cols-2 gap-2 rounded-md bg-white px-2 py-2">
                       <label className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600">Fond</span>
+                        <span className="text-slate-600">{t("Fond")}</span>
                         <input
                           type="checkbox"
                           checked={getZoneFillEnabled(feature)}
@@ -2253,7 +2256,7 @@ export function LegendPanel({
                       </label>
 
                       <label className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600">Contour</span>
+                        <span className="text-slate-600">{t("Contour")}</span>
                         <input
                           type="checkbox"
                           checked={getZoneStrokeEnabled(feature)}
@@ -2281,7 +2284,7 @@ export function LegendPanel({
                   )}
                   {isZone(feature) && getZoneFillEnabled(feature) && (
                     <div className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-2">
-                      <span className="text-slate-600">Fond</span>
+                      <span className="text-slate-600">{t("Fond")}</span>
                       <ColorPicker
                         value={getFeatureFillColor(feature)}
                         onChange={(nextFillColor) => {
@@ -2306,7 +2309,7 @@ export function LegendPanel({
                   {canChangeObjectColor(feature) && (!isZone(feature) || getZoneStrokeEnabled(feature)) && (
                     <div className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-2">
                       <span className="text-slate-600">
-                        {isZone(feature) ? "Contour" : "Couleur"}
+                        {isZone(feature) ? t("Contour") : t("Couleur")}
                       </span>
                       <ColorPicker
                         value={getFeatureColor(feature)}
@@ -2332,7 +2335,7 @@ export function LegendPanel({
                   {isZone(feature) && getZoneFillEnabled(feature) && (
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
-                        <span className="text-slate-600">Opacité du fond</span>
+                        <span className="text-slate-600">{t("Opacité du fond")}</span>
                         <span className="tabular-nums text-slate-500">
                           {Math.round(getFeatureFillOpacity(feature) * 100)}%
                         </span>
@@ -2365,7 +2368,7 @@ export function LegendPanel({
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">
-                          {isZone(feature) ? "Opacité du contour" : "Opacité"}
+                          {isZone(feature) ? t("Opacité du contour") : t("Opacité")}
                         </span>
                         <span className="tabular-nums text-slate-500">
                           {Math.round(getFeatureOpacity(feature) * 100)}%
@@ -2402,7 +2405,7 @@ export function LegendPanel({
                     <>
                       <div className="col-span-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-950">
                         <div className="mb-2 flex items-center justify-between gap-2">
-                          <span className="font-semibold">Police du texte</span>
+                          <span className="font-semibold">{t("Police du texte")}</span>
                           <span className="tabular-nums font-bold">
                             {getFeatureFontSize(feature)} px
                           </span>
@@ -2431,7 +2434,7 @@ export function LegendPanel({
                               );
                             }}
                             className="rounded-md border border-blue-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                            aria-label="Taille prédéfinie du texte"
+                            aria-label={t("Taille prédéfinie du texte")}
                           >
                             {!(TEXT_FONT_SIZE_OPTIONS as readonly number[]).includes(
                               getFeatureFontSize(feature),
@@ -2469,7 +2472,7 @@ export function LegendPanel({
                               );
                             }}
                             className="rounded-md border border-blue-200 bg-white px-2 py-1.5 text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                            aria-label="Taille exacte du texte"
+                            aria-label={t("Taille exacte du texte")}
                           />
                         </div>
                         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -2497,7 +2500,7 @@ export function LegendPanel({
                                 : "border-blue-200 bg-white text-blue-900 hover:bg-blue-100",
                             ].join(" ")}
                           >
-                            Gras
+                            {t("Gras")}
                           </button>
                           <button
                             type="button"
@@ -2523,17 +2526,17 @@ export function LegendPanel({
                                 : "border-blue-200 bg-white text-blue-900 hover:bg-blue-100",
                             ].join(" ")}
                           >
-                            Italique
+                            {t("Italique")}
                           </button>
                         </div>
                         <p className="mt-2 text-[10px] leading-snug text-blue-700">
-                          Choisis une taille courante ou saisis directement la taille exacte en pixels.
+                          {t("Choisis une taille courante ou saisis directement la taille exacte en pixels.")}
                         </p>
                       </div>
 
                       <div className="col-span-2 grid grid-cols-2 gap-2 rounded-md bg-white px-2 py-2">
                         <label className="flex items-center justify-between gap-2">
-                          <span className="text-slate-600">Fond</span>
+                          <span className="text-slate-600">{t("Fond")}</span>
                           <input
                             type="checkbox"
                             checked={getTextBackgroundEnabled(feature)}
@@ -2561,7 +2564,7 @@ export function LegendPanel({
                         </label>
 
                         <label className="flex items-center justify-between gap-2">
-                          <span className="text-slate-600">Encadré</span>
+                          <span className="text-slate-600">{t("Encadré")}</span>
                           <input
                             type="checkbox"
                             checked={getTextBorderEnabled(feature)}
@@ -2588,7 +2591,7 @@ export function LegendPanel({
                         </label>
 
                         <label className="col-span-2 flex items-center justify-between gap-2">
-                          <span className="text-slate-600">Contour blanc des lettres</span>
+                          <span className="text-slate-600">{t("Contour blanc des lettres")}</span>
                           <input
                             type="checkbox"
                             checked={getTextOutlineEnabled(feature)}
@@ -2618,7 +2621,7 @@ export function LegendPanel({
                       {getTextOutlineEnabled(feature) && (
                         <label className="rounded-md bg-white px-2 py-2">
                           <div className="mb-1 flex items-center justify-between gap-2">
-                            <span className="text-slate-600">Épaisseur contour blanc</span>
+                            <span className="text-slate-600">{t("Épaisseur contour blanc")}</span>
                             <span className="tabular-nums text-slate-500">
                               {getTextOutlineWidth(feature)} px
                             </span>
@@ -2653,7 +2656,7 @@ export function LegendPanel({
                       {getTextBackgroundEnabled(feature) && (
                         <>
                           <div className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-2">
-                            <span className="text-slate-600">Couleur fond</span>
+                            <span className="text-slate-600">{t("Couleur fond")}</span>
                             <ColorPicker
                               value={getTextBackgroundColor(feature)}
                               onChange={(textBackgroundColor) => {
@@ -2678,7 +2681,7 @@ export function LegendPanel({
                           <label className="rounded-md bg-white px-2 py-2">
                             <div className="mb-1 flex items-center justify-between gap-2">
                               <span className="text-slate-600">
-                                Opacité fond
+                                {t("Opacité fond")}
                               </span>
                               <span className="tabular-nums text-slate-500">
                                 {Math.round(
@@ -2718,7 +2721,7 @@ export function LegendPanel({
                       {getTextBorderEnabled(feature) && (
                         <>
                           <div className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-2">
-                            <span className="text-slate-600">Couleur cadre</span>
+                            <span className="text-slate-600">{t("Couleur cadre")}</span>
                             <ColorPicker
                               value={getTextBorderColor(feature)}
                               onChange={(textBorderColor) => {
@@ -2743,7 +2746,7 @@ export function LegendPanel({
                           <label className="rounded-md bg-white px-2 py-2">
                             <div className="mb-1 flex items-center justify-between gap-2">
                               <span className="text-slate-600">
-                                Épaisseur cadre
+                                {t("Épaisseur cadre")}
                               </span>
                               <span className="tabular-nums text-slate-500">
                                 {getTextBorderWidth(feature)} px
@@ -2783,7 +2786,7 @@ export function LegendPanel({
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">
-                          Taille du marqueur
+                          {t("Taille du marqueur")}
                         </span>
                         <span className="tabular-nums text-slate-500">
                           {getFeatureMarkerSize(feature)} px
@@ -2814,7 +2817,7 @@ export function LegendPanel({
                             );
                           }}
                           className="w-full"
-                          aria-label="Taille du marqueur"
+                          aria-label={t("Taille du marqueur")}
                         />
                         <input
                           type="number"
@@ -2847,7 +2850,7 @@ export function LegendPanel({
                             );
                           }}
                           className="rounded-md border border-blue-200 bg-white px-2 py-1.5 text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                          aria-label="Taille exacte du marqueur"
+                          aria-label={t("Taille exacte du marqueur")}
                         />
                       </div>
                     </label>
@@ -2855,7 +2858,7 @@ export function LegendPanel({
 
                   {isMarker(feature) && markerFeatureSupportsFill(feature) && (
                     <label className="col-span-2 flex items-center justify-between gap-3 rounded-md bg-white px-2 py-2">
-                      <span className="text-slate-600">Remplissage</span>
+                      <span className="text-slate-600">{t("Remplissage")}</span>
                       <input
                         type="checkbox"
                         checked={getMarkerFilled(feature)}
@@ -2893,7 +2896,7 @@ export function LegendPanel({
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">
-                          Épaisseur du trait
+                          {t("Épaisseur du trait")}
                         </span>
                         <span className="tabular-nums text-slate-500">
                           {getMarkerStrokeWeight(feature)} px
@@ -2905,7 +2908,7 @@ export function LegendPanel({
                         max={isGeoJsonPointMarker(feature) ? MAX_GEOJSON_STROKE_WEIGHT : MAX_MARKER_STROKE_WIDTH}
                         step="0.5"
                         value={getMarkerStrokeWeight(feature)}
-                        aria-label="Épaisseur du trait"
+                        aria-label={t("Épaisseur du trait")}
                         onChange={(event) => {
                           const weight = Number(event.target.value);
 
@@ -2927,14 +2930,14 @@ export function LegendPanel({
                       />
                       {!isGeoJsonPointMarker(feature) ? (
                         <p className="mt-1 text-[10px] leading-snug text-slate-500">
-                          S’applique aux pictogrammes dessinés au trait.
+                          {t("S’applique aux pictogrammes dessinés au trait.")}
                         </p>
                       ) : null}
                     </label>
                   )}
                   {isZone(feature) && (
                     <label className="col-span-2 flex items-center justify-between gap-3 rounded-md bg-white px-2 py-2">
-                      <span className="text-slate-600">Hachures</span>
+                      <span className="text-slate-600">{t("Hachures")}</span>
                       <input
                         type="checkbox"
                         checked={getZoneHatchingEnabled(feature)}
@@ -2968,7 +2971,7 @@ export function LegendPanel({
 
                   {isZone(feature) && getZoneHatchingEnabled(feature) && (
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
-                      <div className="mb-1 text-slate-600">Type de hachures</div>
+                      <div className="mb-1 text-slate-600">{t("Type de hachures")}</div>
                       <select
                         className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                         value={getZoneHatchingStyle(feature)}
@@ -2995,7 +2998,7 @@ export function LegendPanel({
                           (option) => option.value !== "none",
                         ).map((option) => (
                           <option key={option.value} value={option.value}>
-                            {option.label}
+                            {t(option.label)}
                           </option>
                         ))}
                       </select>
@@ -3005,7 +3008,7 @@ export function LegendPanel({
                   {isZone(feature) && getZoneHatchingEnabled(feature) && (
                     <>
                       <div className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-2">
-                        <span className="text-slate-600">Couleur hachures</span>
+                        <span className="text-slate-600">{t("Couleur hachures")}</span>
                         <ColorPicker
                           value={getZoneHatchingColor(feature)}
                           onChange={(zoneHatchingColor) => {
@@ -3030,7 +3033,7 @@ export function LegendPanel({
                       <label className="col-span-2 rounded-md bg-white px-2 py-2">
                         <div className="mb-1 flex items-center justify-between gap-2">
                           <span className="text-slate-600">
-                            Épaisseur hachures
+                            {t("Épaisseur hachures")}
                           </span>
                           <span className="tabular-nums text-slate-500">
                             {getZoneHatchingWeight(feature)} px
@@ -3064,7 +3067,7 @@ export function LegendPanel({
 
                       <label className="col-span-2 rounded-md bg-white px-2 py-2">
                         <div className="mb-1 flex items-center justify-between gap-2">
-                          <span className="text-slate-600">Resserrement</span>
+                          <span className="text-slate-600">{t("Resserrement")}</span>
                           <span className="tabular-nums text-slate-500">
                             {getZoneHatchingSpacing(feature)} px
                           </span>
@@ -3099,7 +3102,7 @@ export function LegendPanel({
                   {isZone(feature) && (
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600">Points</span>
+                        <span className="text-slate-600">{t("Points")}</span>
                         <input
                           type="checkbox"
                           checked={getZoneDotsEnabled(feature)}
@@ -3128,7 +3131,7 @@ export function LegendPanel({
                   {isZone(feature) && getZoneDotsEnabled(feature) && (
                     <>
                       <div className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-2">
-                        <span className="text-slate-600">Couleur points</span>
+                        <span className="text-slate-600">{t("Couleur points")}</span>
                         <ColorPicker
                           value={getZoneDotsColor(feature)}
                           onChange={(zoneDotsColor) => {
@@ -3152,7 +3155,7 @@ export function LegendPanel({
 
                       <label className="col-span-2 rounded-md bg-white px-2 py-2">
                         <div className="mb-1 flex items-center justify-between gap-2">
-                          <span className="text-slate-600">Rayon points</span>
+                          <span className="text-slate-600">{t("Rayon points")}</span>
                           <span className="tabular-nums text-slate-500">
                             {getZoneDotsRadius(feature)} px
                           </span>
@@ -3183,7 +3186,7 @@ export function LegendPanel({
 
                       <label className="col-span-2 rounded-md bg-white px-2 py-2">
                         <div className="mb-1 flex items-center justify-between gap-2">
-                          <span className="text-slate-600">Espacement points</span>
+                          <span className="text-slate-600">{t("Espacement points")}</span>
                           <span className="tabular-nums text-slate-500">
                             {getZoneDotsSpacing(feature)} px
                           </span>
@@ -3216,7 +3219,7 @@ export function LegendPanel({
                   {((isLine(feature) && !feature.properties.style?.natoBoundaryEchelon) ||
                     (isZone(feature) && getZoneStrokeEnabled(feature))) && (
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
-                      <div className="mb-1 text-slate-600">Type de trait</div>
+                      <div className="mb-1 text-slate-600">{t("Type de trait")}</div>
                       <select
                         className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                         value={getFeatureDashStyle(feature)}
@@ -3241,7 +3244,7 @@ export function LegendPanel({
                       >
                         {DROMAP_DASH_STYLES.map((option) => (
                           <option key={option.value} value={option.value}>
-                            {option.label}
+                            {t(option.label)}
                           </option>
                         ))}
                       </select>
@@ -3252,7 +3255,7 @@ export function LegendPanel({
                     getFeatureDashStyle(feature) === "dashed" && (
                       <label className="col-span-2 rounded-md bg-white px-2 py-2">
                         <div className="mb-1 flex items-center justify-between gap-2">
-                          <span className="text-slate-600">Longueur des tirets</span>
+                          <span className="text-slate-600">{t("Longueur des tirets")}</span>
                           <span className="tabular-nums text-slate-500">
                             {Math.round(getFeatureDashLength(feature))} px
                           </span>
@@ -3288,8 +3291,8 @@ export function LegendPanel({
                         <div className="mb-1 flex items-center justify-between gap-2">
                           <span className="text-slate-600">
                             {getFeatureDashStyle(feature) === "dotted"
-                              ? "Espacement des pointillés"
-                              : "Espacement des tirets"}
+                              ? t("Espacement des pointillés")
+                              : t("Espacement des tirets")}
                           </span>
                           <span className="tabular-nums text-slate-500">
                             {Math.round(getFeatureDashGap(feature))} px
@@ -3323,7 +3326,7 @@ export function LegendPanel({
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">
-                          {isZone(feature) ? "Épaisseur contour" : "Épaisseur"}
+                          {isZone(feature) ? t("Épaisseur contour") : t("Épaisseur")}
                         </span>
                         <span className="tabular-nums text-slate-500">
                           {getFeatureWeight(feature)} px
@@ -3358,7 +3361,7 @@ export function LegendPanel({
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">
-                          {isZone(feature) ? "Opacité du contour" : "Opacité"}
+                          {isZone(feature) ? t("Opacité du contour") : t("Opacité")}
                         </span>
                         <span className="tabular-nums text-slate-500">
                           {Math.round(getFeatureOpacity(feature) * 100)}%
@@ -3394,7 +3397,7 @@ export function LegendPanel({
                   {isLine(feature) && !feature.properties.style?.natoBoundaryEchelon && (
                     <div className="col-span-2 grid grid-cols-2 gap-2 rounded-md bg-white px-2 py-2">
                       <label className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600">Flèche début</span>
+                        <span className="text-slate-600">{t("Flèche début")}</span>
                         <input
                           type="checkbox"
                           checked={
@@ -3422,7 +3425,7 @@ export function LegendPanel({
                       </label>
 
                       <label className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600">Flèche fin</span>
+                        <span className="text-slate-600">{t("Flèche fin")}</span>
                         <input
                           type="checkbox"
                           checked={feature.properties?.style?.arrowEnd === true}
@@ -3475,7 +3478,7 @@ export function LegendPanel({
                     <>
                       <label className="col-span-2 rounded-md border border-sky-200 bg-white px-2 py-2 text-[11px] text-sky-900">
                         <span className="mb-1 flex items-center justify-between gap-2">
-                          <span className="font-semibold">Taille de l’étiquette</span>
+                          <span className="font-semibold">{t("Taille de l’étiquette")}</span>
                           <span>{Math.round(getFeatureMapLabelScale(feature) * 100)} %</span>
                         </span>
                         <input
@@ -3492,21 +3495,21 @@ export function LegendPanel({
                             });
                           }}
                           className="w-full"
-                          aria-label="Taille de l’étiquette"
+                          aria-label={t("Taille de l’étiquette")}
                         />
                       </label>
 
                       <div className="col-span-2 rounded-md border border-sky-200 bg-sky-50 px-2 py-2 text-[11px] text-sky-900">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold">Placement de l’étiquette</span>
+                          <span className="font-semibold">{t("Placement de l’étiquette")}</span>
                           <span className="rounded-full border border-sky-200 bg-white px-2 py-0.5 text-[10px] font-bold text-sky-700">
                             {feature.properties.mapLabelOffset
-                              ? "Manuel"
-                              : "Automatique"}
+                              ? t("Manuel")
+                              : t("Automatique")}
                           </span>
                         </div>
                         <p className="mt-1 leading-snug text-sky-800">
-                          Sélectionne l’objet, puis glisse directement son étiquette sur la carte pour la placer librement.
+                          {t("Sélectionne l’objet, puis glisse directement son étiquette sur la carte pour la placer librement.")}
                         </p>
                         {feature.properties.mapLabelOffset ? (
                           <button
@@ -3531,7 +3534,7 @@ export function LegendPanel({
                             }}
                             className="mt-2 rounded-md border border-sky-300 bg-white px-2 py-1 text-[10px] font-bold text-sky-800 transition hover:bg-sky-100"
                           >
-                            Revenir au placement automatique
+                            {t("Revenir au placement automatique")}
                           </button>
                         ) : null}
                       </div>
@@ -3541,10 +3544,10 @@ export function LegendPanel({
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <div>
                         <div className="text-[11px] font-extrabold text-slate-800">
-                          Plan de l’objet
+                          {t("Plan de l’objet")}
                         </div>
                         <div className="mt-0.5 text-[10px] leading-snug text-slate-500">
-                          Définit si l’objet doit être affiché devant ou derrière les autres objets.
+                          {t("Définit si l’objet doit être affiché devant ou derrière les autres objets.")}
                         </div>
                       </div>
                     </div>
@@ -3560,7 +3563,7 @@ export function LegendPanel({
                         }}
                         className="rounded-md border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
                       >
-                        Mettre à l’arrière-plan
+                        {t("Mettre à l’arrière-plan")}
                       </button>
                       <button
                         type="button"
@@ -3572,7 +3575,7 @@ export function LegendPanel({
                         }}
                         className="rounded-md border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
                       >
-                        Mettre au premier plan
+                        {t("Mettre au premier plan")}
                       </button>
                     </div>
                   </div>
@@ -3580,7 +3583,7 @@ export function LegendPanel({
                   {isMarker(feature) && !isImportedMarker(feature) && (
                     <div className="col-span-2 rounded-lg bg-white px-2 py-2">
                       <div className="mb-2 text-slate-600">
-                        Pictogramme du marqueur
+                        {t("Pictogramme du marqueur")}
                       </div>
 
                       <button
@@ -3622,7 +3625,7 @@ export function LegendPanel({
                             {getMarkerSymbolLabel(feature)}
                           </strong>
                           <span className="mt-0.5 block text-[10px] text-slate-500">
-                            Cliquer pour ouvrir la bibliothèque visuelle
+                            {t("Cliquer pour ouvrir la bibliothèque visuelle")}
                           </span>
                         </span>
 
@@ -3639,10 +3642,10 @@ export function LegendPanel({
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <strong className="block text-xs text-slate-900">
-                                Bibliothèque de marqueurs
+                                {t("Bibliothèque de marqueurs")}
                               </strong>
                               <span className="text-[10px] text-slate-500">
-                                Choisis directement le pictogramme en regardant son apparence.
+                                {t("Choisis directement le pictogramme en regardant son apparence.")}
                               </span>
                             </div>
                             <button
@@ -3650,12 +3653,12 @@ export function LegendPanel({
                               onClick={() => setOpenMarkerLibraryFeatureId(null)}
                               className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-100"
                             >
-                              Fermer
+                              {t("Fermer")}
                             </button>
                           </div>
 
                           <div className="border-t border-slate-200 pt-3 text-[10px] font-black uppercase tracking-wide text-slate-500">
-                            Bibliothèque DroMap
+                            {t("Bibliothèque DroMap")}
                           </div>
 
                           <input
@@ -3665,7 +3668,7 @@ export function LegendPanel({
                               setMarkerLibrarySearch(event.target.value);
                               setVisibleMarkerLibraryCount(MARKER_LIBRARY_PAGE_SIZE);
                             }}
-                            placeholder="Rechercher un symbole…"
+                            placeholder={t("Rechercher un symbole…")}
                             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
                           />
                           <NatoCataloguePicker
@@ -3675,7 +3678,7 @@ export function LegendPanel({
 
                           <details className="group rounded-lg border border-slate-200 bg-white">
                             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-[10px] font-black uppercase tracking-wide text-slate-600 marker:content-none">
-                              <span>Thèmes</span>
+                              <span>{t("Thèmes")}</span>
                               <span className="flex items-center gap-2">
                                 <span className="rounded-full bg-slate-100 px-2 py-0.5 tabular-nums text-slate-500">
                                   {DROMAP_MARKER_SYMBOL_CATEGORIES.length}
@@ -3703,7 +3706,7 @@ export function LegendPanel({
                                       : "border-slate-200 bg-white text-slate-600",
                                   ].join(" ")}
                                 >
-                                  {category.label}
+                                  {t(category.label)}
                                 </button>
                               ))}
                             </div>
@@ -3712,12 +3715,12 @@ export function LegendPanel({
                           <div className="flex items-center justify-between text-[10px] text-slate-500">
                             <span>
                               {markerCatalog
-                                ? markerLibraryOptions.length + " résultat" + (markerLibraryOptions.length > 1 ? "s" : "")
-                                : "Chargement des symboles…"}
+                                ? markerLibraryOptions.length + t("résultat") + (markerLibraryOptions.length > 1 ? "s" : "")
+                                : t("Chargement des symboles…")}
                             </span>
                             <span className="font-medium text-slate-600">
                               {normalizedMarkerLibrarySearch
-                                ? "Toutes les catégories"
+                                ? t("Toutes les catégories")
                                 : getMarkerCategoryLabel(
                                     markerLibraryCategoryId,
                                   )}
@@ -3739,7 +3742,7 @@ export function LegendPanel({
                                       key={option.id}
                                       type="button"
                                       onClick={() => replaceBuiltinMarker(feature, option.id)}
-                                      title={option.label}
+                                      title={t(option.label)}
                                       aria-pressed={isSelected}
                                       className={[
                                         "flex min-h-[5.25rem] flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition",
@@ -3755,7 +3758,7 @@ export function LegendPanel({
                                         library
                                       />
                                       <span className="line-clamp-2 text-[9px] font-medium leading-tight">
-                                        {option.label}
+                                        {t(option.label)}
                                       </span>
                                     </button>
                                   );
@@ -3764,13 +3767,13 @@ export function LegendPanel({
                               {visibleMarkerLibraryCount < markerLibraryOptions.length && (
                                 <button type="button" className="mt-2 w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs"
                                   onClick={() => setVisibleMarkerLibraryCount((count) => count + MARKER_LIBRARY_PAGE_SIZE)}>
-                                  Afficher plus de symboles
+                                  {t("Afficher plus de symboles")}
                                 </button>
                               )}
                             </div>
                           ) : (
                             <div className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-6 text-center text-xs text-slate-500">
-                              Aucun marqueur ne correspond à cette recherche.
+                              {t("Aucun marqueur ne correspond à cette recherche.")}
                             </div>
                           )}
 
@@ -3809,10 +3812,10 @@ export function LegendPanel({
                   onClick={() => setPageIndex((current) => Math.max(0, current - 1))}
                   className="rounded-md border border-slate-200 bg-white px-2 py-1 font-bold transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Précédent
+                  {t("Précédent")}
                 </button>
                 <span className="font-semibold tabular-nums">
-                  Page {safePageIndex + 1}/{pageCount} · {filteredFeatures.length} objet(s)
+                  {t("Page")} {safePageIndex + 1}/{pageCount} · {filteredFeatures.length} {t("objet(s)")}
                 </span>
                 <button
                   type="button"
@@ -3822,7 +3825,7 @@ export function LegendPanel({
                   }
                   className="rounded-md border border-slate-200 bg-white px-2 py-1 font-bold transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Suivant
+                  {t("Suivant")}
                 </button>
               </div>
             ) : null}

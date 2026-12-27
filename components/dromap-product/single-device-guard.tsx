@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useDromapProductStore } from "@/stores/dromap-product";
@@ -18,6 +19,7 @@ function getDeviceId() {
 }
 
 export function DromapSingleDeviceGuard() {
+  const { t } = useLanguage();
   const userMode = useDromapProductStore((state) => state.userMode);
   const accountUserId = useDromapProductStore((state) => state.accountUserId);
   const signOutAccount = useDromapProductStore((state) => state.signOutAccount);
@@ -100,16 +102,16 @@ export function DromapSingleDeviceGuard() {
     <div className="fixed inset-0 z-[100000] grid place-items-center bg-slate-950/55 p-4">
       <div className="dromap-window w-full max-w-md border border-white/60 bg-white p-6 text-center">
         <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-amber-100 text-2xl">⚠</div>
-        <h2 className="mt-4 text-xl font-black text-slate-950">Compte déjà ouvert ailleurs</h2>
+        <h2 className="mt-4 text-xl font-black text-slate-950">{t("Compte déjà ouvert ailleurs")}</h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          DroMap autorise un seul appareil actif à la fois pour éviter les conflits de sauvegarde. Ferme DroMap sur l’autre appareil, puis réessaie ici.
+          {t("DroMap autorise un seul appareil actif à la fois pour éviter les conflits de sauvegarde. Ferme DroMap sur l’autre appareil, puis réessaie ici.")}
         </p>
         <div className="mt-5 flex justify-center gap-2">
           <button type="button" onClick={() => void claim(false)} disabled={checking} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-bold text-white hover:bg-teal-500 disabled:opacity-60">
-            {checking ? "Vérification…" : "Réessayer"}
+            {checking ? t("Vérification…") : t("Réessayer")}
           </button>
           <button type="button" onClick={() => void (async () => { await release(); await signOutAccount(); })()} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
-            Se déconnecter
+            {t("Se déconnecter")}
           </button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useDromapProductRuntime } from "@/components/dromap-product/product-runtime";
@@ -213,14 +214,15 @@ const BASEMAP_PREVIEW_IMAGES: Partial<Record<DromapBasemapId, string>> = {
 };
 
 export function BasemapThumbnailCredits() {
+  const { t } = useLanguage();
   return (
     <p className="mt-3 text-[10px] leading-relaxed text-slate-600 [&_a]:underline [&_a]:underline-offset-2">
-      Captures de Nantes · © <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · ©{" "}
-      <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a> · ©{" "}
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · ©{" "}
-      <a href="https://www.ign.fr/" target="_blank" rel="noreferrer">IGN</a> / Géoplateforme · Fonds blancs{" "}
-      <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a> et{" "}
-      <a href="https://github.com/gregoiredavid/france-geojson" target="_blank" rel="noreferrer">France GeoJSON</a>
+      {t("Captures de Nantes · ©")} <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">{t("OpenFreeMap")}</a> · ©{" "}
+      <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">{t("OpenMapTiles")}</a> · ©{" "}
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t("OpenStreetMap")}</a> · ©{" "}
+      <a href="https://www.ign.fr/" target="_blank" rel="noreferrer">IGN</a> {t("/ Géoplateforme · Fonds blancs")}{" "}
+      <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">{t("Natural Earth")}</a> et{" "}
+      <a href="https://github.com/gregoiredavid/france-geojson" target="_blank" rel="noreferrer">{t("France GeoJSON")}</a>
     </p>
   );
 }
@@ -264,6 +266,7 @@ function WhiteBasemapVectorPreview({
 }
 
 function WhiteBasemapFranceExample() {
+  const { t } = useLanguage();
   return (
     <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
       <div className="flex items-center gap-3">
@@ -276,14 +279,13 @@ function WhiteBasemapFranceExample() {
         </span>
         <span className="min-w-0">
           <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Aperçu des fonds blancs
+            {t("Aperçu des fonds blancs")}
           </span>
           <span className="mt-1 block text-sm font-semibold text-slate-900">
-            France et ses régions
+            {t("France et ses régions")}
           </span>
           <span className="mt-1 block text-xs leading-snug text-slate-500">
-            Le rendu reste blanc et épuré ; seules les frontières affichées
-            changent selon le fond choisi.
+            {t("Le rendu reste blanc et épuré ; seules les frontières affichées changent selon le fond choisi.")}
           </span>
         </span>
       </div>
@@ -418,6 +420,7 @@ function createWorkspaceBoundsAroundBasemap(bounds: LeafletBoundsLike) {
 }
 
 export function BasemapControls() {
+  const { t } = useLanguage();
   const { enabled, capabilities, requestRestriction } = useDromapProductRuntime();
   const canCustomizeLabels = !enabled || capabilities.canCustomizeBasemapRender;
   const showBasemapLabels = useEditorExportStore((state) => state.showBasemapLabels);
@@ -478,8 +481,8 @@ export function BasemapControls() {
   const selectedBasemap = getDromapBasemapConfig(basemapId);
   const hasToggleableLabels = selectedBasemap.kind === "maplibre";
   const activeBasemapLabel = hasToggleableLabels && !showBasemapLabels
-    ? `${selectedBasemap.label} sans écritures`
-    : selectedBasemap.label;
+    ? `${t(selectedBasemap.label)} ${t("sans écritures")}`
+    : t(selectedBasemap.label);
   const selectedBasemapHidesPreview =
     isWhiteBasemap(basemapId) && basemapId !== "blank-white";
   const activeSection =
@@ -655,19 +658,19 @@ export function BasemapControls() {
           <span className="min-w-0 flex-1">
             {path ? (
               <span className="mb-0.5 block truncate text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                {path}
+                {path.split(" / ").map(part => t(part)).join(" / ")}
               </span>
             ) : null}
             <span className="block text-sm font-semibold">
-              {label}
+              {showLabels === false ? `${t(label.replace(/ sans écritures$/, ""))} ${t("sans écritures")}` : t(label)}
               {isLocked ? (
                 <span className="ml-2 text-xs font-medium text-slate-500">
-                  <span aria-hidden="true">🔒</span> Plus ou Pro
+                  <span aria-hidden="true">🔒</span> {t("Plus ou Pro")}
                 </span>
               ) : null}
             </span>
             <span className="mt-0.5 block text-xs leading-snug text-slate-500">
-              {description}
+              {t(description)}
             </span>
           </span>
         </span>
@@ -688,10 +691,10 @@ export function BasemapControls() {
         className="rounded-xl border border-slate-200 bg-slate-50/70"
       >
         <summary className="cursor-pointer select-none rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">
-          {item.label}
+          {t(item.label)}
           {item.description ? (
             <span className="mt-0.5 block pr-2 text-xs font-normal leading-snug text-slate-500">
-              {item.description}
+              {t(item.description ?? "")}
             </span>
           ) : null}
         </summary>
@@ -724,9 +727,9 @@ export function BasemapControls() {
         <MapDockButton
           onClick={openBasemapMenu}
           aria-expanded={isOpen}
-          aria-label="Fond de carte"
+          aria-label={t("Fond de carte")}
           aria-description={activeBasemapLabel}
-          label="Fond de carte"
+          label={t("Fond de carte")}
           framedDetails
           className="origin-right border-emerald-200 text-emerald-800 motion-safe:transition-[scale] motion-safe:hover:scale-[1.025]"
           icon={
@@ -763,13 +766,13 @@ export function BasemapControls() {
               ) : null}
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Fond actif
+                  {t("Fond actif")}
                 </p>
                 <p className="mt-0.5 truncate font-semibold text-slate-950">
                   {activeBasemapLabel}
                 </p>
                 <p className="mt-1 text-xs leading-snug text-slate-500">
-                  {selectedBasemap.description}
+                  {t(selectedBasemap.description)}
                 </p>
               </div>
             </div>
@@ -781,7 +784,7 @@ export function BasemapControls() {
               }}
               className="shrink-0 rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
             >
-              Fermer
+              {t("Fermer")}
             </button>
           </div>
 
@@ -796,11 +799,11 @@ export function BasemapControls() {
               />
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-slate-900">
-                  Afficher les écritures du fond
+                  {t("Afficher les écritures du fond")}
                 </span>
                 {!canCustomizeLabels ? (
                   <span className="block text-xs text-slate-500">
-                    Réglage disponible avec Plus ou Pro.
+                    {t("Réglage disponible avec Plus ou Pro.")}
                   </span>
                 ) : null}
               </span>
@@ -809,7 +812,7 @@ export function BasemapControls() {
 
           {supportsDromapBasemapZoneColor(selectedBasemap) && (
             <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-              <span className="text-sm font-semibold text-slate-900">Couleur par défaut des zones</span>
+              <span className="text-sm font-semibold text-slate-900">{t("Couleur par défaut des zones")}</span>
               <ColorPicker value={basemapZoneColor} onChange={setBasemapZoneColor} ariaLabel="Couleur par défaut des zones du fond blanc" />
             </div>
           )}
@@ -826,12 +829,10 @@ export function BasemapControls() {
               />
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-slate-900">
-                  Afficher les pays voisins
+                  {t("Afficher les pays voisins")}
                 </span>
                 <span className="mt-0.5 block text-xs leading-snug text-slate-500">
-                  Montre seulement le début du contour des pays qui touchent
-                  directement le pays choisi, sans afficher leurs frontières
-                  internes ni leur territoire entier.
+                  {t("Montre seulement le début du contour des pays qui touchent directement le pays choisi, sans afficher leurs frontières internes ni leur territoire entier.")}
                 </span>
               </span>
             </label>
@@ -843,7 +844,7 @@ export function BasemapControls() {
               resetMenuScroll();
               setSearchQuery(event.target.value);
             }}
-            placeholder="Rechercher un pays ou un fond…"
+            placeholder={t("Rechercher un pays ou un fond…")}
             className="mb-3 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
           />
 
@@ -853,7 +854,7 @@ export function BasemapControls() {
                 searchResults.slice(0, 80).map(renderBasemapButton)
               ) : (
                 <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
-                  Aucun fond trouvé.
+                  {t("Aucun fond trouvé.")}
                 </p>
               )}
             </div>
@@ -874,7 +875,7 @@ export function BasemapControls() {
                           : "text-slate-500 hover:text-slate-800"
                       }`}
                     >
-                      {section.label}
+                      {t(section.label)}
                     </button>
                   );
                 })}
@@ -885,7 +886,7 @@ export function BasemapControls() {
               ) : null}
 
               <p className="mb-2 text-xs leading-snug text-slate-500">
-                {activeSection.description}
+                {t(activeSection.description ?? "")}
               </p>
 
               <div className="space-y-2 pr-1">

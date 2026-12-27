@@ -11,6 +11,11 @@ import ts from "typescript";
 import { loadSource } from "./security/load-source.mjs";
 
 const nativeRequire = createRequire(import.meta.url);
+const languageProvider = loadComponent("components/dromap-product/language-provider.tsx", {
+  "@/lib/dromap/i18n/locale": loadSource("lib/dromap/i18n/locale.ts"),
+});
+const plans = loadSource("lib/dromap/plans.ts");
+
 function loadComponent(relativePath, mocks) {
   const filename = fileURLToPath(new URL(`../${relativePath}`, import.meta.url));
   const code = ts.transpileModule(readFileSync(filename, "utf8"), {
@@ -18,7 +23,12 @@ function loadComponent(relativePath, mocks) {
   }).outputText;
   const loaded = { exports: {} };
   compileFunction(code, ["require", "module", "exports"], { filename })(
-    name => Object.hasOwn(mocks, name) ? mocks[name] : nativeRequire(name), loaded, loaded.exports,
+    name => {
+      if (Object.hasOwn(mocks, name)) return mocks[name];
+      if (name === "./language-provider" || name === "@/components/dromap-product/language-provider") return languageProvider;
+      if (name === "@/lib/dromap/plans") return plans;
+      return nativeRequire(name);
+    }, loaded, loaded.exports,
   );
   return loaded.exports;
 }

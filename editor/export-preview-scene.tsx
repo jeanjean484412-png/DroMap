@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { ExportInsetControls, ExportInsetFrames, ExportMainMapFrame, InsetMarginControl, updateInset } from "./export-map-insets";
 import { drawCompositionCredits, getCompositionCredits, getCompositionCreditsLayout } from "./export-attribution";
 import type { DromapMapInset, MainMapPlacement } from "@/lib/dromap/map-insets";
@@ -1192,6 +1193,7 @@ export function ExportLegendPreview({
   }) => void;
   onRemoveSection: (section: string) => void;
 }) {
+  const { t } = useLanguage();
   const rect = useMemo(() => ({
     ...renderedRect,
     width: renderedRect.width / renderScale,
@@ -1700,7 +1702,7 @@ export function ExportLegendPreview({
                 if (getSafeLegendTitle(nextTitle)) onTitleChange(nextTitle);
               }}
               multiline
-              placeholder="Titre de légende"
+              placeholder={t("Titre de légende")}
               className="relative block w-full resize-none overflow-hidden rounded border border-transparent bg-transparent p-0 font-bold outline-none hover:border-slate-300 hover:bg-white/70 focus:border-teal-400 focus:bg-white/90 focus:ring-2 focus:ring-teal-200"
               style={{
                 width: "100%",
@@ -1732,8 +1734,8 @@ export function ExportLegendPreview({
                   onTitleRemove();
                 }}
                 className="absolute left-full top-1/2 z-[80] ml-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border-2 border-rose-300 bg-white text-xl font-bold leading-none text-rose-600 shadow-md transition hover:border-rose-400 hover:bg-rose-50"
-                title="Supprimer le titre de la légende"
-                aria-label="Supprimer le titre de la légende"
+                title={t("Supprimer le titre de la légende")}
+                aria-label={t("Supprimer le titre de la légende")}
               >
                 <LegendRemoveIcon />
               </button>
@@ -1755,7 +1757,7 @@ export function ExportLegendPreview({
               fontSize: itemFontSize,
             }}
           >
-            Aucun objet visible dans la légende.
+            {t("Aucun objet visible dans la légende.")}
           </div>
         ) : (
           <ul className="absolute inset-0 m-0 list-none p-0">
@@ -1797,7 +1799,7 @@ export function ExportLegendPreview({
                       fontSize: legendLayout.sectionFontSize,
                       lineHeight: 1.12,
                     }}
-                    title="Sous-titre : glisse des groupes ici"
+                    title={t("Sous-titre : glisse des groupes ici")}
                   >
                     <EditableLegendText
                       value={displayItem.label}
@@ -1809,7 +1811,7 @@ export function ExportLegendPreview({
                         if (!trimmedValue || isDefaultLegendSection(trimmedValue)) return;
                         onRenameSection(displayItem.section, trimmedValue);
                       }}
-                      placeholder="Sous-titre"
+                      placeholder={t("Sous-titre")}
                       multiline
                       className="absolute left-0 top-0 min-w-0 resize-none overflow-hidden whitespace-pre-wrap rounded border border-transparent bg-transparent p-0 pr-8 font-bold uppercase tracking-[0.12em] outline-none hover:border-slate-300 hover:bg-white/70 focus:border-teal-400 focus:bg-white/95 focus:ring-2 focus:ring-teal-200"
                       style={{
@@ -1857,8 +1859,8 @@ export function ExportLegendPreview({
                       }}
                       onPointerDown={(event) => event.stopPropagation()}
                       className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-rose-200 bg-white/95 text-rose-600 opacity-0 shadow-sm transition hover:bg-rose-50 group-hover/section:opacity-100 focus:opacity-100"
-                      title="Supprimer ce sous-titre"
-                      aria-label="Supprimer ce sous-titre"
+                      title={t("Supprimer ce sous-titre")}
+                      aria-label={t("Supprimer ce sous-titre")}
                     >
                       <LegendRemoveIcon />
                     </button>
@@ -1930,14 +1932,14 @@ export function ExportLegendPreview({
                     touchAction: "none",
                     userSelect: "none",
                   }}
-                  title="Glisser pour changer l’ordre ou déplacer dans un sous-titre"
+                  title={t("Glisser pour changer l’ordre ou déplacer dans un sous-titre")}
                 >
                   {legendPosition === "map" ? (
                     <button
                       type="button"
                       data-legend-entry-hitbox="true"
-                      aria-label={`Déplacer ${entry.label || "cet élément"} dans la légende`}
-                      title="Glisser pour réordonner cet élément dans la légende"
+                      aria-label={t("Déplacer {0} dans la légende", entry.label || "cet élément")}
+                      title={t("Glisser pour réordonner cet élément dans la légende")}
                       onPointerDown={(event) => {
                         event.stopPropagation();
                         handleEntryPointerDown(event, entry);
@@ -2009,7 +2011,7 @@ export function ExportLegendPreview({
                       onCommit={(nextValue) =>
                         onEntryLabelChange(entry.dedupeKey, nextValue)
                       }
-                      placeholder="Nom"
+                      placeholder={t("Nom")}
                       multiline
                       liveCommit
                       className="block w-full resize-none overflow-hidden whitespace-pre-wrap rounded border border-transparent bg-transparent p-0 font-medium outline-none hover:border-slate-300 hover:bg-white/70 focus:border-teal-400 focus:bg-white/90 focus:ring-2 focus:ring-teal-200"
@@ -2039,8 +2041,8 @@ export function ExportLegendPreview({
                         ? "left-full ml-2 opacity-100"
                         : "right-1 opacity-100",
                     ].join(" ")}
-                    title="Masquer cet élément dans la légende"
-                    aria-label="Masquer cet élément dans la légende"
+                    title={t("Masquer cet élément dans la légende")}
+                    aria-label={t("Masquer cet élément dans la légende")}
                   >
                     <svg
                       width="26"
@@ -2107,7 +2109,7 @@ export function ExportLegendPreview({
               symbolStyle={draggedEntry.legendSymbolStyle}
             />
             <span className="min-w-0 truncate">
-              {draggedEntry.label || "Sans nom"}
+              {draggedEntry.label || t("Sans nom")}
             </span>
           </div>
         </>
@@ -2117,9 +2119,10 @@ export function ExportLegendPreview({
 }
 
 function ExportMapPreviewFallback() {
+  const { t } = useLanguage();
   return (
     <div className="flex h-full w-full items-center justify-center bg-slate-100 p-4 text-center text-sm text-slate-500">
-      Chargement de la carte...
+      {t("Chargement de la carte...")}
     </div>
   );
 }
@@ -2401,6 +2404,7 @@ function ExportMapTitlePreview(input: {
   color: string;
   onPositionChange: (position: ExportMapElementCustomPosition) => void;
 }) {
+  const { t } = useLanguage();
   const drag = useMapElementPointerDrag(input.onPositionChange);
   const safeTitle = input.title.trim();
 
@@ -2426,8 +2430,8 @@ function ExportMapTitlePreview(input: {
         textShadow:
           "-2px -2px 0 rgba(255,255,255,.98), 2px -2px 0 rgba(255,255,255,.98), -2px 2px 0 rgba(255,255,255,.98), 2px 2px 0 rgba(255,255,255,.98), 0 0 4px rgba(255,255,255,.98)",
       }}
-      title="Glisser pour déplacer le titre de la carte."
-      aria-label="Déplacer le titre de la carte"
+      title={t("Glisser pour déplacer le titre de la carte.")}
+      aria-label={t("Déplacer le titre de la carte")}
     >
       {safeTitle}
     </button>
@@ -2479,6 +2483,7 @@ function ExportCreatorCreditPreview(input: {
   mapRect: ExportCanvasRect;
   onPositionChange: (position: ExportMapElementCustomPosition) => void;
 }) {
+  const { t } = useLanguage();
   const drag = useMapElementPointerDrag(input.onPositionChange);
   const safeName = input.name.trim();
 
@@ -2506,8 +2511,8 @@ function ExportCreatorCreditPreview(input: {
         fontSize,
         lineHeight: `${fontSize}px`,
       }}
-      title="Glisser pour déplacer le nom du créateur sur la carte."
-      aria-label="Déplacer le nom du créateur"
+      title={t("Glisser pour déplacer le nom du créateur sur la carte.")}
+      aria-label={t("Déplacer le nom du créateur")}
     >
       {safeName}
     </button>
@@ -2520,6 +2525,7 @@ function ExportGuestWatermarkPreview(input: {
   onPositionChange: (position: ExportMapElementCustomPosition) => void;
   onEdit?: () => void;
 }) {
+  const { t } = useLanguage();
   const drag = useMapElementPointerDrag(input.onPositionChange);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const text = useEditorExportStore((state) => state.guestWatermarkText);
@@ -2561,8 +2567,8 @@ function ExportGuestWatermarkPreview(input: {
         paintOrder: "stroke fill",
       }}
       dir="ltr"
-      title="Glisser pour déplacer la mention. Cliquer pour modifier son texte."
-      aria-label="Modifier la mention DroMap sur la carte"
+      title={t("Glisser pour déplacer la mention. Cliquer pour modifier son texte.")}
+      aria-label={t("Modifier la mention DroMap sur la carte")}
     >
       {label}
     </button>
@@ -2609,6 +2615,7 @@ function ExportInsetScaleBarPreview({ inset, width, height, units, anchorRef, se
   settingsOpen: boolean;
   onOpenSettings: () => void;
 }) {
+  const { t } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rect = useMemo(() => ({ x: 0, y: 0, width, height }), [width, height]);
   const placement = useMemo(() => getInsetScaleBarPlacement(inset, rect, units), [inset, rect, units]);
@@ -2628,8 +2635,8 @@ function ExportInsetScaleBarPreview({ inset, width, height, units, anchorRef, se
 
   return (
     <button type="button" ref={anchorRef} aria-expanded={settingsOpen}
-      aria-label="Ouvrir les réglages de l’échelle de l’encart"
-      title="Glisser pour déplacer l’échelle. Cliquer pour ouvrir ses réglages."
+      aria-label={t("Ouvrir les réglages de l’échelle de l’encart")}
+      title={t("Glisser pour déplacer l’échelle. Cliquer pour ouvrir ses réglages.")}
       className="pointer-events-auto absolute z-[5] cursor-grab touch-none rounded hover:ring-2 hover:ring-teal-400 focus-visible:ring-2 focus-visible:ring-teal-500 active:cursor-grabbing"
       style={{ left: placement.x, top: placement.y, width: placement.boxWidth, height: placement.boxHeight }}
       onPointerDown={drag.onPointerDown}
@@ -2664,6 +2671,7 @@ function ExportScaleBarPreview({ settingsAnchorRef, ...input }: {
   settingsAnchorRef?: React.Ref<HTMLButtonElement>;
   settingsOpen?: boolean;
 }) {
+  const { t } = useLanguage();
   const accountPreferences = useDromapProductStore((state) => state.accountPreferences);
   const scaleUnits = resolveDromapPreferences(accountPreferences).scaleUnits;
   const drag = useMapElementPointerDrag((position) => {
@@ -2716,8 +2724,8 @@ function ExportScaleBarPreview({ settingsAnchorRef, ...input }: {
         filter:
           "drop-shadow(0 1px 0 rgba(255,255,255,0.98)) drop-shadow(0 0 2px rgba(255,255,255,0.95))",
       }}
-      title="Glisser pour déplacer l’échelle. Cliquer pour ouvrir ses réglages."
-      aria-label="Ouvrir les réglages de l’échelle"
+      title={t("Glisser pour déplacer l’échelle. Cliquer pour ouvrir ses réglages.")}
+      aria-label={t("Ouvrir les réglages de l’échelle")}
     >
       <div style={{ marginBottom: 6 * input.size }}>{model.label}</div>
       {SCALE_BAR_ARTWORK[input.style] ? (
@@ -2767,6 +2775,7 @@ function ExportNorthArrowPreview({ settingsAnchorRef, ...input }: {
   settingsAnchorRef?: React.Ref<HTMLButtonElement>;
   settingsOpen?: boolean;
 }) {
+  const { t } = useLanguage();
   const drag = useMapElementPointerDrag((position) => {
     if (typeof input.onMapPositionChange === "function") {
       input.onMapPositionChange(position);
@@ -2810,8 +2819,8 @@ function ExportNorthArrowPreview({ settingsAnchorRef, ...input }: {
         height: placement.height,
         filter: "drop-shadow(0 0 2px rgba(255,255,255,0.96))",
       }}
-      title="Glisser pour déplacer la flèche du nord. Cliquer pour ouvrir ses réglages."
-      aria-label="Ouvrir les réglages de la flèche du nord"
+      title={t("Glisser pour déplacer la flèche du nord. Cliquer pour ouvrir ses réglages.")}
+      aria-label={t("Ouvrir les réglages de la flèche du nord")}
     >
       <NorthArrowGraphic
         style={input.style}
@@ -2849,6 +2858,7 @@ function MapElementControls(input: {
   onNorthPositionChange: (position: ExportMapElementPosition) => void;
   onNorthSizeChange: (size: number) => void;
 }) {
+  const { t } = useLanguage();
   const { openMenu, setOpenMenu } = input;
   const controlsRef = useRef<HTMLDivElement | null>(null);
   const scaleMenuRef = useRef<HTMLDivElement>(null);
@@ -2903,14 +2913,14 @@ function MapElementControls(input: {
           <span className="flex h-7 w-9 items-center justify-center rounded bg-white/70">
             <ScaleStyleGraphic style={input.scaleBarStyle} width={28} />
           </span>
-          <span>Réafficher l’échelle</span>
+          <span>{t("Réafficher l’échelle")}</span>
         </button> : null}
 
         {openMenu === "scale" ? (
           <div ref={scaleMenuRef} className="dromap-window fixed z-[1900] w-64 overflow-auto overscroll-contain border border-slate-200 bg-white p-3">
             <div className="flex items-center justify-between gap-3">
               <div className="text-xs font-bold text-slate-900">
-                {input.scaleInsetTitle ? `Échelle · ${input.scaleInsetTitle}` : "Échelle"}
+                {input.scaleInsetTitle ? t("Échelle · {0}", input.scaleInsetTitle) : t("Échelle")}
               </div>
               <button
                 type="button"
@@ -2924,7 +2934,7 @@ function MapElementControls(input: {
                     : "bg-teal-600 text-white hover:bg-teal-700",
                 ].join(" ")}
               >
-                {input.scaleBarEnabled ? "Désactiver" : "Activer"}
+                {input.scaleBarEnabled ? t("Désactiver") : t("Activer")}
               </button>
             </div>
 
@@ -2950,7 +2960,7 @@ function MapElementControls(input: {
 
             <label className="mt-3 block rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
               <span className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>Taille</span>
+                <span>{t("Taille")}</span>
                 <span>{Math.round(input.scaleBarSize * 100)} %</span>
               </span>
               <input
@@ -2998,14 +3008,14 @@ function MapElementControls(input: {
               height={36}
             />
           </span>
-          <span>Réafficher le nord</span>
+          <span>{t("Réafficher le nord")}</span>
         </button> : null}
 
         {openMenu === "north" ? (
           <div ref={northMenuRef} className="dromap-window fixed z-[1900] w-64 overflow-auto overscroll-contain border border-slate-200 bg-white p-3">
             <div className="flex items-center justify-between gap-3">
               <div className="text-xs font-bold text-slate-900">
-                Flèche du nord
+                {t("Flèche du nord")}
               </div>
               <button
                 type="button"
@@ -3019,7 +3029,7 @@ function MapElementControls(input: {
                     : "bg-teal-600 text-white hover:bg-teal-700",
                 ].join(" ")}
               >
-                {input.northArrowEnabled ? "Désactiver" : "Activer"}
+                {input.northArrowEnabled ? t("Désactiver") : t("Activer")}
               </button>
             </div>
 
@@ -3049,7 +3059,7 @@ function MapElementControls(input: {
 
             <label className="mt-3 block rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
               <span className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>Taille</span>
+                <span>{t("Taille")}</span>
                 <span>{Math.round(input.northArrowSize * 100)} %</span>
               </span>
               <input

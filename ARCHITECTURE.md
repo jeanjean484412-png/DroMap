@@ -1,6 +1,6 @@
 # Architecture de DroMap
 
-Dernière mise à jour · 26 décembre 2026 · Squelettes animés des vignettes dans Mes projets. Reformulation des consignes de pose des marqueurs et de personnalisation des tracés sur l’accueil. Crédits cartographiques de l’accueil deux fois plus petits et sans soulignement. Reformulation de la sélection des bâtiments sur la page d'accueil. Suivi continu du défilement dans le sommaire de l’accueil. Rétablissement de la galerie défilante des quatre cartes DroMap. Tracé cartographique animé à gauche de l’accueil, flèche vers le cadrage et soulignement réservé à la création de compte. Défilement au bord de la carte pendant la sélection ou le redimensionnement de la zone, annulation du brouillon et commandes après validation. Fond de survol animé de Mes projets à Paramètres dans la navigation latérale. Refonte des formules avec Pricing Tiers, tarifs mensuels et annuels et achat d’Export Max par carte. Refonte de l’accueil. Suppression du lien Explorer les cartes. Relance des aperçus d’encarts, marqueurs des encarts dans la légende, opacité du fond de légende, crédits sur la carte et marge extérieure réglable jusqu’à zéro. Balayage lumineux des squelettes de chargement. Ajout du modèle d’e-mail de réinitialisation du mot de passe DroMap. Ajout de l’œil pour afficher ou masquer chaque mot de passe.
+Dernière mise à jour · 26 décembre 2026 · Anglais dans l’éditeur, l’aide, les écrans produit, la connexion et les modèles d’e-mails. Accueil, inscription et formules sous /fr et /en avec redirection selon la langue. Catalogues français et anglais, choix local de la langue et formats régionaux des écrans produit. Défilement libre de l’accueil et parcours unique de la bibliothèque de marqueurs. Squelettes animés des vignettes dans Mes projets. Reformulation des consignes de pose des marqueurs et de personnalisation des tracés sur l’accueil. Crédits cartographiques de l’accueil deux fois plus petits et sans soulignement. Reformulation de la sélection des bâtiments sur la page d'accueil. Suivi continu du défilement dans le sommaire de l’accueil. Rétablissement de la galerie défilante des quatre cartes DroMap. Tracé cartographique animé à gauche de l’accueil, flèche vers le cadrage et soulignement réservé à la création de compte. Défilement au bord de la carte pendant la sélection ou le redimensionnement de la zone, annulation du brouillon et commandes après validation. Fond de survol animé de Mes projets à Paramètres dans la navigation latérale. Refonte des formules avec Pricing Tiers, tarifs mensuels et annuels et achat d’Export Max par carte. Refonte de l’accueil. Suppression du lien Explorer les cartes. Relance des aperçus d’encarts, marqueurs des encarts dans la légende, opacité du fond de légende, crédits sur la carte et marge extérieure réglable jusqu’à zéro. Balayage lumineux des squelettes de chargement. Ajout du modèle d’e-mail de réinitialisation du mot de passe DroMap. Ajout de l’œil pour afficher ou masquer chaque mot de passe.
 
 Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier fichier indiqué. Consulter ensuite les entrées utiles dans [ARCH_Precis.md](ARCH_Precis.md) pour identifier les dépendances et les tests. L’index exhaustif des chemins figure en bas de ce document.
 
@@ -8,7 +8,11 @@ Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier 
 
 | Symptôme ou changement | Fichiers à ouvrir en premier, dans l’ordre |
 | --- | --- |
-| Accueil, navigation, écran mobile ou styles partagés | `app/page.tsx` ou `app/accueil/page.tsx` → `components/dromap-product/home-page.tsx` → `home-map-story.tsx` pour les démonstrations et `home-map-galleries.tsx` pour les quatre cartes en défilement, les fonds de carte et leurs aperçus. `home-step-nav.tsx` suit les 14 repères de la page. Le repère de localisation avance en continu sur le tracé du sommaire de Vengeance UI adapté à DroMap, y compris pendant le défilement de la bibliothèque de marqueurs. La liste fixe à gauche se replie sur les petits écrans. La flèche de `home-map-story.tsx` mène au cadrage. `home-account-actions.tsx` partage la session entre la navigation et la fin de page. `home-scene-playback.ts` gère le centrage et la résistance au défilement des exemples et des démonstrations. `home-buildings.tsx` et `home-map-output.tsx` animent les trois dernières étapes avec les boutons partagés dans `editor/editor-action-buttons.tsx`. `home-editor-legend.tsx` reprend `ExportLegendPreview` pour la légende et l’export. La galerie des fonds de carte tourne dès son entrée à l’écran avec défilement libre de la page. La démonstration de marqueurs emploie la grille de `editor/marker-symbol-library.tsx`, également utilisée dans la barre d’outils. |
+| Langue de l’interface, dates, nombres et prix | `app/layout.tsx` → `components/dromap-product/language-provider.tsx` → `lib/dromap/i18n/locale.ts`. Les préférences sont définies dans `settings-client.tsx`. La langue explicite sous `app/[lang]/` est prioritaire. Les libellés de l’éditeur, les catalogues, les écrans produit et les documents juridiques passent par `ui-en.ts`. |
+| Accueil, inscription et formules en français ou en anglais | `app/[lang]/layout.tsx` fixe la langue des pages sous `/fr` et `/en`. `lib/dromap/i18n/request.ts` choisit l’accueil sur `/` et `/accueil`. Les pages `app/[lang]/page.tsx`, `app/[lang]/signup/page.tsx` et `app/[lang]/pricing/page.tsx` utilisent les catalogues `public-fr.ts` et `public-en.ts` et les métadonnées de `lib/dromap/seo.ts`. |
+| Connexion, récupération et e-mails localisés | `app/[lang]/login/page.tsx` et les pages de récupération → `lib/dromap/account.ts` → `app/api/dromap/auth/`. La confirmation utilise `dromap_language` et le renvoi ou la récupération utilisent le chemin de retour. Le lien d’aide de la confirmation utilise `/help` pour les comptes sans langue enregistrée, sauf lors d’un renvoi en anglais. Les modèles Supabase sont décrits dans `supabase/templates/README.md`. |
+| Aide et éditeur en anglais | `app/[lang]/help/page.tsx` → `components/dromap-product/help-client.tsx` → `lib/dromap/i18n/help-en.ts` et `auth-en.ts`. L’éditeur autonome est disponible sous `app/[lang]/editor/page.tsx`. Le tutoriel utilise les identifiants des outils et des onglets pour repérer les cibles. |
+| Accueil, navigation, écran mobile ou styles partagés | `app/[lang]/page.tsx` → `components/dromap-product/home-page.tsx` → `home-map-story.tsx` pour les démonstrations et `home-map-galleries.tsx` pour les quatre cartes en défilement, les fonds de carte et leurs aperçus. `home-step-nav.tsx` suit les 14 repères de la page. Le repère de localisation avance en continu sur le tracé du sommaire de Vengeance UI adapté à DroMap, y compris pendant le défilement de la bibliothèque de marqueurs. La liste fixe à gauche se replie sur les petits écrans. La flèche de `home-map-story.tsx` mène au cadrage. `home-account-actions.tsx` partage la session entre la navigation et la fin de page. `home-scene-playback.ts` déclenche les démonstrations au passage au centre de la fenêtre sans intercepter le défilement. La bibliothèque de marqueurs défile uniquement à la première descente. `home-buildings.tsx` et `home-map-output.tsx` animent les trois dernières étapes avec les boutons partagés dans `editor/editor-action-buttons.tsx`. `home-editor-legend.tsx` reprend `ExportLegendPreview` pour la légende et l’export. La galerie des fonds de carte tourne dès son entrée à l’écran avec défilement libre de la page. La démonstration de marqueurs emploie la grille de `editor/marker-symbol-library.tsx`, également utilisée dans la barre d’outils. |
 | Connexion, confirmation, récupération, session ou compte | Écran correspondant dans `components/dromap-product/` → `lib/dromap/account.ts` → `app/api/dromap/auth/` ou `app/api/dromap/account/`. Le composant `password-field.tsx` gère la visibilité de chaque mot de passe à la connexion, à l’inscription, à la réinitialisation et dans le compte. Hydratation dans `product-bootstrap.tsx`, session appareil dans `single-device-guard.tsx`, accès serveur dans `lib/dromap/server/supabase-rest.ts`. |
 | Tableau de bord, création, quota ou corbeille | `components/dromap-product/dashboard-client.tsx`, `project-setup-client.tsx` ou `trash-client.tsx` → `stores/dromap-product.ts` → `lib/dromap/project-quota.ts` et `app/api/dromap/projects/`. Mes projets affiche des vignettes animées pendant le chargement initial et la récupération de la liste distante si le cache est vide. Chaque aperçu conserve son squelette pendant le chargement de son image. |
 | Montage de l’éditeur, panneau, inspecteur ou tutoriel | `components/dromap-product/project-editor-client.tsx` → `editor/editor-surface.tsx` → `editor/editor-map.tsx`. Selon l’écran, voir `project-editor-topbar.tsx`, `editor-inspector.tsx` ou `editor-tour.tsx` dans `components/dromap-product/`. |
@@ -85,6 +89,19 @@ type-errors.txt
 <summary>Pages, layouts et images de route · 37 fichiers</summary>
 
 ```text
+app/[lang]/conditions-generales/page.tsx
+app/[lang]/confidentialite/page.tsx
+app/[lang]/credits/page.tsx
+app/[lang]/editor/page.tsx
+app/[lang]/forgot-password/page.tsx
+app/[lang]/help/page.tsx
+app/[lang]/layout.tsx
+app/[lang]/login/page.tsx
+app/[lang]/page.tsx
+app/[lang]/pricing/page.tsx
+app/[lang]/resend-confirmation/page.tsx
+app/[lang]/reset-password/page.tsx
+app/[lang]/signup/page.tsx
 app/account/page.tsx
 app/accueil/page.tsx
 app/apple-icon.png
@@ -184,6 +201,7 @@ components/dromap-product/ai-assistant-icon.tsx
 components/dromap-product/auth-shell.tsx
 components/dromap-product/basemap-live-preview.tsx
 components/dromap-product/editor-loading-overlay.tsx
+components/dromap-product/beta-banner.tsx
 components/dromap-product/beta-notice.tsx
 components/dromap-product/checkout-confirmation-client.tsx
 components/dromap-product/cloud-status-indicator.tsx
@@ -212,6 +230,7 @@ components/dromap-product/home-scene-playback.ts
 components/dromap-product/home-share-button.tsx
 components/dromap-product/home-spotlight-nav.tsx
 components/dromap-product/home-step-nav.tsx
+components/dromap-product/language-provider.tsx
 components/dromap-product/legal-contact-link.tsx
 components/dromap-product/legal-page-shell.tsx
 components/dromap-product/login-client.tsx
@@ -496,6 +515,16 @@ lib/dromap/geoman-sync.ts
 lib/dromap/geoman-toolbar.ts
 lib/dromap/graphic-zoom.ts
 lib/dromap/guest-watermark.ts
+lib/dromap/i18n/auth-en.ts
+lib/dromap/i18n/auth-fr.ts
+lib/dromap/i18n/en.ts
+lib/dromap/i18n/fr.ts
+lib/dromap/i18n/help-en.ts
+lib/dromap/i18n/locale.ts
+lib/dromap/i18n/public-en.ts
+lib/dromap/i18n/public-fr.ts
+lib/dromap/i18n/request.ts
+lib/dromap/i18n/ui-en.ts
 lib/dromap/latest-indexed-writer.ts
 lib/dromap/layer-id.ts
 lib/dromap/legal-public.ts

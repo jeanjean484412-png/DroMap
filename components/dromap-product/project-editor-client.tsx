@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -288,6 +289,7 @@ function EditorContent({
   projectId,
   initialView = "editor",
 }: EditorContentProps) {
+  const { t } = useLanguage();
   const router = useRouter();
   const project = useDromapProductStore((state) =>
     state.projects.find((item) => item.id === projectId),
@@ -352,7 +354,7 @@ function EditorContent({
       void loadProject(project.id).then((result) => {
         loadingProjectRef.current = null;
         if (!result.ok) {
-          setError(result.error || "Le contenu enregistré du projet n’a pas pu être chargé.");
+          setError(result.error || t("Le contenu enregistré du projet n’a pas pu être chargé."));
         }
       });
       return;
@@ -420,11 +422,11 @@ function EditorContent({
       setError(
         initializationError instanceof Error
           ? initializationError.message
-          : "Le projet n’a pas pu être chargé.",
+          : t("Le projet n’a pas pu être chargé."),
       );
     }
   }, [
-    project,
+    t, project,
     projectId,
     loadProject,
     router,
@@ -518,9 +520,9 @@ function EditorContent({
     return (
       <div className="grid h-screen place-items-center bg-slate-50 p-6 text-center">
         <div>
-          <h1 className="text-xl font-black text-slate-950">Projet introuvable</h1>
+          <h1 className="text-xl font-black text-slate-950">{t("Projet introuvable")}</h1>
           <DromapButton className="mt-4" onClick={() => router.push("/dashboard")}>
-            Menu principal
+            {t("Menu principal")}
           </DromapButton>
         </div>
       </div>
@@ -531,10 +533,10 @@ function EditorContent({
     return (
       <div className="grid h-screen place-items-center bg-slate-50 p-6 text-center">
         <div className="max-w-lg rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
-          <h1 className="text-xl font-black text-slate-950">Chargement impossible</h1>
+          <h1 className="text-xl font-black text-slate-950">{t("Chargement impossible")}</h1>
           <p className="mt-2 text-sm leading-6 text-red-700">{error}</p>
           <DromapButton className="mt-4" onClick={() => router.push("/dashboard")}>
-            Menu principal
+            {t("Menu principal")}
           </DromapButton>
         </div>
       </div>
@@ -544,7 +546,7 @@ function EditorContent({
   if (!ready) {
     return (
       <div role="status" className="grid h-screen place-items-center bg-slate-50 text-sm text-slate-600">
-        Ouverture du projet…
+        {t("Ouverture du projet…")}
       </div>
     );
   }
@@ -566,13 +568,13 @@ function EditorContent({
                 <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 text-center shadow-lg">
                   <div className="text-sm font-black text-slate-950">
                     {waitingForWorkspaceValidation
-                      ? "Validation de la zone dans l’éditeur…"
-                      : "Chargement de la carte…"}
+                      ? t("Validation de la zone dans l’éditeur…")
+                      : t("Chargement de la carte…")}
                   </div>
                   <div className="mt-1 text-xs leading-5 text-slate-600">
                     {waitingForWorkspaceValidation
-                      ? "DroMap applique le zoom et le niveau de détail définitifs."
-                      : "Le cadrage et le fond sont préparés avant affichage."}
+                      ? t("DroMap applique le zoom et le niveau de détail définitifs.")
+                      : t("Le cadrage et le fond sont préparés avant affichage.")}
                   </div>
                 </div>
               </div>

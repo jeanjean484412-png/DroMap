@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { useDromapProductStore } from "@/stores/dromap-product";
@@ -78,18 +79,6 @@ function isAcceptedFile(file: File) {
   return ACCEPTED_ATTACHMENT_EXTENSIONS.some((extension) => lowerName.endsWith(extension));
 }
 
-function formatProjectDate(value: string | null | undefined) {
-  if (!value) return null;
-  try {
-    return new Intl.DateTimeFormat("fr-FR", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
-  } catch {
-    return value;
-  }
-}
-
 function buildProjectContext(project: DromapProject, userMode: "guest" | "authenticated") {
   const snapshot = project.editorSnapshot;
   const basemapId = snapshot?.basemapId ?? project.setup.basemapId;
@@ -131,6 +120,7 @@ export function DromapContactDialog({
   onClose: () => void;
   initialCategory?: DromapContactCategory;
 }) {
+  const { t, formatDate } = useLanguage();
   const userMode = useDromapProductStore((state) => state.userMode);
   const accountName = useDromapProductStore((state) => state.accountName);
   const accountEmail = useDromapProductStore((state) => state.accountEmail);
@@ -210,7 +200,7 @@ export function DromapContactDialog({
     if (nextFiles.length > MAX_ATTACHMENT_COUNT) {
       setFiles([]);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setError(`Tu peux joindre au maximum ${MAX_ATTACHMENT_COUNT} fichiers.`);
+      setError(t("Tu peux joindre au maximum {0} fichiers.", MAX_ATTACHMENT_COUNT));
       return;
     }
 
@@ -218,7 +208,7 @@ export function DromapContactDialog({
     if (unsupported) {
       setFiles([]);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setError(`Le fichier « ${unsupported.name} » n’est pas dans un format autorisé.`);
+      setError(t("Le fichier « {0} » n’est pas dans un format autorisé.", unsupported.name));
       return;
     }
 
@@ -226,7 +216,7 @@ export function DromapContactDialog({
     if (total > MAX_ATTACHMENT_TOTAL_BYTES) {
       setFiles([]);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setError("Les pièces jointes ne doivent pas dépasser 3 Mo au total.");
+      setError(t("Les pièces jointes ne doivent pas dépasser 3 Mo au total."));
       return;
     }
 
@@ -240,7 +230,7 @@ export function DromapContactDialog({
     setError(null);
 
     if (includeProjectContext && !selectedProject) {
-      setError("Choisis le projet dont tu veux joindre les informations.");
+      setError(t("Choisis le projet dont tu veux joindre les informations."));
       return;
     }
 
@@ -304,7 +294,7 @@ export function DromapContactDialog({
       setError(
         submitError instanceof Error
           ? submitError.message
-          : "Le message n’a pas pu être envoyé.",
+          : t("Le message n’a pas pu être envoyé."),
       );
     } finally {
       setSending(false);
@@ -314,19 +304,19 @@ export function DromapContactDialog({
   return (
     <DromapDialog
       open={open}
-      title="Contacter DroMap"
-      description="Pose une question, signale un problème ou envoie une suggestion directement à contact@dromap.fr."
+      title={t("Contacter DroMap")}
+      description={t("Pose une question, signale un problème ou envoie une suggestion directement à contact@dromap.fr.")}
       onClose={closeAndReset}
       maxWidthClassName="max-w-2xl"
       footer={
         sent ? (
           <DromapButton variant="primary" onClick={closeAndReset}>
-            Fermer
+            {t("Fermer")}
           </DromapButton>
         ) : (
           <>
             <DromapButton variant="secondary" onClick={closeAndReset} disabled={sending}>
-              Annuler
+              {t("Annuler")}
             </DromapButton>
             <DromapButton
               variant="primary"
@@ -334,7 +324,7 @@ export function DromapContactDialog({
               form="dromap-contact-form"
               disabled={sending}
             >
-              {sending ? "Envoi en cours…" : "Envoyer à DroMap"}
+              {sending ? t("Envoi en cours…") : t("Envoyer à DroMap")}
             </DromapButton>
           </>
         )
@@ -342,16 +332,16 @@ export function DromapContactDialog({
     >
       {sent ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-5 text-sm text-emerald-950">
-          <div className="font-black">Message envoyé.</div>
+          <div className="font-black">{t("Message envoyé.")}</div>
           <p className="mt-2 leading-6">
-            Ta demande a bien été transmise à contact@dromap.fr. Une réponse pourra être envoyée à l’adresse indiquée dans le formulaire.
+            {t("Ta demande a bien été transmise à contact@dromap.fr. Une réponse pourra être envoyée à l’adresse indiquée dans le formulaire.")}
           </p>
         </div>
       ) : (
         <form id="dromap-contact-form" onSubmit={handleSubmit} className="max-h-[68vh] space-y-5 overflow-y-auto pr-1">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-semibold text-slate-800">
-              Nom
+              {t("Nom")}
               <input
                 name="name"
                 value={name}
@@ -359,12 +349,12 @@ export function DromapContactDialog({
                 maxLength={120}
                 autoComplete="name"
                 className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-                placeholder="Ton nom"
+                placeholder={t("Ton nom")}
               />
             </label>
 
             <label className="block text-sm font-semibold text-slate-800">
-              Adresse e-mail <span className="text-red-600">*</span>
+              {t("Adresse e-mail")} <span className="text-red-600">*</span>
               <input
                 name="email"
                 type="email"
@@ -375,13 +365,13 @@ export function DromapContactDialog({
                 required
                 readOnly={userMode === "authenticated" && Boolean(accountEmail)}
                 className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition read-only:bg-slate-50 read-only:text-slate-600 focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-                placeholder="nom@exemple.fr"
+                placeholder={t("nom@exemple.fr")}
               />
             </label>
           </div>
 
           <fieldset>
-            <legend className="text-sm font-black text-slate-900">Nature de la demande</legend>
+            <legend className="text-sm font-black text-slate-900">{t("Nature de la demande")}</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {CONTACT_CATEGORIES.map((item) => (
                 <label
@@ -411,7 +401,7 @@ export function DromapContactDialog({
           </p>
 
           <label className="block text-sm font-semibold text-slate-800">
-            Sujet <span className="text-red-600">*</span>
+            {t("Sujet")} <span className="text-red-600">*</span>
             <input
               name="subject"
               value={subject}
@@ -420,12 +410,12 @@ export function DromapContactDialog({
               maxLength={140}
               required
               className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-              placeholder="Résume ta demande en quelques mots"
+              placeholder={t("Résume ta demande en quelques mots")}
             />
           </label>
 
           <label className="block text-sm font-semibold text-slate-800">
-            Message <span className="text-red-600">*</span>
+            {t("Message")} <span className="text-red-600">*</span>
             <textarea
               name="message"
               value={message}
@@ -435,7 +425,7 @@ export function DromapContactDialog({
               required
               rows={7}
               className="mt-2 w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm leading-6 outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
-              placeholder="Décris le problème, ta question ou ton idée. Pour un bug, indique si possible ce que tu faisais juste avant qu’il apparaisse."
+              placeholder={t("Décris le problème, ta question ou ton idée. Pour un bug, indique si possible ce que tu faisais juste avant qu’il apparaisse.")}
             />
           </label>
 
@@ -453,21 +443,21 @@ export function DromapContactDialog({
                 className="mt-0.5 h-4 w-4 accent-teal-600"
               />
               <span>
-                <span className="block font-black text-slate-900">Joindre les informations d’un projet</span>
+                <span className="block font-black text-slate-900">{t("Joindre les informations d’un projet")}</span>
                 <span className="mt-1 block text-xs leading-5 text-slate-600">
-                  Utile pour un bug, un problème d’export, de sauvegarde ou de données. Tu choisis toi-même le projet concerné.
+                  {t("Utile pour un bug, un problème d’export, de sauvegarde ou de données. Tu choisis toi-même le projet concerné.")}
                 </span>
               </span>
             </label>
 
             {!selectableProjects.length ? (
               <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600">
-                Aucun projet n’est disponible sur ce compte ou cet appareil.
+                {t("Aucun projet n’est disponible sur ce compte ou cet appareil.")}
               </p>
             ) : includeProjectContext ? (
               <div className="mt-4 border-t border-slate-100 pt-4">
                 <label className="block text-sm font-semibold text-slate-800">
-                  Projet concerné <span className="text-red-600">*</span>
+                  {t("Projet concerné")} <span className="text-red-600">*</span>
                   <select
                     value={selectedProjectId}
                     onChange={(event) => setSelectedProjectId(event.target.value)}
@@ -476,7 +466,7 @@ export function DromapContactDialog({
                   >
                     {selectableProjects.map((project) => (
                       <option key={project.id} value={project.id}>
-                        {project.name}{project.status === "trashed" ? " — Corbeille" : ""}
+                        {project.name}{project.status === "trashed" ? t("— Corbeille") : ""}
                       </option>
                     ))}
                   </select>
@@ -484,18 +474,18 @@ export function DromapContactDialog({
 
                 {selectedProject ? (
                   <div className="mt-3 rounded-xl border border-teal-100 bg-teal-50 px-3 py-3 text-xs leading-5 text-teal-950">
-                    <div className="font-black">Informations qui seront jointes</div>
+                    <div className="font-black">{t("Informations qui seront jointes")}</div>
                     <div className="mt-1">
-                      {getProjectStatusLabel(selectedProject, userMode)} · modifié le {formatProjectDate(selectedProject.updatedAt) ?? "date inconnue"}
+                      {getProjectStatusLabel(selectedProject, userMode)} {t("· modifié le")} {selectedProject.updatedAt ? formatDate(selectedProject.updatedAt) : t("date inconnue")}
                     </div>
                     <div>
-                      Fond : {getDromapBasemapConfig(selectedProject.editorSnapshot?.basemapId ?? selectedProject.setup.basemapId).label}
+                      {t("Fond :")} {getDromapBasemapConfig(selectedProject.editorSnapshot?.basemapId ?? selectedProject.setup.basemapId).label}
                       {selectedProject.editorSnapshot
                         ? ` · ${selectedProject.editorSnapshot.features.length} objet(s) · ${selectedProject.editorSnapshot.geoJsonLayers?.length ?? 0} calque(s) GeoJSON`
-                        : " · contenu détaillé non chargé sur cet écran"}
+                        : t("· contenu détaillé non chargé sur cet écran")}
                     </div>
                     <div className="mt-1 text-teal-800">
-                      Sont envoyés : nom/identifiant du projet, état, dates, fond, présence d’une zone et compteurs techniques disponibles. Le contenu des objets, les coordonnées et la carte elle-même ne sont pas envoyés automatiquement.
+                      {t("Sont envoyés : nom/identifiant du projet, état, dates, fond, présence d’une zone et compteurs techniques disponibles. Le contenu des objets, les coordonnées et la carte elle-même ne sont pas envoyés automatiquement.")}
                     </div>
                   </div>
                 ) : null}
@@ -511,15 +501,15 @@ export function DromapContactDialog({
               className="mt-0.5 h-4 w-4 accent-teal-600"
             />
             <span>
-              <span className="block font-black text-slate-900">Inclure les informations techniques générales</span>
+              <span className="block font-black text-slate-900">{t("Inclure les informations techniques générales")}</span>
               <span className="mt-1 block text-xs leading-5 text-slate-600">
-                Page du menu actuellement ouverte, formule, navigateur, langue, taille de fenêtre et fuseau horaire. Ces informations sont distinctes du projet éventuellement choisi ci-dessus.
+                {t("Page du menu actuellement ouverte, formule, navigateur, langue, taille de fenêtre et fuseau horaire. Ces informations sont distinctes du projet éventuellement choisi ci-dessus.")}
               </span>
             </span>
           </label>
 
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="text-sm font-black text-slate-900">Pièces jointes facultatives</div>
+            <div className="text-sm font-black text-slate-900">{t("Pièces jointes facultatives")}</div>
             <p className="mt-1 text-xs leading-5 text-slate-600">
               Capture d’écran, PDF, fichier texte, log, JSON ou CSV. Maximum 3 fichiers et 3 Mo au total.
             </p>
@@ -540,7 +530,7 @@ export function DromapContactDialog({
                     <span className="shrink-0">{readableBytes(file.size)}</span>
                   </div>
                 ))}
-                <div className="pt-1 font-bold text-slate-800">Total : {readableBytes(attachmentTotal)}</div>
+                <div className="pt-1 font-bold text-slate-800">{t("Total :")} {readableBytes(attachmentTotal)}</div>
               </div>
             ) : null}
           </div>
@@ -555,7 +545,7 @@ export function DromapContactDialog({
           />
 
           <p className="text-xs leading-5 text-slate-500">
-            N’envoie jamais de mot de passe, clé API, numéro complet de carte bancaire ou autre secret dans ce formulaire.
+            {t("N’envoie jamais de mot de passe, clé API, numéro complet de carte bancaire ou autre secret dans ce formulaire.")}
           </p>
 
           {error ? (

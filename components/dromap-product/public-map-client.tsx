@@ -1,5 +1,7 @@
 "use client";
 
+import { singleMapPrice } from "@/lib/dromap/plans";
+import { useLanguage } from "./language-provider";
 import Link from "next/link";
 import {
   useCallback,
@@ -40,14 +42,6 @@ function LockIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
       <path d="M12 14v2.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
-}
-
-function formatDate(value: string) {
-  try {
-    return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(value));
-  } catch {
-    return value;
-  }
 }
 
 function readApiError(payload: unknown, fallback: string) {
@@ -250,6 +244,7 @@ function PublicCreatorCreditOverlay({
   position: CreatorCreditMapPosition;
   onPositionChange: (position: CreatorCreditMapPosition) => void;
 }) {
+  const { t } = useLanguage();
   const dragRef = useRef<{
     pointerId: number;
     parentRect: DOMRect;
@@ -326,8 +321,8 @@ function PublicCreatorCreditOverlay({
         top: `${Math.max(0, Math.min(1, position.y)) * 100}%`,
         transform: "translate(-50%, -50%)",
       }}
-      title="Glisser pour déplacer le nom du créateur."
-      aria-label="Déplacer le nom du créateur"
+      title={t("Glisser pour déplacer le nom du créateur.")}
+      aria-label={t("Déplacer le nom du créateur")}
     >
       {name.trim()}
     </button>
@@ -335,6 +330,7 @@ function PublicCreatorCreditOverlay({
 }
 
 function PublicMapContent({ slug }: { slug: string }) {
+  const { t, language, formatDate, formatEuro, messages: { pricing } } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const userMode = useDromapProductStore((state) => state.userMode);
@@ -386,7 +382,7 @@ function PublicMapContent({ slug }: { slug: string }) {
     void loadPublication()
       .catch((loadError) => {
         if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : "Cette carte publique n’est pas disponible.");
+          setError(loadError instanceof Error ? loadError.message : t("Cette carte publique n’est pas disponible."));
         }
       })
       .finally(() => {
@@ -395,7 +391,7 @@ function PublicMapContent({ slug }: { slug: string }) {
     return () => {
       cancelled = true;
     };
-  }, [loadPublication]);
+  }, [t, loadPublication]);
 
   useEffect(() => {
     setCreditPosition(DEFAULT_CREDIT_POSITION);
@@ -424,37 +420,37 @@ function PublicMapContent({ slug }: { slug: string }) {
     checkoutHandledRef.current = checkoutKey;
 
     if (checkout === "cancelled") {
-      setActionMessage("Achat annulé. Aucun droit supplémentaire n’a été débloqué.");
+      setActionMessage(t("Achat annulé. Aucun droit supplémentaire n’a été débloqué."));
       router.replace(`/library/${encodeURIComponent(slug)}`);
       return;
     }
     if (checkout !== "success" || !sessionId) return;
 
     setActionError(null);
-    setActionMessage("Vérification du paiement…");
+    setActionMessage(t("Vérification du paiement…"));
     void (async () => {
       const result = await confirmDromapCheckout(sessionId);
       if (!result.ok) {
         if (result.data?.pending) {
-          setActionMessage("Paiement reçu. Les droits sont en cours d’activation ; recharge la page dans quelques secondes.");
+          setActionMessage(t("Paiement reçu. Les droits sont en cours d’activation ; recharge la page dans quelques secondes."));
         } else {
           setActionMessage(null);
-          setActionError(result.error ?? "Le paiement n’a pas pu être vérifié.");
+          setActionError(result.error ?? t("Le paiement n’a pas pu être vérifié."));
         }
         return;
       }
       await refreshAccountSession().catch(() => false);
       await loadPublication();
-      setActionMessage("Achat confirmé : les droits autorisés par le créateur sont débloqués sur ton compte.");
+      setActionMessage(t("Achat confirmé : les droits autorisés par le créateur sont débloqués sur ton compte."));
     })()
       .catch((checkoutError) => {
         setActionMessage(null);
-        setActionError(checkoutError instanceof Error ? checkoutError.message : "Le paiement n’a pas pu être vérifié.");
+        setActionError(checkoutError instanceof Error ? checkoutError.message : t("Le paiement n’a pas pu être vérifié."));
       })
       .finally(() => {
         router.replace(`/library/${encodeURIComponent(slug)}`);
       });
-  }, [loadPublication, refreshAccountSession, router, searchParams, slug]);
+  }, [t, loadPublication, refreshAccountSession, router, searchParams, slug]);
 
   const accessLabel = useMemo(
     () => (publication ? getDromapPublicationAccessLabel(publication.accessMode) : "Lecture seule"),
@@ -464,7 +460,7 @@ function PublicMapContent({ slug }: { slug: string }) {
   async function startPurchase() {
     if (purchaseBusy) return;
     if (userMode !== "authenticated") {
-      router.push(`/signup?returnTo=${encodeURIComponent(`/library/${slug}`)}`);
+      router.push(`/${language}/signup?returnTo=${encodeURIComponent(`/library/${slug}`)}`);
       return;
     }
     setPurchaseBusy(true);
@@ -477,7 +473,7 @@ function PublicMapContent({ slug }: { slug: string }) {
       }
       window.location.assign(result.data.url);
     } catch (purchaseError) {
-      setActionError(purchaseError instanceof Error ? purchaseError.message : "Le paiement ne peut pas être démarré.");
+      setActionError(purchaseError instanceof Error ? purchaseError.message : t("Le paiement ne peut pas être démarré."));
       setPurchaseBusy(false);
     }
   }
@@ -515,7 +511,7 @@ function PublicMapContent({ slug }: { slug: string }) {
       window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
       setActionMessage("Export JPEG préparé et téléchargé.");
     } catch (downloadError) {
-      setActionError(downloadError instanceof Error ? downloadError.message : "Téléchargement momentanément indisponible.");
+      setActionError(downloadError instanceof Error ? downloadError.message : t("Téléchargement momentanément indisponible."));
     } finally {
       setDownloadBusy(false);
     }
@@ -524,12 +520,12 @@ function PublicMapContent({ slug }: { slug: string }) {
   async function createEditableCopy() {
     if (copyBusy || !publication || !viewerAccess?.canEdit) return;
     if (userMode !== "authenticated") {
-      router.push(`/signup?returnTo=${encodeURIComponent(`/library/${slug}`)}`);
+      router.push(`/${language}/signup?returnTo=${encodeURIComponent(`/library/${slug}`)}`);
       return;
     }
     setCopyBusy(true);
     setActionError(null);
-    setActionMessage("Préparation de la copie modifiable…");
+    setActionMessage(t("Préparation de la copie modifiable…"));
     let createdProjectId: string | null = null;
     try {
       const source = await fetchDromapPublicationSource(slug);
@@ -553,7 +549,7 @@ function PublicMapContent({ slug }: { slug: string }) {
         throw new Error("La copie n’a pas pu être créée dans Mes projets.");
       }
 
-      setActionMessage("Enregistrement de la copie dans ton compte…");
+      setActionMessage(t("Enregistrement de la copie dans ton compte…"));
       const synced = await syncAllProjects();
       if (!synced) {
         throw new Error("La copie a été créée localement, mais elle n’a pas pu être enregistrée en ligne. Vérifie ta connexion puis réessaie depuis Mes projets.");
@@ -578,7 +574,7 @@ function PublicMapContent({ slug }: { slug: string }) {
       if (source.purchased || registerPayload.exportEntitlementGranted) {
         await refreshAccountSession();
       }
-      setActionMessage("Copie créée. Ouverture de l’éditeur…");
+      setActionMessage(t("Copie créée. Ouverture de l’éditeur…"));
       router.push(`/projects/${encodeURIComponent(createdProjectId)}/editor`);
     } catch (copyError) {
       const suffix = createdProjectId
@@ -586,7 +582,7 @@ function PublicMapContent({ slug }: { slug: string }) {
         : "";
       setActionMessage(null);
       setActionError(
-        `${copyError instanceof Error ? copyError.message : "La copie modifiable n’a pas pu être créée."}${suffix}`,
+        `${copyError instanceof Error ? copyError.message : t("La copie modifiable n’a pas pu être créée.")}${suffix}`,
       );
     } finally {
       setCopyBusy(false);
@@ -595,11 +591,11 @@ function PublicMapContent({ slug }: { slug: string }) {
 
   return (
     <DromapProductShell
-      title={publication?.title ?? "Carte publique"}
-      description={publication ? `Publiée le ${formatDate(publication.publishedAt)}` : "Bibliothèque publique DroMap"}
+      title={publication?.title ?? t("Carte publique")}
+      description={publication ? t("Publiée le {0}", formatDate(publication.publishedAt, { dateStyle: "long" })) : t("Bibliothèque publique DroMap")}
       actions={
         <Link href="/library" className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50">
-          ← Toutes les cartes
+          {t("← Toutes les cartes")}
         </Link>
       }
     >
@@ -614,9 +610,9 @@ function PublicMapContent({ slug }: { slug: string }) {
           </div>
         ) : error || !publication || !viewerAccess ? (
           <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-950">
-            <div className="font-black">Carte indisponible</div>
-            <p className="mt-2 text-sm leading-6">{error ?? "Cette carte n’est plus publiée."}</p>
-            <Link href="/library" className="mt-4 inline-block text-sm font-black text-teal-700 hover:underline">Retour à la bibliothèque</Link>
+            <div className="font-black">{t("Carte indisponible")}</div>
+            <p className="mt-2 text-sm leading-6">{error ?? t("Cette carte n’est plus publiée.")}</p>
+            <Link href="/library" className="mt-4 inline-block text-sm font-black text-teal-700 hover:underline">{t("Retour à la bibliothèque")}</Link>
           </div>
         ) : (
           <div className="space-y-5">
@@ -662,15 +658,15 @@ function PublicMapContent({ slug }: { slug: string }) {
             <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-black text-emerald-700">Carte publique</span>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-black text-emerald-700">{t("Carte publique")}</span>
                   <span className="rounded-full bg-teal-50 px-2.5 py-1 font-black text-teal-700">{accessLabel}</span>
                   {publication.authorName ? <span>par {publication.authorName}</span> : null}
-                  <span>· {formatDate(publication.publishedAt)}</span>
+                  <span>· {formatDate(publication.publishedAt, { dateStyle: "long" })}</span>
                 </div>
                 {publication.description ? (
                   <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-slate-700">{publication.description}</p>
                 ) : (
-                  <p className="mt-4 text-sm text-slate-500">Aucune description fournie.</p>
+                  <p className="mt-4 text-sm text-slate-500">{t("Aucune description fournie.")}</p>
                 )}
                 {publication.tags.length > 0 ? (
                   <div className="mt-5 flex flex-wrap gap-2">
@@ -681,24 +677,24 @@ function PublicMapContent({ slug }: { slug: string }) {
                 ) : null}
 
                 <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <div className="text-sm font-black text-slate-900">Droits choisis par le créateur</div>
+                  <div className="text-sm font-black text-slate-900">{t("Droits choisis par le créateur")}</div>
                   <p className="mt-2 text-sm leading-6 text-slate-600">
                     {publication.accessMode === "read-only"
-                      ? "Cette publication peut être consultée, mais son export et sa modification ne sont pas autorisés."
+                      ? t("Cette publication peut être consultée, mais son export et sa modification ne sont pas autorisés.")
                       : publication.accessMode === "export"
-                        ? "Le créateur autorise l’export de la carte, mais pas la création d’une copie modifiable."
-                        : "Le créateur autorise l’export et la création d’une copie personnelle modifiable dans DroMap."}
+                        ? t("Le créateur autorise l’export de la carte, mais pas la création d’une copie modifiable.")
+                        : t("Le créateur autorise l’export et la création d’une copie personnelle modifiable dans DroMap.")}
                   </p>
                   {publication.accessMode !== "read-only" ? (
                     <p className="mt-2 text-xs font-semibold leading-5 text-slate-500">
-                      Crédit du créateur : {publication.allowCreatorCreditRemoval
-                        ? "la mention peut être déplacée ou retirée."
-                        : "la mention doit rester visible, mais elle peut être déplacée."}
+                      {t("Crédit du créateur :")} {publication.allowCreatorCreditRemoval
+                        ? t("la mention peut être déplacée ou retirée.")
+                        : t("la mention doit rester visible, mais elle peut être déplacée.")}
                     </p>
                   ) : null}
                   {viewerAccess.purchased && viewerAccess.effectiveAccessMode !== publication.accessMode ? (
                     <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-900">
-                      Ton achat conserve les droits acquis au moment du paiement : {getDromapPublicationAccessLabel(viewerAccess.effectiveAccessMode)}.
+                      {t("Ton achat conserve les droits acquis au moment du paiement :")} {getDromapPublicationAccessLabel(viewerAccess.effectiveAccessMode)}.
                     </div>
                   ) : null}
                 </div>
@@ -707,7 +703,7 @@ function PublicMapContent({ slug }: { slug: string }) {
               <aside className="space-y-4">
                 {viewerAccess.canExport ? (
                   <div className="rounded-2xl border border-teal-200 bg-teal-50 p-5 text-teal-950 shadow-sm">
-                    <div className="text-sm font-black">Exporter la carte</div>
+                    <div className="text-sm font-black">{t("Exporter la carte")}</div>
 
                     {viewerAccess.creatorCreditName && viewerAccess.allowCreatorCreditRemoval ? (
                       <label className="mt-4 flex items-start gap-2 rounded-xl border border-teal-200 bg-white/80 p-3 text-xs font-semibold leading-5 text-teal-900">
@@ -717,65 +713,65 @@ function PublicMapContent({ slug }: { slug: string }) {
                           onChange={(event) => setHideCreatorCredit(event.target.checked)}
                           className="mt-0.5 h-4 w-4 accent-teal-600"
                         />
-                        Ne pas afficher « {viewerAccess.creatorCreditName} » sur cet export
+                        {t("Ne pas afficher «")} {viewerAccess.creatorCreditName} {t("» sur cet export")}
                       </label>
                     ) : null}
 
                     <DromapButton variant="primary" fullWidth className="mt-4" onClick={() => void download()} disabled={downloadBusy}>
-                      {downloadBusy ? "Préparation…" : "Télécharger le JPEG"}
+                      {downloadBusy ? t("Préparation…") : "Télécharger le JPEG"}
                     </DromapButton>
 
                     {viewerAccess.canEdit ? (
                       <DromapButton fullWidth className="mt-2" onClick={() => void createEditableCopy()} disabled={copyBusy}>
-                        {copyBusy ? "Création de la copie…" : "Créer une copie modifiable"}
+                        {copyBusy ? t("Création de la copie…") : t("Créer une copie modifiable")}
                       </DromapButton>
                     ) : null}
                   </div>
                 ) : publication.accessMode === "read-only" ? (
                   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div className="flex items-center gap-2 text-sm font-black text-slate-900"><LockIcon />Exporter la carte</div>
+                    <div className="flex items-center gap-2 text-sm font-black text-slate-900"><LockIcon />{t("Exporter la carte")}</div>
                     <p className="mt-2 text-xs leading-5 text-slate-600">
-                      La visite de la carte reste gratuite pour tous. Le créateur n’a autorisé ni l’export ni la modification.
+                      {t("La visite de la carte reste gratuite pour tous. Le créateur n’a autorisé ni l’export ni la modification.")}
                     </p>
                   </div>
                 ) : viewerAccess.canPurchase ? (
                   <div className="rounded-2xl border border-teal-200 bg-teal-50 p-5 text-teal-950 shadow-sm">
-                    <div className="flex items-center gap-2 text-sm font-black"><LockIcon />Exporter la carte</div>
-                    <div className="mt-2 text-sm font-black">Acheter cette carte — 3 €</div>
+                    <div className="flex items-center gap-2 text-sm font-black"><LockIcon />{t("Exporter la carte")}</div>
+                    <div className="mt-2 text-sm font-black">{pricing.buy} — {formatEuro(singleMapPrice)}</div>
                     <p className="mt-2 text-xs leading-5 text-teal-800">
-                      L’achat à l’unité débloque les droits actuellement autorisés par le créateur : {publication.accessMode === "edit-export" ? "modification et export" : "export"}.
+                      {t("L’achat à l’unité débloque les droits actuellement autorisés par le créateur :")} {publication.accessMode === "edit-export" ? t("modification et export") : "export"}.
                     </p>
                     <p className="mt-4 rounded-xl border border-teal-200 bg-white/80 p-3 text-xs font-semibold leading-5 text-teal-900">
-                      Le paiement s’ouvre sur Stripe. Tu pourras y consulter et accepter les <Link href="/conditions-generales" target="_blank" className="font-black text-teal-700 hover:underline">conditions générales</Link> juste avant de payer.
+                      {t("Le paiement s’ouvre sur Stripe. Tu pourras y consulter et accepter les")} <Link href={`/${language}/conditions-generales`} target="_blank" className="font-black text-teal-700 hover:underline">{t("conditions générales")}</Link> {t("juste avant de payer.")}
                     </p>
                     <DromapButton variant="primary" fullWidth className="mt-4" onClick={() => void startPurchase()} disabled={purchaseBusy}>
-                      {purchaseBusy ? "Ouverture du paiement…" : "Acheter l’accès — 3 €"}
+                      {purchaseBusy ? t("Ouverture du paiement…") : pricing.access(formatEuro(singleMapPrice))}
                     </DromapButton>
-                    <Link href="/pricing" className="mt-3 block text-center text-xs font-black text-teal-700 hover:underline">Ou choisir un abonnement</Link>
+                    <Link href={`/${language}/pricing`} className="mt-3 block text-center text-xs font-black text-teal-700 hover:underline">{t("Ou choisir un abonnement")}</Link>
                   </div>
                 ) : !viewerAccess.authenticated ? (
                   <div className="rounded-2xl border border-teal-200 bg-teal-50 p-5 text-teal-950 shadow-sm">
-                    <div className="flex items-center gap-2 text-sm font-black"><LockIcon />Exporter la carte</div>
-                    <div className="mt-2 text-sm font-black">Export autorisé par le créateur</div>
+                    <div className="flex items-center gap-2 text-sm font-black"><LockIcon />{t("Exporter la carte")}</div>
+                    <div className="mt-2 text-sm font-black">{t("Export autorisé par le créateur")}</div>
                     <p className="mt-2 text-xs leading-5 text-teal-800">
-                      Pour utiliser ce droit, connecte-toi puis utilise un abonnement Plus/Pro ou achète cette carte à l’unité.
+                      {t("Pour utiliser ce droit, connecte-toi puis utilise un abonnement Plus/Pro ou achète cette carte à l’unité.")}
                     </p>
                     <DromapButton
                       variant="primary"
                       fullWidth
                       className="mt-4"
-                      onClick={() => router.push(`/signup?returnTo=${encodeURIComponent(`/library/${slug}`)}`)}
+                      onClick={() => router.push(`/${language}/signup?returnTo=${encodeURIComponent(`/library/${slug}`)}`)}
                     >
-                      Se connecter / créer un compte
+                      {t("Se connecter / créer un compte")}
                     </DromapButton>
-                    <Link href="/pricing" className="mt-3 block text-center text-xs font-black text-teal-700 hover:underline">Voir les formules</Link>
+                    <Link href={`/${language}/pricing`} className="mt-3 block text-center text-xs font-black text-teal-700 hover:underline">{t("Voir les formules")}</Link>
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div className="flex items-center gap-2 text-sm font-black text-slate-900"><LockIcon />Exporter la carte</div>
-                    <div className="mt-2 text-sm font-black text-slate-900">Droits non débloqués</div>
+                    <div className="flex items-center gap-2 text-sm font-black text-slate-900"><LockIcon />{t("Exporter la carte")}</div>
+                    <div className="mt-2 text-sm font-black text-slate-900">{t("Droits non débloqués")}</div>
                     <p className="mt-2 text-xs leading-5 text-slate-600">
-                      Recharge la page ou vérifie l’état de ton compte si tu viens de terminer un paiement.
+                      {t("Recharge la page ou vérifie l’état de ton compte si tu viens de terminer un paiement.")}
                     </p>
                   </div>
                 )}

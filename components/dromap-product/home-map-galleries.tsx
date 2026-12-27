@@ -1,12 +1,14 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
+import type { publicFr } from "@/lib/dromap/i18n/public-fr";
 import Image from "next/image";
 import {
   animate, motion, useAnimationFrame, useInView, useMotionValue, useMotionValueEvent,
   useReducedMotion, useTransform, type MotionStyle, type MotionValue,
 } from "framer-motion";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { useCenteredScene, useHomeReducedMotion } from "./home-scene-playback";
+import { useHomeReducedMotion } from "./home-scene-playback";
 import styles from "./home-page.module.css";
 
 export const HOME_ASSETS = "/examples/accueil";
@@ -28,42 +30,43 @@ type Artwork = { title: string; source: string; credit?: Credit; aspect?: number
 // Keep the same responsive image candidate in the gallery and in the enlarged view.
 const detailSizes = "(max-width: 760px) 100vw, 1920px";
 
-const examples: Artwork[] = [
-  {
-    title: "L’Union européenne et ses centres",
-    alt: "Carte de l’Union européenne montrant ses pays, ses capitales et son élargissement",
-    source: "/examples/exemple-1.webp",
-    aspect: 7428 / 5488,
-  },
-  { title: "Trail d’hiver", source: `${HOME_ASSETS}/trail-hiver.webp`, aspect: 6712 / 5200 },
-  {
-    title: "Un plan de quartier",
-    alt: "Plan de l’île de la Cité à Paris avec ses monuments, ses ponts et ses jardins",
-    source: `${HOME_ASSETS}/quartier-paris.webp`,
-    aspect: 8452 / 5772,
-  },
-  {
-    title: "Une carte thématique régionale",
-    alt: "Densité de population des 13 régions de France métropolitaine en 2023 et leurs préfectures",
-    source: `${HOME_ASSETS}/densite-regions.webp`,
-    aspect: 7352 / 5760,
-  },
-];
+function getExamples(artwork: typeof publicFr.home.artwork): Artwork[] {
+  return [
+    {
+      ...artwork.eu,
+      source: "/examples/exemple-1.webp",
+      aspect: 7428 / 5488,
+    },
+    { ...artwork.winter, source: `${HOME_ASSETS}/trail-hiver.webp`, aspect: 6712 / 5200 },
+    {
+      ...artwork.paris,
+      source: `${HOME_ASSETS}/quartier-paris.webp`,
+      aspect: 8452 / 5772,
+    },
+    {
+      ...artwork.density,
+      source: `${HOME_ASSETS}/densite-regions.webp`,
+      aspect: 7352 / 5760,
+    },
+  ];
+}
 
-const basemapFiles: Artwork[] = [
-  { title: "Classique", source: "fond-classique.webp", credit: "osm" },
-  { title: "Clair", source: "fond-clair.webp", credit: "osm" },
-  { title: "Plan IGN", source: "fond-ign.webp", credit: "ign" },
-  { title: "Satellite", source: "fond-satellite.webp", credit: "ign", aspect: 2293 / 2340 },
-  { title: "Blanc", source: "fond-blanc.webp" },
-  { title: "Blanc · limite France", source: "fond-blanc-sans-voisins.webp" },
-  { title: "Classique · sans écritures", source: "fond-classique-sans-ecritures.webp", credit: "osm" },
-  { title: "Clair · sans écritures", source: "fond-clair-sans-ecritures.webp", credit: "osm" },
-  { title: "IGN · sans écritures", source: "fond-ign-sans-ecritures.webp", credit: "ign" },
-  { title: "Blanc · monde", source: "fond-blanc-monde.webp", aspect: 6396 / 5200 },
-  { title: "Blanc · monde détaillé", source: "fond-blanc-monde-detail.webp", aspect: 6396 / 5200 },
-];
-const basemaps = basemapFiles.map((item) => ({ ...item, source: `${HOME_ASSETS}/${item.source}` }));
+function getBasemaps(artwork: typeof publicFr.home.artwork): Artwork[] {
+  const files: Artwork[] = [
+    { ...artwork.classic, source: "fond-classique.webp", credit: "osm" },
+    { ...artwork.light, source: "fond-clair.webp", credit: "osm" },
+    { ...artwork.ign, source: "fond-ign.webp", credit: "ign" },
+    { ...artwork.satellite, source: "fond-satellite.webp", credit: "ign", aspect: 2293 / 2340 },
+    { ...artwork.white, source: "fond-blanc.webp" },
+    { ...artwork.france, source: "fond-blanc-sans-voisins.webp" },
+    { ...artwork.classicBlank, source: "fond-classique-sans-ecritures.webp", credit: "osm" },
+    { ...artwork.lightBlank, source: "fond-clair-sans-ecritures.webp", credit: "osm" },
+    { ...artwork.ignBlank, source: "fond-ign-sans-ecritures.webp", credit: "ign" },
+    { ...artwork.world, source: "fond-blanc-monde.webp", aspect: 6396 / 5200 },
+    { ...artwork.worldDetail, source: "fond-blanc-monde-detail.webp", aspect: 6396 / 5200 },
+  ];
+  return files.map((item) => ({ ...item, source: `${HOME_ASSETS}/${item.source}` }));
+}
 
 function ArtworkImage({ artwork, sizes = detailSizes, eager = false }: { artwork: Artwork; sizes?: string; eager?: boolean }) {
   return <Image src={artwork.source} alt={artwork.alt ?? artwork.title} fill
@@ -95,6 +98,7 @@ function thumbnailTransform(from: DOMRect, to: DOMRect) {
 }
 
 function ArtworkDialog({ detail, onClose }: { detail: ArtworkDetail | null; onClose: () => void }) {
+  const { messages: { home } } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const image = useRef<HTMLButtonElement>(null);
   const openingBounds = useRef<DOMRect | null>(null);
@@ -148,7 +152,7 @@ function ArtworkDialog({ detail, onClose }: { detail: ArtworkDetail | null; onCl
       }}>
       {detail && (
         <button ref={image} type="button" className={styles.artworkImage} onClick={close}
-          aria-label="Fermer l’aperçu" style={{
+          aria-label={home.close} style={{
             "--artwork-ratio": detail.artwork.aspect ?? 5096 / 5200,
             backgroundImage: detail.preview ? `url("${detail.preview}")` : undefined,
           } as CSSProperties}>
@@ -182,8 +186,10 @@ function FilmCard({ artwork, index, position, onOpen, register }: {
 }
 
 export function HomeMapGallery() {
+  const { messages: { home } } = useLanguage();
+  const examples = getExamples(home.artwork);
   const host = useRef<HTMLElement>(null);
-  const { active, reduced, release } = useCenteredScene(host);
+  const reduced = useHomeReducedMotion();
   const visible = useInView(host);
   const position = useMotionValue(0);
   const direction = useRef(1);
@@ -195,12 +201,6 @@ export function HomeMapGallery() {
   const [detail, setDetail] = useState<ArtworkDetail | null>(null);
 
   useMotionValueEvent(position, "change", (value) => setSelected(Math.round(value)));
-
-  useLayoutEffect(() => {
-    if (!active) return;
-    const timer = window.setTimeout(release, 4000);
-    return () => window.clearTimeout(timer);
-  }, [active, release]);
 
   useLayoutEffect(() => {
     if (visible) return;
@@ -261,7 +261,6 @@ export function HomeMapGallery() {
 
   function select(index: number) {
     position.stop();
-    release();
     target.current = null;
     idleSeconds.current = 2;
     if (reduced) position.jump(index);
@@ -278,7 +277,7 @@ export function HomeMapGallery() {
     <section id="exemples" ref={host} className={styles.galleryBand} aria-labelledby="home-gallery-title">
       <div className={styles.filmSticky}>
         <div className={styles.galleryHeading}>
-          <h2 id="home-gallery-title">Des cartes réalisées avec DroMap</h2>
+          <h2 id="home-gallery-title">{home.gallery}</h2>
         </div>
         <div className={styles.filmStage} onPointerMove={pointAtCard}
           onPointerLeave={() => { pointer.current = null; }}>
@@ -287,7 +286,7 @@ export function HomeMapGallery() {
               onOpen={(anchor) => openCard(index, anchor)} />
           ))}
         </div>
-        <div className={styles.cueSheet} aria-label="Ouvrir une carte">
+        <div className={styles.cueSheet} aria-label={home.openMap}>
           {examples.map((artwork, index) => (
             <button type="button" key={artwork.title} aria-current={index === selected ? "true" : undefined}
               onClick={(event) => openCard(index, cards.current[index] ?? event.currentTarget)}>{artwork.title}</button>
@@ -302,9 +301,10 @@ export function HomeMapGallery() {
   );
 }
 
-const barrelStep = 360 / basemaps.length;
-
 export function HomeBasemapGallery() {
+  const { messages: { home } } = useLanguage();
+  const basemaps = getBasemaps(home.artwork);
+  const barrelStep = 360 / basemaps.length;
   const host = useRef<HTMLElement>(null);
   const angle = useMotionValue(0);
   const pointerOffset = useRef<number | null>(null);
@@ -352,8 +352,8 @@ export function HomeBasemapGallery() {
   return (
     <section ref={host} id="etape-fonds" className={styles.basemapScene} aria-labelledby="home-basemap-title">
       <div className={styles.sceneCopy}>
-        <h3 id="home-basemap-title">Choisissez un fond de carte</h3>
-        <p>Comparez les styles disponibles, du fond classique au plan IGN en passant par les vues sans écritures.</p>
+        <h3 id="home-basemap-title">{home.basemapTitle}</h3>
+        <p>{home.basemapIntro}</p>
       </div>
       <div className={styles.barrelViewport} onPointerEnter={steer} onPointerMove={steer}
         onPointerLeave={() => { pointerOffset.current = null; }}>
@@ -383,12 +383,12 @@ export function HomeBasemapGallery() {
       )}
       <div className={styles.barrelControls}>
         <div className={styles.galleryControls}>
-          <button type="button" aria-label="Fond précédent" onClick={() => move(-1)}>←</button>
+          <button type="button" aria-label={home.previous} onClick={() => move(-1)}>←</button>
           {!reduced && <button type="button" className={styles.barrelPause} onClick={() => {
             pointerOffset.current = null;
             setPaused(!paused);
-          }}>{paused ? "Reprendre" : "Pause"}</button>}
-          <button type="button" aria-label="Fond suivant" onClick={() => move(1)}>→</button>
+          }}>{paused ? home.resume : home.pause}</button>}
+          <button type="button" aria-label={home.next} onClick={() => move(1)}>→</button>
         </div>
         <div className={styles.barrelCredits}>{basemaps[selected].credit && <MapCredit kind={basemaps[selected].credit} />}</div>
       </div>

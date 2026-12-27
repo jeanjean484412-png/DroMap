@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import L from "leaflet";
@@ -214,11 +215,12 @@ function ResizeHandleButton({
     event: React.PointerEvent<HTMLButtonElement>,
   ) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <button
       type="button"
-      title="Redimensionner la forme"
-      aria-label="Redimensionner la forme"
+      title={t("Redimensionner la forme")}
+      aria-label={t("Redimensionner la forme")}
       draggable={false}
       data-dromap-resize-handle={id}
       onDragStart={(event) => event.preventDefault()}
@@ -253,6 +255,7 @@ export function SelectedZoneShapeRotationHandle({
 }: {
   featureId?: string;
 } = {}) {
+  const { t } = useLanguage();
   const map = useMap();
   const [, setViewportVersion] = useState(0);
   const [dragMode, setDragMode] = useState<DragMode>(null);
@@ -627,8 +630,8 @@ export function SelectedZoneShapeRotationHandle({
 
           <button
             type="button"
-            title="Tourner la forme"
-            aria-label="Tourner la forme"
+            title={t("Tourner la forme")}
+            aria-label={t("Tourner la forme")}
             draggable={false}
             onDragStart={(event) => event.preventDefault()}
             onClick={(event) => {

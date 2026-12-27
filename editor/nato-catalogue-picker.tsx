@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useId, useMemo, useRef, useState } from "react";
 import { getLibraryMarkerColor } from "@/lib/dromap/nato-marker-style";
 import { getMarkerSymbolHtml, markerSymbolSupportsFill } from "./marker-symbol";
@@ -17,6 +18,7 @@ export function NatoCataloguePicker({
   onSelect: (id: string) => void;
   selectedId?: string;
 }) {
+  const { t } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [open, setOpen] = useState(false);
@@ -84,7 +86,7 @@ export function NatoCataloguePicker({
             <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
               <h2 id={titleId} className="text-base font-bold">Catalogue OTAN</h2>
               <button type="button" onClick={close} className="rounded-md border border-slate-200 px-3 py-1.5 text-sm">
-                Fermer
+                {t("Fermer")}
               </button>
             </header>
             <div className="grid gap-3 border-b border-slate-200 px-4 py-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -103,7 +105,7 @@ export function NatoCataloguePicker({
                 />
               </label>
               <label className="grid min-w-0 gap-1 text-xs font-semibold">
-                Catégorie
+                {t("Catégorie")}
                 <select
                   value={family}
                   onChange={(event) => {
@@ -112,14 +114,14 @@ export function NatoCataloguePicker({
                   }}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal"
                 >
-                  <option value="">Toutes les catégories</option>
+                  <option value="">{t("Toutes les catégories")}</option>
                   {families.map((name) => <option key={name}>{name}</option>)}
                 </select>
               </label>
             </div>
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
               <p role="status" className="text-xs text-slate-600">
-                {!symbols ? "Chargement des symboles…" : !filtered.length ? "Aucun symbole correspondant." : `${filtered.length} symbole${filtered.length === 1 ? "" : "s"}`}
+                {!symbols ? t("Chargement des symboles…") : !filtered.length ? t("Aucun symbole correspondant.") : t("{0} symbole{1}", filtered.length, filtered.length === 1 ? "" : "s")}
               </p>
               {[...grouped].map(([name, options]) => (
                 <section key={name} className="space-y-2">
@@ -152,7 +154,7 @@ export function NatoCataloguePicker({
               {visibleCount < filtered.length && (
                 <button type="button" onClick={() => setVisibleCount((count) => count + MARKER_LIBRARY_PAGE_SIZE)}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50">
-                  Afficher plus de symboles ({visibleCount}/{filtered.length})
+                  {t("Afficher plus de symboles (")}{visibleCount}/{filtered.length})
                 </button>
               )}
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import dynamic from "next/dynamic";
 import { parseDromapProjectJson, type ImportedDromapProject } from "./project-file-import";
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -351,6 +352,7 @@ function customMarkerDefinitionsMatch(a: DroMapCustomMarkerDefinition, b: DroMap
 }
 
 export function ExportSetupPanel() {
+  const { t } = useLanguage();
   const router = useRouter();
   const {
     enabled: productRuntimeEnabled,
@@ -927,9 +929,9 @@ export function ExportSetupPanel() {
 
     if (format !== "png" && !capabilities.canExportOtherVisualFormats) {
       requestRestriction({
-        title: `Export ${getVisualExportFormatLabel(format)} réservé aux formules Plus et Pro`,
+        title: t("Export {0} réservé aux formules Plus et Pro", getVisualExportFormatLabel(format)),
         description:
-          "Les formats autres que PNG sont inclus dans les abonnements Plus et Pro. Le projet actuel reste inchangé.",
+          t("Les formats autres que PNG sont inclus dans les abonnements Plus et Pro. Le projet actuel reste inchangé."),
       });
       return;
     }
@@ -946,9 +948,9 @@ export function ExportSetupPanel() {
 
     if (quality !== "standard" && !capabilities.canExportHighQuality) {
       requestRestriction({
-        title: "Qualité supérieure",
+        title: t("Qualité supérieure"),
         description:
-          "Choisis Plus ou Pro, ou débloque l’Export Max uniquement pour cette carte. La qualité modifie la définition, jamais les proportions de la carte.",
+          t("Choisis Plus ou Pro, ou débloque l’Export Max uniquement pour cette carte. La qualité modifie la définition, jamais les proportions de la carte."),
         pricingPath: productProjectId
           ? `/pricing?purchase=single-map&projectId=${encodeURIComponent(productProjectId)}`
           : "/pricing",
@@ -1185,9 +1187,9 @@ export function ExportSetupPanel() {
   function handleDownloadCsv() {
     if (!capabilities.canExportProjectData) {
       requestRestriction({
-        title: "Export de données réservé aux utilisateurs connectés",
+        title: t("Export de données réservé aux utilisateurs connectés"),
         description:
-          "Les exports Projet DroMap, GeoJSON et CSV nécessitent un compte. Le projet courant reste enregistré sur cet appareil.",
+          t("Les exports Projet DroMap, GeoJSON et CSV nécessitent un compte. Le projet courant reste enregistré sur cet appareil."),
       });
       return;
     }
@@ -1215,9 +1217,9 @@ export function ExportSetupPanel() {
   function handleDownloadJson() {
     if (!capabilities.canExportProjectData) {
       requestRestriction({
-        title: "Export de données réservé aux utilisateurs connectés",
+        title: t("Export de données réservé aux utilisateurs connectés"),
         description:
-          "Les exports Projet DroMap, GeoJSON et CSV nécessitent un compte. Le projet courant reste enregistré sur cet appareil.",
+          t("Les exports Projet DroMap, GeoJSON et CSV nécessitent un compte. Le projet courant reste enregistré sur cet appareil."),
       });
       return;
     }
@@ -1247,9 +1249,9 @@ export function ExportSetupPanel() {
   function handleDownloadGeoJson() {
     if (!capabilities.canExportProjectData) {
       requestRestriction({
-        title: "Export de données réservé aux utilisateurs connectés",
+        title: t("Export de données réservé aux utilisateurs connectés"),
         description:
-          "Les exports Projet DroMap, GeoJSON et CSV nécessitent un compte. Le projet courant reste enregistré sur cet appareil.",
+          t("Les exports Projet DroMap, GeoJSON et CSV nécessitent un compte. Le projet courant reste enregistré sur cet appareil."),
       });
       return;
     }
@@ -1704,10 +1706,10 @@ export function ExportSetupPanel() {
         <section className="dromap-window mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden border border-slate-200 bg-white">
           <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
             <div>
-              <h2 className="text-lg font-semibold text-slate-950">Ajouter / Importer</h2>
+              <h2 className="text-lg font-semibold text-slate-950">{t("Ajouter / Importer")}</h2>
 
               <p className="mt-1 max-w-2xl text-sm text-slate-600">
-                Ajoute des données au projet courant sans modifier silencieusement son fond ni sa zone de travail. Choisis la source, vérifie le contenu, puis confirme l’ajout.
+                {t("Ajoute des données au projet courant sans modifier silencieusement son fond ni sa zone de travail. Choisis la source, vérifie le contenu, puis confirme l’ajout.")}
               </p>
             </div>
 
@@ -1719,7 +1721,7 @@ export function ExportSetupPanel() {
               }}
               className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 hover:bg-slate-100"
             >
-              Fermer
+              {t("Fermer")}
             </button>
           </header>
 
@@ -1762,10 +1764,10 @@ export function ExportSetupPanel() {
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <h3 className="text-sm font-semibold text-slate-950">
-                      Ajouter un Projet DroMap
+                      {t("Ajouter un Projet DroMap")}
                     </h3>
                     <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                      Analyse un fichier DroMap puis ajoute ses objets, calques, GeoJSON, marqueurs et éléments de légende. Le fond et la zone actuels sont conservés par défaut.
+                      {t("Analyse un fichier DroMap puis ajoute ses objets, calques, GeoJSON, marqueurs et éléments de légende. Le fond et la zone actuels sont conservés par défaut.")}
                     </p>
                   </div>
 
@@ -1776,7 +1778,7 @@ export function ExportSetupPanel() {
                     className="shrink-0 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                     title="Importer un fichier JSON généré par DroMap"
                   >
-                    {isImportingProject ? "Analyse…" : "Choisir un Projet DroMap"}
+                    {isImportingProject ? t("Analyse…") : t("Choisir un Projet DroMap")}
                   </button>
                 </div>
               </div>
@@ -1785,16 +1787,14 @@ export function ExportSetupPanel() {
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-semibold text-slate-950">
-                      Calque GeoJSON
+                      {t("Calque GeoJSON")}
                     </h3>
                     <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                      Sélectionne un fichier, vérifie son volume, puis choisis
-                      entre un calque GeoJSON léger ou des objets DroMap
-                      modifiables individuellement.
+                      {t("Sélectionne un fichier, vérifie son volume, puis choisis entre un calque GeoJSON léger ou des objets DroMap modifiables individuellement.")}
                     </p>
 
                     <label className="mt-3 block text-xs font-semibold text-sky-900">
-                      Précision à l’import
+                      {t("Précision à l’import")}
                       <select
                         value={geoJsonImportPrecision}
                         onChange={(event) =>
@@ -1806,7 +1806,7 @@ export function ExportSetupPanel() {
                       >
                         {GEOJSON_PRECISION_IMPORT_OPTIONS.map((option) => (
                           <option key={option.value} value={option.value}>
-                            {option.label}
+                            {t(option.label)}
                           </option>
                         ))}
                       </select>
@@ -1826,16 +1826,16 @@ export function ExportSetupPanel() {
                     onClick={handleImportGeoJsonClick}
                     disabled={isImportingGeoJson}
                     className="max-w-56 shrink-0 rounded-xl border border-sky-300 bg-sky-50 px-4 py-2.5 text-center text-sm font-bold leading-tight text-sky-800 shadow-sm transition hover:border-sky-400 hover:bg-sky-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                    title="Importer un fichier GeoJSON depuis mes fichiers"
+                    title={t("Importer un fichier GeoJSON depuis mes fichiers")}
                   >
-                    {isImportingGeoJson ? "Import GeoJSON…" : "Importer GeoJSON depuis mes fichiers"}
+                    {isImportingGeoJson ? t("Import GeoJSON…") : t("Importer GeoJSON depuis mes fichiers")}
                   </button>
                 </div>
                 {isImportingGeoJson ? (
                   <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-3">
                     <div className="flex items-center justify-between gap-3 text-xs font-bold text-sky-900">
                       <span>
-                        Lecture progressive hors de l’interface
+                        {t("Lecture progressive hors de l’interface")}
                         {geoJsonImportProgress
                           ? ` · ${geoJsonImportProgress.percent}%`
                           : "…"}
@@ -1845,7 +1845,7 @@ export function ExportSetupPanel() {
                         onClick={() => geoJsonImportAbortRef.current?.abort()}
                         className="rounded-lg border border-sky-300 bg-white px-2.5 py-1.5 text-xs font-black text-sky-800 hover:bg-sky-100"
                       >
-                        Annuler
+                        {t("Annuler")}
                       </button>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sky-100">
@@ -1855,7 +1855,7 @@ export function ExportSetupPanel() {
                       />
                     </div>
                     <p className="mt-2 text-[11px] leading-5 text-sky-800">
-                      Les entités hors de la zone de travail sont écartées pendant la lecture pour éviter de saturer la mémoire.
+                      {t("Les entités hors de la zone de travail sont écartées pendant la lecture pour éviter de saturer la mémoire.")}
                     </p>
                   </div>
                 ) : null}
@@ -1864,9 +1864,9 @@ export function ExportSetupPanel() {
               <div className="rounded-2xl border border-teal-200 bg-white p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-950">Mes calques enregistrés</h3>
+                    <h3 className="text-sm font-semibold text-slate-950">{t("Mes calques enregistrés")}</h3>
                     <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                      Réutilise un calque DroMap ou GeoJSON de ta bibliothèque personnelle sans quitter l’éditeur.
+                      {t("Réutilise un calque DroMap ou GeoJSON de ta bibliothèque personnelle sans quitter l’éditeur.")}
                     </p>
                   </div>
                   <button
@@ -1877,7 +1877,7 @@ export function ExportSetupPanel() {
                     }}
                     className="shrink-0 rounded-xl border border-teal-300 bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800 transition hover:bg-teal-100"
                   >
-                    Ouvrir mes calques
+                    {t("Ouvrir mes calques")}
                   </button>
                 </div>
               </div>
@@ -1901,36 +1901,36 @@ export function ExportSetupPanel() {
             <section role="dialog" aria-modal="true" aria-labelledby="dromap-project-import-title" className="dromap-dialog-surface w-full max-w-2xl border border-slate-200 bg-white">
               <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
                 <div>
-                  <div className="text-xs font-black uppercase tracking-wide text-emerald-700">Projet DroMap analysé</div>
-                  <h3 id="dromap-project-import-title" className="mt-1 text-lg font-black text-slate-950">Ajouter ce contenu au projet courant ?</h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">Le projet actuel reste la base. Aucun fond ni aucune zone n’est remplacé sans ton choix explicite.</p>
+                  <div className="text-xs font-black uppercase tracking-wide text-emerald-700">{t("Projet DroMap analysé")}</div>
+                  <h3 id="dromap-project-import-title" className="mt-1 text-lg font-black text-slate-950">{t("Ajouter ce contenu au projet courant ?")}</h3>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">{t("Le projet actuel reste la base. Aucun fond ni aucune zone n’est remplacé sans ton choix explicite.")}</p>
                 </div>
-                <button type="button" onClick={() => setPendingProjectImport(null)} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-lg text-slate-500 hover:bg-slate-100" aria-label="Annuler l’import">×</button>
+                <button type="button" onClick={() => setPendingProjectImport(null)} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-lg text-slate-500 hover:bg-slate-100" aria-label={t("Annuler l’import")}>×</button>
               </header>
               <div className="p-5">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Fichier</div><div className="mt-1 text-lg font-black text-slate-950">{formatImportFileSize(pendingProjectImport.fileSizeBytes)}</div></div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Objets</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.features.length.toLocaleString("fr-FR")}</div></div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Calques DroMap</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.layers.length.toLocaleString("fr-FR")}</div></div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Calques GeoJSON</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.geoJsonLayers.length.toLocaleString("fr-FR")}</div></div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Fichier")}</div><div className="mt-1 text-lg font-black text-slate-950">{formatImportFileSize(pendingProjectImport.fileSizeBytes)}</div></div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Objets")}</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.features.length.toLocaleString("fr-FR")}</div></div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Calques DroMap")}</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.layers.length.toLocaleString("fr-FR")}</div></div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Calques GeoJSON")}</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.geoJsonLayers.length.toLocaleString("fr-FR")}</div></div>
                 </div>
                 {pendingProjectImport.warnings.length > 0 ? (
                   <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                    <div className="font-black">À savoir avant l’ajout</div>
+                    <div className="font-black">{t("À savoir avant l’ajout")}</div>
                     <ul className="mt-2 list-disc space-y-1 pl-5">
                       {pendingProjectImport.warnings.map((warning) => <li key={warning}>{warning}</li>)}
                     </ul>
                   </div>
                 ) : null}
                 <div className="mt-4 rounded-xl border border-slate-200 p-4">
-                  <div className="text-sm font-black text-slate-950">Conserver ou reprendre le contexte du fichier</div>
-                  <label className="mt-3 flex items-start gap-3 text-sm text-slate-700"><input type="checkbox" checked={useImportedBasemap} onChange={(event) => setUseImportedBasemap(event.target.checked)} className="mt-0.5 h-4 w-4" /><span><strong>Utiliser le fond du projet importé</strong><br/><span className="text-xs text-slate-500">Sinon le fond actuel est conservé.</span></span></label>
-                  <label className="mt-3 flex items-start gap-3 text-sm text-slate-700"><input type="checkbox" checked={useImportedWorkspace} onChange={(event) => setUseImportedWorkspace(event.target.checked)} className="mt-0.5 h-4 w-4" /><span><strong>Utiliser la zone de travail du projet importé</strong><br/><span className="text-xs text-slate-500">Sinon les éléments hors de la zone actuelle sont conservés mais peuvent rester masqués.</span></span></label>
+                  <div className="text-sm font-black text-slate-950">{t("Conserver ou reprendre le contexte du fichier")}</div>
+                  <label className="mt-3 flex items-start gap-3 text-sm text-slate-700"><input type="checkbox" checked={useImportedBasemap} onChange={(event) => setUseImportedBasemap(event.target.checked)} className="mt-0.5 h-4 w-4" /><span><strong>{t("Utiliser le fond du projet importé")}</strong><br/><span className="text-xs text-slate-500">{t("Sinon le fond actuel est conservé.")}</span></span></label>
+                  <label className="mt-3 flex items-start gap-3 text-sm text-slate-700"><input type="checkbox" checked={useImportedWorkspace} onChange={(event) => setUseImportedWorkspace(event.target.checked)} className="mt-0.5 h-4 w-4" /><span><strong>{t("Utiliser la zone de travail du projet importé")}</strong><br/><span className="text-xs text-slate-500">{t("Sinon les éléments hors de la zone actuelle sont conservés mais peuvent rester masqués.")}</span></span></label>
                 </div>
               </div>
               <footer className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4">
-                <button type="button" onClick={() => setPendingProjectImport(null)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100">Annuler</button>
-                <button type="button" onClick={confirmPendingProjectImport} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-black text-white hover:bg-emerald-500">Ajouter au projet</button>
+                <button type="button" onClick={() => setPendingProjectImport(null)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100">{t("Annuler")}</button>
+                <button type="button" onClick={confirmPendingProjectImport} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-black text-white hover:bg-emerald-500">{t("Ajouter au projet")}</button>
               </footer>
             </section>
           </div>
@@ -1947,17 +1947,16 @@ export function ExportSetupPanel() {
               <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
                 <div>
                   <div className="text-xs font-black uppercase tracking-wide text-sky-700">
-                    GeoJSON analysé
+                    {t("GeoJSON analysé")}
                   </div>
                   <h3
                     id="dromap-geojson-import-choice-title"
                     className="mt-1 text-lg font-black text-slate-950"
                   >
-                    Comment veux-tu l’ajouter ?
+                    {t("Comment veux-tu l’ajouter ?")}
                   </h3>
                   <p className="mt-1 text-sm leading-6 text-slate-600">
-                    Le choix pourra être modifié plus tard depuis l’onglet
-                    Calques lorsque le calque provient d’un GeoJSON.
+                    {t("Le choix pourra être modifié plus tard depuis l’onglet Calques lorsque le calque provient d’un GeoJSON.")}
                   </p>
                 </div>
                 <button
@@ -1967,7 +1966,7 @@ export function ExportSetupPanel() {
                     setPendingGeoJsonImportSummary(null);
                   }}
                   className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-950"
-                  aria-label="Annuler l’import"
+                  aria-label={t("Annuler l’import")}
                 >
                   ×
                 </button>
@@ -1976,32 +1975,32 @@ export function ExportSetupPanel() {
               <div className="p-5">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Entités</div>
+                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Entités")}</div>
                     <div className="mt-1 text-lg font-black text-slate-950">{pendingGeoJsonImport.featureCount.toLocaleString("fr-FR")}</div>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Coordonnées</div>
+                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Coordonnées")}</div>
                     <div className="mt-1 text-lg font-black text-slate-950">{pendingGeoJsonImport.coordinateCount.toLocaleString("fr-FR")}</div>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Précision</div>
-                    <div className="mt-1 text-sm font-black text-slate-950">{GEOJSON_PRECISION_IMPORT_OPTIONS.find((option) => option.value === pendingGeoJsonImport.precisionMode)?.label ?? "Originale"}</div>
+                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Précision")}</div>
+                    <div className="mt-1 text-sm font-black text-slate-950">{GEOJSON_PRECISION_IMPORT_OPTIONS.find((option) => option.value === pendingGeoJsonImport.precisionMode)?.label ?? t("Originale")}</div>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Ignorées</div>
+                    <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Ignorées")}</div>
                     <div className="mt-1 text-lg font-black text-slate-950">{pendingGeoJsonImport.skippedGeometries.toLocaleString("fr-FR")}</div>
                   </div>
                 </div>
 
                 {pendingGeoJsonImportSummary?.progressive ? (
                   <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs leading-5 text-emerald-900">
-                    <strong>Mode lourd automatique activé.</strong>{" "}
-                    {pendingGeoJsonImportSummary.parsedFeatures.toLocaleString("fr-FR")} entité{pendingGeoJsonImportSummary.parsedFeatures > 1 ? "s ont" : " a"} été lue{pendingGeoJsonImportSummary.parsedFeatures > 1 ? "s" : ""} hors du fil principal ; {pendingGeoJsonImportSummary.outsideWorkspaceFeatures.toLocaleString("fr-FR")} située{pendingGeoJsonImportSummary.outsideWorkspaceFeatures > 1 ? "s" : ""} hors de la zone n’ont pas été conservée{pendingGeoJsonImportSummary.outsideWorkspaceFeatures > 1 ? "s" : ""}.
+                    <strong>{t("Mode lourd automatique activé.")}</strong>{" "}
+                    {pendingGeoJsonImportSummary.parsedFeatures.toLocaleString("fr-FR")} {t("entité")}{pendingGeoJsonImportSummary.parsedFeatures > 1 ? t("s ont") : " a"} {t("été lue")}{pendingGeoJsonImportSummary.parsedFeatures > 1 ? "s" : ""} {t("hors du fil principal ;")} {pendingGeoJsonImportSummary.outsideWorkspaceFeatures.toLocaleString("fr-FR")} {t("située")}{pendingGeoJsonImportSummary.outsideWorkspaceFeatures > 1 ? "s" : ""} {t("hors de la zone n’ont pas été conservée")}{pendingGeoJsonImportSummary.outsideWorkspaceFeatures > 1 ? "s" : ""}.
                     {pendingGeoJsonImportSummary.automaticallyOptimized
-                      ? " La précision légère a été sélectionnée automatiquement."
+                      ? t("La précision légère a été sélectionnée automatiquement.")
                       : ""}
                     {pendingGeoJsonImportSummary.serverProcessingCandidate
-                      ? " Le traitement local a suffi : aucune donnée n’a été envoyée au serveur."
+                      ? t("Le traitement local a suffi : aucune donnée n’a été envoyée au serveur.")
                       : ""}
                   </div>
                 ) : null}
@@ -2013,14 +2012,13 @@ export function ExportSetupPanel() {
                     className="rounded-2xl border-2 border-sky-300 bg-sky-50 p-4 text-left transition hover:border-sky-500 hover:bg-sky-100"
                   >
                     <div className="text-sm font-black text-sky-950">
-                      Conserver comme calque GeoJSON
+                      {t("Conserver comme calque GeoJSON")}
                     </div>
                     <p className="mt-2 text-xs leading-5 text-sky-800">
-                      Recommandé pour les fichiers volumineux. Les données
-                      restent regroupées, rapides, stylisables et exportables.
+                      {t("Recommandé pour les fichiers volumineux. Les données restent regroupées, rapides, stylisables et exportables.")}
                     </p>
                     <span className="mt-3 inline-flex rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-black text-white">
-                      Ajouter le calque léger
+                      {t("Ajouter le calque léger")}
                     </span>
                   </button>
 
@@ -2040,21 +2038,19 @@ export function ExportSetupPanel() {
                     ].join(" ")}
                   >
                     <div className="text-sm font-black text-slate-950">
-                      Transformer en objets DroMap
+                      {t("Transformer en objets DroMap")}
                     </div>
                     <p className="mt-2 text-xs leading-5 text-slate-700">
-                      Chaque entité devient modifiable individuellement. Ce
-                      mode est plus puissant, mais plus lourd.
+                      {t("Chaque entité devient modifiable individuellement. Ce mode est plus puissant, mais plus lourd.")}
                     </p>
                     {pendingGeoJsonImport.featureCount >=
                     GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD ? (
                       <div className="mt-2 rounded-lg bg-amber-100 px-2 py-1.5 text-[11px] font-bold text-amber-900">
-                        Conversion désactivée : créer autant d’objets séparés
-                        risquerait de bloquer le navigateur.
+                        {t("Conversion désactivée : créer autant d’objets séparés risquerait de bloquer le navigateur.")}
                       </div>
                     ) : null}
                     <span className="mt-3 inline-flex rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-black text-white">
-                      Créer les objets
+                      {t("Créer les objets")}
                     </span>
                   </button>
                 </div>
@@ -2095,7 +2091,7 @@ export function ExportSetupPanel() {
                 disabled={publicationPreparing}
                 className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-black text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-60"
               >
-                {publicationPreparing ? "Préparation…" : "Publier"}
+                {publicationPreparing ? t("Préparation…") : t("Publier")}
               </button>
             ) : null}
 
@@ -2105,7 +2101,7 @@ export function ExportSetupPanel() {
               onClick={closeExportPanel}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 hover:bg-slate-100"
             >
-              {productRuntimeEnabled ? "Retour à l’éditeur" : "Fermer"}
+              {productRuntimeEnabled ? t("Retour à l’éditeur") : t("Fermer")}
             </button>
           </div>
         </header>
@@ -2136,7 +2132,7 @@ export function ExportSetupPanel() {
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 id="dromap-export-quality-title" className="text-base font-semibold text-slate-950">
-                  Qualité de l’export{" "}
+                  {t("Qualité de l’export")}{" "}
                   {getVisualExportFormatLabel(pendingVisualExportFormat)}
                 </h3>
                 <button
@@ -2145,14 +2141,14 @@ export function ExportSetupPanel() {
                   disabled={isVisualExportBusy}
                   className="shrink-0 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Annuler
+                  {t("Annuler")}
                 </button>
               </div>
 
               <div className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
-                Fond actuel :{" "}
+                {t("Fond actuel :")}{" "}
                 <span className="font-semibold text-slate-900">
-                  {basemap.label}
+                  {t(basemap.label)}
                 </span>
                 {highQualityBasemapExplanation ? `. ${highQualityBasemapExplanation}` : null}
               </div>
@@ -2182,20 +2178,20 @@ export function ExportSetupPanel() {
                       ].join(" ")}
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <div className="font-semibold">{option.label}</div>
+                        <div className="font-semibold">{t(option.label)}</div>
                         {option.value !== "standard" &&
                         !supportsHighQualityBasemapExport ? (
                           <span className="text-[11px] font-medium text-slate-600">
-                            Indisponible pour ce fond
+                            {t("Indisponible pour ce fond")}
                           </span>
                         ) : option.value !== "standard" &&
                           !capabilities.canExportHighQuality ? (
                           <span className="text-[11px] font-medium text-teal-800">
-                            Plus, Pro ou Export Max
+                            {t("Plus, Pro ou Export Max")}
                           </span>
                         ) : null}
                       </div>
-                      <div className="mt-0.5 text-xs leading-relaxed">{option.description}</div>
+                      <div className="mt-0.5 text-xs leading-relaxed">{t(option.description)}</div>
                     </button>
                   );
                 })}
@@ -2209,15 +2205,15 @@ export function ExportSetupPanel() {
             <div className="space-y-4">
               {sourceAttribution?.kind === "public-map" ? (
                 <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-950 shadow-sm">
-                  <div className="font-black">Crédit du créateur</div>
+                  <div className="font-black">{t("Crédit du créateur")}</div>
                   <p className="mt-1 text-xs leading-5 text-teal-800">
-                    Cette carte provient de « {sourceAttribution.creatorName} ».
+                    {t("Cette carte provient de «")} {sourceAttribution.creatorName} ».
                     {sourceAttribution.allowRemoval
-                      ? " Le créateur autorise le déplacement ou la suppression de cette mention."
-                      : " La mention doit rester visible, mais tu peux la déplacer."}
+                      ? t("Le créateur autorise le déplacement ou la suppression de cette mention.")
+                      : t("La mention doit rester visible, mais tu peux la déplacer.")}
                   </p>
                   <div className="mt-3 rounded-lg border border-teal-200 bg-white/80 px-2.5 py-2 text-[11px] font-semibold leading-5 text-teal-900">
-                    Le nom apparaît directement sur le rendu final. Glisse « {sourceAttribution.creatorName} » sur la carte pour le placer exactement où tu veux.
+                    {t("Le nom apparaît directement sur le rendu final. Glisse «")} {sourceAttribution.creatorName} {t("» sur la carte pour le placer exactement où tu veux.")}
                   </div>
                   {sourceAttribution.allowRemoval ? (
                     <label className="mt-3 flex items-start gap-2 text-xs font-semibold text-teal-900">
@@ -2231,11 +2227,11 @@ export function ExportSetupPanel() {
                         }}
                         className="mt-0.5 h-4 w-4 accent-teal-600"
                       />
-                      Afficher « {sourceAttribution.creatorName} » sur le rendu final et les exports
+                      {t("Afficher «")} {sourceAttribution.creatorName} {t("» sur le rendu final et les exports")}
                     </label>
                   ) : (
                     <div className="mt-3 rounded-lg border border-teal-200 bg-white/80 px-2.5 py-2 text-[11px] font-bold leading-5 text-teal-900">
-                      Mention obligatoire sur le rendu final et les exports visuels.
+                      {t("Mention obligatoire sur le rendu final et les exports visuels.")}
                     </div>
                   )}
                 </div>
@@ -2247,16 +2243,16 @@ export function ExportSetupPanel() {
                   onClick={handleShowRenderedPreview}
                   disabled={!workspaceBounds || isGeneratingPreview}
                   className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-slate-300"
-                  title="Générer un aperçu du rendu final sans téléchargement"
+                  title={t("Générer un aperçu du rendu final sans téléchargement")}
                 >
                   {isGeneratingPreview
-                    ? "Génération du rendu..."
-                    : "Voir le rendu"}
+                    ? t("Génération du rendu...")
+                    : t("Voir le rendu")}
                 </button>
 
                 {showDromapGuestWatermark ? (
                   <DromapButton fullWidth onClick={editGuestWatermark}>
-                    Modifier la mention DroMap
+                    {t("Modifier la mention DroMap")}
                   </DromapButton>
                 ) : null}
 
@@ -2268,7 +2264,7 @@ export function ExportSetupPanel() {
                     className="flex w-full items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800 transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
                     aria-expanded={isDownloadMenuOpen}
                   >
-                    <span>Télécharger</span>
+                    <span>{t("Télécharger")}</span>
                     <span aria-hidden="true">
                       {isDownloadMenuOpen ? "▴" : "▾"}
                     </span>
@@ -2283,7 +2279,7 @@ export function ExportSetupPanel() {
                           disabled={isVisualExportBusy}
                           className="rounded-lg bg-teal-600 px-2 py-2 text-xs font-semibold text-white hover:bg-teal-500 disabled:bg-slate-300"
                         >
-                          {isDownloadingPng ? "PNG..." : "PNG"}
+                          {isDownloadingPng ? t("PNG...") : "PNG"}
                         </button>
                         <button
                           type="button"
@@ -2299,7 +2295,7 @@ export function ExportSetupPanel() {
                           disabled={isVisualExportBusy}
                           className="rounded-lg bg-teal-600 px-2 py-2 text-xs font-semibold text-white hover:bg-teal-500 disabled:bg-slate-300"
                         >
-                          {isDownloadingWebp ? "WebP..." : `WebP${capabilities.canExportOtherVisualFormats ? "" : " 🔒"}`}
+                          {isDownloadingWebp ? t("WebP...") : t("WebP{0}", capabilities.canExportOtherVisualFormats ? "" : " 🔒")}
                         </button>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -2309,7 +2305,7 @@ export function ExportSetupPanel() {
                           disabled={isVisualExportBusy}
                           className="rounded-lg border border-teal-200 bg-white px-2 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:bg-slate-100 disabled:text-slate-400"
                         >
-                          {isDownloadingPdf ? "PDF..." : `PDF${capabilities.canExportOtherVisualFormats ? "" : " 🔒"}`}
+                          {isDownloadingPdf ? t("PDF...") : t("PDF{0}", capabilities.canExportOtherVisualFormats ? "" : " 🔒")}
                         </button>
                         <button
                           type="button"
@@ -2317,7 +2313,7 @@ export function ExportSetupPanel() {
                           disabled={isVisualExportBusy}
                           className="rounded-lg border border-teal-200 bg-white px-2 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:bg-slate-100 disabled:text-slate-400"
                         >
-                          {isDownloadingSvg ? "SVG..." : `SVG${capabilities.canExportOtherVisualFormats ? "" : " 🔒"}`}
+                          {isDownloadingSvg ? t("SVG...") : t("SVG{0}", capabilities.canExportOtherVisualFormats ? "" : " 🔒")}
                         </button>
                       </div>
                     </div>
@@ -2335,7 +2331,7 @@ export function ExportSetupPanel() {
                     className="flex w-full items-center justify-between rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50"
                     aria-expanded={isDataExportMenuOpen}
                   >
-                    <span>Exporter les données</span>
+                    <span>{t("Exporter les données")}</span>
                     <span aria-hidden="true">
                       {isDataExportMenuOpen ? "▴" : "▾"}
                     </span>
@@ -2349,7 +2345,7 @@ export function ExportSetupPanel() {
                         disabled={!workspaceBounds || isDownloadingJson}
                         className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:bg-slate-100 disabled:text-slate-400"
                       >
-                        {isDownloadingJson ? "Projet..." : `Projet JSON${capabilities.canExportProjectData ? "" : " 🔒"}`}
+                        {isDownloadingJson ? t("Projet...") : `Projet JSON${capabilities.canExportProjectData ? "" : " 🔒"}`}
                       </button>
                       <button
                         type="button"
@@ -2360,7 +2356,7 @@ export function ExportSetupPanel() {
                         }
                         className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:bg-slate-100 disabled:text-slate-400"
                       >
-                        {isDownloadingCsv ? "CSV..." : `CSV${capabilities.canExportProjectData ? "" : " 🔒"}`}
+                        {isDownloadingCsv ? t("CSV...") : t("CSV{0}", capabilities.canExportProjectData ? "" : " 🔒")}
                       </button>
                       <button
                         type="button"
@@ -2373,7 +2369,7 @@ export function ExportSetupPanel() {
                         }
                         className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 disabled:bg-slate-100 disabled:text-slate-400"
                       >
-                        {isDownloadingGeoJson ? "GeoJSON..." : `GeoJSON${capabilities.canExportProjectData ? "" : " 🔒"}`}
+                        {isDownloadingGeoJson ? t("GeoJSON...") : t("GeoJSON{0}", capabilities.canExportProjectData ? "" : " 🔒")}
                       </button>
                     </div>
                   ) : null}
@@ -2383,7 +2379,7 @@ export function ExportSetupPanel() {
                   htmlFor="export-format"
                   className="mb-1.5 block text-sm font-medium text-slate-900"
                 >
-                  Format de la carte
+                  {t("Format de la carte")}
                 </label>
                 <select
                   id="export-format"
@@ -2395,7 +2391,7 @@ export function ExportSetupPanel() {
                 >
                   {EXPORT_FORMAT_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label}
+                      {t(option.label)}
                     </option>
                   ))}
                 </select>
@@ -2406,7 +2402,7 @@ export function ExportSetupPanel() {
                   htmlFor="export-legend-position"
                   className="mb-1.5 block text-sm font-medium text-slate-900"
                 >
-                  Position de la légende
+                  {t("Position de la légende")}
                 </label>
                 <select
                   id="export-legend-position"
@@ -2420,7 +2416,7 @@ export function ExportSetupPanel() {
                 >
                   {LEGEND_POSITION_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label}
+                      {t(option.label)}
                     </option>
                   ))}
                 </select>
@@ -2428,12 +2424,12 @@ export function ExportSetupPanel() {
 
               <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                 <div className="mb-3 text-sm font-medium text-slate-900">
-                  Apparence de la légende
+                  {t("Apparence de la légende")}
                 </div>
 
                 {legendPosition === "map" ? (
                   <label className="mb-3 grid gap-1 text-xs font-medium text-slate-700">
-                    <span>Opacité du fond · {Math.round(legendMapBackgroundOpacity * 100)} %</span>
+                    <span>{t("Opacité du fond ·")} {Math.round(legendMapBackgroundOpacity * 100)} %</span>
                     <input type="range" min={0} max={100}
                       value={Math.round(legendMapBackgroundOpacity * 100)}
                       onChange={(event) => setLegendMapBackgroundOpacity(event.currentTarget.valueAsNumber / 100)} />
@@ -2445,9 +2441,9 @@ export function ExportSetupPanel() {
                   onClick={() => {
                     if (!capabilities.canUseAdvancedLegend) {
                       requestRestriction({
-                        title: "Édition avancée de la légende réservée",
+                        title: t("Édition avancée de la légende réservée"),
                         description:
-                          "Créez un compte pour modifier chaque figuré, régler les espacements et organiser des sous-titres avancés. Votre projet actuel sera conservé.",
+                          t("Créez un compte pour modifier chaque figuré, régler les espacements et organiser des sous-titres avancés. Votre projet actuel sera conservé."),
                       });
                       return;
                     }
@@ -2457,11 +2453,11 @@ export function ExportSetupPanel() {
                   className="mb-4 flex w-full items-center justify-between rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-left text-sm font-bold text-teal-800 transition hover:bg-teal-100"
                   title={
                     capabilities.canUseAdvancedLegend
-                      ? "Ouvrir l’édition avancée de la légende"
-                      : "Compte requis pour l’édition avancée de la légende"
+                      ? t("Ouvrir l’édition avancée de la légende")
+                      : t("Compte requis pour l’édition avancée de la légende")
                   }
                 >
-                  <span>Édition avancée de la légende</span>
+                  <span>{t("Édition avancée de la légende")}</span>
                   <span aria-hidden="true">
                     {capabilities.canUseAdvancedLegend ? "→" : "🔒"}
                   </span>
@@ -2471,7 +2467,7 @@ export function ExportSetupPanel() {
                   {legendPosition !== "map" ? (
                     <div>
                       <div className="mb-1 block text-xs font-medium text-slate-700">
-                        Couleur de fond
+                        {t("Couleur de fond")}
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -2500,7 +2496,7 @@ export function ExportSetupPanel() {
                         htmlFor="export-legend-symbol-size"
                         className="font-medium text-slate-700"
                       >
-                        Taille des figurés
+                        {t("Taille des figurés")}
                       </label>
 
                       <span className="font-semibold tabular-nums text-slate-500">
@@ -2531,7 +2527,7 @@ export function ExportSetupPanel() {
                         htmlFor="export-legend-title-font-size"
                         className="font-medium text-slate-700"
                       >
-                        Taille du titre
+                        {t("Taille du titre")}
                       </label>
 
                       <span className="text-slate-500">
@@ -2565,7 +2561,7 @@ export function ExportSetupPanel() {
                         htmlFor="export-legend-item-font-size"
                         className="font-medium text-slate-700"
                       >
-                        Taille des entrées
+                        {t("Taille des entrées")}
                       </label>
 
                       <span className="text-slate-500">
@@ -2599,7 +2595,7 @@ export function ExportSetupPanel() {
                         htmlFor="export-legend-section-title-font-size"
                         className="font-medium text-slate-700"
                       >
-                        Taille des sous-titres
+                        {t("Taille des sous-titres")}
                       </label>
 
                       <span className="text-slate-500">
@@ -2635,7 +2631,7 @@ export function ExportSetupPanel() {
                   onClick={resetExportLegendConfig}
                   className="mt-2 rounded-lg border border-teal-200 bg-white px-2.5 py-1.5 text-xs font-medium text-teal-800 hover:bg-teal-50"
                 >
-                  Réinitialiser la légende
+                  {t("Réinitialiser la légende")}
                 </button>
               </div>
 
@@ -2650,7 +2646,7 @@ export function ExportSetupPanel() {
           <main className="relative min-h-0 min-w-0 bg-slate-100 p-2">
             {isExportPanelOpen && retiringPreview ? (
               <p role="status" className="absolute inset-0 grid place-items-center text-sm text-slate-600">
-                Préparation de l’aperçu…
+                {t("Préparation de l’aperçu…")}
               </p>
             ) : null}
             <div className="h-full" style={retiringPreview ? { visibility: "hidden" } : undefined} inert={retiringPreview}>
@@ -2671,12 +2667,12 @@ export function ExportSetupPanel() {
               <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
                 <div>
                   <h3 className="text-base font-semibold text-slate-950">
-                    Aperçu du rendu PNG
+                    {t("Aperçu du rendu PNG")}
                   </h3>
                   <p className="mt-1 text-sm text-slate-600">
                     {capabilities.canExportHighQuality
-                      ? "Aperçu généré en qualité nette, identique au niveau de détail attendu pour l’export."
-                      : "Aperçu généré en qualité légère pour vérifier l’agencement final avant téléchargement PNG ou PDF."}
+                      ? t("Aperçu généré en qualité nette, identique au niveau de détail attendu pour l’export.")
+                      : t("Aperçu généré en qualité légère pour vérifier l’agencement final avant téléchargement PNG ou PDF.")}
                   </p>
                 </div>
 
@@ -2685,7 +2681,7 @@ export function ExportSetupPanel() {
                   onClick={() => setRenderPreviewUrl(null)}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 hover:bg-slate-100"
                 >
-                  Fermer
+                  {t("Fermer")}
                 </button>
               </header>
 
@@ -2693,7 +2689,7 @@ export function ExportSetupPanel() {
                 <div className="relative inline-block max-w-full">
                   <img
                     src={renderPreviewUrl}
-                    alt="Aperçu du rendu PNG DroMap"
+                    alt={t("Aperçu du rendu PNG DroMap")}
                     className="block max-h-[calc(100dvh-10rem)] max-w-full rounded border border-slate-300 bg-white object-contain shadow-lg"
                     draggable={false}
                   />
@@ -2715,12 +2711,12 @@ export function ExportSetupPanel() {
 
         <DromapDialog
           open={isExportPanelOpen && firstDownloadWarningOpen}
-          title="Premier téléchargement de cette carte"
-          description="Après le premier téléchargement de l’Export Max acheté à l’unité, la zone de travail de ce projet sera définitivement verrouillée. Tu pourras toujours modifier les objets, la légende et le rendu, puis retélécharger la carte."
+          title={t("Premier téléchargement de cette carte")}
+          description={t("Après le premier téléchargement de l’Export Max acheté à l’unité, la zone de travail de ce projet sera définitivement verrouillée. Tu pourras toujours modifier les objets, la légende et le rendu, puis retélécharger la carte.")}
           onClose={() => setFirstDownloadWarningOpen(false)}
           footer={
             <>
-              <DromapButton onClick={() => setFirstDownloadWarningOpen(false)}>Annuler</DromapButton>
+              <DromapButton onClick={() => setFirstDownloadWarningOpen(false)}>{t("Annuler")}</DromapButton>
               <DromapButton
                 variant="primary"
                 onClick={() => {
@@ -2730,21 +2726,21 @@ export function ExportSetupPanel() {
                   setIsDownloadMenuOpen(true);
                 }}
               >
-                Continuer
+                {t("Continuer")}
               </DromapButton>
             </>
           }
         >
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-            <strong>Important :</strong> le verrouillage n’est appliqué qu’après la réussite du premier téléchargement. Si tu annules maintenant, la zone reste modifiable.
+            <strong>{t("Important :")}</strong> {t("le verrouillage n’est appliqué qu’après la réussite du premier téléchargement. Si tu annules maintenant, la zone reste modifiable.")}
           </div>
         </DromapDialog>
 
         {isExportPanelOpen && guestWatermarkDraft ? (
           <DromapDialog
             open
-            title="Modifier la mention DroMap"
-            description="Personnalise le texte autour de DroMap. Tu peux laisser les deux champs vides."
+            title={t("Modifier la mention DroMap")}
+            description={t("Personnalise le texte autour de DroMap. Tu peux laisser les deux champs vides.")}
             onClose={() => setGuestWatermarkDraft(null)}
             footer={
               <>
@@ -2754,7 +2750,7 @@ export function ExportSetupPanel() {
                     setGuestWatermarkOfferOpen(true);
                   }}
                 >
-                  Retirer la mention
+                  {t("Retirer la mention")}
                 </DromapButton>
                 <DromapButton
                   variant="primary"
@@ -2764,14 +2760,14 @@ export function ExportSetupPanel() {
                     setGuestWatermarkDraft(null);
                   }}
                 >
-                  Appliquer
+                  {t("Appliquer")}
                 </DromapButton>
               </>
             }
           >
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1 text-sm font-medium text-slate-700">
-                Texte avant DroMap
+                {t("Texte avant DroMap")}
                 <input
                   type="text"
                   className="min-w-0 rounded-lg border border-slate-300 px-3 py-2"
@@ -2783,7 +2779,7 @@ export function ExportSetupPanel() {
                 />
               </label>
               <label className="grid gap-1 text-sm font-medium text-slate-700">
-                Texte après DroMap
+                {t("Texte après DroMap")}
                 <input
                   type="text"
                   className="min-w-0 rounded-lg border border-slate-300 px-3 py-2"
@@ -2803,43 +2799,43 @@ export function ExportSetupPanel() {
 
         <DromapDialog
           open={isExportPanelOpen && guestWatermarkOfferOpen}
-          title="Retirer la mention DroMap"
-          description="Choisis l’option qui correspond à ton usage. Ton projet actuel reste conservé pendant la création du compte."
+          title={t("Retirer la mention DroMap")}
+          description={t("Choisis l’option qui correspond à ton usage. Ton projet actuel reste conservé pendant la création du compte.")}
           onClose={() => setGuestWatermarkOfferOpen(false)}
           maxWidthClassName="max-w-xl"
           footer={
             <>
               <DromapButton onClick={() => setGuestWatermarkOfferOpen(false)}>
-                Continuer avec la mention
+                {t("Continuer avec la mention")}
               </DromapButton>
               <DromapButton
                 variant="secondary"
                 onClick={() => goToGuestOffer("single-map")}
               >
-                Acheter cette carte — 3 €
+                {t("Acheter cette carte — 3 €")}
               </DromapButton>
               <DromapButton
                 variant="primary"
                 onClick={() => goToGuestOffer("subscription")}
               >
-                Voir les abonnements
+                {t("Voir les abonnements")}
               </DromapButton>
             </>
           }
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <div className="text-sm font-black text-slate-950">Export Max à l’unité</div>
+              <div className="text-sm font-black text-slate-950">{t("Export Max à l’unité")}</div>
               <div className="mt-1 text-2xl font-black text-slate-950">3 €</div>
               <p className="mt-2 text-sm leading-6 text-slate-600">
-                Débloque les formats visuels, la qualité maximale, le détail du fond et les écritures du fond pour cette carte, sans abonnement.
+                {t("Débloque les formats visuels, la qualité maximale, le détail du fond et les écritures du fond pour cette carte, sans abonnement.")}
               </p>
             </div>
             <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4">
-              <div className="text-sm font-black text-teal-950">Plus ou Pro</div>
-              <div className="mt-1 text-2xl font-black text-teal-950">À partir de 7 €/mois</div>
+              <div className="text-sm font-black text-teal-950">{t("Plus ou Pro")}</div>
+              <div className="mt-1 text-2xl font-black text-teal-950">{t("À partir de 7 €/mois")}</div>
               <p className="mt-2 text-sm leading-6 text-teal-900/80">
-                Débloque les exports supérieurs et les fonctions premium prévues par la formule choisie.
+                {t("Débloque les exports supérieurs et les fonctions premium prévues par la formule choisie.")}
               </p>
             </div>
           </div>

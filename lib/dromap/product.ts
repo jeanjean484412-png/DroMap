@@ -1,3 +1,4 @@
+import { fr } from "./i18n/fr";
 import { DEFAULT_BASEMAP_ZONE_COLOR, type DromapBasemapId } from "@/lib/dromap/basemap";
 import { DROMAP_BETA } from "@/lib/dromap/release-mode";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
@@ -218,16 +219,12 @@ export function createDefaultProjectSetup(
 export function getProjectStatusLabel(
   project: DromapProject,
   mode: DromapUserMode,
+  labels: typeof fr.status = fr.status,
 ) {
-  if (project.status === "saving") return "Enregistrement…";
-  if (project.status === "unsaved") {
-    return mode === "guest"
-      ? "Enregistré sur cet appareil"
-      : "Synchronisation en attente";
-  }
-  if (project.status === "sync-pending") return "Synchronisation en attente";
-  if (project.status === "setup-incomplete") return "Configuration incomplète";
-  if (project.status === "trashed") return "Dans la corbeille";
-  if (mode === "guest") return "Enregistré sur cet appareil";
-  return "Enregistré";
+  if (project.status === "saving") return labels.saving;
+  if (project.status === "unsaved") return mode === "guest" ? labels.local : labels.pending;
+  if (project.status === "sync-pending") return labels.pending;
+  if (project.status === "setup-incomplete") return labels.incomplete;
+  if (project.status === "trashed") return labels.trashed;
+  return mode === "guest" ? labels.local : labels.saved;
 }

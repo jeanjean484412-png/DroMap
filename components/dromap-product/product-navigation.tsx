@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
@@ -11,13 +12,13 @@ import { DromapLogoMark } from "./dromap-brand";
 import styles from "./product-navigation.module.css";
 
 const LINKS = [
-  { href: "/dashboard", label: "Mes projets", icon: "projects" },
-  { href: "/library", label: "Cartes publiques", icon: "public" },
-  { href: "/trash", label: "Corbeille", icon: "trash" },
-  { href: "/help", label: "Centre d’aide", icon: "help" },
-  { href: "/pricing", label: "Formules", icon: "pricing" },
-  { href: "/account", label: "Compte", icon: "account" },
-  { href: "/settings", label: "Paramètres", icon: "settings" },
+  { href: "/dashboard", icon: "projects" },
+  { href: "/library", icon: "public" },
+  { href: "/trash", icon: "trash" },
+  { href: "/help", icon: "help" },
+  { href: "/pricing", icon: "pricing" },
+  { href: "/account", icon: "account" },
+  { href: "/settings", icon: "settings" },
 ] as const;
 
 type NavigationIconKind = (typeof LINKS)[number]["icon"] | "contact";
@@ -151,6 +152,7 @@ function NavigationLink({
 }
 
 export function DromapProductNavigation() {
+  const { language, messages: { nav } } = useLanguage();
   const pathname = usePathname();
   const userMode = useDromapProductStore((state) => state.userMode);
   const accountName = useDromapProductStore((state) => state.accountName);
@@ -178,8 +180,8 @@ export function DromapProductNavigation() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-[3000] flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm lg:hidden">
-        <Link href="/accueil" className="flex items-center gap-2" aria-label="Accueil DroMap">
+      <header lang={language} className="fixed inset-x-0 top-0 z-[3000] flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm lg:hidden">
+        <Link href={`/${language}`} className="flex items-center gap-2" aria-label={nav.home}>
           <span className="grid h-10 w-10 place-items-center rounded-xl border border-[#b9ddd7] bg-[#e9f6f3]">
             <DromapLogoMark className="h-8 w-8 object-contain" />
           </span>
@@ -189,7 +191,7 @@ export function DromapProductNavigation() {
           type="button"
           onClick={() => setMobileOpen(true)}
           className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-white text-xl font-black text-slate-800"
-          aria-label="Ouvrir la navigation"
+          aria-label={nav.open}
           aria-expanded={mobileOpen}
         >
           ☰
@@ -201,32 +203,33 @@ export function DromapProductNavigation() {
           type="button"
           className="fixed inset-0 z-[3100] bg-slate-950/55 backdrop-blur-[1px] lg:hidden"
           onClick={() => setMobileOpen(false)}
-          aria-label="Fermer la navigation"
+          aria-label={nav.close}
         />
       ) : null}
 
       <aside
+        lang={language}
         className={[
-          "fixed inset-y-0 left-0 z-[3200] flex w-[min(20rem,calc(100vw-3rem))] shrink-0 flex-col border-r border-slate-200 bg-slate-950 text-white shadow-2xl transition-transform duration-200 lg:static lg:z-auto lg:w-64 lg:translate-x-0 lg:shadow-none",
+          "fixed inset-y-0 left-0 z-[3200] flex w-[min(20rem,calc(100vw-3rem))] shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-950 text-white shadow-2xl transition-transform duration-200 lg:static lg:z-auto lg:w-64 lg:translate-x-0 lg:shadow-none",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         ].join(" ")}
       >
         <div className="border-b border-white/10 px-5 py-5">
           <div className="flex items-center justify-between gap-3">
-            <Link href="/accueil" onClick={() => setMobileOpen(false)} className="flex items-center gap-3" aria-label="Accueil DroMap">
+            <Link href={`/${language}`} onClick={() => setMobileOpen(false)} className="flex items-center gap-3" aria-label={nav.home}>
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-[#b9ddd7] bg-[#e9f6f3]">
                 <DromapLogoMark className="h-11 w-11 object-contain" />
               </span>
               <span className="min-w-0">
                 <span className="block text-lg font-black tracking-tight text-white">DroMap</span>
-                <span className="mt-0.5 block text-[11px] leading-4 text-slate-400">Éditeur cartographique</span>
+                <span className="mt-0.5 block text-[11px] leading-4 text-slate-400">{nav.editor}</span>
               </span>
             </Link>
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/15 text-xl text-white lg:hidden"
-              aria-label="Fermer la navigation"
+              aria-label={nav.close}
             >
               ×
             </button>
@@ -235,13 +238,15 @@ export function DromapProductNavigation() {
 
         <nav
           className="space-y-1 p-3"
-          aria-label="Navigation principale"
+          aria-label={nav.main}
           onMouseLeave={() => setHoveredItem(null)}
         >
           {LINKS.slice(0, 4).map((link) => (
             <NavigationLink
               key={link.href}
               {...link}
+              href={link.icon === "pricing" || link.icon === "help" ? `/${language}${link.href}` : link.href}
+              label={nav[link.icon]}
               pathname={pathname}
               hovered={!reduceMotion && hoveredItem === link.icon}
               onHover={setHoveredItem}
@@ -262,13 +267,15 @@ export function DromapProductNavigation() {
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-white/10" aria-hidden="true">
               <NavigationIcon kind="contact" />
             </span>
-            Contact
+            {nav.contact}
           </button>
 
           {LINKS.slice(4).map((link) => (
             <NavigationLink
               key={link.href}
               {...link}
+              href={link.icon === "pricing" || link.icon === "help" ? `/${language}${link.href}` : link.href}
+              label={nav[link.icon]}
               pathname={pathname}
               hovered={!reduceMotion && hoveredItem === link.icon}
               onHover={setHoveredItem}
@@ -279,12 +286,12 @@ export function DromapProductNavigation() {
 
         <div className="mt-auto border-t border-white/10 p-4">
           <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-400">
-            <Link href="/confidentialite" className="transition hover:text-white">Confidentialité</Link>
+            <Link href={`/${language}/confidentialite`} className="transition hover:text-white">{nav.privacy}</Link>
             <span aria-hidden="true">·</span>
-            <Link href="/conditions-generales" className="transition hover:text-white">Conditions</Link>
+            <Link href={`/${language}/conditions-generales`} className="transition hover:text-white">{nav.terms}</Link>
           </div>
           <Link
-            href="/credits"
+            href={`/${language}/credits`}
             className={`mb-3 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold transition ${
               pathname === "/credits" || pathname.startsWith("/credits/")
                 ? "border-white bg-white text-slate-950"
@@ -292,17 +299,17 @@ export function DromapProductNavigation() {
             }`}
           >
             <span aria-hidden="true" className="text-[13px] leading-none">©</span>
-            Crédits
+            {nav.credits}
           </Link>
           <Link
             href="/account"
             onClick={() => setMobileOpen(false)}
-            aria-label={`Ouvrir le compte de ${accountName || "DroMap"}`}
+            aria-label={nav.openAccount(accountName || "DroMap")}
             className="-mx-2 block rounded-xl px-2 py-2 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <span className="block truncate text-sm font-semibold">{accountName}</span>
             <span className="mt-1 block truncate text-xs text-slate-400">
-              {userMode === "guest" ? "Projet temporaire sur cet appareil" : accountEmail ?? "Compte DroMap"}
+              {userMode === "guest" ? nav.guest : accountEmail ?? nav.defaultAccount}
             </span>
           </Link>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import {
@@ -41,6 +42,7 @@ type DromapEditorInspectorProps = {
 export function DromapEditorInspector({
   onCollapsedChange,
 }: DromapEditorInspectorProps = {}) {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<InspectorTab>("selected");
   const [collapsed, setCollapsedState] = useState(false);
 
@@ -118,8 +120,9 @@ export function DromapEditorInspector({
           type="button"
           onClick={() => setCollapsed(false)}
           className="m-1 flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700"
-          title="Déployer l’inspecteur"
-          aria-label="Déployer l’inspecteur"
+          data-inspector-toggle="expand"
+          title={t("Déployer l’inspecteur")}
+          aria-label={t("Déployer l’inspecteur")}
         >
           <InspectorIcon name="expand" />
         </button>
@@ -133,8 +136,8 @@ export function DromapEditorInspector({
                 setCollapsed(false);
               }}
               className={`flex h-10 w-10 items-center justify-center rounded-xl ${activeTab === tab.id ? "bg-teal-50 text-teal-700" : "text-slate-600"}`}
-              title={tab.label}
-              aria-label={tab.label}
+              title={t(tab.label)}
+              aria-label={t(tab.label)}
             >
               <InspectorIcon name={tab.id} />
             </button>
@@ -159,7 +162,7 @@ export function DromapEditorInspector({
       className={`${styles.inspector} relative z-30 flex h-full w-[min(25rem,calc(100vw-5rem))] min-w-0 max-w-none shrink-0 flex-col border-l border-slate-200 bg-white sm:w-[25rem] sm:min-w-[22rem] sm:max-w-[31vw]`}
     >
       <div className="flex shrink-0 items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-2.5 py-2">
-        <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5" role="tablist" aria-label="Inspecteur de la carte">
+        <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5" role="tablist" aria-label={t("Inspecteur de la carte")}>
           {TABS.map((tab) => {
             const active = activeTab === tab.id;
             const badge =
@@ -173,6 +176,7 @@ export function DromapEditorInspector({
               <button
                 key={tab.id}
                 type="button"
+                data-inspector-tab={tab.id}
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
@@ -185,7 +189,7 @@ export function DromapEditorInspector({
               >
                 <InspectorIcon name={tab.id} compact />
                 <span className="flex items-center gap-1 whitespace-nowrap">
-                  {tab.label}
+                  {t(tab.label)}
                   {badge !== null ? (
                     <span className={`rounded-full px-1.5 text-[9px] tabular-nums ${active ? "bg-white/15 text-white" : "bg-slate-200 text-slate-600"}`}>
                       {badge}
@@ -201,8 +205,9 @@ export function DromapEditorInspector({
           type="button"
           onClick={() => setCollapsed(true)}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600"
-          title="Replier l’inspecteur"
-          aria-label="Replier l’inspecteur"
+          data-inspector-toggle="collapse"
+          title={t("Replier l’inspecteur")}
+          aria-label={t("Replier l’inspecteur")}
         >
           <InspectorIcon name="collapse" />
         </button>

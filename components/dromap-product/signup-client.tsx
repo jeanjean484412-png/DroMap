@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -15,6 +16,7 @@ import { PasswordField } from "./password-field";
 import { safeReturnTo } from "@/lib/dromap/safe-return-to";
 
 function SignupForm() {
+  const { language, messages: { signup } } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const activateAccount = useDromapProductStore((state) => state.activateAuthenticatedAccount);
@@ -28,16 +30,29 @@ function SignupForm() {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [confirmationSent, setConfirmationSent] = useState(false);
   const returnTo = safeReturnTo(searchParams.get("returnTo"));
+  const loginUrl = `/${language}/login?returnTo=${encodeURIComponent(returnTo)}`;
+  const otherLanguage = language === "en" ? "fr" : "en";
+  const switchUrl = searchParams.has("returnTo")
+    ? `/${otherLanguage}/signup?returnTo=${encodeURIComponent(returnTo)}`
+    : `/${otherLanguage}/signup`;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError(null);
+    setEmailError(null);
+    if (!firstName.trim()) {
+      setError(signup.firstRequired);
+      return;
+    }
+    if (email.trim().length > 254) {
+      setEmailError(signup.invalid);
+      return;
+    }
     if (password !== confirmPassword) {
-      setError("Les deux mots de passe ne correspondent pas.");
+      setError(signup.mismatch);
       return;
     }
     setLoading(true);
-    setError(null);
-    setEmailError(null);
     const result = await signUpDromapAccount(
       email,
       password,
@@ -45,12 +60,22 @@ function SignupForm() {
       lastName,
       returnTo,
       DROMAP_TERMS_VERSION,
-    );
+      language,
+    ).catch(() => null);
+    if (!result) {
+      setError(signup.unavailable);
+      setLoading(false);
+      return;
+    }
     if (!result.ok || !result.data) {
       if (result.status === 409 && result.data?.code === "email_already_used") {
-        setEmailError(result.error ?? "Cette adresse e-mail est déjà utilisée.");
+        setEmailError(signup.already);
       } else {
-        setError(result.error ?? "Création du compte impossible.");
+        const message = result.status === 429 ? signup.limit
+          : result.status === 503 ? signup.unavailable
+          : result.status === 422 || result.status === 400 ? signup.rejected
+          : signup.failure;
+        setError(language === "fr" ? result.error ?? message : message);
       }
       setLoading(false);
       return;
@@ -65,24 +90,25 @@ function SignupForm() {
       setLoading(false);
       return;
     }
-    setError("Le compte a été créé, mais la connexion n’a pas pu être ouverte.");
+    setError(signup.loginFailed);
     setLoading(false);
   }
 
   if (confirmationSent) {
     return (
       <DromapAuthShell
-        title="Confirme ton adresse e-mail"
-        description="Consulte tes e-mails pour confirmer ton adresse. Si tu possèdes déjà un compte, connecte-toi ou utilise le lien de renvoi de confirmation."
+        language={language}
+        title={signup.confirm}
+        description={signup.confirmIntro}
       >
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900">
-          Le projet que tu utilisais en invité reste conservé sur cet appareil et sera transféré automatiquement dès ta première connexion.
+          {signup.guest}
         </div>
-        <Link href="/resend-confirmation" className="mt-4 block text-center text-sm font-semibold text-teal-700 hover:text-teal-600">
-          E-mail introuvable ou lien expiré ? Renvoyer la confirmation
+        <Link href={`/${language}/resend-confirmation`} className="mt-4 block text-center text-sm font-semibold text-teal-700 hover:text-teal-600">
+          {signup.resend}
         </Link>
-        <Link href={`/login?returnTo=${encodeURIComponent(returnTo)}`} className="mt-5 inline-flex w-full justify-center rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-500">
-          Aller à la connexion
+        <Link href={loginUrl} className="mt-5 inline-flex w-full justify-center rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-500">
+          {signup.goLogin}
         </Link>
       </DromapAuthShell>
     );
@@ -90,16 +116,21 @@ function SignupForm() {
 
   return (
     <DromapAuthShell
-      title="Créer un compte"
-      description="Conserve tes projets en ligne et retrouve-les sur tes autres appareils. Ton projet invité actuel sera transféré automatiquement."
+      language={language}
+      title={signup.title}
+      description={signup.intro}
     >
+      <Link href={switchUrl} hrefLang={otherLanguage} lang={otherLanguage}
+        className="mb-4 block w-fit text-sm font-semibold text-teal-700 hover:underline">
+        {otherLanguage === "en" ? "English" : "Français"}
+      </Link>
       {error ? (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
+        <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
       ) : null}
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-semibold text-slate-800">
-            Prénom
+            {signup.first}
             <input
               type="text"
               autoComplete="given-name"
@@ -110,7 +141,7 @@ function SignupForm() {
             />
           </label>
           <label className="block text-sm font-semibold text-slate-800">
-            Nom
+            {signup.last}
             <input
               type="text"
               autoComplete="family-name"
@@ -121,10 +152,11 @@ function SignupForm() {
           </label>
         </div>
         <label className="block text-sm font-semibold text-slate-800">
-          Adresse e-mail
+          {signup.email}
           <input
             type="email"
             autoComplete="email"
+          maxLength={254}
             required
             value={email}
             onChange={(event) => { setEmail(event.target.value); setEmailError(null); }}
@@ -135,17 +167,19 @@ function SignupForm() {
           {emailError ? <span id="signup-email-error" role="alert" className="mt-1 block text-xs font-normal text-red-700">{emailError}</span> : null}
         </label>
         <PasswordField
-          label="Mot de passe"
+          visibilityLabels={signup}
+          label={signup.password}
           minLength={8}
           autoComplete="new-password"
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         >
-          <span className="mt-1 block text-xs text-slate-500">8 caractères minimum.</span>
+          <span className="mt-1 block text-xs text-slate-500">{signup.minimum}</span>
         </PasswordField>
         <PasswordField
-          label="Confirmer le mot de passe"
+          visibilityLabels={{ show: signup.showRepeat, hide: signup.hideRepeat }}
+          label={signup.repeat}
           minLength={8}
           autoComplete="new-password"
           required
@@ -153,16 +187,23 @@ function SignupForm() {
           onChange={(event) => setConfirmPassword(event.target.value)}
         />
         <p className="text-xs leading-5 text-slate-500">
-          En créant ton compte, tu acceptes les <Link href="/conditions-generales" target="_blank" className="font-bold text-teal-700 hover:underline">conditions générales d’utilisation</Link> et reconnais avoir pris connaissance de la <Link href="/confidentialite" target="_blank" className="font-bold text-teal-700 hover:underline">politique de confidentialité</Link>. Les conditions de vente sont acceptées séparément sur Stripe lorsqu’un paiement est effectué.
+          {signup.accept}{" "}
+          <Link href={`/${language}/conditions-generales`} target="_blank" className="font-bold text-teal-700 hover:underline">
+            {signup.terms}
+          </Link>{" "}
+          {signup.acknowledge}{" "}
+          <Link href={`/${language}/confidentialite`} target="_blank" className="font-bold text-teal-700 hover:underline">
+            {signup.privacy}
+          </Link>. {signup.sales}
         </p>
         <DromapButton type="submit" variant="primary" fullWidth disabled={loading}>
-          {loading ? "Création…" : "Créer mon compte"}
+          {loading ? signup.creating : signup.submit}
         </DromapButton>
       </form>
       <p className="mt-5 text-center text-sm text-slate-600">
-        Déjà un compte ?{" "}
-        <Link href={`/login?returnTo=${encodeURIComponent(returnTo)}`} className="font-bold text-teal-700 hover:text-teal-600">
-          Se connecter
+        {signup.existing}{" "}
+        <Link href={loginUrl} className="font-bold text-teal-700 hover:text-teal-600">
+          {signup.login}
         </Link>
       </p>
     </DromapAuthShell>

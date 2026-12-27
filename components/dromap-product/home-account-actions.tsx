@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -39,45 +40,47 @@ export function DromapHomeSession({ children }: { children: ReactNode }) {
 }
 
 export function DromapHomeClosingActions() {
+  const { language, messages: { home } } = useLanguage();
   const session = useContext(HomeSession);
   if (session.status !== "guest") return null;
   return (
     <>
-      <Link href="/signup" className={styles.textLink}>Créer un compte</Link>
-      <p>Vous pouvez commencer sans inscription.</p>
+      <Link href={`/${language}/signup`} className={styles.textLink}>{home.signup}</Link>
+      <p>{home.guest}</p>
     </>
   );
 }
 
 export function DromapHomeAccountActions() {
+  const { language, messages: { home, nav } } = useLanguage();
   const session = useContext(HomeSession);
   if (session.status === "loading") {
     return (
       <span
         className="inline-flex min-w-[13rem] items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold text-slate-400"
-        aria-label="Vérification de la session"
+        aria-label={home.loading}
       >
-        Compte…
+        {home.accountLoading}
       </span>
     );
   }
 
   if (session.status === "authenticated") {
     const accountLabel = session.account.firstName?.trim()
-      ? `Mon compte — ${session.account.firstName.trim()}`
-      : "Mon compte";
+      ? `${home.account} — ${session.account.firstName.trim()}`
+      : home.account;
 
     return (
       <>
         <Link href="/dashboard" data-home-projects-link="true" className={styles.accountButton}>
-          Mes projets
+          {nav.projects}
         </Link>
         <Link
           href="/account"
           aria-label={accountLabel}
           className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
         >
-          Mon compte
+          {home.account}
         </Link>
       </>
     );
@@ -85,12 +88,12 @@ export function DromapHomeAccountActions() {
 
   return (
     <>
-      <Link href="/signup" className={`${styles.accountButton} ${styles.signupButton}`}>Créer un compte</Link>
+      <Link href={`/${language}/signup`} className={`${styles.accountButton} ${styles.signupButton}`}>{home.signup}</Link>
       <Link
-        href="/login"
+        href={`/${language}/login`}
         className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
       >
-        Connexion
+        {home.login}
       </Link>
     </>
   );

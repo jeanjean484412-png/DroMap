@@ -1,13 +1,9 @@
-import type { Metadata } from "next";
 import { DromapResendConfirmationClient } from "@/components/dromap-product/resend-confirmation-client";
-import { DROMAP_PRIVATE_ROBOTS } from "@/lib/dromap/seo";
+import { authMetadata } from "@/lib/dromap/seo";
+import { LanguageProvider } from "@/components/dromap-product/language-provider";
 
-export const metadata: Metadata = {
-  title: "Renvoyer la confirmation d’e-mail",
-  description: "Demandez un nouveau lien pour confirmer l’adresse e-mail de votre compte DroMap.",
-  robots: DROMAP_PRIVATE_ROBOTS,
-};
+export const metadata = authMetadata("fr", "resend-confirmation");
 
 export default function ResendConfirmationPage() {
-  return <DromapResendConfirmationClient />;
+  return <LanguageProvider><DromapResendConfirmationClient /></LanguageProvider>;
 }

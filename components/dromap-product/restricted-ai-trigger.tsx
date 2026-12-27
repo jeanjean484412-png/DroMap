@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useDromapProductRuntime } from "./product-runtime";
 import { DROMAP_BETA } from "@/lib/dromap/release-mode";
 import { MapDockButton } from "@/editor/map-dock-button";
@@ -11,6 +12,7 @@ type RestrictedAiTriggerProps = {
 export function RestrictedAiTrigger({
   docked = false,
 }: RestrictedAiTriggerProps = {}) {
+  const { t } = useLanguage();
   const { requestRestriction } = useDromapProductRuntime();
 
   return (
@@ -27,16 +29,16 @@ export function RestrictedAiTrigger({
         onClick={() => {
           window.dispatchEvent(new Event("dromap:open-ai-assistant"));
           requestRestriction({
-            title: "Assistant IA réservé aux utilisateurs connectés",
+            title: t("Assistant IA réservé aux utilisateurs connectés"),
             description:
-              "Crée un compte pour utiliser l’assistant IA. Le projet actuel sera conservé.",
+              t("Crée un compte pour utiliser l’assistant IA. Le projet actuel sera conservé."),
           });
         }}
         className="border-teal-200 text-teal-800 hover:border-teal-400"
-        title={DROMAP_BETA ? "Assistant IA — à venir" : "Assistant IA — compte requis"}
-        aria-label={DROMAP_BETA ? "Assistant IA à venir" : "Assistant IA, compte requis"}
+        title={DROMAP_BETA ? t("Assistant IA — à venir") : t("Assistant IA — compte requis")}
+        aria-label={DROMAP_BETA ? t("Assistant IA à venir") : t("Assistant IA, compte requis")}
       >
-        {DROMAP_BETA ? "Assistant IA · À venir" : "Assistant IA"}
+        {DROMAP_BETA ? t("Assistant IA · À venir") : t("Assistant IA")}
       </MapDockButton>
     </div>
   );

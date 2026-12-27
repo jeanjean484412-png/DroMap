@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,6 +15,7 @@ import { PasswordField } from "./password-field";
 import { safeReturnTo } from "@/lib/dromap/safe-return-to";
 
 function LoginForm() {
+  const { language, messages: { auth, signup } } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const activateAccount = useDromapProductStore((state) => state.activateAuthenticatedAccount);
@@ -41,18 +43,18 @@ function LoginForm() {
     ).then(async (result) => {
       window.history.replaceState({}, "", window.location.pathname + window.location.search);
       if (!result.ok) {
-        setError(result.error ?? "Validation du lien impossible.");
+        setError(auth.invalid);
         setLoading(false);
         return;
       }
       const ok = await refreshAccountSession();
       if (ok) router.replace(returnTo);
       else {
-        setError("Le compte a été confirmé, mais la session n’a pas pu être ouverte.");
+        setError(auth.session);
         setLoading(false);
       }
     });
-  }, [refreshAccountSession, returnTo, router]);
+  }, [auth, refreshAccountSession, returnTo, router]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,7 +62,7 @@ function LoginForm() {
     setError(null);
     const result = await signInDromapAccount(email, password);
     if (!result.ok || !result.data?.account) {
-      setError(result.error ?? "Connexion impossible.");
+      setError(language === "en" ? (result.status === 400 || result.status === 401 ? auth.credentials : auth.signInError) : result.error ?? auth.signInError);
       setLoading(false);
       return;
     }
@@ -70,26 +72,27 @@ function LoginForm() {
 
   return (
     <DromapAuthShell
-      title="Se connecter"
-      description="Retrouve tes projets DroMap sauvegardés en ligne sur tous tes appareils."
+      language={language}
+      title={auth.title}
+      description={auth.intro}
     >
       {passwordReset ? (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          Mot de passe modifié. Tu peux maintenant te connecter.
+          {auth.resetDone}
         </div>
       ) : null}
       {confirmed ? (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          Adresse e-mail confirmée. Tu peux maintenant te connecter.
-          <button type="button" className="ml-2 font-bold" onClick={() => setConfirmed(false)}>×</button>
+          {auth.confirmed}
+          <button type="button" aria-label={auth.dismiss} className="ml-2 font-bold" onClick={() => setConfirmed(false)}>×</button>
         </div>
       ) : null}
       {error ? (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
+        <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
       ) : null}
       <form className="space-y-4" onSubmit={submit}>
         <label className="block text-sm font-semibold text-slate-800">
-          Adresse e-mail
+          {signup.email}
           <input
             type="email"
             autoComplete="email"
@@ -100,32 +103,33 @@ function LoginForm() {
           />
         </label>
         <PasswordField
-          label="Mot de passe"
+          label={signup.password}
+          visibilityLabels={signup}
           autoComplete="current-password"
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
         <div className="flex flex-wrap justify-between gap-2">
-          <Link href="/resend-confirmation" className="text-sm font-semibold text-teal-700 hover:text-teal-600">
-            E-mail de confirmation perdu ?
+          <Link href={`/${language}/resend-confirmation`} className="text-sm font-semibold text-teal-700 hover:text-teal-600">
+            {auth.lost}
           </Link>
-          <Link href="/forgot-password" className="text-sm font-semibold text-teal-700 hover:text-teal-600">
-            Mot de passe oublié ?
+          <Link href={`/${language}/forgot-password`} className="text-sm font-semibold text-teal-700 hover:text-teal-600">
+            {auth.forgot}
           </Link>
         </div>
         <DromapButton type="submit" variant="primary" fullWidth disabled={loading}>
-          {loading ? "Connexion…" : "Se connecter"}
+          {loading ? auth.signingIn : auth.title}
         </DromapButton>
       </form>
       <p className="mt-5 text-center text-sm text-slate-600">
-        Pas encore de compte ?{" "}
-        <Link href={`/signup?returnTo=${encodeURIComponent(returnTo)}`} className="font-bold text-teal-700 hover:text-teal-600">
-          Créer un compte
+        {auth.newAccount}{" "}
+        <Link href={`/${language}/signup?returnTo=${encodeURIComponent(returnTo)}`} className="font-bold text-teal-700 hover:text-teal-600">
+          {signup.title}
         </Link>
       </p>
       <p className="mt-3 text-center text-xs text-slate-500">
-        <Link href="/dashboard" className="font-semibold hover:text-slate-800">Continuer sans compte</Link>
+        <Link href="/dashboard" className="font-semibold hover:text-slate-800">{auth.continueGuest}</Link>
       </p>
     </DromapAuthShell>
   );

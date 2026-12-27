@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { type ReactNode, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
@@ -795,6 +796,7 @@ export default function ModeToolbar({
   variant = "floating",
   showUtilityControls = true,
 }: ModeToolbarProps = {}) {
+  const { t } = useLanguage();
   const [openSettingsTool, setOpenSettingsTool] =
     useState<EditorActiveTool | null>(null);
   const [markerSettingsStep, setMarkerSettingsStep] =
@@ -1512,17 +1514,17 @@ export default function ModeToolbar({
         }
       >
         <div data-dromap-mode-label="true" className="rounded-xl bg-neutral-900 px-2 py-2 text-center text-[10px] font-semibold leading-tight text-white">
-          {EDITOR_MODE_LABELS[currentMode]}
+          {t(EDITOR_MODE_LABELS[currentMode])}
         </div>
 
         {currentMode === "edit" && workspaceBounds && shortcuts.length > 0 ? (
           <div
             data-dromap-tool-shortcuts="true"
             role="group"
-            aria-label="Raccourcis d’outils"
+            aria-label={t("Raccourcis d’outils")}
             className="flex flex-col gap-1 border-b border-neutral-200 pb-2"
           >
-            <span className="text-center text-[9px] font-bold uppercase tracking-wide text-neutral-500">Raccourcis</span>
+            <span className="text-center text-[9px] font-bold uppercase tracking-wide text-neutral-500">{t("Raccourcis")}</span>
             {Array.from({ length: 4 }, (_, index) => {
               const shortcut = shortcuts[index];
               if (!shortcut) {
@@ -1554,26 +1556,29 @@ export default function ModeToolbar({
                   : ["zone", "freehand-zone", "fill-zone", "shape"].includes(shortcut.tool)
                     ? getZoneToolIcon(shortcut.tool as ZoneToolChoice, shortcut.shapeKind ?? "rectangle")
                     : null;
+              const shortcutLabelText = shortcut.symbol && shortcut.symbol.type !== "builtin"
+                ? shortcut.label
+                : t(shortcut.label);
               return (
                 <div key={shortcut.key} className="flex w-full items-center justify-center gap-1">
                   <button
                     type="button"
                     data-dromap-tool-control="true"
                     data-dromap-tool-shortcut={shortcut.key}
-                    aria-label={`Raccourci ${shortcut.label}`}
+                    aria-label={t("Raccourci {0}", shortcutLabelText)}
                     aria-pressed={active}
-                    title={shortcut.label}
+                    title={shortcutLabelText}
                     onClick={() => activateShortcut(shortcut)}
                     className={`flex h-12 w-11 flex-col items-center justify-center rounded-xl border px-1 shadow-sm transition ${active ? "border-blue-700 bg-blue-600 text-white" : "border-neutral-200 bg-white text-neutral-800 hover:border-blue-300 hover:bg-blue-50"}`}
                   >
                     <span className="flex h-7 items-center justify-center">{icon}</span>
-                    <span className="max-w-full truncate text-[8px] font-bold leading-none">{shortcut.label}</span>
+                    <span className="max-w-full truncate text-[8px] font-bold leading-none">{shortcutLabelText}</span>
                   </button>
                   <button
                     type="button"
                     data-dromap-tool-control="true"
                     data-dromap-tool-shortcut-settings={shortcut.key}
-                    aria-label={`Paramètres de ${shortcut.label}`}
+                    aria-label={t("Paramètres de {0}", shortcutLabelText)}
                     aria-expanded={settingsOpen}
                     onClick={() => openShortcutSettings(shortcut)}
                     className={`flex h-12 w-5 items-center justify-center rounded-xl border shadow-sm transition ${settingsOpen ? "border-blue-700 bg-blue-700 text-white" : "border-neutral-200 bg-white text-neutral-600 hover:border-blue-300 hover:bg-blue-50"}`}
@@ -1588,7 +1593,7 @@ export default function ModeToolbar({
 
         {currentMode === "workspace-select" ? (
           <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50 px-2 py-3 text-center text-[10px] leading-tight text-neutral-600">
-            Trace la zone directement sur la carte.
+            {t("Trace la zone directement sur la carte.")}
           </div>
         ) : null}
 
@@ -1596,47 +1601,47 @@ export default function ModeToolbar({
           <div
             className="flex flex-col gap-2"
             role="toolbar"
-            aria-label="Outils d’édition DroMap"
+            aria-label={t("Outils d’édition DroMap")}
           >
             <ToolButtonRow
-              label="Marqueur"
-              displayLabel="Marqueur"
+              label={t("Marqueur")}
+              displayLabel={t("Marqueur")}
               picker="marker"
               icon={<MarkerPinGlyph />}
               onClick={() => openPicker("marker")}
             />
 
             <ToolButtonRow
-              label="Traits"
-              displayLabel="Traits"
+              label={t("Traits")}
+              displayLabel={t("Traits")}
               picker="line"
               icon={<ClassicLineGlyph />}
               onClick={() => openPicker("line")}
             />
 
             <ToolButtonRow
-              label="Zones"
-              displayLabel="Zones"
+              label={t("Zones")}
+              displayLabel={t("Zones")}
               picker="zone"
               icon={<PolygonGlyph />}
               onClick={() => openPicker("zone")}
             />
 
             <ToolButtonRow
-              label="Texte"
-              displayLabel="Texte"
+              label={t("Texte")}
+              displayLabel={t("Texte")}
               picker="text"
               active={activeTool === "text"}
               icon={
                 <span className="inline-flex font-mono text-sm tracking-normal" aria-hidden="true">
-                  T<span className={motionStyles.textSuffix}>exte</span>
+                  T<span className={motionStyles.textSuffix}>{t("exte")}</span>
                 </span>
               }
               onClick={activateTextTool}
             />
 
             <ToolButtonRow
-              label="Personnalisé"
+              label={t("Personnalisé")}
               picker="custom-marker"
               active={customMarkerLibraryOpen}
               icon={<CustomMarkerGlyph />}
@@ -1654,10 +1659,10 @@ export default function ModeToolbar({
                 <ToolButtonRow
                   label={
                     productRuntimeEnabled && !capabilities.canImportBuildings
-                      ? "Imports cartographiques — certains imports nécessitent un accès premium"
-                      : "Imports cartographiques"
+                      ? t("Imports cartographiques — certains imports nécessitent un accès premium")
+                      : t("Imports cartographiques")
                   }
-                  displayLabel="Imports"
+                  displayLabel={t("Imports")}
                   active={importsOpen}
                   picker="imports"
                   icon={<ImportsGlyph />}
@@ -1674,9 +1679,9 @@ export default function ModeToolbar({
               <div className="mb-2 rounded-xl bg-neutral-50 px-2 py-2 text-center text-[10px] leading-tight text-neutral-500">
                 {currentMode === "edit"
                   ? activeTool === "select"
-                    ? "Sélection / modification"
-                    : getActiveToolLabel(activeTool, drawingZoneStyle.zoneShapeKind)
-                  : "Zone"}
+                    ? t("Sélection / modification")
+                    : t(getActiveToolLabel(activeTool, drawingZoneStyle.zoneShapeKind))
+                  : t("Zone")}
               </div>
 
             </div>
@@ -1704,18 +1709,19 @@ export default function ModeToolbar({
           <div className="flex shrink-0 items-start justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-3">
             <div className="min-w-0">
               <strong className="block text-sm text-slate-950">
-                Imports cartographiques
+                {t("Imports cartographiques")}
               </strong>
               <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
-                Choisis les données à ajouter dans la zone de travail.
+                {t("Choisis les données à ajouter dans la zone de travail.")}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setImportsOpen(false)}
               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-              title="Fermer"
-              aria-label="Fermer les imports cartographiques"
+              title={t("Fermer")}
+              data-dromap-tour="close-imports"
+              aria-label={t("Fermer les imports cartographiques")}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -1747,8 +1753,8 @@ export default function ModeToolbar({
               className={`${motionStyles.libraryChoice} flex w-full items-center gap-3 rounded-xl border border-slate-300 bg-white px-3 py-3 text-left font-bold text-slate-900`}
               title={
                 productRuntimeEnabled && !capabilities.canImportBuildings
-                  ? "Importer des routes — accès premium"
-                  : "Importer les routes de la zone"
+                  ? t("Importer des routes — accès premium")
+                  : t("Importer les routes de la zone")
               }
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 shadow-sm">
@@ -1756,13 +1762,13 @@ export default function ModeToolbar({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block">
-                  Routes
+                  {t("Routes")}
                   {productRuntimeEnabled && !capabilities.canImportBuildings
                     ? " 🔒"
                     : ""}
                 </span>
                 <span className="mt-0.5 block text-[10px] font-medium leading-snug text-slate-500">
-                  Autoroutes, axes principaux, secondaires et petites routes.
+                  {t("Autoroutes, axes principaux, secondaires et petites routes.")}
                 </span>
               </span>
             </button>
@@ -1770,13 +1776,13 @@ export default function ModeToolbar({
             <div
               data-dromap-tour="imports-cycle"
               className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-left text-slate-500"
-              title="Prochains imports cartographiques"
+              title={t("Prochains imports cartographiques")}
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-400">
                 <CycleGlyph />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-slate-500">À venir</span>
+                <span className="block font-semibold text-slate-500">{t("À venir")}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -1785,7 +1791,7 @@ export default function ModeToolbar({
                   }}
                   className="mt-0.5 block text-[10px] font-semibold text-teal-700 underline decoration-teal-400 underline-offset-2 transition hover:text-teal-900"
                 >
-                  Suggestions ?
+                  {t("Suggestions ?")}
                 </button>
               </span>
             </div>
@@ -1797,6 +1803,7 @@ export default function ModeToolbar({
         <div
           ref={settingsPanelRef}
           data-dromap-tool-settings-panel="true"
+          data-tool-settings={openSettingsTool}
           onScrollCapture={(event) => {
             if ((!markerLibraryOpen && !customMarkerLibraryOpen) || !(event.target instanceof HTMLElement)) return;
             const { target } = event;
@@ -1816,15 +1823,15 @@ export default function ModeToolbar({
           <div className={`sticky top-0 z-30 -mx-3 -mt-3 mb-3 flex items-center justify-between gap-2 border-b px-3 py-3 ${drawingLibraryOpen ? "border-neutral-300 bg-neutral-50" : "border-neutral-200 bg-white/95 shadow-sm backdrop-blur"}`}>
             <div>
               <strong className="block text-sm text-neutral-900">
-                {customMarkerLibraryOpen ? "Marqueurs perso" : lineSettingsOpen && lineStyle.natoBoundaryEchelon
-                  ? "Limite de fuseau"
-                  : getSettingsTitle(openSettingsTool)}
+                {customMarkerLibraryOpen ? t("Marqueurs perso") : lineSettingsOpen && lineStyle.natoBoundaryEchelon
+                  ? t("Limite de fuseau")
+                  : t(getSettingsTitle(openSettingsTool))}
               </strong>
               {!customMarkerLibraryOpen && (
                 <span className="text-[11px] text-neutral-500">
                   {drawingLibraryOpen
-                    ? "Choisis un type dans la bibliothèque"
-                    : markerLibraryOpen ? "Choisis un pictogramme" : "Paramètres avant la pose"}
+                    ? t("Choisis un type dans la bibliothèque")
+                    : markerLibraryOpen ? t("Choisis un pictogramme") : t("Paramètres avant la pose")}
                 </span>
               )}
             </div>
@@ -1836,23 +1843,24 @@ export default function ModeToolbar({
                   data-dromap-tool-control="true"
                   onClick={resetCurrentSettings}
                   className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2 py-1.5 text-xs font-semibold text-teal-800"
-                  title="Réinitialiser les paramètres de cet outil"
+                  title={t("Réinitialiser les paramètres de cet outil")}
                 >
                   <span aria-hidden="true">↻</span>
-                  Réinitialiser
+                  {t("Réinitialiser")}
                 </button>
               ) : null}
 
               <button
                 type="button"
                 data-dromap-tool-control="true"
+                data-dromap-tour="close-settings"
                 onClick={() => {
                   setOpenSettingsTool(null);
                   setPickerCategory(null);
                 }}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold text-slate-700 hover:bg-red-50 hover:text-red-700"
               >
-                Fermer
+                {t("Fermer")}
                 {canResetCurrentSettings ? <span aria-hidden="true">×</span> : null}
               </button>
             </div>
@@ -1863,7 +1871,7 @@ export default function ModeToolbar({
               <div className="space-y-3">
                 <label className="block">
                   <span className="mb-1 block text-[11px] font-medium text-neutral-600">
-                    Rechercher un marqueur
+                    {t("Rechercher un marqueur")}
                   </span>
                   <input
                     type="search"
@@ -1873,7 +1881,7 @@ export default function ModeToolbar({
                       setVisibleMarkerSymbolCount(MARKER_LIBRARY_PAGE_SIZE);
                       if (markerLibraryScrollRef.current) markerLibraryScrollRef.current.scrollTop = 0;
                     }}
-                    placeholder="Ville, gare, port, bataille, énergie, risque..."
+                    placeholder={t("Ville, gare, port, bataille, énergie, risque...")}
                     className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
                 </label>
@@ -1883,7 +1891,7 @@ export default function ModeToolbar({
                   onToggle={(event) => setMarkerThemesOpen(event.currentTarget.open)}
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-600 marker:content-none">
-                    <span>Rechercher par thème</span>
+                    <span>{t("Rechercher par thème")}</span>
                     <span className="flex items-center gap-2">
                       <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] tabular-nums text-neutral-500">
                         {DROMAP_MARKER_SYMBOL_CATEGORIES.length}
@@ -1901,19 +1909,19 @@ export default function ModeToolbar({
                         onClick={() => scrollToMarkerCategory(category.id)}
                         className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-1 text-[10px] font-medium text-neutral-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
                       >
-                        {category.label}
+                        {t(category.label)}
                       </button>
                     ))}
                   </div>
                 </details>
 
                 {!markerCatalog ? (
-                  <p role="status" className="text-[11px] text-neutral-500">Chargement des symboles…</p>
+                  <p role="status" className="text-[11px] text-neutral-500">{t("Chargement des symboles…")}</p>
                 ) : markerSearchQuery ? (
                   <p role="status" className="text-[11px] text-neutral-500">
                     {markerSymbolOptions.length === 0
-                      ? "Aucun marqueur trouvé."
-                      : `${markerSymbolOptions.length} résultat${markerSymbolOptions.length > 1 ? "s" : ""}`}
+                      ? t("Aucun marqueur trouvé.")
+                      : t("{0} résultat{1}", markerSymbolOptions.length, markerSymbolOptions.length > 1 ? "s" : "")}
                   </p>
                 ) : null}
 
@@ -1934,7 +1942,7 @@ export default function ModeToolbar({
                       onClick={() => setVisibleMarkerSymbolCount((count) => count + MARKER_LIBRARY_PAGE_SIZE)}
                       className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm font-medium hover:bg-neutral-50"
                     >
-                      Afficher plus de marqueurs
+                      {t("Afficher plus de marqueurs")}
                     </button>
                   )}
                 </div>
@@ -1992,11 +2000,11 @@ export default function ModeToolbar({
                   {editableShortcutMarker && canEditCustomMarkers ? (
                     <button
                       type="button"
-                      aria-label="Éditer le marqueur"
+                      aria-label={t("Éditer le marqueur")}
                       onClick={() => setEditingShortcutMarker(editableShortcutMarker)}
                       className="shrink-0 rounded-lg border border-teal-200 bg-white px-2.5 py-1.5 text-xs font-bold text-teal-800 hover:border-teal-400 hover:bg-teal-50"
                     >
-                      Éditer
+                      {t("Éditer")}
                     </button>
                   ) : null}
                 </div>
@@ -2011,7 +2019,7 @@ export default function ModeToolbar({
 
                 {selectedMarkerIsBuiltin ? (markerSymbolSupportsColor(selectedMarkerSymbolId) && (
                   <div className="flex items-center justify-between gap-3">
-                    <span>Couleur</span>
+                    <span>{t("Couleur")}</span>
                     <ColorPicker
                       value={markerStyle.color}
                       onChange={(color) => updateShortcutStyle("markerStyle", { color })}
@@ -2020,13 +2028,13 @@ export default function ModeToolbar({
                   </div>
                 )) : (
                   <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-[11px] leading-relaxed text-teal-900">
-                    Les couleurs de ce marqueur personnalisé sont conservées telles qu’elles ont été dessinées ou importées.
+                    {t("Les couleurs de ce marqueur personnalisé sont conservées telles qu’elles ont été dessinées ou importées.")}
                   </div>
                 )}
 
                 {selectedMarkerCanBeFilled ? (
                   <label className="flex items-center justify-between gap-3 rounded-lg bg-neutral-50 px-2 py-2">
-                    <span>Remplissage</span>
+                    <span>{t("Remplissage")}</span>
                     <input
                       type="checkbox"
                       checked={markerStyle.markerFilled === true}
@@ -2044,7 +2052,7 @@ export default function ModeToolbar({
 
                 <label className="block">
                   <div className="mb-1 flex justify-between">
-                    <span>Opacité</span>
+                    <span>{t("Opacité")}</span>
                     <span>{percentage(markerStyle.opacity)}</span>
                   </div>
                   <input
@@ -2064,7 +2072,7 @@ export default function ModeToolbar({
 
                 {markerSymbol.type !== "custom-image" ? <label className="block">
                   <div className="mb-1 flex justify-between">
-                    <span>Taille</span>
+                    <span>{t("Taille")}</span>
                     <span>{displayedMarkerSize}px</span>
                   </div>
                   <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-2">
@@ -2080,7 +2088,7 @@ export default function ModeToolbar({
                           markerSize: Number(event.target.value),
                         })
                       }
-                      aria-label="Taille du marqueur"
+                      aria-label={t("Taille du marqueur")}
                     />
                     <input
                       type="number"
@@ -2099,7 +2107,7 @@ export default function ModeToolbar({
                         });
                       }}
                       className="rounded-md border border-neutral-200 bg-white px-2 py-1.5 text-xs font-semibold tabular-nums text-neutral-700 outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100"
-                      aria-label="Taille exacte du marqueur"
+                      aria-label={t("Taille exacte du marqueur")}
                     />
                   </div>
                 </label> : null}
@@ -2107,7 +2115,7 @@ export default function ModeToolbar({
                 {selectedMarkerHasStroke ? (
                   <label className="block">
                     <div className="mb-1 flex justify-between">
-                      <span>Épaisseur du trait</span>
+                      <span>{t("Épaisseur du trait")}</span>
                       <span>{markerStrokeWeight}px</span>
                     </div>
                     <input
@@ -2124,7 +2132,7 @@ export default function ModeToolbar({
                       }
                     />
                     <p className="mt-1 text-[10px] leading-snug text-neutral-500">
-                      S’applique aux pictogrammes dessinés au trait.
+                      {t("S’applique aux pictogrammes dessinés au trait.")}
                     </p>
                   </label>
                 ) : null}
@@ -2138,24 +2146,24 @@ export default function ModeToolbar({
                 {LINE_TOOL_CHOICES.map((choice) => (
                   <DrawingLibraryOption
                     key={choice.value}
-                    label={choice.label}
+                    label={t(choice.label)}
                     icon={choice.icon}
-                    description={choice.description}
+                    description={t(choice.description)}
                     unavailableReason={
                       choice.value === "trace-line" && !canUseTraceToolOnCurrentBasemap
-                        ? "Affiche un fond blanc vectoriel avec des frontières ou un calque GeoJSON visible contenant des lignes ou des contours, comme un calque de routes importées."
+                        ? t("Affiche un fond blanc vectoriel avec des frontières ou un calque GeoJSON visible contenant des lignes ou des contours, comme un calque de routes importées.")
                         : undefined
                     }
                     onClick={() => chooseLineTool(choice.value)}
                   />
                 ))}
               </div>
-              <h3 className="mt-3 text-xs font-semibold text-slate-600">OTAN</h3>
+              <h3 className="mt-3 text-xs font-semibold text-slate-600">{t("OTAN")}</h3>
               <div className={motionStyles.toolRow}>
                 <DrawingLibraryOption
-                  label="Limite de fuseau"
+                  label={t("Limite de fuseau")}
                   icon={<span className="whitespace-nowrap font-mono text-sm">─Ⅲ─</span>}
-                  description="Tracer une limite et choisir l’échelon."
+                  description={t("Tracer une limite et choisir l’échelon.")}
                   onClick={() => chooseLineTool("line", true)}
                 />
               </div>
@@ -2169,7 +2177,7 @@ export default function ModeToolbar({
                   onChange={(natoBoundaryEchelon) => updateShortcutStyle("lineStyle", { natoBoundaryEchelon })} />
               )}
               <div className="flex items-center justify-between gap-3">
-                <span>Couleur</span>
+                <span>{t("Couleur")}</span>
                 <ColorPicker
                   value={lineStyle.color}
                   onChange={(color) => updateShortcutStyle("lineStyle", { color })}
@@ -2180,7 +2188,7 @@ export default function ModeToolbar({
               {!lineStyle.natoBoundaryEchelon && (
                 <>
                   <label className="flex items-center justify-between gap-3">
-                    <span>Trait</span>
+                    <span>{t("Trait")}</span>
                     <select
                       className="w-44 rounded-md border border-neutral-200 bg-white px-2 py-1"
                       value={lineStyle.dashStyle}
@@ -2192,7 +2200,7 @@ export default function ModeToolbar({
                     >
                       {DROMAP_DASH_STYLES.map((option) => (
                         <option key={option.value} value={option.value}>
-                          {option.label}
+                          {t(option.label)}
                         </option>
                       ))}
                     </select>
@@ -2201,7 +2209,7 @@ export default function ModeToolbar({
                   {lineStyle.dashStyle === "dashed" ? (
                     <label className="block rounded-lg bg-neutral-50 px-2 py-2">
                       <div className="mb-1 flex justify-between">
-                        <span>Longueur des tirets</span>
+                        <span>{t("Longueur des tirets")}</span>
                         <span>{lineStyle.dashLength}px</span>
                       </div>
                       <input
@@ -2221,7 +2229,7 @@ export default function ModeToolbar({
                   {lineStyle.dashStyle === "dashed" || lineStyle.dashStyle === "dotted" ? (
                     <label className="block rounded-lg bg-neutral-50 px-2 py-2">
                       <div className="mb-1 flex justify-between">
-                        <span>{lineStyle.dashStyle === "dotted" ? "Espacement des pointillés" : "Espacement des tirets"}</span>
+                        <span>{lineStyle.dashStyle === "dotted" ? t("Espacement des pointillés") : t("Espacement des tirets")}</span>
                         <span>{lineStyle.dashGap}px</span>
                       </div>
                       <input
@@ -2240,7 +2248,7 @@ export default function ModeToolbar({
 
                   <div className="grid grid-cols-2 gap-2 rounded-lg bg-neutral-50 px-2 py-2">
                     <label className="flex items-center justify-between gap-2">
-                      <span>Flèche début</span>
+                      <span>{t("Flèche début")}</span>
                       <input
                         type="checkbox"
                         checked={lineStyle.arrowStart}
@@ -2252,7 +2260,7 @@ export default function ModeToolbar({
                     </label>
 
                     <label className="flex items-center justify-between gap-2">
-                      <span>Flèche fin</span>
+                      <span>{t("Flèche fin")}</span>
                       <input
                         type="checkbox"
                         checked={lineStyle.arrowEnd}
@@ -2268,7 +2276,7 @@ export default function ModeToolbar({
 
               <label className="block">
                 <div className="mb-1 flex justify-between">
-                  <span>Épaisseur</span>
+                  <span>{t("Épaisseur")}</span>
                   <span>{lineStyle.weight}px</span>
                 </div>
                 <input
@@ -2287,7 +2295,7 @@ export default function ModeToolbar({
               {openSettingsTool === "freehand" ? (
                 <label className="block rounded-lg bg-neutral-50 px-2 py-2">
                   <div className="mb-1 flex justify-between">
-                    <span>Lissage</span>
+                    <span>{t("Lissage")}</span>
                     <span>{lineStyle.freehandSmoothing ?? 0}%</span>
                   </div>
                   <input
@@ -2308,7 +2316,7 @@ export default function ModeToolbar({
 
               <label className="block">
                 <div className="mb-1 flex justify-between">
-                  <span>Opacité</span>
+                  <span>{t("Opacité")}</span>
                   <span>{percentage(lineStyle.opacity)}</span>
                 </div>
                 <input
@@ -2334,13 +2342,13 @@ export default function ModeToolbar({
                 {ZONE_TOOL_CHOICES.map((choice) => (
                   <DrawingLibraryOption
                     key={choice.value}
-                    label={choice.label}
+                    label={t(choice.label)}
                     icon={choice.icon}
-                    description={choice.description}
+                    description={t(choice.description)}
                     highlighted={highlightFillTool && choice.value === "fill-zone"}
                     unavailableReason={
                       choice.value === "fill-zone" && !canUseFillToolOnCurrentBasemap
-                        ? "Affiche un fond blanc vectoriel avec des frontières ou un calque GeoJSON visible contenant des polygones."
+                        ? t("Affiche un fond blanc vectoriel avec des frontières ou un calque GeoJSON visible contenant des polygones.")
                         : undefined
                     }
                     onClick={() => chooseZoneTool(choice.value)}
@@ -2349,14 +2357,14 @@ export default function ModeToolbar({
               </div>
 
               <div>
-                <h3 className="mb-1 text-[11px] font-semibold text-neutral-600">Formes rapides</h3>
+                <h3 className="mb-1 text-[11px] font-semibold text-neutral-600">{t("Formes rapides")}</h3>
                 <div className={motionStyles.toolRow}>
                   {DROMAP_QUICK_SHAPES.map((option) => (
                     <DrawingLibraryOption
                       key={option.value}
-                      label={option.label}
+                      label={t(option.label)}
                       icon={<QuickShapeGlyph shapeKind={option.value} />}
-                      description="Clique pour poser le premier point, puis clique à l’opposé pour dimensionner la forme."
+                      description={t("Clique pour poser le premier point, puis clique à l’opposé pour dimensionner la forme.")}
                       onClick={() => chooseZoneTool("shape", option.value)}
                     />
                   ))}
@@ -2370,7 +2378,7 @@ export default function ModeToolbar({
               {openSettingsTool === "freehand-zone" ? (
                 <label className="block rounded-lg bg-neutral-50 px-2 py-2">
                   <div className="mb-1 flex justify-between">
-                    <span>Lissage</span>
+                    <span>{t("Lissage")}</span>
                     <span>{zoneStyle.freehandSmoothing ?? 0}%</span>
                   </div>
                   <input
@@ -2391,7 +2399,7 @@ export default function ModeToolbar({
 
               <div className="grid grid-cols-2 gap-2 rounded-lg bg-neutral-50 px-2 py-2">
                 <label className="flex items-center justify-between gap-2">
-                  <span>Contour</span>
+                  <span>{t("Contour")}</span>
                   <input
                     type="checkbox"
                     checked={zoneStrokeEnabled}
@@ -2403,7 +2411,7 @@ export default function ModeToolbar({
                 </label>
 
                 <label className="flex items-center justify-between gap-2">
-                  <span>Fond</span>
+                  <span>{t("Fond")}</span>
                   <input
                     type="checkbox"
                     checked={zoneFillEnabled}
@@ -2417,7 +2425,7 @@ export default function ModeToolbar({
 
               {zoneStrokeEnabled ? (
                 <div className="flex items-center justify-between gap-3">
-                  <span>Couleur contour</span>
+                  <span>{t("Couleur contour")}</span>
                   <ColorPicker
                     value={zoneStyle.color}
                     onChange={(color) => updateShortcutStyle("zoneStyle", { color })}
@@ -2428,7 +2436,7 @@ export default function ModeToolbar({
 
               {zoneFillEnabled ? (
                 <div className="flex items-center justify-between gap-3">
-                  <span>Couleur fond</span>
+                  <span>{t("Couleur fond")}</span>
                   <ColorPicker
                     value={zoneStyle.fillColor}
                     onChange={(fillColor) => updateShortcutStyle("zoneStyle", { fillColor })}
@@ -2440,7 +2448,7 @@ export default function ModeToolbar({
               {zoneStrokeEnabled ? (
                 <>
                   <label className="flex items-center justify-between gap-3">
-                    <span>Trait</span>
+                    <span>{t("Trait")}</span>
                     <select
                       className="w-44 rounded-md border border-neutral-200 bg-white px-2 py-1"
                       value={zoneStyle.dashStyle}
@@ -2452,7 +2460,7 @@ export default function ModeToolbar({
                     >
                       {DROMAP_DASH_STYLES.map((option) => (
                         <option key={option.value} value={option.value}>
-                          {option.label}
+                          {t(option.label)}
                         </option>
                       ))}
                     </select>
@@ -2461,7 +2469,7 @@ export default function ModeToolbar({
                   {zoneStyle.dashStyle === "dashed" ? (
                     <label className="block rounded-lg bg-neutral-50 px-2 py-2">
                       <div className="mb-1 flex justify-between">
-                        <span>Longueur des tirets</span>
+                        <span>{t("Longueur des tirets")}</span>
                         <span>{zoneStyle.dashLength}px</span>
                       </div>
                       <input
@@ -2481,7 +2489,7 @@ export default function ModeToolbar({
                   {zoneStyle.dashStyle === "dashed" || zoneStyle.dashStyle === "dotted" ? (
                     <label className="block rounded-lg bg-neutral-50 px-2 py-2">
                       <div className="mb-1 flex justify-between">
-                        <span>{zoneStyle.dashStyle === "dotted" ? "Espacement des pointillés" : "Espacement des tirets"}</span>
+                        <span>{zoneStyle.dashStyle === "dotted" ? t("Espacement des pointillés") : t("Espacement des tirets")}</span>
                         <span>{zoneStyle.dashGap}px</span>
                       </div>
                       <input
@@ -2500,7 +2508,7 @@ export default function ModeToolbar({
 
                   <label className="block">
                     <div className="mb-1 flex justify-between">
-                      <span>Épaisseur contour</span>
+                      <span>{t("Épaisseur contour")}</span>
                       <span>{zoneStyle.weight}px</span>
                     </div>
                     <input
@@ -2518,7 +2526,7 @@ export default function ModeToolbar({
 
                   <label className="block">
                     <div className="mb-1 flex justify-between">
-                      <span>Opacité du contour</span>
+                      <span>{t("Opacité du contour")}</span>
                       <span>{percentage(zoneStyle.opacity)}</span>
                     </div>
                     <input
@@ -2541,7 +2549,7 @@ export default function ModeToolbar({
               {zoneFillEnabled ? (
                 <label className="block">
                   <div className="mb-1 flex justify-between">
-                    <span>Opacité fond</span>
+                    <span>{t("Opacité fond")}</span>
                     <span>{percentage(zoneStyle.fillOpacity)}</span>
                   </div>
                   <input
@@ -2561,7 +2569,7 @@ export default function ModeToolbar({
               ) : null}
 
               <label className="flex items-center justify-between gap-3">
-                <span>Hachures</span>
+                <span>{t("Hachures")}</span>
                 <select
                   className="w-44 rounded-md border border-neutral-200 bg-white px-2 py-1"
                   value={zoneStyle.zoneHatchingStyle}
@@ -2574,7 +2582,7 @@ export default function ModeToolbar({
                 >
                   {DROMAP_ZONE_HATCHING_STYLES.map((option) => (
                     <option key={option.value} value={option.value}>
-                      {option.label}
+                      {t(option.label)}
                     </option>
                   ))}
                 </select>
@@ -2583,7 +2591,7 @@ export default function ModeToolbar({
               {zoneStyle.zoneHatchingStyle !== "none" ? (
                 <>
                   <div className="flex items-center justify-between gap-3">
-                    <span>Couleur hachures</span>
+                    <span>{t("Couleur hachures")}</span>
                     <ColorPicker
                       value={zoneStyle.zoneHatchingColor}
                       onChange={(zoneHatchingColor) => updateShortcutStyle("zoneStyle", { zoneHatchingColor })}
@@ -2593,7 +2601,7 @@ export default function ModeToolbar({
 
                   <label className="block">
                     <div className="mb-1 flex justify-between">
-                      <span>Épaisseur hachures</span>
+                      <span>{t("Épaisseur hachures")}</span>
                       <span>{zoneStyle.zoneHatchingWeight}px</span>
                     </div>
                     <input
@@ -2613,7 +2621,7 @@ export default function ModeToolbar({
 
                   <label className="block">
                     <div className="mb-1 flex justify-between">
-                      <span>Resserrement</span>
+                      <span>{t("Resserrement")}</span>
                       <span>{zoneStyle.zoneHatchingSpacing}px</span>
                     </div>
                     <input
@@ -2634,7 +2642,7 @@ export default function ModeToolbar({
               ) : null}
 
               <label className="flex items-center justify-between gap-3">
-                <span>Points</span>
+                <span>{t("Points")}</span>
                 <input
                   type="checkbox"
                   checked={zoneStyle.zoneDotsEnabled}
@@ -2649,7 +2657,7 @@ export default function ModeToolbar({
               {zoneStyle.zoneDotsEnabled ? (
                 <>
                   <div className="flex items-center justify-between gap-3">
-                    <span>Couleur points</span>
+                    <span>{t("Couleur points")}</span>
                     <ColorPicker
                       value={zoneStyle.zoneDotsColor}
                       onChange={(zoneDotsColor) => updateShortcutStyle("zoneStyle", { zoneDotsColor })}
@@ -2659,7 +2667,7 @@ export default function ModeToolbar({
 
                   <label className="block">
                     <div className="mb-1 flex justify-between">
-                      <span>Rayon points</span>
+                      <span>{t("Rayon points")}</span>
                       <span>{zoneStyle.zoneDotsRadius}px</span>
                     </div>
                     <input
@@ -2679,7 +2687,7 @@ export default function ModeToolbar({
 
                   <label className="block">
                     <div className="mb-1 flex justify-between">
-                      <span>Espacement points</span>
+                      <span>{t("Espacement points")}</span>
                       <span>{zoneStyle.zoneDotsSpacing}px</span>
                     </div>
                     <input
@@ -2703,14 +2711,14 @@ export default function ModeToolbar({
 
           {(lineSettingsOpen || zoneSettingsOpen) && drawingHelp ? (
             <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-[11px] leading-relaxed text-blue-900">
-              {drawingHelp}
+              {t(drawingHelp)}
             </p>
           ) : null}
 
           {openSettingsTool === "text" ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <span>Couleur</span>
+                <span>{t("Couleur")}</span>
                 <ColorPicker
                   value={textStyle.color}
                   onChange={(color) => updateTextStyle({ color })}
@@ -2720,7 +2728,7 @@ export default function ModeToolbar({
 
               <label className="block">
                 <div className="mb-1 flex justify-between">
-                  <span>Opacité</span>
+                  <span>{t("Opacité")}</span>
                   <span>{percentage(textStyle.opacity)}</span>
                 </div>
                 <input
@@ -2740,7 +2748,7 @@ export default function ModeToolbar({
 
               <div className="rounded-lg border border-blue-200 bg-blue-50 p-2">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="font-semibold text-blue-950">Police</span>
+                  <span className="font-semibold text-blue-950">{t("Police")}</span>
                   <span className="tabular-nums font-bold text-blue-900">
                     {textStyle.fontSize}px
                   </span>
@@ -2757,7 +2765,7 @@ export default function ModeToolbar({
                       })
                     }
                     className="rounded-md border border-blue-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                    aria-label="Taille prédéfinie des nouveaux textes"
+                    aria-label={t("Taille prédéfinie des nouveaux textes")}
                   >
                     {!(TEXT_FONT_SIZE_OPTIONS as readonly number[]).includes(
                       textStyle.fontSize,
@@ -2787,7 +2795,7 @@ export default function ModeToolbar({
                       });
                     }}
                     className="rounded-md border border-blue-200 bg-white px-2 py-1.5 text-xs font-semibold tabular-nums text-slate-700 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                    aria-label="Taille exacte des nouveaux textes"
+                    aria-label={t("Taille exacte des nouveaux textes")}
                   />
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
@@ -2801,7 +2809,7 @@ export default function ModeToolbar({
                         : "border-blue-200 bg-white text-blue-900 hover:bg-blue-100",
                     ].join(" ")}
                   >
-                    Gras
+                    {t("Gras")}
                   </button>
                   <button
                     type="button"
@@ -2813,14 +2821,14 @@ export default function ModeToolbar({
                         : "border-blue-200 bg-white text-blue-900 hover:bg-blue-100",
                     ].join(" ")}
                   >
-                    Italique
+                    {t("Italique")}
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2">
                 <label className="flex items-center justify-between gap-2">
-                  <span>Fond</span>
+                  <span>{t("Fond")}</span>
                   <input
                     type="checkbox"
                     checked={textStyle.textBackgroundEnabled}
@@ -2834,7 +2842,7 @@ export default function ModeToolbar({
                 </label>
 
                 <label className="flex items-center justify-between gap-2">
-                  <span>Cadre</span>
+                  <span>{t("Cadre")}</span>
                   <input
                     type="checkbox"
                     checked={textStyle.textBorderEnabled}
@@ -2848,7 +2856,7 @@ export default function ModeToolbar({
                 </label>
 
                 <label className="flex items-center justify-between gap-2">
-                  <span>Contour blanc</span>
+                  <span>{t("Contour blanc")}</span>
                   <input
                     type="checkbox"
                     checked={textStyle.textOutlineEnabled}
@@ -2866,7 +2874,7 @@ export default function ModeToolbar({
               {textStyle.textOutlineEnabled ? (
                 <label className="block">
                   <div className="mb-1 flex justify-between">
-                    <span>Épaisseur contour blanc</span>
+                    <span>{t("Épaisseur contour blanc")}</span>
                     <span>{textStyle.textOutlineWidth}px</span>
                   </div>
                   <input
@@ -2889,7 +2897,7 @@ export default function ModeToolbar({
               {textStyle.textBackgroundEnabled ? (
                 <>
                   <div className="flex items-center justify-between gap-3">
-                    <span>Couleur fond</span>
+                    <span>{t("Couleur fond")}</span>
                     <ColorPicker
                       value={textStyle.textBackgroundColor}
                       onChange={(textBackgroundColor) => updateTextStyle({ textBackgroundColor })}
@@ -2899,7 +2907,7 @@ export default function ModeToolbar({
 
                   <label className="block">
                     <div className="mb-1 flex justify-between">
-                      <span>Opacité fond</span>
+                      <span>{t("Opacité fond")}</span>
                       <span>{percentage(textStyle.textBackgroundOpacity)}</span>
                     </div>
                     <input
@@ -2922,7 +2930,7 @@ export default function ModeToolbar({
               {textStyle.textBorderEnabled ? (
                 <>
                   <div className="flex items-center justify-between gap-3">
-                    <span>Couleur cadre</span>
+                    <span>{t("Couleur cadre")}</span>
                     <ColorPicker
                       value={textStyle.textBorderColor}
                       onChange={(textBorderColor) => updateTextStyle({ textBorderColor })}
@@ -2932,7 +2940,7 @@ export default function ModeToolbar({
 
                   <label className="block">
                     <div className="mb-1 flex justify-between">
-                      <span>Épaisseur cadre</span>
+                      <span>{t("Épaisseur cadre")}</span>
                       <span>{textStyle.textBorderWidth}px</span>
                     </div>
                     <input

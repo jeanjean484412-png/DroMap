@@ -1,9 +1,11 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useState } from "react";
 import type { DromapMapInset } from "@/lib/dromap/map-insets";
 
 export function InsetArtwork({ inset, width, height }: { inset: DromapMapInset; width: number; height: number }) {
+  const { t } = useLanguage();
   const { id, map } = inset;
   const [preview, setPreview] = useState<{ map: typeof map; url: string } | null>(null);
   const [failure, setFailure] = useState<{ map: typeof map; width: number; height: number } | null>(null);
@@ -48,12 +50,12 @@ export function InsetArtwork({ inset, width, height }: { inset: DromapMapInset; 
         <img src={url} alt="" draggable={false} className="h-full w-full"
           onError={() => { setPreview(null); setFailure({ map, width, height }); }} />
       ) : !failed && (
-        <span className="text-xs text-slate-700" role="status">Chargement…</span>
+        <span className="text-xs text-slate-700" role="status">{t("Chargement…")}</span>
       )}
       {failed && (
         <button type="button" className="pointer-events-auto absolute rounded bg-white px-2 py-1 text-xs text-slate-800 shadow"
           onClick={() => { setFailure(null); setRetry((value) => value + 1); }}>
-          Recharger l’encart
+          {t("Recharger l’encart")}
         </button>
       )}
     </div>

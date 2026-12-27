@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -16,17 +17,8 @@ import { useDromapProductStore } from "@/stores/dromap-product";
 import { resolveDromapPreferences } from "@/lib/dromap/preferences";
 import {
   DROMAP_PLAN_DEFINITIONS,
-  getDromapAccountPlanLabel,
   type DromapPlanDefinition,
 } from "@/lib/dromap/plans";
-
-function formatEuro(value: number) {
-  return new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: value % 1 === 0 ? 0 : 2,
-  }).format(value);
-}
 
 const priceMotion = {
   enter: (direction: number) => ({ y: direction * 14, opacity: 0 }),
@@ -38,6 +30,7 @@ function SubscriptionPrice({ plan, interval }: {
   plan: DromapPlanDefinition;
   interval: "month" | "year";
 }) {
+  const { formatEuro, messages: { pricing } } = useLanguage();
   const systemReduceMotion = useReducedMotion();
   const preferences = useDromapProductStore((state) => state.accountPreferences);
   const reducedMotion = systemReduceMotion || resolveDromapPreferences(preferences).reduceMotion;
@@ -65,10 +58,10 @@ function SubscriptionPrice({ plan, interval }: {
             </motion.span>
           </AnimatePresence>
         </span>
-        <span className="text-sm font-medium">/ {yearly ? "an" : "mois"}</span>
+        <span className="text-sm font-medium">/ {yearly ? pricing.year : pricing.month}</span>
       </div>
       <p className="mt-1 text-sm font-medium">
-        {yearly ? `${formatEuro(savings)} économisés par an` : "Facturation mensuelle"}
+        {yearly ? pricing.savings(formatEuro(savings)) : pricing.monthly}
       </p>
     </div>
   );
@@ -95,6 +88,7 @@ const actionClass = "flex min-h-11 w-full items-center justify-center rounded-xl
 const primaryAction = `${actionClass} bg-[#123a59] text-white hover:bg-[#0f304a]`;
 
 function PricingContent() {
+  const { language, formatEuro, messages: { pricing, plans } } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const userMode = useDromapProductStore((state) => state.userMode);
@@ -129,8 +123,8 @@ function PricingContent() {
     premiumPlan || (singleMapAlreadyPurchased && !repurchaseIntent);
 
   const plansById = useMemo(
-    () => new Map(DROMAP_PLAN_DEFINITIONS.map((plan) => [plan.id, plan])),
-    [],
+    () => new Map(DROMAP_PLAN_DEFINITIONS.map((plan) => [plan.id, { ...plan, ...plans[plan.id] }])),
+    [plans],
   );
   const guestPlan = plansById.get("guest")!;
   const freePlan = plansById.get("free")!;
@@ -148,14 +142,14 @@ function PricingContent() {
     if (projectId) params.set("projectId", projectId);
     if (repurchaseIntent) params.set("repurchase", "1");
     const query = params.toString();
-    return query ? `/pricing?${query}` : "/pricing";
-  }, [interval, planIntent, projectId, purchaseIntent, repurchaseIntent]);
+    return query ? `/${language}/pricing?${query}` : `/${language}/pricing`;
+  }, [language, interval, planIntent, projectId, purchaseIntent, repurchaseIntent]);
 
   useEffect(() => {
     if (checkoutState === "cancelled") {
-      setMessage("Paiement annulé. Aucun changement n’a été appliqué.");
+      setMessage(pricing.cancelled);
     }
-  }, [checkoutState]);
+  }, [checkoutState, pricing.cancelled]);
 
   useEffect(() => {
     if (
@@ -169,32 +163,32 @@ function PricingContent() {
     confirmedSessionRef.current = sessionId;
     setWorkingId("confirm");
     setError(null);
-    setMessage("Vérification du paiement…");
+    setMessage(pricing.checking);
 
     void (async () => {
       const result = await confirmDromapCheckout(sessionId);
       if (!result.ok) {
         setWorkingId(null);
         setMessage(null);
-        setError(result.error ?? "Le paiement n’a pas encore pu être confirmé.");
+        setError(result.error ?? pricing.unconfirmed);
         return;
       }
       await refreshAccountSession();
       setWorkingId(null);
       if (result.data?.kind === "single-map" && projectId) {
-        setMessage("Export Max débloqué pour cette carte.");
+        setMessage(pricing.unlocked);
         router.replace(`/projects/${encodeURIComponent(projectId)}/render`);
         return;
       }
-      setMessage("Abonnement activé. Vos nouveaux droits sont disponibles.");
+      setMessage(pricing.activated);
       router.replace(pricingReturnPath, { scroll: false });
     })();
-  }, [checkoutState, pricingReturnPath, refreshAccountSession, router, sessionId, userMode, projectId]);
+  }, [pricing, checkoutState, pricingReturnPath, refreshAccountSession, router, sessionId, userMode, projectId]);
 
   async function startSubscription(plan: "plus" | "pro") {
     if (userMode !== "authenticated") {
-      const returnTo = `/pricing?plan=${plan}&interval=${interval}`;
-      router.push(`/signup?returnTo=${encodeURIComponent(returnTo)}`);
+      const returnTo = `/${language}/pricing?plan=${plan}&interval=${interval}`;
+      router.push(`/${language}/signup?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
     setWorkingId(`${plan}-${interval}`);
@@ -203,7 +197,7 @@ function PricingContent() {
     const result = await createDromapSubscriptionCheckout(plan, interval);
     if (!result.ok || !result.data?.url) {
       setWorkingId(null);
-      setError(result.error ?? "Impossible d’ouvrir le paiement Stripe.");
+      setError(result.error ?? pricing.stripeError);
       return;
     }
     window.location.assign(result.data.url);
@@ -214,7 +208,7 @@ function PricingContent() {
       setError(null);
       if (userMode !== "authenticated") {
         router.push(
-          `/signup?returnTo=${encodeURIComponent("/dashboard?selectFor=single-map")}`,
+          `/${language}/signup?returnTo=${encodeURIComponent("/dashboard?selectFor=single-map")}`,
         );
         return;
       }
@@ -222,12 +216,12 @@ function PricingContent() {
       return;
     }
     if (userMode !== "authenticated") {
-      const returnTo = `/pricing?purchase=single-map&projectId=${encodeURIComponent(projectId)}${repurchaseIntent ? "&repurchase=1" : ""}`;
-      router.push(`/signup?returnTo=${encodeURIComponent(returnTo)}`);
+      const returnTo = `/${language}/pricing?purchase=single-map&projectId=${encodeURIComponent(projectId)}${repurchaseIntent ? "&repurchase=1" : ""}`;
+      router.push(`/${language}/signup?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
     if (singleMapAlreadyPurchased && !repurchaseIntent) {
-      setMessage("L’Export Max est déjà débloqué pour cette carte.");
+      setMessage(pricing.already);
       return;
     }
     setWorkingId("single-map");
@@ -238,7 +232,7 @@ function PricingContent() {
     });
     if (!result.ok || !result.data?.url) {
       setWorkingId(null);
-      setError(result.error ?? "Impossible d’ouvrir le paiement Stripe.");
+      setError(result.error ?? pricing.stripeError);
       return;
     }
     window.location.assign(result.data.url);
@@ -254,16 +248,16 @@ function PricingContent() {
     if (current || (id === "single-map" && userMode === "authenticated" && singleMapAlreadyIncluded)) {
       return (
         <span className={`${actionClass} bg-teal-100 text-teal-900`}>
-          {current ? "Formule actuelle" : premiumPlan ? "Inclus dans votre formule" : "Déjà débloqué"}
+          {current ? pricing.current : premiumPlan ? pricing.included : pricing.alreadyUnlocked}
         </span>
       );
     }
 
     if (id === "free") {
       return userMode === "guest" ? (
-        <Link href="/signup" className={primaryAction}>Créer un compte gratuit</Link>
+        <Link href={`/${language}/signup`} className={primaryAction}>{pricing.signup}</Link>
       ) : (
-        <span className={`${actionClass} bg-white text-slate-600`}>Inclus avec votre compte</span>
+        <span className={`${actionClass} bg-white text-slate-600`}>{pricing.accountIncluded}</span>
       );
     }
 
@@ -275,9 +269,9 @@ function PricingContent() {
           disabled={workingId !== null}
           onClick={() => void startSingleMapPurchase()}
         >
-          {workingId === id ? "Ouverture de Stripe…" : repurchaseIntent
-            ? "Racheter cette carte"
-            : projectId ? "Acheter cette carte" : "Choisir une carte"}
+          {workingId === id ? pricing.opening : repurchaseIntent
+            ? pricing.repurchase
+            : projectId ? pricing.buy : pricing.select}
         </button>
       );
     }
@@ -292,7 +286,7 @@ function PricingContent() {
           disabled={workingId !== null}
           onClick={() => void startSubscription(id)}
         >
-          {workingId === `${id}-${interval}` ? "Ouverture de Stripe…" : `Choisir ${name}`}
+          {workingId === `${id}-${interval}` ? pricing.opening : pricing.choose(name)}
         </button>
       );
     }
@@ -301,47 +295,48 @@ function PricingContent() {
 
   const comparisonRows = [
     {
-      label: "Exports",
-      plus: "Formats avancés et haute qualité.",
-      pro: "Identiques à Plus.",
+      label: pricing.exports,
+      plus: pricing.exportFeatures,
+      pro: pricing.same,
     },
     {
-      label: "Édition avancée",
-      plus: "Marqueurs personnalisés, bibliothèques, légende avancée et export de données.",
-      pro: "Toutes les fonctions de Plus.",
+      label: pricing.editing,
+      plus: pricing.editingFeatures,
+      pro: pricing.allPlus,
     },
     {
-      label: "Assistant et données",
-      plus: "Assistant IA, import des bâtiments et fonctions premium associées.",
-      pro: "Identiques à Plus avec quotas plus élevés.",
+      label: pricing.assistant,
+      plus: pricing.assistantFeatures,
+      pro: pricing.higher,
     },
     {
-      label: "Bibliothèque publique",
-      plus: "Publication et téléchargement des cartes publiques.",
-      pro: "Publication et téléchargement des cartes publiques.",
+      label: pricing.library,
+      plus: pricing.libraryFeatures,
+      pro: pricing.libraryFeatures,
     },
     {
-      label: "Usage intensif",
-      plus: "Adapté à un usage régulier.",
-      pro: "Quotas renforcés et priorité sur les fonctions professionnelles futures.",
+      label: pricing.intensive,
+      plus: pricing.regular,
+      pro: pricing.priority,
     },
   ] as const;
 
   return (
     <DromapProductShell
-      title="Formules"
-      description="Créez vos cartes gratuitement, choisissez un abonnement ou débloquez Export Max pour une carte."
+      lang={language}
+      title={pricing.title}
+      description={pricing.intro}
     >
       <div className="mx-auto max-w-6xl space-y-6">
         {singleMapIntent ? (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm leading-6 text-emerald-950">
-            <strong>Export Max pour cette carte.</strong> Le paiement unique débloque les formats visuels, la qualité maximale, le détail du fond et l’affichage des écritures du fond pour ce projet, sans abonnement.
+            <strong>{pricing.exportTitle}</strong> {pricing.exportIntro}
           </div>
         ) : null}
 
         {userMode === "authenticated" && accountPlan === "tester" ? (
           <div className="rounded-2xl border border-[#cfe7e3] bg-[#eef9f7] px-5 py-4 text-sm leading-6 text-[#123a59]">
-            <strong>Accès de test actif.</strong> Le compte actuel conserve toutes les fonctions tant qu’aucune formule Stripe ne l’a remplacé.
+            <strong>{pricing.testTitle}</strong> {pricing.testIntro}
           </div>
         ) : null}
 
@@ -356,12 +351,12 @@ function PricingContent() {
           </div>
         ) : null}
 
-        <section aria-label="Formules DroMap" className="@container">
+        <section aria-label={pricing.plans} className="@container">
           <div className="mb-6 flex flex-col items-center gap-5 text-center">
             <h2 className="text-3xl font-extrabold tracking-tight text-[#123a59] sm:text-4xl">
-              Choisissez votre formule
+              {pricing.selectPlan}
             </h2>
-            <div role="group" aria-label="Période de facturation"
+            <div role="group" aria-label={pricing.cycle}
               className="relative grid w-full max-w-72 grid-cols-2 rounded-2xl bg-[#e3eceb] p-1">
               <span aria-hidden="true"
                 className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-white shadow-sm transition-transform duration-300 motion-reduce:transition-none ${interval === "year" ? "translate-x-full" : ""}`}
@@ -374,7 +369,7 @@ function PricingContent() {
                   onClick={() => setInterval(cycle)}
                   className="relative min-h-11 rounded-xl text-sm font-bold text-slate-600 aria-pressed:text-[#123a59] focus-visible:outline-2 focus-visible:outline-teal-700"
                 >
-                  {cycle === "month" ? "Mensuel" : "Annuel"}
+                  {cycle === "month" ? pricing.monthlyCycle : pricing.annualCycle}
                 </button>
               ))}
             </div>
@@ -393,7 +388,7 @@ function PricingContent() {
                       <h3 className="text-2xl font-extrabold tracking-tight">{plan.name}</h3>
                       {featured && (
                         <span className="rounded-full bg-teal-300 px-3 py-1 text-xs font-bold text-[#123a59]">
-                          Recommandé
+                          {pricing.recommended}
                         </span>
                       )}
                     </div>
@@ -406,7 +401,7 @@ function PricingContent() {
                     {plan.id === "free" ? (
                       <div>
                         <p className="text-4xl font-extrabold tracking-tight">{formatEuro(plan.monthlyPriceEur ?? 0)}</p>
-                        <p className="mt-1 text-sm font-medium">Sans abonnement</p>
+                        <p className="mt-1 text-sm font-medium">{pricing.free}</p>
                       </div>
                     ) : (
                       <SubscriptionPrice plan={plan} interval={interval} />
@@ -427,7 +422,7 @@ function PricingContent() {
               <p className="mt-2 text-sm leading-5 text-slate-600">{singleMapPlan.shortDescription}</p>
               <p className="my-4 flex items-baseline gap-2">
                 <span className="text-3xl font-extrabold">{formatEuro(singleMapPlan.oneTimePriceEur ?? 0)}</span>
-                <span className="text-sm font-medium">par carte</span>
+                <span className="text-sm font-medium">{pricing.perMap}</span>
               </p>
               {planAction(singleMapPlan)}
             </div>
@@ -442,7 +437,7 @@ function PricingContent() {
                 <h3 className="text-xl font-extrabold text-[#123a59]">{guestPlan.name}</h3>
                 <p className="mt-2 text-sm text-slate-600">{guestPlan.shortDescription}</p>
                 <Link href="/dashboard" className={`${actionClass} mt-4 bg-teal-50 text-teal-900 hover:bg-teal-100`}>
-                  Continuer sans compte
+                  {pricing.guest}
                 </Link>
               </div>
               <div className="mt-5 @3xl:mt-0"><PlanFeatures plan={guestPlan} /></div>
@@ -451,23 +446,23 @@ function PricingContent() {
         </section>
 
         <p className="text-center text-xs leading-5 text-slate-600">
-          Le paiement est sécurisé par Stripe. Vous acceptez les{" "}
-          <Link href="/conditions-generales" target="_blank" className="font-bold text-[#123a59] underline">
-            conditions générales
+          {pricing.termsStart}{" "}
+          <Link href={`/${language}/conditions-generales`} target="_blank" className="font-bold text-[#123a59] underline">
+            {pricing.terms}
           </Link>{" "}
-          avant de régler votre commande.
+          {pricing.termsEnd}
         </p>
 
         <details className="rounded-2xl border border-slate-200 bg-white p-5">
-          <summary className="cursor-pointer font-bold text-[#123a59]">Comparer Plus et Pro</summary>
+          <summary className="cursor-pointer font-bold text-[#123a59]">{pricing.compare}</summary>
           <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
             <table className="min-w-[36rem] border-collapse bg-white text-sm">
               <thead className="bg-[#fbfcfb]">
                 <tr>
-                  <th scope="col" className="px-4 py-3 text-left">Fonctionnalités</th>
+                  <th scope="col" className="px-4 py-3 text-left">{pricing.features}</th>
                   {subscriptions.map((plan) => (
                     <th key={plan.id} scope="col" className="px-4 py-3 text-left">
-                      {plan.name} · {formatEuro((interval === "year" ? plan.yearlyPriceEur : plan.monthlyPriceEur) ?? 0)} / {interval === "year" ? "an" : "mois"}
+                      {plan.name} · {formatEuro((interval === "year" ? plan.yearlyPriceEur : plan.monthlyPriceEur) ?? 0)} / {interval === "year" ? pricing.year : pricing.month}
                     </th>
                   ))}
                 </tr>
@@ -487,7 +482,7 @@ function PricingContent() {
 
         {userMode === "authenticated" && (
           <p className="text-center text-sm text-slate-600">
-            Votre formule actuelle est {getDromapAccountPlanLabel(accountPlan)}.
+            {pricing.currentPlan(accountPlan === "tester" ? pricing.tester : plans[accountPlan].name)}
           </p>
         )}
       </div>
@@ -499,6 +494,21 @@ export function DromapPricingClient() {
   return (
     <DromapProductBootstrap>
       <PricingContent />
+    </DromapProductBootstrap>
+  );
+}
+
+export function DromapBetaPricing() {
+  const { language, messages: { pricing, beta } } = useLanguage();
+  return (
+    <DromapProductBootstrap>
+      <DromapProductShell lang={language} title={pricing.title}>
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-100 p-8 text-slate-600">
+          <h2 className="text-2xl font-bold">{beta.coming}</h2>
+          <p className="mt-4">{beta.intro}</p>
+          <Link href="/dashboard" className="mt-4 inline-block underline">{beta.back}</Link>
+        </section>
+      </DromapProductShell>
     </DromapProductBootstrap>
   );
 }

@@ -14,7 +14,8 @@ async function handlePOST(request: Request) {
   if (!getSupabaseConfig()) {
     return NextResponse.json({ error: "Les comptes DroMap sont momentanément indisponibles." }, { status: 503 });
   }
-  const body = (await request.json().catch(() => null)) as { email?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { email?: unknown; language?: unknown } | null;
+  const language = body?.language === "en" ? "en" : "fr";
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   if (email.length > 254) return NextResponse.json({ error: "Adresse e-mail invalide." }, { status: 400 });
   if (email) {
@@ -26,7 +27,7 @@ async function handlePOST(request: Request) {
   }
 
   try {
-    const redirectTo = `${getDromapSiteUrl()}/reset-password`;
+    const redirectTo = `${getDromapSiteUrl()}/${language}/reset-password`;
     const authResponse = await supabaseAuthFetch(
       `/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`,
       { method: "POST", body: JSON.stringify({ email }) },

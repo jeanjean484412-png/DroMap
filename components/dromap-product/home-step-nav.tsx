@@ -1,25 +1,26 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, useTransform, type MotionValue } from "framer-motion";
 import { useHomeReducedMotion } from "./home-scene-playback";
 import styles from "./home-page.module.css";
 
 const steps = [
-  ["presentation", "Accueil", 10],
-  ["exemples", "Exemples de cartes", 17],
-  ["etape-cadrage", "Cadrage", 10],
-  ["etape-fonds", "Fonds de carte", 17],
-  ["etape-marqueurs", "Marqueurs", 17],
-  ["etape-traces", "Tracés", 17],
-  ["etape-symbole", "Objets personnalisés", 10],
-  ["etape-zones", "Zones", 10],
-  ["etape-geojson", "Import GeoJSON", 10],
-  ["etape-encart", "Encarts", 17],
-  ["etape-batiments", "Bâtiments", 17],
-  ["etape-legende", "Légende", 17],
-  ["etape-export", "Export", 10],
-  ["creer-ma-carte", "Créer ma carte", 10],
+  ["presentation", "presentation", 10],
+  ["exemples", "examples", 17],
+  ["etape-cadrage", "workspace", 10],
+  ["etape-fonds", "basemaps", 17],
+  ["etape-marqueurs", "markers", 17],
+  ["etape-traces", "lines", 17],
+  ["etape-symbole", "custom", 10],
+  ["etape-zones", "areas", 10],
+  ["etape-geojson", "geojson", 10],
+  ["etape-encart", "insets", 17],
+  ["etape-batiments", "buildings", 17],
+  ["etape-legende", "legend", 17],
+  ["etape-export", "export", 10],
+  ["creer-ma-carte", "start", 10],
 ] as const;
 
 const rowHeight = 40;
@@ -35,7 +36,7 @@ function StepRoute({ progress }: { progress: MotionValue<number> }) {
   const reduced = useHomeReducedMotion();
   const smooth = useSpring(progress, { stiffness: 260, damping: 32 });
   const distance = reduced ? progress : smooth;
-  const offset = useTransform(distance, [0, 1], ["0%", "100%"]);
+  const offset = useTransform(distance, [0, 1], ["0%", "undefined"]);
 
   return (
     <span className={styles.stepRoute} aria-hidden="true">
@@ -62,6 +63,7 @@ function StepRoute({ progress }: { progress: MotionValue<number> }) {
 }
 
 export function HomeStepNav() {
+  const { messages: { home } } = useLanguage();
   const [active, setActive] = useState<string>(steps[0][0]);
   const progress = useMotionValue(0);
   const [open, setOpen] = useState(false);
@@ -134,7 +136,7 @@ export function HomeStepNav() {
     <nav
       ref={nav}
       className={styles.stepNav}
-      aria-label="Étapes de la page d’accueil"
+      aria-label={home.steps}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           setOpen(false);
@@ -153,7 +155,7 @@ export function HomeStepNav() {
         aria-controls="home-steps"
         onClick={() => setOpen(!open)}
       >
-        Étapes <span aria-hidden="true">{open ? "×" : "☰"}</span>
+        {home.toggle} <span aria-hidden="true">{open ? "×" : "☰"}</span>
       </button>
       <ol id="home-steps" className={styles.stepList}>
         {steps.map(([id, label, x], index) => (
@@ -165,7 +167,7 @@ export function HomeStepNav() {
               onClick={() => setOpen(false)}
               style={{ paddingLeft: x + 15, height: rowHeight }}
             >
-              <span className={styles.stepLabel}>{label}</span>
+              <span className={styles.stepLabel}>{home[label]}</span>
             </a>
           </li>
         ))}

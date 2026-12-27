@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { DroMapFeature } from "@/lib/dromap/feature";
@@ -214,11 +215,10 @@ function getOpenToolSettingsType(): TourToolSettings | null {
   );
   if (!panel || !isElementVisible(panel)) return null;
 
-  const heading = normalizeText(panel.querySelector("strong")?.textContent);
-  if (heading.includes("marqueur")) return "marker";
-  if (heading.includes("traits")) return "line";
-  if (heading.includes("zones")) return "zone";
-  if (heading.includes("texte")) return "text";
+  const tool = panel.dataset.toolSettings;
+  if (tool === "marker" || tool === "text") return tool;
+  if (tool === "line" || tool === "curved-line" || tool === "freehand" || tool === "trace-line") return "line";
+  if (tool === "zone" || tool === "shape" || tool === "freehand-zone" || tool === "fill-zone") return "zone";
   return null;
 }
 
@@ -232,10 +232,7 @@ function closeVisibleToolSettingsPanel() {
   );
   if (!panel || !isElementVisible(panel)) return;
 
-  const closeButton = Array.from(panel.querySelectorAll<HTMLButtonElement>("button")).find(
-    (button) => normalizeText(button.textContent) === "fermer",
-  );
-  closeButton?.click();
+  panel.querySelector<HTMLButtonElement>('[data-dromap-tour="close-settings"]')?.click();
 }
 
 type SelectionSimulationSnapshot = {
@@ -274,10 +271,10 @@ function getInspectorActiveTabLabel() {
     ),
   ).find(isElementVisible);
 
-  return activeTab ? normalizeText(activeTab.textContent) : null;
+  return activeTab?.dataset.inspectorTab ?? null;
 }
 
-function clickInspectorTab(label: "sélection" | "objets" | "étiquettes") {
+function clickInspectorTab(label: "selected" | "all" | "labels") {
   const tab = Array.from(
     document.querySelectorAll<HTMLElement>(
       '[data-dromap-product-inspector="true"] [role="tab"]',
@@ -285,7 +282,7 @@ function clickInspectorTab(label: "sélection" | "objets" | "étiquettes") {
   ).find(
     (element) =>
       isElementVisible(element) &&
-      normalizeText(element.textContent).includes(label),
+      element.dataset.inspectorTab === label,
   );
 
   if (tab instanceof HTMLButtonElement) {
@@ -341,6 +338,7 @@ function createTutorialMarkerFeature(id: string): DroMapFeature {
 
 
 function AddDataTourGhost() {
+  const { t } = useLanguage();
   return (
     <div
       data-dromap-tour="add-data-dialog"
@@ -350,13 +348,13 @@ function AddDataTourGhost() {
     >
       <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
         <div>
-          <h3 className="text-lg font-black text-slate-950">Ajouter / Importer</h3>
+          <h3 className="text-lg font-black text-slate-950">{t("Ajouter / Importer")}</h3>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-            Ajoute des données au projet courant sans modifier son fond ni sa zone de travail.
+            {t("Ajoute des données au projet courant sans modifier son fond ni sa zone de travail.")}
           </p>
         </div>
         <div className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">
-          Fermer
+          {t("Fermer")}
         </div>
       </header>
 
@@ -386,13 +384,13 @@ function AddDataTourGhost() {
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h4 className="text-sm font-black text-slate-950">Ajouter un Projet DroMap</h4>
+                <h4 className="text-sm font-black text-slate-950">{t("Ajouter un Projet DroMap")}</h4>
                 <p className="mt-1 text-sm leading-5 text-slate-600">
-                  Ajoute le contenu d’un autre projet à la carte actuelle après vérification.
+                  {t("Ajoute le contenu d’un autre projet à la carte actuelle après vérification.")}
                 </p>
               </div>
               <div data-dromap-tour="add-data-project-button" className="shrink-0 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-800">
-                Choisir un Projet DroMap
+                {t("Choisir un Projet DroMap")}
               </div>
             </div>
           </div>
@@ -403,16 +401,16 @@ function AddDataTourGhost() {
           >
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
-                <h4 className="text-sm font-black text-slate-950">Calque GeoJSON</h4>
+                <h4 className="text-sm font-black text-slate-950">{t("Calque GeoJSON")}</h4>
                 <p className="mt-1 text-sm leading-5 text-slate-600">
-                  Importe un fichier GeoJSON et choisis la précision adaptée à son volume.
+                  {t("Importe un fichier GeoJSON et choisis la précision adaptée à son volume.")}
                 </p>
                 <div className="mt-3 rounded-lg border border-sky-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
-                  Précision à l’import : Originale
+                  {t("Précision à l’import : Originale")}
                 </div>
               </div>
               <div data-dromap-tour="add-data-geojson-button" className="max-w-56 shrink-0 rounded-xl border border-sky-300 bg-sky-50 px-4 py-2.5 text-center text-sm font-bold leading-tight text-sky-800">
-                Importer GeoJSON depuis mes fichiers
+                {t("Importer GeoJSON depuis mes fichiers")}
               </div>
             </div>
           </div>
@@ -423,13 +421,13 @@ function AddDataTourGhost() {
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h4 className="text-sm font-black text-slate-950">Mes calques enregistrés</h4>
+                <h4 className="text-sm font-black text-slate-950">{t("Mes calques enregistrés")}</h4>
                 <p className="mt-1 text-sm leading-5 text-slate-600">
-                  Réutilise un calque DroMap ou GeoJSON déjà enregistré.
+                  {t("Réutilise un calque DroMap ou GeoJSON déjà enregistré.")}
                 </p>
               </div>
               <div data-dromap-tour="add-data-saved-layers-button" className="rounded-xl border border-teal-300 bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800">
-                Ouvrir mes calques
+                {t("Ouvrir mes calques")}
               </div>
             </div>
           </div>
@@ -440,12 +438,12 @@ function AddDataTourGhost() {
           >
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h4 className="text-sm font-black text-slate-950">Bibliothèque GeoJSON DroMap</h4>
+                <h4 className="text-sm font-black text-slate-950">{t("Bibliothèque GeoJSON DroMap")}</h4>
                 <p className="mt-1 text-sm leading-5 text-slate-600">
-                  Recherche des données prêtes à ajouter à la carte.
+                  {t("Recherche des données prêtes à ajouter à la carte.")}
                 </p>
               </div>
-              <div className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700">Rechercher…</div>
+              <div className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700">{t("Rechercher…")}</div>
             </div>
           </div>
         </div>
@@ -459,39 +457,40 @@ function BuildingsImportTourGhost({
 }: {
   stage: TourImportExplanationStage;
 }) {
+  const { t } = useLanguage();
   if (stage === "choice") {
     return (
       <div data-dromap-tour-ghost="true" className="dromap-window pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(49rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-slate-300 bg-white">
         <header className="border-b border-slate-200 px-6 py-5">
-          <p className="text-xs font-semibold text-slate-600">152 bâtiments trouvés dans la zone de travail.</p>
-          <h3 className="mt-1 text-xl font-black text-slate-950">Quels bâtiments veux-tu ajouter ?</h3>
-          <p className="mt-2 text-xs font-bold text-teal-700">Source : Overture Maps — Bâtiments</p>
+          <p className="text-xs font-semibold text-slate-600">{t("152 bâtiments trouvés dans la zone de travail.")}</p>
+          <h3 className="mt-1 text-xl font-black text-slate-950">{t("Quels bâtiments veux-tu ajouter ?")}</h3>
+          <p className="mt-2 text-xs font-bold text-teal-700">{t("Source : Overture Maps — Bâtiments")}</p>
         </header>
         <div className="grid grid-cols-2 gap-5 p-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h4 className="text-base font-black text-slate-950">Tous les bâtiments</h4>
+            <h4 className="text-base font-black text-slate-950">{t("Tous les bâtiments")}</h4>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Ajoute l’ensemble dans un seul calque GeoJSON léger. C’est le choix le plus fluide pour afficher et styliser toute la zone.
+              {t("Ajoute l’ensemble dans un seul calque GeoJSON léger. C’est le choix le plus fluide pour afficher et styliser toute la zone.")}
             </p>
             <button
               type="button"
               data-dromap-tour="buildings-import-choice-all"
               className="mt-4 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-black text-white"
             >
-              Ajouter le calque complet
+              {t("Ajouter le calque complet")}
             </button>
           </div>
           <div className="rounded-2xl border border-amber-300 bg-amber-50/60 p-5">
-            <h4 className="text-base font-black text-slate-950">Sélectionner certains bâtiments</h4>
+            <h4 className="text-base font-black text-slate-950">{t("Sélectionner certains bâtiments")}</h4>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Ouvre la zone en plein écran et conserve uniquement les bâtiments utiles comme objets DroMap éditables individuellement.
+              {t("Ouvre la zone en plein écran et conserve uniquement les bâtiments utiles comme objets DroMap éditables individuellement.")}
             </p>
             <button
               type="button"
               data-dromap-tour="buildings-import-choice-select"
               className="mt-4 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-black text-slate-950"
             >
-              Ouvrir la sélection
+              {t("Ouvrir la sélection")}
             </button>
           </div>
         </div>
@@ -505,9 +504,9 @@ function BuildingsImportTourGhost({
       <div data-dromap-tour-ghost="true" className="pointer-events-none fixed inset-0 z-[1] flex flex-col bg-slate-100">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-3 shadow-sm">
           <div className="min-w-0">
-            <h3 className="text-base font-black text-slate-950">Sélectionner les bâtiments à importer</h3>
+            <h3 className="text-base font-black text-slate-950">{t("Sélectionner les bâtiments à importer")}</h3>
             <p className="mt-0.5 text-xs text-slate-600">
-              Clique sur les bâtiments utiles. Les éléments orange seront ajoutés comme objets DroMap éditables individuellement.
+              {t("Clique sur les bâtiments utiles. Les éléments orange seront ajoutés comme objets DroMap éditables individuellement.")}
             </p>
           </div>
           <div className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-lg text-slate-500">×</div>
@@ -518,8 +517,8 @@ function BuildingsImportTourGhost({
             data-dromap-tour="buildings-import-selection-count"
             className="absolute left-4 top-4 z-[2] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-lg"
           >
-            <div className="font-black text-slate-950">Zone de travail</div>
-            <div className="mt-0.5">152 bâtiments disponibles</div>
+            <div className="font-black text-slate-950">{t("Zone de travail")}</div>
+            <div className="mt-0.5">{t("152 bâtiments disponibles")}</div>
           </div>
 
           <div
@@ -560,8 +559,8 @@ function BuildingsImportTourGhost({
               data-dromap-tour="buildings-import-name-proposals"
               className="absolute right-4 top-4 z-[3] w-[26rem] rounded-2xl border border-teal-200 bg-white p-4 text-xs shadow-lg"
             >
-              <p className="font-black text-slate-950">Propositions obtenues par coordonnées</p>
-              <p className="mt-1 leading-5 text-slate-600">Vérifie les noms avant de les appliquer.</p>
+              <p className="font-black text-slate-950">{t("Propositions obtenues par coordonnées")}</p>
+              <p className="mt-1 leading-5 text-slate-600">{t("Vérifie les noms avant de les appliquer.")}</p>
               <div className="mt-3 space-y-2">
                 {[
                   ["Lycée Jean-Moulin", "forte", "18 m", true],
@@ -574,7 +573,7 @@ function BuildingsImportTourGhost({
                     </span>
                     <span>
                       <span className="block font-black text-slate-900">{name}</span>
-                      <span className="mt-0.5 block text-[10px] text-slate-500">Confiance {confidence} · objet trouvé à {distance}</span>
+                      <span className="mt-0.5 block text-[10px] text-slate-500">{t("Confiance")} {confidence} {t("· objet trouvé à")} {distance}</span>
                     </span>
                   </div>
                 ))}
@@ -584,12 +583,12 @@ function BuildingsImportTourGhost({
                 data-dromap-tour="buildings-import-name-apply"
                 className="mt-3 w-full rounded-lg bg-teal-600 px-3 py-2 font-black text-white"
               >
-                Appliquer 2 propositions
+                {t("Appliquer 2 propositions")}
               </button>
             </div>
           ) : null}
 
-          <div className="absolute bottom-3 right-3 rounded-md bg-white px-2 py-1 text-[10px] font-medium text-slate-600 shadow">© IGN · Géoplateforme</div>
+          <div className="absolute bottom-3 right-3 rounded-md bg-white px-2 py-1 text-[10px] font-medium text-slate-600 shadow">{t("© IGN · Géoplateforme")}</div>
         </div>
 
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
@@ -598,21 +597,21 @@ function BuildingsImportTourGhost({
               data-dromap-tour="buildings-import-selected-count"
               className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-900"
             >
-              4 sélectionnés
+              {t("4 sélectionnés")}
             </div>
             <button
               type="button"
               data-dromap-tour="buildings-import-selection-clear"
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700"
             >
-              Tout désélectionner
+              {t("Tout désélectionner")}
             </button>
             <button
               type="button"
               data-dromap-tour="buildings-import-name-search"
               className="rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-black text-teal-800"
             >
-              Chercher les noms par coordonnées (3)
+              {t("Chercher les noms par coordonnées (3)")}
             </button>
           </div>
           <div className="flex items-center gap-2">
@@ -621,14 +620,14 @@ function BuildingsImportTourGhost({
               data-dromap-tour="buildings-import-selection-back"
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700"
             >
-              Retour
+              {t("Retour")}
             </button>
             <button
               type="button"
               data-dromap-tour="buildings-import-selection-validate"
               className="rounded-lg bg-amber-500 px-5 py-2 text-xs font-black text-slate-950"
             >
-              Valider 4 bâtiments
+              {t("Valider 4 bâtiments")}
             </button>
           </div>
         </footer>
@@ -644,25 +643,25 @@ function BuildingsImportTourGhost({
       aria-hidden="true"
     >
       <header className="border-b border-slate-200 px-6 py-5">
-        <h3 className="text-xl font-black text-slate-950">Bâtiments de la zone</h3>
+        <h3 className="text-xl font-black text-slate-950">{t("Bâtiments de la zone")}</h3>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Source choisie automatiquement selon la zone de travail. Après l’analyse, tu choisis entre un calque complet léger ou une sélection de bâtiments éditables.
+          {t("Source choisie automatiquement selon la zone de travail. Après l’analyse, tu choisis entre un calque complet léger ou une sélection de bâtiments éditables.")}
         </p>
       </header>
       <div className="space-y-4 p-6">
         <div className="grid grid-cols-3 gap-3 rounded-2xl border border-slate-200 p-4">
-          <div><span className="block text-xs font-bold uppercase text-slate-500">Largeur</span><strong className="mt-1 block text-lg text-slate-950">224 km</strong></div>
-          <div><span className="block text-xs font-bold uppercase text-slate-500">Hauteur</span><strong className="mt-1 block text-lg text-slate-950">179 km</strong></div>
-          <div><span className="block text-xs font-bold uppercase text-slate-500">Zone approximative</span><strong className="mt-1 block text-lg text-slate-950">40 021 km²</strong></div>
+          <div><span className="block text-xs font-bold uppercase text-slate-500">{t("Largeur")}</span><strong className="mt-1 block text-lg text-slate-950">224 km</strong></div>
+          <div><span className="block text-xs font-bold uppercase text-slate-500">{t("Hauteur")}</span><strong className="mt-1 block text-lg text-slate-950">179 km</strong></div>
+          <div><span className="block text-xs font-bold uppercase text-slate-500">{t("Zone approximative")}</span><strong className="mt-1 block text-lg text-slate-950">40 021 km²</strong></div>
         </div>
         <div
           data-dromap-tour="buildings-import-limit"
           className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"
         >
-          <strong>Jusqu’à 15 000 bâtiments par analyse.</strong> Une zone trop vaste ou trop dense est refusée avant le téléchargement pour éviter de ralentir l’éditeur.
+          <strong>Jusqu’à 15 000 bâtiments par analyse.</strong> {t("Une zone trop vaste ou trop dense est refusée avant le téléchargement pour éviter de ralentir l’éditeur.")}
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
-          En France, DroMap utilise les données bâtiment adaptées au territoire ; ailleurs, l’import s’appuie sur Overture Maps lorsque disponible.
+          {t("En France, DroMap utilise les données bâtiment adaptées au territoire ; ailleurs, l’import s’appuie sur Overture Maps lorsque disponible.")}
         </div>
       </div>
       <footer className="flex justify-end border-t border-slate-200 px-6 py-4">
@@ -671,7 +670,7 @@ function BuildingsImportTourGhost({
           data-dromap-tour="buildings-import-analyze"
           className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-black text-slate-950"
         >
-          Analyser les bâtiments
+          {t("Analyser les bâtiments")}
         </button>
       </footer>
     </div>
@@ -683,39 +682,40 @@ function RoutesImportTourGhost({
 }: {
   stage: TourImportExplanationStage;
 }) {
+  const { t } = useLanguage();
   if (stage === "choice") {
     return (
       <div data-dromap-tour-ghost="true" className="dromap-window pointer-events-none fixed left-1/2 top-1/2 z-[1] w-[min(49rem,calc(100vw-4rem))] -translate-x-1/2 -translate-y-1/2 overflow-hidden border border-slate-300 bg-white">
         <header className="border-b border-slate-200 px-6 py-5">
-          <p className="text-xs font-semibold text-slate-600">Les routes correspondant aux catégories choisies ont été trouvées.</p>
-          <h3 className="mt-1 text-xl font-black text-slate-950">Quelles routes veux-tu ajouter ?</h3>
-          <p className="mt-2 text-xs font-bold text-teal-700">Données © OpenStreetMap contributors</p>
+          <p className="text-xs font-semibold text-slate-600">{t("Les routes correspondant aux catégories choisies ont été trouvées.")}</p>
+          <h3 className="mt-1 text-xl font-black text-slate-950">{t("Quelles routes veux-tu ajouter ?")}</h3>
+          <p className="mt-2 text-xs font-bold text-teal-700">{t("Données © OpenStreetMap contributors")}</p>
         </header>
         <div className="grid grid-cols-2 gap-5 p-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h4 className="text-base font-black text-slate-950">Toutes les routes</h4>
+            <h4 className="text-base font-black text-slate-950">{t("Toutes les routes")}</h4>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Ajoute tous les axes trouvés dans un seul calque GeoJSON, prêt à être affiché et stylisé.
+              {t("Ajoute tous les axes trouvés dans un seul calque GeoJSON, prêt à être affiché et stylisé.")}
             </p>
             <button
               type="button"
               data-dromap-tour="routes-import-choice-all"
               className="mt-4 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-black text-white"
             >
-              Ajouter le calque complet
+              {t("Ajouter le calque complet")}
             </button>
           </div>
           <div className="rounded-2xl border border-amber-300 bg-amber-50/60 p-5">
-            <h4 className="text-base font-black text-slate-950">Sélectionner certaines routes</h4>
+            <h4 className="text-base font-black text-slate-950">{t("Sélectionner certaines routes")}</h4>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Ouvre la carte de sélection pour ne conserver que les axes utiles. Le résultat reste un seul calque GeoJSON.
+              {t("Ouvre la carte de sélection pour ne conserver que les axes utiles. Le résultat reste un seul calque GeoJSON.")}
             </p>
             <button
               type="button"
               data-dromap-tour="routes-import-choice-select"
               className="mt-4 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-black text-slate-950"
             >
-              Ouvrir la sélection
+              {t("Ouvrir la sélection")}
             </button>
           </div>
         </div>
@@ -728,9 +728,9 @@ function RoutesImportTourGhost({
       <div data-dromap-tour-ghost="true" className="pointer-events-none fixed inset-0 z-[1] flex flex-col bg-slate-100">
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-3 shadow-sm">
           <div className="min-w-0">
-            <h3 className="text-base font-black text-slate-950">Sélectionner les routes à importer</h3>
+            <h3 className="text-base font-black text-slate-950">{t("Sélectionner les routes à importer")}</h3>
             <p className="mt-0.5 text-xs text-slate-600">
-              Clique sur une route pour la sélectionner. Les axes orange seront conservés dans le calque GeoJSON.
+              {t("Clique sur une route pour la sélectionner. Les axes orange seront conservés dans le calque GeoJSON.")}
             </p>
           </div>
           <div className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-lg text-slate-500">×</div>
@@ -740,8 +740,8 @@ function RoutesImportTourGhost({
             data-dromap-tour="routes-import-selection-count"
             className="absolute left-4 top-4 z-[2] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-lg"
           >
-            <div className="font-black text-slate-950">Zone de travail</div>
-            <div className="mt-0.5">37 routes disponibles</div>
+            <div className="font-black text-slate-950">{t("Zone de travail")}</div>
+            <div className="mt-0.5">{t("37 routes disponibles")}</div>
           </div>
           <div data-dromap-tour="routes-import-selection-map" className="absolute inset-0">
             <svg viewBox="0 0 1200 620" className="h-full w-full" aria-hidden="true">
@@ -763,7 +763,7 @@ function RoutesImportTourGhost({
               </g>
             </svg>
           </div>
-          <div className="absolute bottom-3 right-3 rounded-md bg-white px-2 py-1 text-[10px] font-medium text-slate-600 shadow">Données © OpenStreetMap contributors · fond © IGN</div>
+          <div className="absolute bottom-3 right-3 rounded-md bg-white px-2 py-1 text-[10px] font-medium text-slate-600 shadow">{t("Données © OpenStreetMap contributors · fond © IGN")}</div>
         </div>
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
           <div className="flex flex-wrap items-center gap-2">
@@ -771,21 +771,21 @@ function RoutesImportTourGhost({
               data-dromap-tour="routes-import-selected-count"
               className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-900"
             >
-              12 sélectionnées
+              {t("12 sélectionnées")}
             </div>
             <button
               type="button"
               data-dromap-tour="routes-import-selection-all"
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700"
             >
-              Tout sélectionner
+              {t("Tout sélectionner")}
             </button>
             <button
               type="button"
               data-dromap-tour="routes-import-selection-clear"
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700"
             >
-              Tout désélectionner
+              {t("Tout désélectionner")}
             </button>
           </div>
           <div className="flex items-center gap-2">
@@ -794,14 +794,14 @@ function RoutesImportTourGhost({
               data-dromap-tour="routes-import-selection-back"
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700"
             >
-              Retour
+              {t("Retour")}
             </button>
             <button
               type="button"
               data-dromap-tour="routes-import-selection-validate"
               className="rounded-lg bg-amber-500 px-5 py-2 text-xs font-black text-slate-950"
             >
-              Valider 12 routes
+              {t("Valider 12 routes")}
             </button>
           </div>
         </footer>
@@ -817,9 +817,9 @@ function RoutesImportTourGhost({
       aria-hidden="true"
     >
       <header className="border-b border-slate-200 px-6 py-5">
-        <h3 className="text-xl font-black text-slate-950">Routes de la zone</h3>
+        <h3 className="text-xl font-black text-slate-950">{t("Routes de la zone")}</h3>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Choisis les niveaux de routes à rechercher. La taille maximale de la zone s’adapte automatiquement au niveau de détail demandé.
+          {t("Choisis les niveaux de routes à rechercher. La taille maximale de la zone s’adapte automatiquement au niveau de détail demandé.")}
         </p>
       </header>
       <div className="space-y-4 p-6">
@@ -840,16 +840,16 @@ function RoutesImportTourGhost({
               {label}
             </div>
           ))}
-          <div className="col-span-2 mt-1 text-xs font-black text-teal-700">Tout sélectionner</div>
+          <div className="col-span-2 mt-1 text-xs font-black text-teal-700">{t("Tout sélectionner")}</div>
         </div>
         <div
           data-dromap-tour="routes-import-limit"
           className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"
         >
-          Zone actuelle : <strong>551 000 km²</strong> · Limite avec Autoroutes + Nationales / principales : <strong>750 000 km²</strong>.
+          {t("Zone actuelle :")} <strong>551 000 km²</strong> {t("· Limite avec Autoroutes + Nationales / principales :")} <strong>750 000 km²</strong>.
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
-          Plus tu ajoutes de routes secondaires et locales, plus la limite de zone diminue afin d’éviter un volume de données trop important.
+          {t("Plus tu ajoutes de routes secondaires et locales, plus la limite de zone diminue afin d’éviter un volume de données trop important.")}
         </div>
       </div>
       <footer className="flex justify-end border-t border-slate-200 px-6 py-4">
@@ -858,7 +858,7 @@ function RoutesImportTourGhost({
           data-dromap-tour="routes-import-analyze"
           className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-black text-white"
         >
-          Analyser les routes
+          {t("Analyser les routes")}
         </button>
       </footer>
     </div>
@@ -866,6 +866,7 @@ function RoutesImportTourGhost({
 }
 
 export function DromapEditorTour() {
+  const { t } = useLanguage();
   const [stepIndex, setStepIndex] = useState(-1);
   const [detailIndex, setDetailIndex] = useState<number | null>(null);
   const [explanationParentDetailIndex, setExplanationParentDetailIndex] = useState<number | null>(null);
@@ -1208,14 +1209,14 @@ export function DromapEditorTour() {
 
       if (!original.collapsed && isCollapsed) {
         const expandButton = findTourTarget({
-          ariaLabel: "Déployer l’inspecteur",
+          selector: '[data-inspector-toggle="expand"]',
         });
         if (expandButton instanceof HTMLButtonElement) expandButton.click();
       }
 
       if (original.collapsed && !isCollapsed) {
         const collapseButton = findTourTarget({
-          ariaLabel: "Replier l’inspecteur",
+          selector: '[data-inspector-toggle="collapse"]',
         });
         if (collapseButton instanceof HTMLButtonElement) collapseButton.click();
         return;
@@ -1223,12 +1224,12 @@ export function DromapEditorTour() {
 
       if (original.activeTabLabel && !original.collapsed) {
         window.setTimeout(() => {
-          if (original.activeTabLabel?.includes("objets")) {
-            clickInspectorTab("objets");
-          } else if (original.activeTabLabel?.includes("étiquettes")) {
-            clickInspectorTab("étiquettes");
+          if (original.activeTabLabel === "all") {
+            clickInspectorTab("all");
+          } else if (original.activeTabLabel === "labels") {
+            clickInspectorTab("labels");
           } else {
-            clickInspectorTab("sélection");
+            clickInspectorTab("selected");
           }
         }, 0);
       }
@@ -1249,7 +1250,7 @@ export function DromapEditorTour() {
 
     if (ghostOpenedCartographicImportsRef.current) {
       const closeButton = document.querySelector<HTMLButtonElement>(
-        '[data-dromap-tour="imports-panel"] [aria-label="Fermer les imports cartographiques"]',
+        '[data-dromap-tour="imports-panel"] [data-dromap-tour="close-imports"]',
       );
       closeButton?.click();
     }
@@ -1338,7 +1339,7 @@ export function DromapEditorTour() {
       )
     ) {
       const closeButton = cartographicImportsPanel?.querySelector<HTMLButtonElement>(
-        '[aria-label="Fermer les imports cartographiques"]',
+        '[data-dromap-tour="close-imports"]',
       );
       closeButton?.click();
       // On garde la propriété logique du panneau pendant une sous-explication :
@@ -1370,7 +1371,7 @@ export function DromapEditorTour() {
 
       if (collapsedInspector) {
         const expandButton = findTourTarget({
-          ariaLabel: "Déployer l’inspecteur",
+          selector: '[data-inspector-toggle="expand"]',
         });
         if (expandButton instanceof HTMLButtonElement) {
           expandButton.click();
@@ -1386,11 +1387,11 @@ export function DromapEditorTour() {
 
         window.setTimeout(() => {
           if (activeDetail.label === "Objets") {
-            clickInspectorTab("objets");
+            clickInspectorTab("all");
           } else if (activeDetail.label === "Étiquettes") {
-            clickInspectorTab("étiquettes");
+            clickInspectorTab("labels");
           } else {
-            clickInspectorTab("sélection");
+            clickInspectorTab("selected");
           }
         }, 0);
       }
@@ -1865,10 +1866,10 @@ export function DromapEditorTour() {
       aria-modal="true"
       aria-label={
         explanationMode
-          ? "Explication d’un outil de l’éditeur"
+          ? t("Explication d’un outil de l’éditeur")
           : detailedMode
-            ? "Explications détaillées de l’éditeur"
-            : "Visite guidée de l’éditeur"
+            ? t("Explications détaillées de l’éditeur")
+            : t("Visite guidée de l’éditeur")
       }
     >
       <div className="absolute inset-0 bg-slate-950/55" />
@@ -1909,19 +1910,19 @@ export function DromapEditorTour() {
         <div className="flex items-center justify-between gap-3">
           <span className="rounded-full bg-teal-100 px-2.5 py-1 text-xs font-black text-teal-700">
             {explanationMode && explanationIndex !== null && explanationParentDetail?.explanationDetails
-              ? `Explication ${explanationIndex + 1} sur ${explanationParentDetail.explanationDetails.length}`
+              ? t("Explication {0} sur {1}", explanationIndex + 1, explanationParentDetail.explanationDetails.length)
               : detailedMode && detailIndex !== null
-                ? `Détail ${detailIndex + 1} sur ${currentStep.details.length}`
-                : `Étape ${stepIndex + 1} sur ${TOUR_STEPS.length}`}
+                ? t("Détail {0} sur {1}", detailIndex + 1, currentStep.details.length)
+                : t("Étape {0} sur {1}", stepIndex + 1, TOUR_STEPS.length)}
           </span>
         </div>
 
         <h2 className="mt-4 text-lg font-black leading-8 text-slate-950">
-          {activeDetail?.label ?? currentStep.titleContent ?? currentStep.title}
+          {activeDetail ? t(activeDetail.label) : currentStep.titleContent ?? t(currentStep.title)}
         </h2>
         {activeDetail?.explanation || currentStep.description ? (
           <p className="mt-2 text-sm leading-6 text-slate-700">
-            {activeDetail?.explanation ?? currentStep.description}
+            {t(activeDetail?.explanation ?? currentStep.description)}
           </p>
         ) : null}
 
@@ -1936,7 +1937,7 @@ export function DromapEditorTour() {
                 onClick={leaveExplanation}
                 className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
               >
-                Revenir à {explanationParentDetail?.label ?? "l’outil"}
+                {t("Revenir à")} {t(explanationParentDetail?.label ?? "l’outil")}
               </button>
             ) : null
           ) : detailedMode ? (
@@ -1947,7 +1948,7 @@ export function DromapEditorTour() {
                 onClick={leaveDetailedTour}
                 className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
               >
-                Revenir à l’étape
+                {t("Revenir à l’étape")}
               </button>
               {currentDetail?.explanationDetails?.length ? (
                 <button
@@ -1956,7 +1957,7 @@ export function DromapEditorTour() {
                   onClick={enterExplanation}
                   className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-black text-teal-800 transition hover:bg-teal-100"
                 >
-                  Explications
+                  {t("Explications")}
                 </button>
               ) : null}
             </>
@@ -1967,7 +1968,7 @@ export function DromapEditorTour() {
               onClick={enterDetailedTour}
               className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-bold text-teal-800 transition hover:bg-teal-100"
             >
-              Explications détaillées
+              {t("Explications détaillées")}
             </button>
           ) : null}
           </div>
@@ -1976,7 +1977,7 @@ export function DromapEditorTour() {
 
       <nav
         className="dromap-window fixed bottom-2 left-1/2 z-[4] sm:bottom-4 flex w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-2 border border-white/30 bg-white p-2 sm:w-auto"
-        aria-label="Navigation du tutoriel"
+        aria-label={t("Navigation du tutoriel")}
       >
         <button
           type="button"
@@ -1985,7 +1986,7 @@ export function DromapEditorTour() {
           disabled={explanationMode ? explanationIndex === 0 : detailedMode ? detailIndex === 0 : stepIndex === 0}
           className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:min-w-[7.5rem] sm:flex-none sm:px-4"
         >
-          Précédent
+          {t("Précédent")}
         </button>
         <button
           type="button"
@@ -1993,7 +1994,7 @@ export function DromapEditorTour() {
           onClick={() => closeTour(true)}
           className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 sm:min-w-[7.5rem] sm:flex-none sm:px-4"
         >
-          Quitter
+          {t("Quitter")}
         </button>
         <button
           type="button"
@@ -2005,15 +2006,15 @@ export function DromapEditorTour() {
             ? explanationIndex !== null &&
               explanationParentDetail?.explanationDetails &&
               explanationIndex >= explanationParentDetail.explanationDetails.length - 1
-              ? "Terminer"
-              : "Suivant"
+              ? t("Terminer")
+              : t("Suivant")
             : detailedMode
               ? detailIndex !== null && detailIndex >= currentStep.details.length - 1
-                ? "Terminer les détails"
-                : "Suivant"
+                ? t("Terminer les détails")
+                : t("Suivant")
               : stepIndex >= TOUR_STEPS.length - 1
-                ? "Terminer"
-                : "Suivant"}
+                ? t("Terminer")
+                : t("Suivant")}
         </button>
       </nav>
     </div>

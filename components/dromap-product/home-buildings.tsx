@@ -1,3 +1,4 @@
+import { useLanguage } from "./language-provider";
 import { easeInOut, motion, useTransform, type MotionValue } from "framer-motion";
 import { useId } from "react";
 import { BuildingsButton } from "@/editor/editor-action-buttons";
@@ -74,6 +75,7 @@ function BuildingLabel({ text, time, start, x, y }: SceneTime & { text: string; 
 }
 
 export function BuildingImport({ time }: SceneTime) {
+  const { messages: { home } } = useLanguage();
   const id = useId();
   const button = useTransform(time, [0.8, 1.1], [1, 0]);
   const press = useTransform(time, [0.48, 0.58, 0.76], [1, 0.95, 1]);
@@ -109,7 +111,7 @@ export function BuildingImport({ time }: SceneTime) {
       <BuildingLabel text="Collège Ozanam" x={782} y={554} time={time} start={9.32} />
       <motion.g style={{ opacity: button, scale: press, transformBox: "fill-box" }}>
         <foreignObject x="24" y="24" width="275" height="80" transform="scale(1.45)">
-          <BuildingsButton tabIndex={-1} />
+          <BuildingsButton tabIndex={-1} title={home.importBuildings} label={home.buildings} sources={home.sources} />
         </foreignObject>
       </motion.g>
       <MapPointer x={x} y={y} scale={scale} opacity={opacity} />

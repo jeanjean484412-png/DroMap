@@ -46,9 +46,11 @@ async function handlePOST(request: Request) {
         lastName?: unknown;
         displayName?: unknown;
         returnTo?: unknown;
+        language?: unknown;
         termsVersion?: unknown;
       }
     | null;
+  const language = body?.language === "en" ? "en" : "fr";
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   if (email.length > 254) return NextResponse.json({ error: "Adresse e-mail invalide." }, { status: 400 });
   if (email) {
@@ -89,7 +91,7 @@ async function handlePOST(request: Request) {
       if (emailExists !== true) throw new Error("EMAIL_LOOKUP_UNAVAILABLE");
       return emailConfirmationResponse();
     }
-    const redirectTo = `${getDromapSiteUrl()}/login?confirmed=1&returnTo=${encodeURIComponent(returnTo)}`;
+    const redirectTo = `${getDromapSiteUrl()}/${language}/login?confirmed=1&returnTo=${encodeURIComponent(returnTo)}`;
     const authResponse = await supabaseAuthFetch(
       `/auth/v1/signup?redirect_to=${encodeURIComponent(redirectTo)}`,
       {
@@ -98,6 +100,7 @@ async function handlePOST(request: Request) {
           email,
           password,
           data: {
+            dromap_language: language,
             display_name: displayName,
             first_name: firstName || null,
             last_name: lastName || null,

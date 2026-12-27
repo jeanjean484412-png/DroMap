@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type ReactNode, Fragment, type CSSProperties } from "react";
 import type L from "leaflet";
@@ -23,6 +24,7 @@ const buttonClass = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 t
 function PaneSeparator({ axis, index, weights, onChange }: {
   axis: "x" | "y"; index: number; weights: number[]; onChange: (weights: number[]) => void;
 }) {
+  const { t } = useLanguage();
   const pointer = useRef<{ start: number; length: number; weights: number[] } | null>(null);
   const coordinate = (event: { clientX: number; clientY: number }) => axis === "x" ? event.clientX : event.clientY;
   function adjust(source: number[], units: number) {
@@ -33,7 +35,7 @@ function PaneSeparator({ axis, index, weights, onChange }: {
     next[index + 1] = total - first;
     onChange(next);
   }
-  return <button type="button" aria-label={axis === "x" ? "Redimensionner les vues des cartes" : "Redimensionner les rangées de cartes"}
+  return <button type="button" aria-label={axis === "x" ? t("Redimensionner les vues des cartes") : t("Redimensionner les rangées de cartes")}
     className={`relative z-[950] shrink-0 touch-none bg-slate-300 hover:bg-teal-500 focus-visible:bg-teal-500 ${axis === "x" ? "w-2 cursor-col-resize" : "h-2 cursor-row-resize"}`}
     onPointerDown={(event) => {
       if (event.button !== 0) return;
@@ -75,6 +77,7 @@ export function InsetEditingWorkspace({
 }: {
   renderEditor: (dock: ReactNode, renderMaps: (activeMap: ReactNode) => ReactNode) => ReactNode;
 }) {
+  const { t } = useLanguage();
   const insets = useEditorExportStore((state) => state.mapInsets);
   const { activeId, primary } = useEditorMapScopeStore();
   const zoneLocked = useEditorWorkspaceStore((state) => state.workspaceZoneEditLocked);
@@ -86,11 +89,11 @@ export function InsetEditingWorkspace({
   const [chosenIds, setChosenIds] = useState<MapId[]>([null]);
   const passiveViews = useRef(new Map<MapId, DromapMapView>());
   const cards: { id: MapId; label: string; snapshot: DromapEditorProjectSnapshot | null }[] = [
-    { id: null, label: "Carte principale", snapshot: primary },
-    ...insets.map((inset, index) => ({ id: inset.id, label: inset.title.trim() || `Encart ${index + 1}`, snapshot: inset.map })),
+    { id: null, label: t("Carte principale"), snapshot: primary },
+    ...insets.map((inset, index) => ({ id: inset.id, label: inset.title.trim() || t("Encart {0}", index + 1), snapshot: inset.map })),
   ];
   if (!cards.some((card) => card.id === activeId)) {
-    cards.push({ id: activeId, label: "Nouvel encart", snapshot: null });
+    cards.push({ id: activeId, label: t("Nouvel encart"), snapshot: null });
   }
   const visibleInsets = cards.filter((card) => card.id !== null && (card.id === activeId || (multiple && chosenIds.includes(card.id))));
   const allowed = new Set(visibleInsets.map((card) => card.id).sort((a, b) => Number(b === activeId) - Number(a === activeId)).slice(0, MAX_VISIBLE_INSETS));
@@ -145,7 +148,7 @@ export function InsetEditingWorkspace({
   const dock = (
     <div className="pointer-events-none absolute right-4 top-[7.5rem] z-[1001]">
       <MapDockButton
-        label="Encart" aria-label="Encart" aria-expanded={open} framedDetails
+        label={t("Encart")} aria-label={t("Encart")} aria-expanded={open} framedDetails
         onClick={() => setOpen(!open)}
         icon={<span className="grid size-7 place-items-center rounded-lg bg-teal-600 text-white">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-5">
@@ -153,16 +156,16 @@ export function InsetEditingWorkspace({
             <rect x="11" y="10" width="7" height="7" rx="1" />
           </svg>
         </span>}>
-        {insets.length ? `${insets.length} ${insets.length > 1 ? "cartes" : "carte"}` : "Ajouter une carte"}
+        {insets.length ? t("{0} carte{1}", insets.length, insets.length > 1 ? "s" : "") : t("Ajouter une carte")}
       </MapDockButton>
       {open ? (
         <div className="pointer-events-auto absolute right-0 mt-1 grid max-h-[50dvh] w-60 gap-2 overflow-auto rounded-xl border border-slate-300 bg-white p-2 text-xs shadow-lg">
           <button type="button" className={buttonClass} disabled={zoneLocked} onClick={() => {
             activate(crypto.randomUUID(), true);
             setOpen(false);
-          }}>Ajouter un encart</button>
+          }}>{t("Ajouter un encart")}</button>
           <label className="grid gap-1 font-semibold">
-            Carte à éditer
+            {t("Carte à éditer")}
             <select className={buttonClass} value={activeId ?? ""} onChange={(event) => {
               activate(event.currentTarget.value || null);
               setOpen(false);
@@ -172,11 +175,11 @@ export function InsetEditingWorkspace({
           </label>
           <label className="flex items-center gap-2 px-1 text-slate-700">
             <input type="checkbox" checked={multiple} onChange={(event) => showMultiple(event.currentTarget.checked)} />
-            Afficher plusieurs cartes
+            {t("Afficher plusieurs cartes")}
           </label>
           {multiple ? (
             <fieldset className="grid gap-2 rounded-lg border border-slate-200 p-2">
-              <legend className="px-1 font-semibold">Cartes affichées · 6 encarts max.</legend>
+              <legend className="px-1 font-semibold">{t("Cartes affichées · 6 encarts max.")}</legend>
               {cards.map(({ id, label }) => {
                 const checked = visible.some((card) => card.id === id);
                 return (
@@ -191,16 +194,16 @@ export function InsetEditingWorkspace({
           ) : null}
           {insets.length ? (
             <details className="rounded-lg border border-slate-200 p-2">
-              <summary className="cursor-pointer font-semibold">Supprimer un encart</summary>
+              <summary className="cursor-pointer font-semibold">{t("Supprimer un encart")}</summary>
               {insets.map((inset, index) => (
                 <button key={inset.id} type="button" className="mt-1 block w-full rounded px-2 py-1 text-left text-red-700 hover:bg-red-50"
                   onClick={() => {
                     const name = inset.title.trim() || `Encart ${index + 1}`;
-                    if (!window.confirm(`Supprimer définitivement « ${name} » de ce projet ?`)) return;
+                    if (!window.confirm(t("Supprimer définitivement « {0} » de ce projet ?", name))) return;
                     deleteDromapEditorInset(inset.id);
                     setChosenIds((ids) => ids.filter((id) => id !== inset.id));
                     passiveViews.current.delete(inset.id);
-                  }}>Supprimer {inset.title.trim() || `Encart ${index + 1}`}</button>
+                  }}>{t("Supprimer")} {inset.title.trim() || t("Encart {0}", index + 1)}</button>
               ))}
             </details>
           ) : null}
@@ -230,10 +233,10 @@ export function InsetEditingWorkspace({
                 ) : null}
                 {visible.length > 1 || id !== null ? (
                   <button type="button" aria-pressed={id === activeId}
-                    aria-label={`Éditer ${label}`}
+                    aria-label={t("Éditer {0}", label)}
                     className={`absolute bottom-8 left-1/2 -translate-x-1/2 z-[800] shadow-md ring-2 ring-white/80 max-w-[90%] truncate rounded-lg border px-3 py-1.5 text-xs font-bold ${id === activeId ? "border-teal-700 bg-teal-700 text-white" : "border-slate-300 bg-white text-slate-800"}`}
                     onClick={() => activate(id)}>
-                    {id === activeId ? "Carte active" : "Cliquer pour éditer"} · {label}
+                    {id === activeId ? t("Carte active") : t("Cliquer pour éditer")} · {label}
                   </button>
                 ) : null}
               </section>

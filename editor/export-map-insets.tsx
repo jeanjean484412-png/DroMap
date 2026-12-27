@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import {
   drawInsetDelimitations, drawInsetFrame, drawInsetTitle, isInsetWithinMain, getInsetPosition, getInsetRect, resizeInsetFromCorner,
@@ -22,6 +23,7 @@ export function updateInset(id: string, patch: Partial<DromapMapInset>) {
 }
 
 export function ExportInsetControls({ selectedId, onSelect, mainBounds }: Selection & { mainBounds: WorkspaceBounds }) {
+  const { t } = useLanguage();
   const insets = useEditorExportStore((state) => state.mapInsets);
   const selected = insets.find((inset) => inset.id === selectedId) ?? insets[0];
   if (!selected) return null;
@@ -30,30 +32,30 @@ export function ExportInsetControls({ selectedId, onSelect, mainBounds }: Select
   return (
     <details className="group relative shrink-0">
       <summary className="cursor-pointer list-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 group-open:border-teal-400">
-        Encarts ({insets.length})
+        {t("Encarts (")}{insets.length})
       </summary>
       <div className="dromap-window absolute left-0 top-full z-[4000] mt-1 grid max-h-[60dvh] w-64 gap-3 overflow-auto border border-slate-300 bg-white p-3 text-xs">
         <label className="grid gap-1 font-semibold">
-          Encart
+          {t("Encart")}
           <select value={selected.id} className="w-full rounded-lg border border-slate-300 p-2" onChange={(event) => onSelect(event.currentTarget.value)}>
             {insets.map((inset, index) => (
-              <option key={inset.id} value={inset.id}>{inset.title.trim() || `Encart ${index + 1}`}</option>
+              <option key={inset.id} value={inset.id}>{inset.title.trim() || t("Encart {0}", index + 1)}</option>
             ))}
           </select>
         </label>
         {selected.frame !== false ? (
           <div className="grid gap-2">
             <label className="flex items-center justify-between gap-2">
-              Couleur du cadre
+              {t("Couleur du cadre")}
               <ColorPicker ariaLabel="Couleur du cadre" value={selected.frameColor ?? "#94a3b8"} onChange={(frameColor) => updateInset(selected.id, { frameColor })} />
             </label>
             <label className="grid gap-1">
-              Épaisseur du cadre
+              {t("Épaisseur du cadre")}
               <input type="range" min={1} max={24} value={selected.frameWidth ?? 2}
                 onChange={(event) => updateInset(selected.id, { frameWidth: event.currentTarget.valueAsNumber })} />
             </label>
             <label className="grid gap-1">
-              Distance du cadre
+              {t("Distance du cadre")}
               <input type="range" min={0} max={80} value={selected.frameGap ?? 0}
                 onChange={(event) => updateInset(selected.id, { frameGap: event.currentTarget.valueAsNumber })} />
             </label>
@@ -62,48 +64,48 @@ export function ExportInsetControls({ selectedId, onSelect, mainBounds }: Select
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={selected.visible !== false}
             onChange={(event) => updateInset(selected.id, { visible: event.currentTarget.checked })} />
-          Afficher dans le rendu
+          {t("Afficher dans le rendu")}
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={selected.scaleBarEnabled === true}
             onChange={(event) => updateInset(selected.id, { scaleBarEnabled: event.currentTarget.checked })} />
-          Afficher l’échelle de l’encart
+          {t("Afficher l’échelle de l’encart")}
         </label>
         <label className="grid gap-1 font-semibold">
-          Titre de l’encart
+          {t("Titre de l’encart")}
           <input value={selected.title} maxLength={100} className="w-full rounded-lg border border-slate-300 p-2"
             onChange={(event) => updateInset(selected.id, { title: event.currentTarget.value })} />
         </label>
-        <InsetRange label="Taille du titre de l’encart" min={10} max={100} value={selected.titleSize ?? 24}
+        <InsetRange label={t("Taille du titre de l’encart")} min={10} max={100} value={selected.titleSize ?? 24}
           onChange={(titleSize) => updateInset(selected.id, { titleSize })} />
         <label className="grid gap-1 font-semibold">
-          Position du titre
+          {t("Position du titre")}
           <select value={selected.titleAbove ? "above" : "inside"} onChange={(event) => updateInset(selected.id, { titleAbove: event.currentTarget.value === "above" })}>
-            <option value="inside">Dans l’encart</option><option value="above">Au-dessus de l’encart</option>
+            <option value="inside">{t("Dans l’encart")}</option><option value="above">{t("Au-dessus de l’encart")}</option>
           </select>
         </label>
         <label className="grid gap-1 font-semibold">
-          Cadre de l’encart
+          {t("Cadre de l’encart")}
           <select value={selected.frame === false ? "none" : selected.frameSide ?? "all"}
             className="w-full rounded-lg border border-slate-300 p-2"
             onChange={(event) => {
               const value = event.currentTarget.value;
               updateInset(selected.id, { frame: value !== "none", frameSide: value === "near" ? "near" : undefined });
             }}>
-            <option value="none">Sans cadre</option>
-            <option value="all">Contour complet</option>
-            <option value="near">Côté proche de la carte principale</option>
+            <option value="none">{t("Sans cadre")}</option>
+            <option value="all">{t("Contour complet")}</option>
+            <option value="near">{t("Côté proche de la carte principale")}</option>
           </select>
         </label>
         {canLink ? <>
           <label><input type="checkbox" checked={selected.showBoundary === true}
-            onChange={(event) => updateInset(selected.id, { showBoundary: event.currentTarget.checked })} /> Délimiter sur la carte principale</label>
+            onChange={(event) => updateInset(selected.id, { showBoundary: event.currentTarget.checked })} /> {t("Délimiter sur la carte principale")}</label>
           <label><input type="checkbox" checked={selected.showConnector === true}
-            onChange={(event) => updateInset(selected.id, { showConnector: event.currentTarget.checked })} /> Relier l’encart à sa zone</label>
+            onChange={(event) => updateInset(selected.id, { showConnector: event.currentTarget.checked })} /> {t("Relier l’encart à sa zone")}</label>
           {selected.showBoundary || selected.showConnector ? <>
-            <InsetRange label="Épaisseur des traits" min={1} max={24} value={selected.boundaryWidth ?? 2}
+            <InsetRange label={t("Épaisseur des traits")} min={1} max={24} value={selected.boundaryWidth ?? 2}
               onChange={(boundaryWidth) => updateInset(selected.id, { boundaryWidth })} />
-            <InsetRange label="Opacité du remplissage de la zone" min={0} max={100} value={Math.round((selected.boundaryFill ?? 0) * 100)}
+            <InsetRange label={t("Opacité du remplissage de la zone")} min={0} max={100} value={Math.round((selected.boundaryFill ?? 0) * 100)}
               onChange={(opacity) => updateInset(selected.id, { boundaryFill: opacity / 100 })} />
           </> : null}
         </> : null}
@@ -165,6 +167,7 @@ export function ExportMainMapFrame({ rect, page, scale, onDraft, target = "mainM
   onDraft: (placement: MainMapPlacement | null) => void;
   target?: "mainMapPlacement" | "legendPlacement";
 }) {
+  const { t } = useLanguage();
   const label = target === "mainMapPlacement" ? "la carte principale" : "la légende";
   const reference = target === "mainMapPlacement" ? "base" : undefined;
   const commit = (placement: MainMapPlacement) => useEditorExportStore.setState({ [target]: { ...placement, reference } });
@@ -227,7 +230,7 @@ export function ExportMainMapFrame({ rect, page, scale, onDraft, target = "mainM
   return (
     <div className="pointer-events-none absolute outline outline-2 outline-teal-500"
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: target === "legendPlacement" ? 1100 : 640 }}>
-      <button type="button" aria-label={`Déplacer ${label}`}
+      <button type="button" aria-label={t("Déplacer {0}", label)}
         className={`pointer-events-auto absolute touch-none cursor-grab active:cursor-grabbing ${target === "legendPlacement" ? "left-1/3 top-0 h-3 w-1/3 rounded bg-teal-600" : "inset-0 w-full"}`}
         onPointerDown={(event) => start(event)} {...handlers}
         onKeyDown={(event) => {
@@ -238,7 +241,7 @@ export function ExportMainMapFrame({ rect, page, scale, onDraft, target = "mainM
             ...(target === "legendPlacement" && savedLegendHeight && { height: savedLegendHeight }) });
         }} />
       {corners.map((corner) => (
-        <button key={corner.label} type="button" aria-label={`Redimensionner ${label}, coin ${corner.label}`}
+        <button key={corner.label} type="button" aria-label={t("Redimensionner {0}, coin {1}", label, corner.label)}
           className={`pointer-events-auto absolute z-10 touch-none rounded-sm border border-teal-700 bg-white shadow-sm ${corner.style}`}
           style={{ width: handleSize, height: handleSize }}
           onPointerDown={(event) => start(event, { corner })} {...handlers}
@@ -254,7 +257,7 @@ export function ExportMainMapFrame({ rect, page, scale, onDraft, target = "mainM
           }} />
       ))}
       {target === "legendPlacement" ? legendEdges.map((edge) => (
-        <button key={edge.label} type="button" aria-label={`Redimensionner la légende en ${edge.label}`}
+        <button key={edge.label} type="button" aria-label={t("Redimensionner la légende en {0}", edge.label)}
           className={`pointer-events-auto absolute z-10 touch-none rounded-sm border border-teal-700 bg-teal-50 ${edge.style}`}
           style={{ width: handleSize, height: handleSize }} {...handlers}
           onPointerDown={(event) => start(event, { edge })}
@@ -282,6 +285,7 @@ function InsetFrame({
   handleSize: number;
   renderScaleBar: (inset: DromapMapInset, rect: ExportCanvasRect) => ReactNode;
 }) {
+  const { t } = useLanguage();
   type Gesture = { origin: ExportCanvasRect; clientX: number; clientY: number; corner?: typeof corners[number] };
   const drag = useRef<Gesture | null>(null);
   const rect = getInsetRect(inset, page);
@@ -341,7 +345,7 @@ function InsetFrame({
   return (
     <div className={`absolute ${selected ? "outline outline-2 outline-teal-500" : ""}`}
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
-      <button type="button" aria-label={`Déplacer ${label}`} title={label}
+      <button type="button" aria-label={t("Déplacer {0}", label)} title={label}
         className="pointer-events-auto absolute inset-0 h-full w-full touch-none cursor-grab overflow-hidden bg-slate-100 active:cursor-grabbing"
         onFocus={onSelect} onPointerDown={(event) => start(event)} {...handlers}
         onKeyDown={(event) => {
@@ -358,7 +362,7 @@ function InsetFrame({
       ) : null}
       {inset.scaleBarEnabled ? renderScaleBar(inset, rect) : null}
       {selected && corners.map((corner) => (
-        <button key={corner.label} type="button" aria-label={`Redimensionner ${label}, coin ${corner.label}`}
+        <button key={corner.label} type="button" aria-label={t("Redimensionner {0}, coin {1}", label, corner.label)}
           className={`pointer-events-auto absolute z-10 touch-none rounded-sm border border-teal-700 bg-white shadow-sm focus-visible:outline-2 focus-visible:outline-teal-700 ${corner.style}`}
           style={{ width: handleSize, height: handleSize }}
           onPointerDown={(event) => start(event, corner)} {...handlers}
@@ -383,6 +387,7 @@ export function ExportInsetFrames({ page, mainBounds, mainRect, scale, selectedI
   scale: number;
   renderScaleBar: (inset: DromapMapInset, rect: ExportCanvasRect) => ReactNode;
 }) {
+  const { t } = useLanguage();
   const insets = useEditorExportStore((state) => state.mapInsets);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [draft, setDraft] = useState<{ id: string; patch: LayoutPatch } | null>(null);
@@ -420,7 +425,7 @@ export function ExportInsetFrames({ page, mainBounds, mainRect, scale, selectedI
         <InsetFrame key={inset.id}
           inset={draft?.id === inset.id ? { ...inset, ...draft.patch } : inset}
           page={page} mainRect={mainRect} handleSize={14 / scale}
-          label={inset.title.trim() || `l’encart ${index + 1}`}
+          label={inset.title.trim() || t("l’encart {0}", index + 1)}
           selected={selectedId === inset.id}
           renderScaleBar={renderScaleBar}
           onSelect={() => onSelect(inset.id)}

@@ -1,3 +1,4 @@
+import { useLanguage } from "./language-provider";
 import { useMotionValueEvent, useTransform, type MotionValue } from "framer-motion";
 import { useId, useMemo, useState } from "react";
 import { createCustomLegendEntries } from "@/editor/export-custom-legend";
@@ -8,17 +9,17 @@ import type { ExportLegendCustomSymbol, ExportLegendSymbolStyle } from "@/stores
 import styles from "./home-page.module.css";
 
 const appearance = normalizeLegendAppearance({});
-const symbols: [string, ExportLegendCustomSymbol, string, ExportLegendSymbolStyle][] = [
-  ["Capitale", "marker", "#dc4141", { size: 38, markerFilled: true }],
-  ["Autres villes", "marker", "#dc4141", { size: 25, markerFilled: true }],
-  ["Flux vers Paris", "arrow", "#6366f1", { dashStyle: "dashed", arrowEnd: true }],
-  ["Toulouse – Marseille", "line", "#111827", { dashStyle: "dotted", weight: 6, dotSpacing: 12 }],
-  ["Front maritime", "line", "#111827", { weight: 4 }],
-  ["Zone d’étude", "zone", "#111827", { dashStyle: "dashed", fillColor: "#bcb8ac", fillOpacity: 0.9,
+const symbols: [ExportLegendCustomSymbol, string, ExportLegendSymbolStyle][] = [
+  ["marker", "#dc4141", { size: 38, markerFilled: true }],
+  ["marker", "#dc4141", { size: 25, markerFilled: true }],
+  ["arrow", "#6366f1", { dashStyle: "dashed", arrowEnd: true }],
+  ["line", "#111827", { dashStyle: "dotted", weight: 6, dotSpacing: 12 }],
+  ["line", "#111827", { weight: 4 }],
+  ["zone", "#111827", { dashStyle: "dashed", fillColor: "#bcb8ac", fillOpacity: 0.9,
     zoneHatchingStyle: "diagonal-right", zoneHatchingColor: "#7c2d12" }],
-  ["Espace maritime", "zone", "#cfe2ff", { zoneStrokeEnabled: false, fillOpacity: 1,
+  ["zone", "#cfe2ff", { zoneStrokeEnabled: false, fillOpacity: 1,
     zoneDotsEnabled: true, zoneDotsColor: "#dc2626" }],
-  ["Bâtiments repérés", "zone", "#111827", { fillColor: "#c81e1e", fillOpacity: 1 }],
+  ["zone", "#111827", { fillColor: "#c81e1e", fillOpacity: 1 }],
 ];
 
 const placements = {
@@ -38,6 +39,7 @@ function placementAt(t: number) {
 function ignoreEdit() {}
 
 export default function EditorLegend({ time }: { time: MotionValue<number> }) {
+  const { messages: { home } } = useLanguage();
   const id = useId();
   // Only update the editor when a character, section or placement changes.
   const characters = useTransform(time, t => Math.min(20, Math.max(0, Math.floor((t - 2.1) * 13))));
@@ -48,22 +50,23 @@ export default function EditorLegend({ time }: { time: MotionValue<number> }) {
   useMotionValueEvent(stage, "change", setStage);
   const sections = Number(t >= 5) + Number(t >= 5.45);
   const position = placementAt(t);
-  const entries = useMemo(() => createCustomLegendEntries(symbols.map(([name, symbol, color, symbolStyle], index) => {
+  const entries = useMemo(() => createCustomLegendEntries(symbols.map(([symbol, color, symbolStyle], index) => {
+    const name = home.legendLabels[index];
     const group = index < 4 ? 1 : 2;
-    const section = group === 1 ? "Villes et échanges" : "Espaces et bâti";
+    const section = group === 1 ? home.cities : home.places;
     return {
       id: `${id}-${index}`, label: name.slice(0, length) || "\u00a0",
-      section: sections >= group ? section : "Général",
+      section: sections >= group ? section : home.general,
       symbol, color, fillColor: symbolStyle.fillColor ?? color, dashStyle: symbolStyle.dashStyle ?? "solid",
       symbolStyle,
     };
-  })), [id, length, sections]);
+  })), [id, length, sections, home]);
   const items = useMemo(() => createExportLegendDisplayItems(entries), [entries]);
 
   return (
     <div className={styles.editorLegend} inert>
       <ExportLegendPreview
-        title={t >= 4.05 ? "Repères en France" : ""}
+        title={t >= 4.05 ? home.mapName : ""}
         entries={entries} displayItems={items} appearance={appearance}
         rect={placements[position]} legendPosition={position}
         hiddenLegendFeatureIds={[]} suspendEntryDrag

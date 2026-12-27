@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
@@ -58,6 +59,7 @@ function getHandleLatLng(map: L.Map, bounds: WorkspaceBounds, handle: WorkspaceR
  * un repère pendant le recadrage.
  */
 export default function WorkspaceBoundsLayer() {
+  const { t } = useLanguage();
   const map = useMap();
   const currentMode = useEditorModeStore((s) => s.currentMode);
   const workspaceBounds = useEditorWorkspaceStore((s) => s.workspaceBounds);
@@ -105,7 +107,7 @@ export default function WorkspaceBoundsLayer() {
         bubblingMouseEvents: false,
         zIndexOffset: 10000,
         keyboard: false,
-        title: `Étirer la zone par ${HANDLE_LABELS[handle]}`,
+        title: t("Étirer la zone par {0}", HANDLE_LABELS[handle]),
         icon: L.divIcon({
           className: `dromap-workspace-handle dromap-workspace-handle--${handle}`,
           iconSize: [18, 18],
@@ -148,7 +150,7 @@ export default function WorkspaceBoundsLayer() {
     return () => {
       group.removeFrom(map);
     };
-  }, [map, currentMode, workspaceBounds, workspaceZoneEditLocked, basemapId, activeBasemapBounds, setWorkspaceBounds]);
+  }, [t, map, currentMode, workspaceBounds, workspaceZoneEditLocked, basemapId, activeBasemapBounds, setWorkspaceBounds]);
 
   return null;
 }

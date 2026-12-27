@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { Analytics, type BeforeSendEvent } from "@vercel/analytics/next";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -38,6 +39,7 @@ function isPrivatePath(pathname: string) {
 }
 
 export function DromapWebAnalytics() {
+  const { t, language } = useLanguage();
   const sessionRefusal = useRef(false);
   const [choice, setChoice] = useState<Choice>(null);
   const [ready, setReady] = useState(false);
@@ -96,13 +98,13 @@ export function DromapWebAnalytics() {
       }}
     />}
     {ready && (choice === null || settingsOpen) ? (
-      <section aria-label="Préférences de confidentialité" className="dromap-window fixed bottom-4 left-4 right-4 z-[10000] mx-auto max-h-[calc(100dvh-2rem)] max-w-xl overflow-auto overscroll-contain border border-slate-200 bg-white p-5 text-sm text-slate-800">
-        <h2 className="font-semibold">Votre choix pour la mesure d’audience</h2>
-        <p className="mt-2 leading-6">Les cookies de connexion et la sauvegarde locale sont nécessaires au service. Acceptez-vous aussi Vercel Analytics pour mesurer la fréquentation des pages publiques ? Ce choix est facultatif et modifiable à tout moment.</p>
-        <Link href="/confidentialite#cookies" className="mt-2 inline-block underline">En savoir plus</Link>
+      <section aria-label={t("Préférences de confidentialité")} className="dromap-window fixed bottom-4 left-4 right-4 z-[10000] mx-auto max-h-[calc(100dvh-2rem)] max-w-xl overflow-auto overscroll-contain border border-slate-200 bg-white p-5 text-sm text-slate-800">
+        <h2 className="font-semibold">{t("Votre choix pour la mesure d’audience")}</h2>
+        <p className="mt-2 leading-6">{t("Les cookies de connexion et la sauvegarde locale sont nécessaires au service. Acceptez-vous aussi Vercel Analytics pour mesurer la fréquentation des pages publiques ? Ce choix est facultatif et modifiable à tout moment.")}</p>
+        <Link href={`/${language}/confidentialite#cookies`} className="mt-2 inline-block underline">{t("En savoir plus")}</Link>
         <div className="mt-4 flex flex-wrap gap-3">
-          <button type="button" onClick={() => choose("refused")} className="rounded-lg border border-slate-400 px-4 py-2 font-semibold">Refuser</button>
-          <button type="button" onClick={() => choose("accepted")} className="rounded-lg border border-slate-400 px-4 py-2 font-semibold">Accepter</button>
+          <button type="button" onClick={() => choose("refused")} className="rounded-lg border border-slate-400 px-4 py-2 font-semibold">{t("Refuser")}</button>
+          <button type="button" onClick={() => choose("accepted")} className="rounded-lg border border-slate-400 px-4 py-2 font-semibold">{t("Accepter")}</button>
         </div>
       </section>
     ) : null}

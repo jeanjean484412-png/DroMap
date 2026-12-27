@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageProvider } from "./language-provider";
 import { useEffect, type ReactNode } from "react";
 import { useDromapProductStore } from "@/stores/dromap-product";
 import { resolveDromapPreferences } from "@/lib/dromap/preferences";
@@ -125,11 +126,11 @@ export function DromapProductBootstrap({
   }
 
   return (
-    <>
+    <LanguageProvider>
       {children}
       <DromapPersonalLibrarySync />
       {hydrated && userMode === "authenticated" && <DromapProjectSyncConflictDialog />}
       <DromapSingleDeviceGuard />
-    </>
+    </LanguageProvider>
   );
 }

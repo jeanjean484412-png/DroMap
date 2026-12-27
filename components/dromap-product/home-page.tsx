@@ -1,3 +1,4 @@
+import { getLocalization, type Language } from "@/lib/dromap/i18n/locale";
 import Link from "next/link";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { DromapBetaNotice } from "./beta-notice";
@@ -17,34 +18,35 @@ const homeFont = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-function CreateMapLink() {
+function CreateMapLink({ label }: { label: string }) {
   return (
     <Link className={`${styles.button} ${styles.shineButton}`} href="/projects/new">
-      Commencer ma carte <span aria-hidden="true">↗</span>
+      {label} <span aria-hidden="true">↗</span>
     </Link>
   );
 }
 
-export function DromapHomePage() {
+export function DromapHomePage({ language }: { language: Language }) {
+  const { home, nav } = getLocalization(language).messages;
   return (
     <DromapHomeSession>
-      <main className={`${homeFont.variable} ${styles.home}`}>
+      <main lang={language} className={`${homeFont.variable} ${styles.home}`}>
         <HomeStepNav />
         <header id="presentation" className={`${styles.wrap} ${styles.header}`}>
-          <Link href="/accueil" aria-label="Accueil DroMap" aria-current="page" className={styles.headerBrand}>
+          <Link href={`/${language}`} aria-label={nav.home} aria-current="page" className={styles.headerBrand}>
             <DromapBrandBlock markClassName="h-12 w-auto sm:h-14" titleClassName="text-2xl font-semibold tracking-tight text-[#1c4355]" subtitle={null} />
           </Link>
           <DromapHomeSpotlightNav>
-            <DromapHomeShareButton url={`${getDromapSiteUrl()}/accueil`} />
+            <DromapHomeShareButton url={`${getDromapSiteUrl()}/${language}`} />
             <DromapHomeAccountActions />
           </DromapHomeSpotlightNav>
         </header>
 
         <section className={`${styles.wrap} ${styles.hero}`}>
-          <h1>Éditez une carte et<br /> sa légende en ligne</h1>
+          <h1>{home.title}<br /> {home.subtitle}</h1>
           <div className={styles.intro}>
-            <p>DroMap est un éditeur de carte avec une prise en main simple, adapté aux étudiants, aux enseignants et à bien d’autres profils ayant besoin de réaliser des cartes et leur légende rapidement avec une qualité professionnelle.</p>
-            <CreateMapLink />
+            <p>{home.description}</p>
+            <CreateMapLink label={home.create} />
           </div>
         </section>
 
@@ -53,20 +55,20 @@ export function DromapHomePage() {
         <div className={styles.wrap}>
           <HomeMapStory />
           <section id="creer-ma-carte" className={styles.closing}>
-            <h2>À vos ateliers<br /> de cartographie !</h2>
+            <h2>{home.closing}<br /> {home.closingEnd}</h2>
             <div>
-              <CreateMapLink />
+              <CreateMapLink label={home.create} />
               <DromapHomeClosingActions />
             </div>
           </section>
           <DromapBetaNotice />
           <footer className={styles.footer}>
             <DromapBrandBlock markClassName="h-10 w-auto" titleClassName="text-xl font-semibold tracking-tight text-[#1c4355]" subtitle={null} />
-            <nav aria-label="Informations">
-              <Link href="/pricing">Formules</Link>
-              <Link href="/confidentialite">Confidentialité</Link>
-              <Link href="/conditions-generales">Conditions générales</Link>
-              <Link href="/credits">Crédits</Link>
+            <nav aria-label={home.info}>
+              <Link href={`/${language}/pricing`}>{home.plans}</Link>
+              <Link href={`/${language}/confidentialite`}>{nav.privacy}</Link>
+              <Link href={`/${language}/conditions-generales`}>{home.terms}</Link>
+              <Link href={`/${language}/credits`}>{nav.credits}</Link>
               <a href="mailto:contact@dromap.fr">Contact</a>
             </nav>
           </footer>

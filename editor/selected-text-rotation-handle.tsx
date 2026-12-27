@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMap } from "react-leaflet";
@@ -104,6 +105,7 @@ export function SelectedTextRotationHandle({
 }: {
   featureId?: string;
 } = {}) {
+  const { t } = useLanguage();
   const map = useMap();
   const [isDragging, setIsDragging] = useState(false);
   const cleanupDragRef = useRef<(() => void) | null>(null);
@@ -296,8 +298,8 @@ export function SelectedTextRotationHandle({
 
       <button
         type="button"
-        title="Tourner le texte"
-        aria-label="Tourner le texte"
+        title={t("Tourner le texte")}
+        aria-label={t("Tourner le texte")}
         draggable={false}
         onDragStart={(event) => event.preventDefault()}
         onClick={(event) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useState } from "react";
 import { AI_CAPABILITIES, AI_COMMAND_TYPES } from "./dromap-ai-capabilities";
 import { AI_COMMAND_FIELD_SCHEMAS } from "./dromap-ai-schema";
@@ -43,6 +44,7 @@ function changeAction(command: DroMapAiCommand, type: DroMapAiCommandType): DroM
 }
 
 function ValueEditor({ name, schema, value, onChange, choices }: { name: string; schema: Schema; value: unknown; onChange: (value: unknown) => void; choices: Record<string, Array<{ value: string; label: string }>> }) {
+  const { t } = useLanguage();
   const [page, setPage] = useState(0);
   const label = LABELS[name] ?? name.replace(/([A-Z])/g, " $1");
   const types = Array.isArray(schema.type) ? schema.type : [schema.type];
@@ -51,7 +53,7 @@ function ValueEditor({ name, schema, value, onChange, choices }: { name: string;
     const current = value && typeof value === "object" ? value as Record<string, unknown> : {};
     return <details className="rounded-md border border-slate-200 bg-white p-2" open={!["style", "geoJsonStyle", "selector"].includes(name)}>
       <summary className="cursor-pointer text-xs font-semibold text-slate-800">{label}</summary>
-      {types.includes("null") && value != null && !["style", "selector", "geoJsonStyle"].includes(name) ? <button type="button" className="mt-1 text-[11px] text-teal-800 underline" onClick={() => onChange(null)}>Effacer {label.toLowerCase()}</button> : null}
+      {types.includes("null") && value != null && !["style", "selector", "geoJsonStyle"].includes(name) ? <button type="button" className="mt-1 text-[11px] text-teal-800 underline" onClick={() => onChange(null)}>{t("Effacer")} {label.toLowerCase()}</button> : null}
       <div className="mt-2 space-y-2">{Object.entries(properties).map(([key, child]) => <ValueEditor key={key} name={key} schema={child} value={current[key] ?? null} choices={choices} onChange={(updated) => onChange({ ...Object.fromEntries(Object.entries(properties).map(([field, definition]) => [field, defaultValue(definition)])), ...current, [key]: updated })} />)}</div>
     </details>;
   }
@@ -60,23 +62,24 @@ function ValueEditor({ name, schema, value, onChange, choices }: { name: string;
     const itemSchema = schema.items as Schema;
     const start = Math.min(page * 10, Math.max(0, Math.floor((items.length - 1) / 10) * 10));
     return <details className="rounded-md border border-slate-200 bg-white p-2"><summary className="cursor-pointer text-xs font-semibold">{label} ({items.length})</summary>
-      <div className="mt-2 space-y-2">{items.slice(start, start + 10).map((item, index) => <div key={start + index} className="flex items-start gap-1"><div className="min-w-0 flex-1"><ValueEditor name={String(start + index + 1)} schema={itemSchema} value={item} choices={choices} onChange={(updated) => onChange(items.map((existing, current) => current === start + index ? updated : existing))} /></div><button type="button" className="px-1 text-red-700" aria-label={`Retirer l’élément ${start + index + 1}`} onClick={() => onChange(items.filter((_, current) => current !== start + index))}>×</button></div>)}
-        {items.length > 10 ? <div className="flex justify-between text-xs"><button type="button" disabled={start === 0} onClick={() => setPage(Math.max(0, page - 1))}>Précédents</button><span>{start + 1}–{Math.min(start + 10, items.length)} / {items.length}</span><button type="button" disabled={start + 10 >= items.length} onClick={() => setPage(page + 1)}>Suivants</button></div> : null}
-        <button type="button" className="text-xs font-semibold text-teal-800" onClick={() => { onChange([...items, defaultValue(itemSchema)]); setPage(Math.floor(items.length / 10)); }}>+ Ajouter</button>
+      <div className="mt-2 space-y-2">{items.slice(start, start + 10).map((item, index) => <div key={start + index} className="flex items-start gap-1"><div className="min-w-0 flex-1"><ValueEditor name={String(start + index + 1)} schema={itemSchema} value={item} choices={choices} onChange={(updated) => onChange(items.map((existing, current) => current === start + index ? updated : existing))} /></div><button type="button" className="px-1 text-red-700" aria-label={t("Retirer l’élément {0}", start + index + 1)} onClick={() => onChange(items.filter((_, current) => current !== start + index))}>×</button></div>)}
+        {items.length > 10 ? <div className="flex justify-between text-xs"><button type="button" disabled={start === 0} onClick={() => setPage(Math.max(0, page - 1))}>{t("Précédents")}</button><span>{start + 1}–{Math.min(start + 10, items.length)} / {items.length}</span><button type="button" disabled={start + 10 >= items.length} onClick={() => setPage(page + 1)}>{t("Suivants")}</button></div> : null}
+        <button type="button" className="text-xs font-semibold text-teal-800" onClick={() => { onChange([...items, defaultValue(itemSchema)]); setPage(Math.floor(items.length / 10)); }}>{t("+ Ajouter")}</button>
       </div></details>;
   }
   const options = choices[name] ?? (Array.isArray(schema.enum) ? schema.enum.filter((item) => item !== null).map((item) => ({ value: String(item), label: VALUES[String(item)] ?? String(item) })) : null);
   const nullable = types.includes("null");
   const title = <span className="mb-1 block text-[11px] font-medium text-slate-700">{label}</span>;
-  if (types.includes("boolean")) return <label className="block">{title}<select className={inputClass} value={value === null ? "" : String(value)} onChange={(event) => onChange(event.target.value === "" ? null : event.target.value === "true")}><option value="">Automatique</option><option value="true">Oui</option><option value="false">Non</option></select></label>;
-  if (options) return <label className="block">{title}<select className={inputClass} value={String(value ?? "")} onChange={(event) => onChange(event.target.value || null)}><option value="">{nullable ? "Automatique / aucun" : "Choisir…"}</option>{value && !options.some((option) => option.value === value) ? <option value={String(value)}>{String(value)}</option> : null}{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
-  if (types.includes("number")) return <label className="block">{title}<input type="number" step="any" min={schema.minimum as number | undefined} max={schema.maximum as number | undefined} className={inputClass} value={typeof value === "number" ? value : ""} placeholder="Automatique" onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))} /></label>;
+  if (types.includes("boolean")) return <label className="block">{title}<select className={inputClass} value={value === null ? "" : String(value)} onChange={(event) => onChange(event.target.value === "" ? null : event.target.value === "true")}><option value="">{t("Automatique")}</option><option value="true">{t("Oui")}</option><option value="false">{t("Non")}</option></select></label>;
+  if (options) return <label className="block">{title}<select className={inputClass} value={String(value ?? "")} onChange={(event) => onChange(event.target.value || null)}><option value="">{nullable ? t("Automatique / aucun") : t("Choisir…")}</option>{value && !options.some((option) => option.value === value) ? <option value={String(value)}>{String(value)}</option> : null}{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
+  if (types.includes("number")) return <label className="block">{title}<input type="number" step="any" min={schema.minimum as number | undefined} max={schema.maximum as number | undefined} className={inputClass} value={typeof value === "number" ? value : ""} placeholder={t("Automatique")} onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))} /></label>;
   const text = typeof value === "object" && value !== null ? JSON.stringify(value, null, 2) : String(value ?? "");
   if (["geoJsonData", "customMarkerSvg", "explanation"].includes(name) || text.length > 160) return <label className="block">{title}<textarea className={inputClass} rows={name === "geoJsonData" ? 8 : 3} value={text} onChange={(event) => onChange(event.target.value || null)} /></label>;
-  return <label className="block">{title}<div className="flex gap-1">{/color$/i.test(name) ? <input type="color" aria-label={`Choisir ${label.toLowerCase()}`} value={/^#[a-f0-9]{6}$/i.test(text) ? text : "#111827"} onChange={(event) => onChange(event.target.value)} className="h-8 w-9 shrink-0" /> : null}<input className={inputClass} value={text} placeholder="Automatique" onChange={(event) => onChange(event.target.value || null)} /></div></label>;
+  return <label className="block">{title}<div className="flex gap-1">{/color$/i.test(name) ? <input type="color" aria-label={t("Choisir {0}", label.toLowerCase())} value={/^#[a-f0-9]{6}$/i.test(text) ? text : "#111827"} onChange={(event) => onChange(event.target.value)} className="h-8 w-9 shrink-0" /> : null}<input className={inputClass} value={text} placeholder={t("Automatique")} onChange={(event) => onChange(event.target.value || null)} /></div></label>;
 }
 
 export function DroMapAiCommandEditor({ command, plan, context, workspaceMode, onSave, onCancel }: { command: DroMapAiCommand; plan: DroMapAiPlan; context: DroMapAiProjectContext; workspaceMode: DroMapAiWorkspaceMode; onSave: (command: DroMapAiCommand) => string | null; onCancel: () => void }) {
+  const { t } = useLanguage();
   const [draft, setDraft] = useState(() => structuredClone(command));
   const [error, setError] = useState<string | null>(null);
   const index = plan.commands.findIndex((candidate) => candidate.id === command.id);
@@ -96,13 +99,13 @@ export function DroMapAiCommandEditor({ command, plan, context, workspaceMode, o
     }
     setError(onSave(updated));
   }
-  return <div className="mt-3 space-y-3 rounded-lg border border-teal-200 bg-teal-50/60 p-3" aria-label="Modifier manuellement cette étape">
-    <p className="text-xs font-semibold text-teal-950">Modifier cette étape</p>
-    <label className="block"><span className="mb-1 block text-xs font-semibold">Action à exécuter</span><select className={inputClass} value={draft.type} onChange={(event) => { setDraft(changeAction(draft, event.target.value as DroMapAiCommandType)); setError(null); }}>{AI_COMMAND_TYPES.filter((type) => workspaceMode !== "manual" || !["set_workspace_by_place", "set_workspace_bounds", "select_world"].includes(type)).map((type) => <option key={type} value={type}>{AI_CAPABILITIES[type].description}</option>)}</select></label>
-    <p className="text-[11px] leading-relaxed text-slate-600">Les champs affichent les paramètres exacts de cette action. Une valeur automatique utilise les réglages habituels de DroMap.</p>
+  return <div className="mt-3 space-y-3 rounded-lg border border-teal-200 bg-teal-50/60 p-3" aria-label={t("Modifier manuellement cette étape")}>
+    <p className="text-xs font-semibold text-teal-950">{t("Modifier cette étape")}</p>
+    <label className="block"><span className="mb-1 block text-xs font-semibold">{t("Action à exécuter")}</span><select className={inputClass} value={draft.type} onChange={(event) => { setDraft(changeAction(draft, event.target.value as DroMapAiCommandType)); setError(null); }}>{AI_COMMAND_TYPES.filter((type) => workspaceMode !== "manual" || !["set_workspace_by_place", "set_workspace_bounds", "select_world"].includes(type)).map((type) => <option key={type} value={type}>{AI_CAPABILITIES[type].description}</option>)}</select></label>
+    <p className="text-[11px] leading-relaxed text-slate-600">{t("Les champs affichent les paramètres exacts de cette action. Une valeur automatique utilise les réglages habituels de DroMap.")}</p>
     <ValueEditor name="explanation" schema={{ type: "string" }} value={draft.explanation} choices={choices} onChange={(value) => setDraft({ ...draft, explanation: String(value ?? "") })} />
     {AI_CAPABILITIES[draft.type].fields.map((field) => <ValueEditor key={`${draft.type}:${field}`} name={field} schema={AI_COMMAND_FIELD_SCHEMAS[field]} value={draft[field as keyof DroMapAiCommand]} choices={choices} onChange={(value) => setDraft((current) => ({ ...current, [field]: value }))} />)}
     {error ? <p role="alert" className="text-xs text-red-800">{error}</p> : null}
-    <div className="flex justify-end gap-2"><button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs" onClick={onCancel}>Annuler</button><button type="button" className="rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white" onClick={save}>Enregistrer l’étape</button></div>
+    <div className="flex justify-end gap-2"><button type="button" className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs" onClick={onCancel}>{t("Annuler")}</button><button type="button" className="rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white" onClick={save}>{t("Enregistrer l’étape")}</button></div>
   </div>;
 }

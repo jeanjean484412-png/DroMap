@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -20,6 +21,8 @@ import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import {
   createDromapSavedLayer,
+  DEFAULT_DROMAP_LAYER_ID,
+  DEFAULT_DROMAP_LAYER_NAME,
   getFeatureLayerId,
   setFeatureLayerId,
   type DroMapLayer,
@@ -197,6 +200,7 @@ type LayersPanelProps = {
 export function LayersPanel({
   variant = "floating",
 }: LayersPanelProps = {}) {
+  const { t, locale } = useLanguage();
   const embedded = variant === "embedded";
   const { capabilities, requestRestriction } = useDromapProductRuntime();
   const [isOpen, setIsOpen] = useState(embedded);
@@ -392,6 +396,12 @@ export function LayersPanel({
   );
 
   const activeLayer = layers.find((layer) => layer.id === activeLayerId);
+  function displayLayerName(layer: DroMapLayer) {
+    return layer.id === DEFAULT_DROMAP_LAYER_ID && layer.name === DEFAULT_DROMAP_LAYER_NAME
+      ? t(DEFAULT_DROMAP_LAYER_NAME)
+      : layer.name;
+  }
+  const activeLayerName = activeLayer ? displayLayerName(activeLayer) : t("Dessin direct");
 
   function getSliderDraftValue(key: string, fallback: number) {
     return sliderDrafts[key] ?? fallback;
@@ -680,9 +690,9 @@ export function LayersPanel({
 
   function requestSavedLayersAccess() {
     requestRestriction({
-      title: "Bibliothèque personnelle de calques réservée",
+      title: t("Bibliothèque personnelle de calques réservée"),
       description:
-        "Créez un compte pour enregistrer vos calques dans une bibliothèque personnelle et les réutiliser dans plusieurs projets. Le projet actuel sera conservé.",
+        t("Créez un compte pour enregistrer vos calques dans une bibliothèque personnelle et les réutiliser dans plusieurs projets. Le projet actuel sera conservé."),
     });
   }
 
@@ -1054,7 +1064,7 @@ export function LayersPanel({
         return "Le calque GeoJSON sera renommé dans ta bibliothèque. Les calques déjà appliqués dans une carte ne seront pas modifiés.";
       case "delete-layer": {
         const count = dialog.featureCount;
-        return `${count} objet${count > 1 ? "s" : ""} seront supprimé${count > 1 ? "s" : ""} de cette carte. La bibliothèque de calques enregistrés ne sera pas modifiée.`;
+        return t("{0} objet{1} seront supprimé{1} de cette carte. La bibliothèque de calques enregistrés ne sera pas modifiée.", count, count > 1 ? "s" : "");
       }
       case "convert-layer-to-geojson": {
         const count = dialog.featureCount;
@@ -1062,13 +1072,13 @@ export function LayersPanel({
         const sourceName = geoJsonLayers.find((layer) => layer.id === dialog.layer.sourceGeoJsonLayerId)?.name
           ?? dialog.layer.sourceGeoJsonLayerSettings?.name ?? dialog.layer.sourceGeoJsonLayerName;
         return sourceName
-          ? `Retour vers le calque GeoJSON « ${sourceName} » pour ${count.toLocaleString()} ${objects}. Les modifications seront conservées.`
-          : `Conversion de ${count.toLocaleString()} ${objects} en GeoJSON. Les modifications seront conservées.`;
+          ? t("Retour vers le calque GeoJSON « {0} » pour {1} {2}. Les modifications seront conservées.", sourceName, count.toLocaleString(locale), t(objects))
+          : t("Conversion de {0} {1} en GeoJSON. Les modifications seront conservées.", count.toLocaleString(locale), t(objects));
       }
       case "delete-geojson-layer":
-        return `Le calque “${dialog.layer.name}” sera retiré de cette carte. Le fichier GeoJSON source ne sera pas modifié.`;
+        return t("Le calque “{0}” sera retiré de cette carte. Le fichier GeoJSON source ne sera pas modifié.", dialog.layer.name);
       case "convert-geojson-layer":
-        return `${dialog.featureId === undefined ? "Ce calque" : "Cet élément"} sera converti en ${dialog.targetFeatureCount.toLocaleString()} objets DroMap éditables. Cette conversion risque de ralentir la carte, la légende et les exports.`;
+        return t("{0} sera converti en {1} objets DroMap éditables. Cette conversion risque de ralentir la carte, la légende et les exports.", t(dialog.featureId === undefined ? "Ce calque" : "Cet élément"), dialog.targetFeatureCount.toLocaleString(locale));
       case "delete-saved-layer":
         return "Les cartes déjà créées ne seront pas modifiées.";
       case "delete-saved-geojson-layer":
@@ -1111,14 +1121,14 @@ export function LayersPanel({
         onMouseDown={() => setDialogZIndex(bringFloatingPanelToFront())}
       >
         <div className="dromap-dialog-surface w-full max-w-sm border border-slate-200 bg-white p-4 text-sm">
-          <div className="text-base font-semibold text-slate-950">{getDialogTitle()}</div>
+          <div className="text-base font-semibold text-slate-950">{t(getDialogTitle())}</div>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">
-            {getDialogDescription()}
+            {t(getDialogDescription())}
           </p>
 
           {isNameDialog ? (
             <label className="mt-4 block text-xs font-medium text-slate-700">
-              Nom
+              {t("Nom")}
               <input
                 autoFocus
                 value={dialogName}
@@ -1154,7 +1164,7 @@ export function LayersPanel({
                 onClick={closeDialog}
                 className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               >
-                Annuler
+                {t("Annuler")}
               </button>
             ) : null}
             <button
@@ -1174,12 +1184,12 @@ export function LayersPanel({
               {isMessage
                 ? "OK"
                 : isDestructive
-                  ? "Supprimer"
+                  ? t("Supprimer")
                   : isHeavyConversion
-                    ? "Ajouter quand même"
+                    ? t("Ajouter quand même")
                     : isLayerToGeoJsonConversion
-                      ? "Re-transformer"
-                      : "Valider"}
+                      ? t("Re-transformer")
+                      : t("Valider")}
             </button>
           </div>
         </div>
@@ -1196,15 +1206,15 @@ export function LayersPanel({
     <DromapDialog
       key={geoJsonEditRequest.step}
       open
-      title={chooseGeoJsonAction ? "Que souhaitez-vous modifier ?" : `Cet élément fait partie du calque GeoJSON « ${requestedGeoJsonLayer.name} ».`}
+      title={chooseGeoJsonAction ? t("Que souhaitez-vous modifier ?") : t("Cet élément fait partie du calque GeoJSON « {0} ».", requestedGeoJsonLayer.name)}
       showCloseButton={false}
-      description={chooseGeoJsonAction ? `Calque « ${requestedGeoJsonLayer.name} »` : "Souhaitez-vous le modifier ?"}
+      description={chooseGeoJsonAction ? t("Calque « {0} »", requestedGeoJsonLayer.name) : t("Souhaitez-vous le modifier ?")}
       scrollable={chooseGeoJsonAction}
       onClose={() => setGeoJsonEditRequest(null)}
       footer={
         <>
           <button type="button" onClick={() => setGeoJsonEditRequest(null)} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100">
-            Annuler
+            {t("Annuler")}
           </button>
           {!chooseGeoJsonAction ? (
             <button
@@ -1213,7 +1223,7 @@ export function LayersPanel({
               className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 motion-safe:transition-transform motion-safe:hover:scale-[1.02]"
               onClick={() => setGeoJsonEditRequest({ ...geoJsonEditRequest, step: "choose" })}
             >
-              Modifier
+              {t("Modifier")}
             </button>
           ) : null}
         </>
@@ -1224,7 +1234,7 @@ export function LayersPanel({
           {[
             {
               label: "Modifier cet élément GeoJSON",
-              description: "Changez son nom ou son apparence dans le calque actuel.",
+              description: t("Changez son nom ou son apparence dans le calque actuel."),
               run: () => {
                 setGeoJsonFeatureSelection({ layerId: requestedGeoJsonLayer.id, featureId: requestedFeatureId });
                 setIsOpen(false);
@@ -1233,12 +1243,12 @@ export function LayersPanel({
             },
             {
               label: "Modifier tout le calque GeoJSON",
-              description: "Ouvrez les réglages pour changer l’apparence de tous les éléments ensemble.",
+              description: t("Ouvrez les réglages pour changer l’apparence de tous les éléments ensemble."),
               run: () => openGeoJsonLayerSettings(requestedGeoJsonLayer.id),
             },
             {
               label: "Transformer cet élément en objet DroMap",
-              description: "Déplacez cet élément vers un calque DroMap pour le modifier avec les outils de dessin.",
+              description: t("Déplacez cet élément vers un calque DroMap pour le modifier avec les outils de dessin."),
               run: () => {
                 setGeoJsonFeatureSelection(null);
                 handleConvertGeoJsonLayer(requestedGeoJsonLayer, requestedFeatureId);
@@ -1246,7 +1256,7 @@ export function LayersPanel({
             },
             {
               label: "Transformer tout le calque en objets DroMap",
-              description: "Convertissez tous les éléments du calque pour pouvoir les modifier séparément avec les outils de dessin.",
+              description: t("Convertissez tous les éléments du calque pour pouvoir les modifier séparément avec les outils de dessin."),
               run: () => {
                 setGeoJsonFeatureSelection(null);
                 handleConvertGeoJsonLayer(requestedGeoJsonLayer);
@@ -1295,9 +1305,9 @@ export function LayersPanel({
     />
   ) : null;
 
-  const layerCreationNotice = typeof document === "undefined" ? null : createPortal(
+  const layerCreationNotice = !createdLayerNotice ? null : createPortal(
     <div role="status" className="sr-only">
-      {createdLayerNotice ? `Nouveau calque créé. Calque DroMap « ${createdLayerNotice.name} ».` : null}
+      {t("Nouveau calque créé. Calque DroMap « {0} ».", createdLayerNotice.name)}
     </div>,
     document.body,
   );
@@ -1311,10 +1321,10 @@ export function LayersPanel({
         {layerCreationNotice}
         <MapDockButton
           data-dromap-layers-trigger="true"
-          aria-label="Calque"
-          aria-description={activeLayer?.name ?? "Dessin direct"}
+          aria-label={t("Calque")}
+          aria-description={activeLayerName}
           aria-expanded={false}
-          label="Calque"
+          label={t("Calque")}
           framedDetails
           revealDetails={Boolean(createdLayerNotice)}
           onClick={() => {
@@ -1346,7 +1356,7 @@ export function LayersPanel({
             </span>
           }
         >
-          {createdLayerNotice ? "Nouveau calque créé" : activeLayer?.name ?? "Dessin direct"}
+          {createdLayerNotice ? t("Nouveau calque créé") : activeLayerName}
         </MapDockButton>
       </>
     );
@@ -1369,14 +1379,14 @@ export function LayersPanel({
       >
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-3">
           <div>
-            <div className="font-semibold text-slate-950">Calques</div>
+            <div className="font-semibold text-slate-950">{t("Calques")}</div>
             <div className="mt-0.5 text-xs text-slate-500">
-              {layers.length} calque{layers.length > 1 ? "s" : ""} dessin · {visibleLayerCount} visible{visibleLayerCount > 1 ? "s" : ""}
+              {layers.length} calque{layers.length > 1 ? "s" : ""} {t("dessin ·")} {visibleLayerCount} visible{visibleLayerCount > 1 ? "s" : ""}
               {geoJsonLayers.length > 0
                 ? ` · ${geoJsonLayers.length} GeoJSON (${visibleGeoJsonLayerCount} visible${visibleGeoJsonLayerCount > 1 ? "s" : ""})`
                 : ""}
             </div>
-            {createdLayerNotice ? <p className="mt-1 text-xs font-semibold text-teal-700">Nouveau calque créé · {createdLayerNotice.name}</p> : null}
+            {createdLayerNotice ? <p className="mt-1 text-xs font-semibold text-teal-700">{t("Nouveau calque créé ·")} {createdLayerNotice.name}</p> : null}
           </div>
 
           {!embedded ? (
@@ -1385,7 +1395,7 @@ export function LayersPanel({
               onClick={() => setIsOpen(false)}
               className="rounded-lg px-2 py-1 text-xs text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
             >
-              Fermer
+              {t("Fermer")}
             </button>
           ) : null}
         </header>
@@ -1395,10 +1405,10 @@ export function LayersPanel({
             <div className="mb-2 flex items-center justify-between gap-2">
               <div>
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Carte actuelle
+                  {t("Carte actuelle")}
                 </div>
                 <div className="mt-0.5 text-xs text-slate-500">
-                  Les nouveaux objets sont dessinés sur le calque actif.
+                  {t("Les nouveaux objets sont dessinés sur le calque actif.")}
                 </div>
               </div>
 
@@ -1407,13 +1417,13 @@ export function LayersPanel({
                 onClick={handleCreateLayer}
                 className="rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-700"
               >
-                + Calque
+                {t("+ Calque")}
               </button>
             </div>
 
             {sortedLayers.length === 0 ? (
               <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs leading-relaxed text-slate-500">
-                Aucun calque dessin dans la carte. Les prochains objets seront dessinés directement sur la carte. Tu peux recréer un calque avec “+ Calque”.
+                {t("Aucun calque dessin dans la carte. Les prochains objets seront dessinés directement sur la carte. Tu peux recréer un calque avec “+ Calque”.")}
               </div>
             ) : null}
 
@@ -1440,7 +1450,7 @@ export function LayersPanel({
                       >
                         <div className="flex items-center gap-2">
                           <span className="truncate font-semibold text-slate-950">
-                            {layer.name}
+                            {displayLayerName(layer)}
                           </span>
                           {isActive ? (
                             <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-semibold text-teal-700">
@@ -1454,9 +1464,9 @@ export function LayersPanel({
                           ) : null}
                         </div>
                         <div className="mt-0.5 text-xs text-slate-500">
-                          {featureCountLabel} · opacité {formatOpacity(layer.opacity)}
-                          {layer.locked ? " · verrouillé" : ""}
-                          {!layer.visible ? " · masqué" : ""}
+                          {featureCountLabel} {t("· opacité")} {formatOpacity(layer.opacity)}
+                          {layer.locked ? t("· verrouillé") : ""}
+                          {!layer.visible ? t("· masqué") : ""}
                         </div>
                       </button>
 
@@ -1465,7 +1475,7 @@ export function LayersPanel({
                           type="button"
                           onClick={() => moveLayer(layer.id, "up")}
                           disabled={index === 0}
-                          title="Monter le calque"
+                          title={t("Monter le calque")}
                           className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
                         >
                           ↑
@@ -1474,7 +1484,7 @@ export function LayersPanel({
                           type="button"
                           onClick={() => moveLayer(layer.id, "down")}
                           disabled={index === sortedLayers.length - 1}
-                          title="Descendre le calque"
+                          title={t("Descendre le calque")}
                           className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
                         >
                           ↓
@@ -1488,28 +1498,28 @@ export function LayersPanel({
                         onClick={() => toggleLayerVisibility(layer.id)}
                         className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
-                        {layer.visible ? "Masquer" : "Afficher"}
+                        {layer.visible ? t("Masquer") : t("Afficher")}
                       </button>
                       <button
                         type="button"
                         onClick={() => toggleLayerLocked(layer.id)}
                         className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
-                        {layer.locked ? "Déverr." : "Verrou."}
+                        {layer.locked ? t("Déverr.") : t("Verrou.")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRenameLayer(layer)}
                         className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
-                        Renommer
+                        {t("Renommer")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleSaveLayer(layer)}
                         className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
                       >
-                        {capabilities.canSaveLayersToLibrary ? "Enregistrer" : "🔒 Enregistrer"}
+                        {capabilities.canSaveLayersToLibrary ? t("Enregistrer") : t("🔒 Enregistrer")}
                       </button>
                     </div>
 
@@ -1519,12 +1529,12 @@ export function LayersPanel({
                         onClick={() => handleConvertLayerToGeoJson(layer)}
                         className="mt-2 w-full rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
                       >
-                        Re-transformer en calque GeoJSON léger
+                        {t("Re-transformer en calque GeoJSON léger")}
                       </button>
                     ) : null}
 
                     <label className="mt-3 block text-xs text-slate-600">
-                      Opacité globale : {formatOpacity(getSliderDraftValue(`layer-opacity:${layer.id}`, layer.opacity))}
+                      {t("Opacité globale :")} {formatOpacity(getSliderDraftValue(`layer-opacity:${layer.id}`, layer.opacity))}
                       <input
                         type="range"
                         min={0}
@@ -1547,7 +1557,7 @@ export function LayersPanel({
                       onClick={() => handleDeleteLayer(layer)}
                       className="mt-2 w-full rounded-lg border border-red-100 bg-white px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                     >
-                      Supprimer de la carte
+                      {t("Supprimer de la carte")}
                     </button>
                   </article>
                 );
@@ -1558,16 +1568,16 @@ export function LayersPanel({
           <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <div className="mb-2">
               <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Calques GeoJSON légers
+                {t("Calques GeoJSON légers")}
               </div>
               <div className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                Les imports GeoJSON lourds restent groupés en calques légers : ils sont affichables, masquables, stylables et beaucoup moins coûteux que des centaines d’objets DroMap.
+                {t("Les imports GeoJSON lourds restent groupés en calques légers : ils sont affichables, masquables, stylables et beaucoup moins coûteux que des centaines d’objets DroMap.")}
               </div>
             </div>
 
             {sortedGeoJsonLayers.length === 0 ? (
               <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">
-                Aucun calque GeoJSON importé pour l’instant.
+                {t("Aucun calque GeoJSON importé pour l’instant.")}
               </div>
             ) : (
               <div className="space-y-2">
@@ -1585,19 +1595,19 @@ export function LayersPanel({
                             {layer.name}
                           </span>
                           <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
-                            GeoJSON
+                            {t("GeoJSON")}
                           </span>
                         </div>
                         <div className="mt-0.5 text-xs text-slate-500">
-                          {layer.featureCount} entité{layer.featureCount > 1 ? "s" : ""} · {getGeoJsonLayerDisplayCoordinateCount(layer).toLocaleString()} / {layer.coordinateCount.toLocaleString()} coordonnée{layer.coordinateCount > 1 ? "s" : ""} affichée{getGeoJsonLayerDisplayCoordinateCount(layer) > 1 ? "s" : ""} · précision {getGeoJsonPrecisionModeLabel(layer.precisionMode)} · opacité {formatOpacity(layer.opacity)}
-                          {layer.locked ? " · verrouillé" : ""}
-                          {!layer.visible ? " · masqué" : ""}
+                          {layer.featureCount} {t("entité")}{layer.featureCount > 1 ? "s" : ""} · {getGeoJsonLayerDisplayCoordinateCount(layer).toLocaleString()} / {layer.coordinateCount.toLocaleString()} {t("coordonnée")}{layer.coordinateCount > 1 ? "s" : ""} {t("affichée")}{getGeoJsonLayerDisplayCoordinateCount(layer) > 1 ? "s" : ""} {t("· précision")} {getGeoJsonPrecisionModeLabel(layer.precisionMode)} {t("· opacité")} {formatOpacity(layer.opacity)}
+                          {layer.locked ? t("· verrouillé") : ""}
+                          {!layer.visible ? t("· masqué") : ""}
                         </div>
                         {layer.sourceLabel || layer.sourceLicense ? (
                           <div className="mt-1 text-[11px] leading-relaxed text-sky-800">
                             {layer.sourceLabel ? (
                               <>
-                                Source : {layer.sourceUrl ? (
+                                {t("Source :")} {layer.sourceUrl ? (
                                   <a
                                     href={layer.sourceUrl}
                                     target="_blank"
@@ -1625,7 +1635,7 @@ export function LayersPanel({
                           type="button"
                           onClick={() => moveGeoJsonLayer(layer.id, "up")}
                           disabled={index === 0}
-                          title="Monter le calque GeoJSON"
+                          title={t("Monter le calque GeoJSON")}
                           className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
                         >
                           ↑
@@ -1634,7 +1644,7 @@ export function LayersPanel({
                           type="button"
                           onClick={() => moveGeoJsonLayer(layer.id, "down")}
                           disabled={index === sortedGeoJsonLayers.length - 1}
-                          title="Descendre le calque GeoJSON"
+                          title={t("Descendre le calque GeoJSON")}
                           className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
                         >
                           ↓
@@ -1648,28 +1658,28 @@ export function LayersPanel({
                         onClick={() => toggleGeoJsonLayerVisibility(layer.id)}
                         className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
-                        {layer.visible ? "Masquer" : "Afficher"}
+                        {layer.visible ? t("Masquer") : t("Afficher")}
                       </button>
                       <button
                         type="button"
                         onClick={() => toggleGeoJsonLayerLocked(layer.id)}
                         className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
-                        {layer.locked ? "Déverr." : "Verrou."}
+                        {layer.locked ? t("Déverr.") : t("Verrou.")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRenameGeoJsonLayer(layer)}
                         className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
-                        Renommer
+                        {t("Renommer")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleSaveGeoJsonLayer(layer)}
                         className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
                       >
-                        {capabilities.canSaveLayersToLibrary ? "Enreg." : "🔒 Enreg."}
+                        {capabilities.canSaveLayersToLibrary ? t("Enreg.") : t("🔒 Enreg.")}
                       </button>
                     </div>
 
@@ -1678,14 +1688,14 @@ export function LayersPanel({
                       onClick={() => handleConvertGeoJsonLayer(layer)}
                       className="mt-2 flex w-full flex-col items-center justify-center rounded-lg border border-amber-200 bg-amber-50 px-2 py-2 text-center text-xs font-semibold leading-tight text-amber-900 hover:bg-amber-100"
                     >
-                      <span>Transformer en objets DroMap</span>
+                      <span>{t("Transformer en objets DroMap")}</span>
                       <span className="mt-0.5 text-[10px] font-medium text-amber-700">
-                        éditables individuellement
+                        {t("éditables individuellement")}
                       </span>
                     </button>
 
                     <label className="mt-3 block text-xs font-medium text-slate-700">
-                      Précision du rendu
+                      {t("Précision du rendu")}
                       <select
                         value={layer.precisionMode}
                         onChange={(event) =>
@@ -1698,7 +1708,7 @@ export function LayersPanel({
                       >
                         {GEOJSON_PRECISION_OPTIONS.map((option) => (
                           <option key={option.value} value={option.value}>
-                            {option.label}
+                            {t(option.label)}
                           </option>
                         ))}
                       </select>
@@ -1712,7 +1722,7 @@ export function LayersPanel({
                     </label>
 
                     <label className="mt-3 block text-xs text-slate-600">
-                      Opacité globale : {formatOpacity(getSliderDraftValue(`geojson-opacity:${layer.id}`, layer.opacity))}
+                      {t("Opacité globale :")} {formatOpacity(getSliderDraftValue(`geojson-opacity:${layer.id}`, layer.opacity))}
                       <input
                         type="range"
                         min={0}
@@ -1732,7 +1742,7 @@ export function LayersPanel({
 
                     <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                       <div className="space-y-1 text-slate-700">
-                        <span className="block">Trait / points</span>
+                        <span className="block">{t("Trait / points")}</span>
                         <ColorPicker
                           value={layer.style.strokeColor}
                           onChange={(strokeColor) =>
@@ -1743,7 +1753,7 @@ export function LayersPanel({
                         />
                       </div>
                       <div className="space-y-1 text-slate-700">
-                        <span className="block">Fond zones</span>
+                        <span className="block">{t("Fond zones")}</span>
                         <ColorPicker
                           value={layer.style.fillColor}
                           onChange={(fillColor) =>
@@ -1754,7 +1764,7 @@ export function LayersPanel({
                         />
                       </div>
                       <label className="space-y-1 text-slate-700">
-                        <span>Épaisseur</span>
+                        <span>{t("Épaisseur")}</span>
                         <input
                           type="number"
                           min={1}
@@ -1769,7 +1779,7 @@ export function LayersPanel({
                         />
                       </label>
                       <label className="space-y-1 text-slate-700">
-                        <span>Taille points</span>
+                        <span>{t("Taille points")}</span>
                         <input
                           type="number"
                           min={2}
@@ -1784,7 +1794,7 @@ export function LayersPanel({
                         />
                       </label>
                       <label className="space-y-1 text-slate-700">
-                        <span>Opacité trait : {Math.round(getSliderDraftValue(`geojson-stroke-opacity:${layer.id}`, layer.style.strokeOpacity) * 100)}%</span>
+                        <span>{t("Opacité trait :")} {Math.round(getSliderDraftValue(`geojson-stroke-opacity:${layer.id}`, layer.style.strokeOpacity) * 100)}%</span>
                         <input
                           type="range"
                           min={0}
@@ -1802,7 +1812,7 @@ export function LayersPanel({
                         />
                       </label>
                       <label className="space-y-1 text-slate-700">
-                        <span>Opacité fond : {Math.round(getSliderDraftValue(`geojson-fill-opacity:${layer.id}`, layer.style.fillOpacity) * 100)}%</span>
+                        <span>{t("Opacité fond :")} {Math.round(getSliderDraftValue(`geojson-fill-opacity:${layer.id}`, layer.style.fillOpacity) * 100)}%</span>
                         <input
                           type="range"
                           min={0}
@@ -1826,7 +1836,7 @@ export function LayersPanel({
                       onClick={() => handleDeleteGeoJsonLayer(layer)}
                       className="mt-2 w-full rounded-lg border border-red-100 bg-white px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                     >
-                      Supprimer de la carte
+                      {t("Supprimer de la carte")}
                     </button>
                   </article>
                 ))}
@@ -1869,18 +1879,18 @@ export function LayersPanel({
                 <span className="min-w-0">
                   <span className="block font-black text-slate-950">
                     {capabilities.canSaveLayersToLibrary
-                      ? "Mes calques enregistrés"
-                      : "🔒 Mes calques enregistrés"}
+                      ? t("Mes calques enregistrés")
+                      : t("🔒 Mes calques enregistrés")}
                   </span>
                   <span className="mt-0.5 block text-xs leading-snug text-slate-500">
                     {savedLayers.length + savedGeoJsonLayers.length === 0
-                      ? "Aucun calque enregistré pour l’instant."
-                      : `${savedLayers.length + savedGeoJsonLayers.length} calque${savedLayers.length + savedGeoJsonLayers.length > 1 ? "s" : ""} avec prévisualisation`}
+                      ? t("Aucun calque enregistré pour l’instant.")
+                      : t("{0} calque{1} avec prévisualisation", savedLayers.length + savedGeoJsonLayers.length, savedLayers.length + savedGeoJsonLayers.length > 1 ? "s" : "")}
                   </span>
                 </span>
               </span>
               <span className="shrink-0 rounded-lg bg-teal-50 px-2.5 py-1.5 text-xs font-black text-teal-700 transition group-hover:bg-teal-100">
-                {capabilities.canSaveLayersToLibrary ? "Ouvrir →" : "Compte requis"}
+                {capabilities.canSaveLayersToLibrary ? t("Ouvrir →") : t("Compte requis")}
               </span>
             </button>
           </section>

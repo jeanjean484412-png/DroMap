@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -8,6 +9,7 @@ import { requestDromapPasswordReset } from "@/lib/dromap/account";
 import { DromapAuthShell } from "./auth-shell";
 
 export function DromapForgotPasswordClient() {
+  const { language, messages: { auth, signup } } = useLanguage();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -17,9 +19,9 @@ export function DromapForgotPasswordClient() {
     event.preventDefault();
     setLoading(true);
     setError(null);
-    const result = await requestDromapPasswordReset(email);
+    const result = await requestDromapPasswordReset(email, language);
     if (!result.ok) {
-      setError(result.error ?? "Envoi impossible.");
+      setError(language === "en" ? auth.sendFailed : result.error ?? auth.sendFailed);
       setLoading(false);
       return;
     }
@@ -29,23 +31,24 @@ export function DromapForgotPasswordClient() {
 
   return (
     <DromapAuthShell
-      title="Mot de passe oublié"
-      description="Indique l’adresse e-mail de ton compte. DroMap t’enverra un lien pour choisir un nouveau mot de passe."
+      language={language}
+      title={auth.forgotTitle}
+      description={auth.forgotIntro}
     >
       {sent ? (
         <div className="space-y-4">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900">
-            Si un compte correspond à cette adresse, un e-mail de réinitialisation vient d’être envoyé.
+            {auth.forgotSent}
           </div>
-          <Link href="/login" className="inline-flex w-full justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">
-            Retour à la connexion
+          <Link href={`/${language}/login`} className="inline-flex w-full justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">
+            {auth.back}
           </Link>
         </div>
       ) : (
         <form className="space-y-4" onSubmit={submit}>
-          {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div> : null}
+          {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div> : null}
           <label className="block text-sm font-semibold text-slate-800">
-            Adresse e-mail
+            {signup.email}
             <input
               type="email"
               autoComplete="email"
@@ -56,7 +59,7 @@ export function DromapForgotPasswordClient() {
             />
           </label>
           <DromapButton type="submit" variant="primary" fullWidth disabled={loading}>
-            {loading ? "Envoi…" : "Envoyer le lien"}
+            {loading ? auth.sending : auth.send}
           </DromapButton>
         </form>
       )}

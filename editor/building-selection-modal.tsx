@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import L, { type GeoJSON as LeafletGeoJsonLayer, type Path } from "leaflet";
@@ -381,6 +382,7 @@ export function BuildingSelectionModal({
   onCancel,
   onConfirm,
 }: BuildingSelectionModalProps) {
+  const { t, locale } = useLanguage();
   const [portalReady, setPortalReady] = useState(false);
 
   useEffect(() => {
@@ -498,8 +500,8 @@ export function BuildingSelectionModal({
 
     const estimatedSeconds = Math.max(2, targets.length);
     const confirmed = window.confirm(
-      `Recherche facultative par coordonnées pour ${targets.length} bâtiment${targets.length > 1 ? "s" : ""}.\n\n` +
-        `Elle interroge OpenStreetMap une coordonnée à la fois et peut durer environ ${estimatedSeconds} secondes. Les résultats seront proposés avant toute modification.\n\nLancer la recherche ?`,
+      t("Recherche facultative par coordonnées pour {0} bâtiment{1}.\n\n", targets.length, targets.length > 1 ? "s" : "") +
+        t("Elle interroge OpenStreetMap une coordonnée à la fois et peut durer environ {0} secondes. Les résultats seront proposés avant toute modification.\n\nLancer la recherche ?", estimatedSeconds),
     );
     if (!confirmed) return;
 
@@ -602,11 +604,11 @@ export function BuildingSelectionModal({
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-3 shadow-sm">
         <div className="min-w-0">
           <h2 className="text-base font-black text-slate-950">
-            Sélectionner les bâtiments à importer
+            {t("Sélectionner les bâtiments à importer")}
           </h2>
           <p className="mt-0.5 text-xs text-slate-600">
             {introText ??
-              "Clique sur les bâtiments utiles. Les éléments orange seront ajoutés directement comme objets DroMap éditables individuellement."}
+              t("Clique sur les bâtiments utiles. Les éléments orange seront ajoutés directement comme objets DroMap éditables individuellement.")}
           </p>
         </div>
 
@@ -614,8 +616,8 @@ export function BuildingSelectionModal({
           type="button"
           onClick={onCancel}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
-          title="Fermer sans importer"
-          aria-label="Fermer sans importer"
+          title={t("Fermer sans importer")}
+          aria-label={t("Fermer sans importer")}
         >
           <CloseIcon />
         </button>
@@ -671,13 +673,13 @@ export function BuildingSelectionModal({
 
 
         <div className="pointer-events-none absolute bottom-3 right-3 z-[1000] rounded-md bg-white/90 px-2 py-1 text-[10px] font-medium text-slate-600 shadow">
-          © IGN · Géoplateforme
+          {t("© IGN · Géoplateforme")}
         </div>
 
         <div className="pointer-events-none absolute left-4 top-4 z-[1000] rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-xs text-slate-700 shadow-lg backdrop-blur">
           <div className="font-black text-slate-950">{areaLabel}</div>
           <div className="mt-0.5">
-            {workingFeatures.length.toLocaleString("fr-FR")} bâtiment
+            {workingFeatures.length.toLocaleString(locale)} {t("bâtiment")}
             {workingFeatures.length > 1 ? "s" : ""} disponible
             {workingFeatures.length > 1 ? "s" : ""}
           </div>
@@ -688,10 +690,10 @@ export function BuildingSelectionModal({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-black text-slate-950">
-                  Propositions obtenues par coordonnées
+                  {t("Propositions obtenues par coordonnées")}
                 </p>
                 <p className="mt-1 leading-5 text-slate-600">
-                  Elles ne sont pas appliquées automatiquement. Décoche les noms douteux.
+                  {t("Elles ne sont pas appliquées automatiquement. Décoche les noms douteux.")}
                 </p>
               </div>
               <button
@@ -702,7 +704,7 @@ export function BuildingSelectionModal({
                 }}
                 className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-bold text-slate-500 hover:bg-slate-100"
               >
-                Fermer
+                {t("Fermer")}
               </button>
             </div>
             <div className="mt-3 space-y-2">
@@ -729,7 +731,7 @@ export function BuildingSelectionModal({
                       {proposal.name}
                     </span>
                     <span className="mt-0.5 block text-[10px] leading-4 text-slate-500">
-                      Confiance {proposal.confidence} · objet trouvé à {proposal.distanceMeters} m
+                      {t("Confiance")} {proposal.confidence} {t("· objet trouvé à")} {proposal.distanceMeters} m
                       {proposal.type ? ` · ${proposal.type}` : ""}
                     </span>
                   </span>
@@ -742,7 +744,7 @@ export function BuildingSelectionModal({
               disabled={acceptedProposalIds.size === 0}
               className="mt-3 w-full rounded-lg bg-teal-600 px-3 py-2 font-black text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Appliquer {acceptedProposalIds.size} proposition
+              {t("Appliquer")} {acceptedProposalIds.size} proposition
               {acceptedProposalIds.size > 1 ? "s" : ""}
             </button>
           </div>
@@ -752,7 +754,7 @@ export function BuildingSelectionModal({
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
         <div className="flex flex-wrap items-center gap-2">
           <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-900">
-            {selectedIds.size.toLocaleString("fr-FR")} sélectionné
+            {selectedIds.size.toLocaleString(locale)} {t("sélectionné")}
             {selectedIds.size > 1 ? "s" : ""}
           </div>
           <button
@@ -761,7 +763,7 @@ export function BuildingSelectionModal({
             disabled={selectedIds.size === 0}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
           >
-            Tout désélectionner
+            {t("Tout désélectionner")}
           </button>
           {unnamedSelectedEntries.length > 0 && !isWholeZoneSelection ? (
             <button
@@ -769,16 +771,16 @@ export function BuildingSelectionModal({
               onClick={() => void searchNamesByCoordinates()}
               disabled={isSearchingNames}
               className="rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-xs font-black text-teal-800 transition hover:bg-teal-100 disabled:cursor-wait disabled:opacity-60"
-              title="Recherche facultative et lente : les résultats seront proposés avant application"
+              title={t("Recherche facultative et lente : les résultats seront proposés avant application")}
             >
               {isSearchingNames
-                ? "Recherche des noms…"
+                ? t("Recherche des noms…")
                 : `Chercher les noms par coordonnées (${Math.min(20, unnamedSelectedEntries.length)})`}
             </button>
           ) : null}
           {isWholeZoneSelection && unnamedSelectedEntries.length > 0 ? (
             <span className="max-w-[34rem] text-[11px] leading-4 text-slate-600">
-              Import complet : aucune recherche par coordonnées ne sera lancée.
+              {t("Import complet : aucune recherche par coordonnées ne sera lancée.")}
             </span>
           ) : null}
           {nameSearchMessage ? (
@@ -794,7 +796,7 @@ export function BuildingSelectionModal({
             onClick={onCancel}
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
           >
-            Retour
+            {t("Retour")}
           </button>
           <button
             type="button"
@@ -803,8 +805,8 @@ export function BuildingSelectionModal({
             className="rounded-lg bg-amber-500 px-5 py-2 text-xs font-black text-slate-950 shadow-sm transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
             {selectedFeatures.length === 0
-              ? "Valider : aucun bâtiment"
-              : `Valider ${selectedFeatures.length.toLocaleString("fr-FR")} bâtiment${selectedFeatures.length > 1 ? "s" : ""}`}
+              ? t("Valider : aucun bâtiment")
+              : t("Valider {0} bâtiment{1}", selectedFeatures.length.toLocaleString(locale), selectedFeatures.length > 1 ? "s" : "")}
           </button>
         </div>
       </footer>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import {
   useEffect,
   useEffectEvent,
@@ -553,6 +554,7 @@ function FullLegendEditorOverview({
   mapPadding: number;
   onSelect: (groupKey: string) => void;
 }) {
+  const { t } = useLanguage();
   let previousSection: string | null = null;
 
   return (
@@ -663,7 +665,7 @@ function FullLegendEditorOverview({
                     overflowWrap: "anywhere",
                   }}
                 >
-                  {entry.label || "Sans nom"}
+                  {entry.label || t("Sans nom")}
                 </div>
               </button>
             </div>
@@ -691,6 +693,7 @@ function ExactLegendPreviewSurface({
 }: {
   scene: AdvancedLegendPreviewScene;
 }) {
+  const { t } = useLanguage();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [fitScale, setFitScale] = useState(1);
   const [zoomMode, setZoomMode] = useState<"fit" | "actual">("fit");
@@ -734,8 +737,7 @@ function ExactLegendPreviewSurface({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
         <div className="text-[11px] font-medium text-slate-500">
-          Légende réelle, avec seulement un peu de carte autour pour contrôler
-          le contraste.
+          {t("Légende réelle, avec seulement un peu de carte autour pour contrôler le contraste.")}
         </div>
         <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
           <button
@@ -747,7 +749,7 @@ function ExactLegendPreviewSurface({
                 : "text-slate-600 hover:bg-slate-100"
             }`}
           >
-            Ajuster
+            {t("Ajuster")}
           </button>
           <button
             type="button"
@@ -816,10 +818,11 @@ function LegendKindPicker({
   value: ExportLegendCustomSymbol;
   onChange: (value: ExportLegendCustomSymbol) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <div>
       <div className="mb-2 text-xs font-semibold text-slate-700">
-        Type de figuré
+        {t("Type de figuré")}
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {SYMBOL_KINDS.map((item) => {
@@ -866,14 +869,14 @@ function LegendKindPicker({
                 </span>
                 <span className="block text-[11px] leading-tight text-slate-500">
                   {item.value === "marker"
-                    ? "Pictogramme ou symbole ponctuel"
+                    ? t("Pictogramme ou symbole ponctuel")
                     : item.value === "line"
-                      ? "Trait simple, plein ou rythmé"
+                      ? t("Trait simple, plein ou rythmé")
                       : item.value === "arrow"
-                        ? "Trait avec une ou deux pointes"
+                        ? t("Trait avec une ou deux pointes")
                         : item.value === "zone"
-                          ? "Surface avec fond, contour ou motif"
-                          : "Figuré typographique"}
+                          ? t("Surface avec fond, contour ou motif")
+                          : t("Figuré typographique")}
                 </span>
               </span>
             </button>
@@ -962,6 +965,7 @@ function MarkerPicker({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const { t } = useLanguage();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("basic");
   const [visibleOptions, setVisibleOptions] = useState(MARKER_LIBRARY_PAGE_SIZE);
@@ -985,7 +989,7 @@ function MarkerPicker({
             setSearch(event.currentTarget.value);
             setVisibleOptions(MARKER_LIBRARY_PAGE_SIZE);
           }}
-          placeholder="Rechercher un figuré..."
+          placeholder={t("Rechercher un figuré...")}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
         />
         <select
@@ -1051,7 +1055,7 @@ function MarkerPicker({
         {visibleOptions < options.length && (
           <button type="button" className="col-span-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
             onClick={() => setVisibleOptions((count) => count + MARKER_LIBRARY_PAGE_SIZE)}>
-            Afficher plus de figurés
+            {t("Afficher plus de figurés")}
           </button>
         )}
       </div>
@@ -1072,6 +1076,7 @@ export function AdvancedLegendEditor({
   mapVisualZoom?: number | null;
   fallbackReferenceZoom?: number | null;
 }) {
+  const { t } = useLanguage();
   // Le contenu des marqueurs dessinés/importés vit dans un store séparé.
   // Cette souscription force l’aperçu avancé à se rafraîchir dès qu’un
   // marqueur personnalisé est créé, modifié ou retiré de la bibliothèque.
@@ -1472,11 +1477,10 @@ export function AdvancedLegendEditor({
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 shadow-sm sm:min-h-16 sm:px-5">
         <div>
           <h2 className="text-lg font-bold text-slate-950">
-            Édition avancée de la légende
+            {t("Édition avancée de la légende")}
           </h2>
           <p className="text-xs text-slate-500">
-            Les modifications concernent uniquement la légende, jamais les
-            objets de la carte.
+            {t("Les modifications concernent uniquement la légende, jamais les objets de la carte.")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1485,25 +1489,25 @@ export function AdvancedLegendEditor({
             onClick={alignLegendSizesWithMap}
             disabled={alignmentPassesRemaining > 0}
             className="rounded-xl border border-teal-300 bg-teal-50 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:cursor-wait disabled:opacity-70"
-            title="Donner aux figurés de légende exactement les mêmes tailles visuelles que les objets correspondants sur la carte"
+            title={t("Donner aux figurés de légende exactement les mêmes tailles visuelles que les objets correspondants sur la carte")}
           >
             {alignmentPassesRemaining > 0
-              ? "Alignement en cours…"
-              : "Aligner les tailles sur la carte"}
+              ? t("Alignement en cours…")
+              : t("Aligner les tailles sur la carte")}
           </button>
           <button
             type="button"
             onClick={beginCreateEntry}
             className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
           >
-            + Ajouter un élément
+            {t("+ Ajouter un élément")}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Fermer
+            {t("Fermer")}
           </button>
         </div>
       </header>
@@ -1515,30 +1519,30 @@ export function AdvancedLegendEditor({
               type="search"
               value={search}
               onChange={(event) => setSearch(event.currentTarget.value)}
-              placeholder="Rechercher un élément..."
+              placeholder={t("Rechercher un élément...")}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
             />
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <div className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-                Resserrement général
+                {t("Resserrement général")}
               </div>
               <div className="space-y-3">
                 <RangeControl
-                  label="Écart vertical"
+                  label={t("Écart vertical")}
                   value={legendItemGap}
                   min={0}
                   max={40}
                   onChange={setLegendItemGap}
                 />
                 <RangeControl
-                  label="Figuré / label"
+                  label={t("Figuré / label")}
                   value={legendLabelGap}
                   min={0}
                   max={48}
                   onChange={setLegendLabelGap}
                 />
                 <RangeControl
-                  label="Interligne"
+                  label={t("Interligne")}
                   value={legendLabelLineHeight}
                   min={0.8}
                   max={1.8}
@@ -1547,7 +1551,7 @@ export function AdvancedLegendEditor({
                   onChange={setLegendLabelLineHeight}
                 />
                 <RangeControl
-                  label="Sous-légendes"
+                  label={t("Sous-légendes")}
                   value={legendSectionGap}
                   min={0}
                   max={48}
@@ -1555,14 +1559,14 @@ export function AdvancedLegendEditor({
                 />
               </div>
               <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-                Avec un écart vertical à 0, les éléments peuvent se toucher.
+                {t("Avec un écart vertical à 0, les éléments peuvent se toucher.")}
               </p>
             </div>
 
             {legendPosition === "map" ? (
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <RangeControl
-                  label="Opacité du fond"
+                  label={t("Opacité du fond")}
                   value={Math.round(legendMapBackgroundOpacity * 100)}
                   min={0}
                   max={100}
@@ -1570,12 +1574,12 @@ export function AdvancedLegendEditor({
                   onChange={(value) => setLegendMapBackgroundOpacity(value / 100)}
                 />
                 <ColorControl
-                  label="Couleur du fond et du cadre"
+                  label={t("Couleur du fond et du cadre")}
                   value={legendMapBorderColor}
                   onChange={setLegendMapBorderColor}
                 />
                 <label className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-800">
-                  <span>Afficher le contour</span>
+                  <span>{t("Afficher le contour")}</span>
                   <input
                     type="checkbox"
                     checked={legendMapBorderEnabled}
@@ -1588,14 +1592,14 @@ export function AdvancedLegendEditor({
                 {legendMapBorderEnabled ? (
                   <>
                     <RangeControl
-                      label="Épaisseur du contour"
+                      label={t("Épaisseur du contour")}
                       value={legendMapBorderWidth}
                       min={1}
                       max={12}
                       onChange={setLegendMapBorderWidth}
                     />
                     <RangeControl
-                      label="Arrondi du cadre"
+                      label={t("Arrondi du cadre")}
                       value={legendMapBorderRadius}
                       min={0}
                       max={40}
@@ -1604,7 +1608,7 @@ export function AdvancedLegendEditor({
                   </>
                 ) : null}
                 <RangeControl
-                  label="Marge intérieure"
+                  label={t("Marge intérieure")}
                   value={legendMapPadding}
                   min={0}
                   max={48}
@@ -1616,8 +1620,8 @@ export function AdvancedLegendEditor({
 
           <div className="space-y-2 p-3">
             <div className="flex items-center justify-between px-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-              <span>Éléments</span>
-              <span>↑ ↓ ordre · × masquer</span>
+              <span>{t("Éléments")}</span>
+              <span>{t("↑ ↓ ordre · × masquer")}</span>
             </div>
             {filteredEntries.map((entry) => {
               const style = getEffectiveStyle(
@@ -1653,7 +1657,7 @@ export function AdvancedLegendEditor({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold text-slate-900">
-                        {entry.label || "Sans nom"}
+                        {entry.label || t("Sans nom")}
                       </div>
                       <div className="truncate text-xs text-slate-500">
                         {entry.section} · {entry.typeLabel}
@@ -1666,8 +1670,8 @@ export function AdvancedLegendEditor({
                       disabled={entryIndex <= 0}
                       onClick={() => moveEntry(entry, -1)}
                       className="flex h-6 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
-                      title="Monter dans la légende"
-                      aria-label="Monter dans la légende"
+                      title={t("Monter dans la légende")}
+                      aria-label={t("Monter dans la légende")}
                     >
                       ↑
                     </button>
@@ -1678,8 +1682,8 @@ export function AdvancedLegendEditor({
                       }
                       onClick={() => moveEntry(entry, 1)}
                       className="flex h-6 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
-                      title="Descendre dans la légende"
-                      aria-label="Descendre dans la légende"
+                      title={t("Descendre dans la légende")}
+                      aria-label={t("Descendre dans la légende")}
                     >
                       ↓
                     </button>
@@ -1694,13 +1698,13 @@ export function AdvancedLegendEditor({
                       ].join(" ")}
                       title={
                         hidden
-                          ? "Réafficher dans la légende"
-                          : "Masquer dans la légende"
+                          ? t("Réafficher dans la légende")
+                          : t("Masquer dans la légende")
                       }
                       aria-label={
                         hidden
-                          ? "Réafficher dans la légende"
-                          : "Masquer dans la légende"
+                          ? t("Réafficher dans la légende")
+                          : t("Masquer dans la légende")
                       }
                     >
                       {hidden ? "+" : "×"}
@@ -1726,7 +1730,7 @@ export function AdvancedLegendEditor({
                   <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-3">
                     <label className="col-span-2 block">
                       <span className="mb-1 block text-xs font-semibold text-slate-700">
-                        Libellé
+                        {t("Libellé")}
                       </span>
                       <textarea
                         value={selectedEntry.label}
@@ -1765,11 +1769,10 @@ export function AdvancedLegendEditor({
                 <div className="col-span-2 flex items-center justify-between">
                   <div>
                     <h3 className="font-bold text-slate-950">
-                      Dimensions et trait
+                      {t("Dimensions et trait")}
                     </h3>
                     <p className="text-xs text-slate-500">
-                      La taille du label ne change pas lorsque tu modifies ce
-                      figuré.
+                      {t("La taille du label ne change pas lorsque tu modifies ce figuré.")}
                     </p>
                   </div>
                   <button
@@ -1779,18 +1782,18 @@ export function AdvancedLegendEditor({
                     }
                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    Reprendre le style de la carte
+                    {t("Reprendre le style de la carte")}
                   </button>
                 </div>
                 <RangeControl
-                  label="Taille de ce figuré uniquement"
+                  label={t("Taille de ce figuré uniquement")}
                   value={selectedStyle.size ?? globalSymbolSize}
                   min={12}
                   max={MAX_EXPORT_LEGEND_SYMBOL_SIZE}
                   onChange={(value) => patchSelected({ size: value })}
                 />
                 <RangeControl
-                  label="Épaisseur"
+                  label={t("Épaisseur")}
                   value={selectedStyle.weight ?? 4}
                   min={0.5}
                   max={24}
@@ -1799,13 +1802,13 @@ export function AdvancedLegendEditor({
                 />
                 {(selectedStyle.kind !== "marker" || markerSymbolSupportsColor(selectedStyle.markerSymbolId ?? "")) && (
                   <ColorControl
-                    label="Couleur"
+                    label={t("Couleur")}
                     value={selectedStyle.color ?? "#111827"}
                     onChange={(value) => patchSelected({ color: value })}
                   />
                 )}
                 <RangeControl
-                  label="Opacité"
+                  label={t("Opacité")}
                   value={selectedStyle.opacity ?? 1}
                   min={0}
                   max={1}
@@ -1817,7 +1820,7 @@ export function AdvancedLegendEditor({
 
               {selectedStyle.kind === "marker" ? (
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h3 className="mb-3 font-bold text-slate-950">Pictogramme</h3>
+                  <h3 className="mb-3 font-bold text-slate-950">{t("Pictogramme")}</h3>
                   {selectedEntry.representativeFeature.properties.symbol
                     ?.type === "drawn" ||
                   selectedEntry.representativeFeature.properties.symbol
@@ -1834,12 +1837,10 @@ export function AdvancedLegendEditor({
                         />
                         <div>
                           <strong className="block text-sm text-teal-950">
-                            Marqueur personnalisé conservé
+                            {t("Marqueur personnalisé conservé")}
                           </strong>
                           <p className="mt-1 text-xs leading-relaxed text-teal-800">
-                            Le marqueur dessiné ou importé reste affiché tel
-                            quel dans l’édition avancée, l’aperçu et les
-                            exports.
+                            {t("Le marqueur dessiné ou importé reste affiché tel quel dans l’édition avancée, l’aperçu et les exports.")}
                           </p>
                         </div>
                       </div>
@@ -1863,7 +1864,7 @@ export function AdvancedLegendEditor({
                             })
                           }
                         />
-                        Forme remplie lorsque le pictogramme le permet
+                        {t("Forme remplie lorsque le pictogramme le permet")}
                       </label>
                     </>
                   )}
@@ -1874,7 +1875,7 @@ export function AdvancedLegendEditor({
               selectedStyle.kind === "arrow" ||
               selectedStyle.kind === "zone" ? (
                 <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h3 className="font-bold text-slate-950">Rythme du trait</h3>
+                  <h3 className="font-bold text-slate-950">{t("Rythme du trait")}</h3>
                   <div className="grid grid-cols-3 gap-2">
                     {(["solid", "dashed", "dotted"] as const).map(
                       (dashStyle) => (
@@ -1889,10 +1890,10 @@ export function AdvancedLegendEditor({
                           }`}
                         >
                           {dashStyle === "solid"
-                            ? "Plein"
+                            ? t("Plein")
                             : dashStyle === "dashed"
-                              ? "Tirets"
-                              : "Points"}
+                              ? t("Tirets")
+                              : t("Points")}
                         </button>
                       ),
                     )}
@@ -1900,7 +1901,7 @@ export function AdvancedLegendEditor({
                   {selectedStyle.dashStyle === "dashed" ? (
                     <div className="grid grid-cols-2 gap-4">
                       <RangeControl
-                        label="Longueur des tirets"
+                        label={t("Longueur des tirets")}
                         value={selectedStyle.dashLength ?? 14}
                         min={1}
                         max={80}
@@ -1909,7 +1910,7 @@ export function AdvancedLegendEditor({
                         }
                       />
                       <RangeControl
-                        label="Espacement des tirets"
+                        label={t("Espacement des tirets")}
                         value={selectedStyle.dashGap ?? 8}
                         min={0}
                         max={80}
@@ -1919,7 +1920,7 @@ export function AdvancedLegendEditor({
                   ) : null}
                   {selectedStyle.dashStyle === "dotted" ? (
                     <RangeControl
-                      label="Espacement des points"
+                      label={t("Espacement des points")}
                       value={selectedStyle.dotSpacing ?? 10}
                       min={1}
                       max={80}
@@ -1932,7 +1933,7 @@ export function AdvancedLegendEditor({
               {selectedStyle.kind === "arrow" ? (
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <h3 className="mb-3 font-bold text-slate-950">
-                    Pointes de flèche
+                    {t("Pointes de flèche")}
                   </h3>
                   <div className="flex gap-5">
                     <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
@@ -1945,7 +1946,7 @@ export function AdvancedLegendEditor({
                           })
                         }
                       />
-                      Pointe au début
+                      {t("Pointe au début")}
                     </label>
                     <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
                       <input
@@ -1957,7 +1958,7 @@ export function AdvancedLegendEditor({
                           })
                         }
                       />
-                      Pointe à la fin
+                      {t("Pointe à la fin")}
                     </label>
                   </div>
                 </section>
@@ -1966,7 +1967,7 @@ export function AdvancedLegendEditor({
               {selectedStyle.kind === "zone" ? (
                 <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <h3 className="font-bold text-slate-950">
-                    Zone dans la légende
+                    {t("Zone dans la légende")}
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
@@ -1979,7 +1980,7 @@ export function AdvancedLegendEditor({
                           })
                         }
                       />
-                      Contour
+                      {t("Contour")}
                     </label>
                     <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
                       <input
@@ -1991,17 +1992,17 @@ export function AdvancedLegendEditor({
                           })
                         }
                       />
-                      Fond
+                      {t("Fond")}
                     </label>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <ColorControl
-                      label="Couleur du fond"
+                      label={t("Couleur du fond")}
                       value={selectedStyle.fillColor ?? "#ffffff"}
                       onChange={(value) => patchSelected({ fillColor: value })}
                     />
                     <RangeControl
-                      label="Opacité du fond"
+                      label={t("Opacité du fond")}
                       value={selectedStyle.fillOpacity ?? 0.45}
                       min={0}
                       max={1}
@@ -2014,7 +2015,7 @@ export function AdvancedLegendEditor({
                   </div>
                   <label className="block">
                     <span className="mb-1 block text-xs font-semibold text-slate-700">
-                      Hachures
+                      {t("Hachures")}
                     </span>
                     <select
                       value={selectedStyle.zoneHatchingStyle ?? "none"}
@@ -2026,18 +2027,18 @@ export function AdvancedLegendEditor({
                       }
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
                     >
-                      <option value="none">Aucune</option>
-                      <option value="diagonal-right">Diagonales /</option>
+                      <option value="none">{t("Aucune")}</option>
+                      <option value="diagonal-right">{t("Diagonales /")}</option>
                       <option value="diagonal-left">Diagonales \</option>
-                      <option value="horizontal">Horizontales</option>
-                      <option value="vertical">Verticales</option>
+                      <option value="horizontal">{t("Horizontales")}</option>
+                      <option value="vertical">{t("Verticales")}</option>
                     </select>
                   </label>
                   {selectedStyle.zoneHatchingStyle &&
                   selectedStyle.zoneHatchingStyle !== "none" ? (
                     <div className="grid grid-cols-3 gap-4">
                       <ColorControl
-                        label="Couleur hachures"
+                        label={t("Couleur hachures")}
                         value={
                           selectedStyle.zoneHatchingColor ??
                           selectedStyle.color ??
@@ -2048,7 +2049,7 @@ export function AdvancedLegendEditor({
                         }
                       />
                       <RangeControl
-                        label="Épaisseur hachures"
+                        label={t("Épaisseur hachures")}
                         value={selectedStyle.zoneHatchingWeight ?? 2}
                         min={0.5}
                         max={12}
@@ -2058,7 +2059,7 @@ export function AdvancedLegendEditor({
                         }
                       />
                       <RangeControl
-                        label="Espacement hachures"
+                        label={t("Espacement hachures")}
                         value={selectedStyle.zoneHatchingSpacing ?? 10}
                         min={2}
                         max={80}
@@ -2078,12 +2079,12 @@ export function AdvancedLegendEditor({
                         })
                       }
                     />
-                    Ajouter des points
+                    {t("Ajouter des points")}
                   </label>
                   {selectedStyle.zoneDotsEnabled ? (
                     <div className="grid grid-cols-3 gap-4">
                       <ColorControl
-                        label="Couleur des points"
+                        label={t("Couleur des points")}
                         value={
                           selectedStyle.zoneDotsColor ??
                           selectedStyle.color ??
@@ -2094,7 +2095,7 @@ export function AdvancedLegendEditor({
                         }
                       />
                       <RangeControl
-                        label="Rayon des points"
+                        label={t("Rayon des points")}
                         value={selectedStyle.zoneDotsRadius ?? 2}
                         min={0.5}
                         max={12}
@@ -2104,7 +2105,7 @@ export function AdvancedLegendEditor({
                         }
                       />
                       <RangeControl
-                        label="Espacement des points"
+                        label={t("Espacement des points")}
                         value={selectedStyle.zoneDotsSpacing ?? 10}
                         min={2}
                         max={80}
@@ -2130,14 +2131,14 @@ export function AdvancedLegendEditor({
                     }}
                     className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100"
                   >
-                    Supprimer cet élément manuel
+                    {t("Supprimer cet élément manuel")}
                   </button>
                 </section>
               ) : null}
             </div>
           ) : (
             <div className="flex h-full items-center justify-center text-sm text-slate-500">
-              Sélectionne un élément à gauche.
+              {t("Sélectionne un élément à gauche.")}
             </div>
           )}
         </main>
@@ -2145,12 +2146,10 @@ export function AdvancedLegendEditor({
         <aside className="flex min-h-80 min-w-0 flex-col border-l border-slate-200 bg-white p-3 sm:p-5 lg:min-h-0">
           <div className="shrink-0">
             <h3 className="font-bold text-slate-950">
-              Aperçu complet de la légende
+              {t("Aperçu complet de la légende")}
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              La légende conserve exactement ses dimensions et ses proportions
-              réelles. La carte est volontairement recadrée autour d’elle pour
-              que les changements restent lisibles.
+              {t("La légende conserve exactement ses dimensions et ses proportions réelles. La carte est volontairement recadrée autour d’elle pour que les changements restent lisibles.")}
             </p>
           </div>
 

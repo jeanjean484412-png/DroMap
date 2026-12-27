@@ -1,13 +1,19 @@
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import type { ButtonHTMLAttributes } from "react";
 import motionStyles from "./tool-button-motion.module.css";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
 
-export function BuildingsButton({ locked, ...props }: ButtonProps & { locked?: boolean }) {
+export function BuildingsButton({ locked, label = "Bâtiments", sources = "IGN en France, Overture Maps ailleurs.", ...props }: ButtonProps & {
+  locked?: boolean;
+  label?: string;
+  sources?: string;
+}) {
+  const { t } = useLanguage();
   return (
     <button type="button" {...props}
       className={`${motionStyles.libraryChoice} flex w-full items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-left font-bold text-amber-950`}
-      title={locked ? "Importer des bâtiments — accès premium" : "Importer les bâtiments de la zone"}>
+      title={props.title ?? (locked ? t("Importer des bâtiments — accès premium") : t("Importer les bâtiments de la zone"))}>
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-amber-800 shadow-sm">
         <span className={motionStyles.libraryIcon}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor"
@@ -19,9 +25,9 @@ export function BuildingsButton({ locked, ...props }: ButtonProps & { locked?: b
         </span>
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block">Bâtiments{locked ? " 🔒" : ""}</span>
+        <span className="block">{t(label)}{locked ? " 🔒" : ""}</span>
         <span className="mt-0.5 block text-[10px] font-medium leading-snug text-amber-800/80">
-          IGN en France, Overture Maps ailleurs.
+          {t(sources)}
         </span>
       </span>
     </button>
@@ -29,10 +35,11 @@ export function BuildingsButton({ locked, ...props }: ButtonProps & { locked?: b
 }
 
 export function RenderButton(props: ButtonProps) {
+  const { t } = useLanguage();
   return (
     <button type="button" {...props}
       className="h-9 shrink-0 rounded-xl bg-teal-600 px-3 text-xs font-black text-white shadow-sm transition hover:bg-teal-500 sm:px-4 sm:text-sm">
-      Légende &amp; Rendu final
+      {props.children ?? t("Légende & Rendu final")}
     </button>
   );
 }

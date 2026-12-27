@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { DromapLogoMark } from "@/components/dromap-product/dromap-brand";
 import mobileStyles from "./mobile-workspace.module.css";
 
@@ -320,6 +321,7 @@ function SetupBasemapPicker({
   zoneColor: string;
   onSelect: (basemapId: DromapBasemapId) => void;
 }) {
+  const { t } = useLanguage();
   const selectedBasemap = getDromapBasemapConfig(selectedBasemapId);
   const selectedSection =
     DROMAP_BASEMAP_MENU_SECTIONS.find((section) =>
@@ -373,7 +375,7 @@ function SetupBasemapPicker({
 
     return (
       <button
-        key={`${choice.id}-${choice.label}`}
+        key={`${choice.id}-${t(choice.label)}`}
         type="button"
         onClick={() => chooseBasemap(choice)}
         className={`w-full rounded-xl border px-3 py-2 text-left transition ${
@@ -396,9 +398,9 @@ function SetupBasemapPicker({
                 {[choice.sectionLabel, ...choice.groupPath].join(" › ")}
               </span>
             ) : null}
-            <span className="block text-sm font-semibold">{choice.label}</span>
+            <span className="block text-sm font-semibold">{t(choice.label)}</span>
             <span className="mt-0.5 block text-xs leading-snug text-slate-500">
-              {choice.description}
+              {t(choice.description ?? "")}
             </span>
           </span>
           {selected ? (
@@ -449,10 +451,10 @@ function SetupBasemapPicker({
         className="rounded-xl border border-slate-200 bg-slate-50/70"
       >
         <summary className="cursor-pointer select-none rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-100">
-          {item.label}
+          {t(item.label)}
           {item.description ? (
             <span className="mt-0.5 block pr-2 text-xs font-normal leading-snug text-slate-500">
-              {item.description}
+              {t(item.description ?? "")}
             </span>
           ) : null}
         </summary>
@@ -488,13 +490,13 @@ function SetupBasemapPicker({
         htmlFor="setup-basemap-search"
         className="mb-2 block text-sm font-semibold text-slate-800"
       >
-        Rechercher un fond
+        {t("Rechercher un fond")}
       </label>
       <input
         id="setup-basemap-search"
         value={searchQuery}
         onChange={(event) => setSearchQuery(event.target.value)}
-        placeholder="France, satellite, Europe, départements…"
+        placeholder={t("France, satellite, Europe, départements…")}
         className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
       />
 
@@ -504,7 +506,7 @@ function SetupBasemapPicker({
             searchResults.slice(0, 100).map(renderBasemapChoice)
           ) : (
             <p className="rounded-xl border border-slate-200 bg-white px-3 py-5 text-center text-sm text-slate-500">
-              Aucun fond trouvé.
+              {t("Aucun fond trouvé.")}
             </p>
           )}
         </div>
@@ -534,20 +536,20 @@ function SetupBasemapPicker({
                   <span className="min-w-0 flex-1">
                     <span className="block text-base font-black text-slate-950">
                       {section.id === "classic"
-                        ? "Cartes classiques"
-                        : "Fonds blancs"}
+                        ? t("Cartes classiques")
+                        : t("Fonds blancs")}
                     </span>
                     <span className="mt-0.5 block text-xs leading-5 text-slate-500">
-                      {section.description}
+                      {t(section.description ?? "")}
                     </span>
                     {sectionContainsSelection ? (
                       <span className="mt-1 block text-xs font-semibold text-teal-700">
-                        Sélection actuelle : {selectedBasemap.label}
+                        {t("Sélection actuelle :")} {t(selectedBasemap.label)}
                       </span>
                     ) : null}
                   </span>
                   <span className="shrink-0 rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-700">
-                    {isOpen ? "Réduire ▴" : "Afficher ▾"}
+                    {isOpen ? t("Réduire ▴") : t("Afficher ▾")}
                   </span>
                 </button>
 
@@ -570,10 +572,10 @@ function SetupBasemapPicker({
         <BasemapPreviewThumbnail basemapId={selectedBasemapId} zoneColor={zoneColor} compact />
         <div className="min-w-0">
           <div className="text-xs font-bold uppercase tracking-wide text-teal-700">
-            Fond sélectionné
+            {t("Fond sélectionné")}
           </div>
           <div className="truncate text-sm font-black text-teal-950">
-            {selectedBasemap.label}
+            {t(selectedBasemap.label)}
           </div>
         </div>
       </div>
@@ -628,9 +630,10 @@ function resultToWorkspaceBounds(result: PlaceSearchResult): WorkspaceBounds {
 }
 
 function StepProgress({ step }: { step: number }) {
+  const { t } = useLanguage();
   const labels = ["Nom", "Fond", "Zone", "Calques"];
   return (
-    <div className="grid grid-cols-4 gap-2" aria-label={`Étape ${step} sur 4`}>
+    <div className="grid grid-cols-4 gap-2" aria-label={t("Étape {0} sur 4", step)}>
       {labels.map((label, index) => {
         const number = index + 1;
         const active = number === step;
@@ -683,6 +686,7 @@ function SetupMapStep({
   onCountryNeighborContextChange: (show: boolean) => void;
   panelMotion: Pick<MotionProps, "initial" | "animate" | "transition">;
 }) {
+  const { t } = useLanguage();
   const workspaceBounds = useEditorWorkspaceStore(
     (state) => state.workspaceBounds,
   );
@@ -802,7 +806,7 @@ function SetupMapStep({
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
     setIsSearching(true);
-    setSearchStatus("Recherche en cours…");
+    setSearchStatus(t("Recherche en cours…"));
 
     try {
       const response = await fetch(
@@ -816,12 +820,12 @@ function SetupMapStep({
       setResults(nextResults);
       setSearchStatus(
         nextResults.length > 0
-          ? `${nextResults.length} résultat${nextResults.length > 1 ? "s" : ""}. Choisis le territoire à utiliser comme zone.`
-          : "Aucun résultat. Essaie une formulation plus précise.",
+          ? t("{0} résultat{1}. Choisis le territoire à utiliser comme zone.", nextResults.length, nextResults.length > 1 ? "s" : "")
+          : t("Aucun résultat. Essaie une formulation plus précise."),
       );
     } catch (error) {
       setSearchStatus(
-        error instanceof Error ? error.message : "Recherche impossible.",
+        error instanceof Error ? error.message : t("Recherche impossible."),
       );
       setResults([]);
     } finally {
@@ -882,36 +886,35 @@ function SetupMapStep({
       {currentMode === "edit" && workspaceBounds ? (
         <aside className="dromap-window absolute bottom-4 left-4 z-[1300] max-w-[calc(100%-2rem)] overflow-hidden border border-slate-200 bg-white">
           <div className={`${mobileStyles.setupActions} flex flex-wrap items-center gap-2 p-3`}>
-            <DromapButton onClick={handleModifyWorkspace}>Modifier la zone</DromapButton>
-            <DromapButton onClick={onQuit}>Quitter</DromapButton>
-            <DromapButton onClick={onSkip}>Passer les étapes</DromapButton>
-            <DromapButton variant="primary" onClick={onContinue} disabled={!canContinue}>Continuer</DromapButton>
+            <DromapButton onClick={handleModifyWorkspace}>{t("Modifier la zone")}</DromapButton>
+            <DromapButton onClick={onQuit}>{t("Quitter")}</DromapButton>
+            <DromapButton onClick={onSkip}>{t("Passer les étapes")}</DromapButton>
+            <DromapButton variant="primary" onClick={onContinue} disabled={!canContinue}>{t("Continuer")}</DromapButton>
           </div>
         </aside>
       ) : (
       <motion.aside {...panelMotion} data-options-open={optionsOpen} className={`dromap-window ${mobileStyles.setupPanel} absolute bottom-4 left-4 top-4 z-[1300] flex w-[350px] max-w-[calc(100%-2rem)] flex-col overflow-hidden border border-slate-200 bg-white`}>
         <div className={mobileStyles.setupSummary}>
           <div>
-            <strong>Zone de travail</strong>
-            <p role="status">{workspaceBounds ? workspaceValidation.isValid ? "Zone sélectionnée" : workspaceValidation.message : "Trace un rectangle sur la carte."}</p>
+            <strong>{t("Zone de travail")}</strong>
+            <p role="status">{workspaceBounds ? workspaceValidation.isValid ? t("Zone sélectionnée") : workspaceValidation.message : t("Trace un rectangle sur la carte.")}</p>
           </div>
           <button type="button" aria-expanded={optionsOpen} aria-controls="setup-zone-options" onClick={() => setOptionsOpen((open) => !open)}>
-            {optionsOpen ? "Réduire" : "Rechercher / Options"}
+            {optionsOpen ? t("Réduire") : t("Rechercher / Options")}
           </button>
         </div>
         <div id="setup-zone-options" className={`${mobileStyles.setupOptions} min-h-0 flex-1 overflow-y-auto overscroll-contain p-4`}>
           <div className="text-xs font-bold uppercase tracking-wide text-teal-600">
-            Étape 3 sur 4
+            {t("Étape 3 sur 4")}
           </div>
           <h1 className="mt-1 text-xl font-black text-slate-950">
-            Définir la zone de travail
+            {t("Définir la zone de travail")}
           </h1>
           <p className="mt-1 text-sm leading-6 text-slate-600">
             {allowSelectWholeWorld
-              ? "Recherche un territoire, trace un rectangle directement sur la carte ou appuie sur « Sélectionner le monde ». "
-              : "Recherche un territoire ou trace un rectangle directement sur la carte. "}
-            Cette zone de travail sera là où vous éditerez votre carte.
-            Vous pourrez la modifier plus tard pendant l’édition.
+              ? t("Recherche un territoire, trace un rectangle directement sur la carte ou appuie sur « Sélectionner le monde ».")
+              : t("Recherche un territoire ou trace un rectangle directement sur la carte.")}
+            {t("Cette zone de travail sera là où vous éditerez votre carte. Vous pourrez la modifier plus tard pendant l’édition.")}
           </p>
 
           <div className="mt-4 space-y-2">
@@ -919,7 +922,7 @@ function SetupMapStep({
               htmlFor="setup-place-search"
               className="text-sm font-semibold text-slate-800"
             >
-              Rechercher un lieu
+              {t("Rechercher un lieu")}
             </label>
             <div className="flex gap-2">
               <input
@@ -929,14 +932,14 @@ function SetupMapStep({
                 onKeyDown={(event) => {
                   if (event.key === "Enter") void searchPlace();
                 }}
-                placeholder="Paris, Bretagne, Arménie…"
+                placeholder={t("Paris, Bretagne, Arménie…")}
                 className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
               />
               <DromapButton
                 onClick={() => void searchPlace()}
                 disabled={isSearching || query.trim().length < 2}
               >
-                Aller
+                {t("Aller")}
               </DromapButton>
             </div>
             <p className="text-xs leading-5 text-slate-500">{searchStatus}</p>
@@ -963,7 +966,7 @@ function SetupMapStep({
                 fullWidth
                 onClick={() => selectBounds(DROMAP_FULL_WORLD_WORKSPACE_BOUNDS)}
               >
-                Sélectionner le monde
+                {t("Sélectionner le monde")}
               </DromapButton>
             </div>
           ) : null}
@@ -979,21 +982,21 @@ function SetupMapStep({
                 }}
                 className="h-4 w-4 shrink-0 accent-teal-600"
               />
-              Afficher les pays voisins
+              {t("Afficher les pays voisins")}
             </label>
           ) : null}
 
           {workspaceBounds ? (
             <div className={`${mobileStyles.desktopOnly} mt-5 border-t border-slate-200 pt-4`}>
                 <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
-                  <DromapButton fullWidth onClick={undoWorkspaceDraft}>Annuler</DromapButton>
+                  <DromapButton fullWidth onClick={undoWorkspaceDraft}>{t("Annuler")}</DromapButton>
                   <DromapButton
                     fullWidth
                     variant="primary"
                     onClick={handleValidateWorkspace}
                     disabled={!workspaceValidation.isValid || currentMode === "edit"}
                   >
-                    Valider pour continuer
+                    {t("Valider pour continuer")}
                   </DromapButton>
                   {!workspaceValidation.isValid ? (
                     <p className="mt-2 text-xs leading-5 text-amber-900">
@@ -1007,19 +1010,19 @@ function SetupMapStep({
         </div>
 
           <button type="button" onClick={onSkip} className={`${mobileStyles.setupSkip} rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600`}>
-            Passer les étapes
+            {t("Passer les étapes")}
           </button>
         <div className={`${mobileStyles.setupActions} flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white p-3 shadow-[0_-8px_20px_rgba(15,23,42,0.06)]`}>
-          <DromapButton onClick={onBack}>Retour</DromapButton>
+          <DromapButton onClick={onBack}>{t("Retour")}</DromapButton>
           <button
             type="button"
             onClick={onSkip}
             className={`${mobileStyles.desktopOnly} shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800`}
           >
-            Passer les étapes
+            {t("Passer les étapes")}
           </button>
           {workspaceBounds ? (
-            <DromapButton className={mobileStyles.mobileOnly} onClick={undoWorkspaceDraft}>Annuler</DromapButton>
+            <DromapButton className={mobileStyles.mobileOnly} onClick={undoWorkspaceDraft}>{t("Annuler")}</DromapButton>
           ) : null}
           <DromapButton
             className={`${mobileStyles.mobileOnly} flex-1`}
@@ -1027,7 +1030,7 @@ function SetupMapStep({
             onClick={handleValidateWorkspace}
             disabled={!workspaceBounds || !workspaceValidation.isValid}
           >
-            Valider la zone
+            {t("Valider la zone")}
           </DromapButton>
         </div>
       </motion.aside>
@@ -1039,6 +1042,7 @@ function SetupMapStep({
 }
 
 function SetupContent({ projectId }: { projectId: string }) {
+  const { t, locale, language } = useLanguage();
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const [stepDirection, setStepDirection] = useState<-1 | 0 | 1>(0);
@@ -1179,9 +1183,9 @@ function SetupContent({ projectId }: { projectId: string }) {
     return (
       <div className="grid min-h-screen place-items-center bg-slate-50 p-6 text-center">
         <div>
-          <h1 className="text-xl font-black text-slate-950">Projet introuvable</h1>
+          <h1 className="text-xl font-black text-slate-950">{t("Projet introuvable")}</h1>
           <DromapButton className="mt-4" onClick={() => router.push("/dashboard")}>
-            Menu principal
+            {t("Menu principal")}
           </DromapButton>
         </div>
       </div>
@@ -1276,7 +1280,7 @@ function SetupContent({ projectId }: { projectId: string }) {
   if (activeProject.setupComplete) {
     return (
       <div className="grid min-h-screen place-items-center bg-slate-50 text-sm text-slate-600">
-        Ouverture de l’éditeur…
+        {t("Ouverture de l’éditeur…")}
       </div>
     );
   }
@@ -1527,7 +1531,7 @@ function SetupContent({ projectId }: { projectId: string }) {
               <DromapLogoMark className="h-9 w-9 object-contain" />
             </span>
             <div>
-              <div className="font-black">DroMap</div>
+              <div className="font-black">{t("DroMap")}</div>
               <div className="max-w-72 truncate text-xs text-slate-500">{activeProject.name}</div>
             </div>
           </div>
@@ -1541,14 +1545,14 @@ function SetupContent({ projectId }: { projectId: string }) {
               }}
               className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
             >
-              Aide
+              {t("Aide")}
             </button>
             <button
               type="button"
               onClick={() => setQuitDialogOpen(true)}
               className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
             >
-              Quitter
+              {t("Quitter")}
             </button>
           </div>
         </div>
@@ -1558,16 +1562,16 @@ function SetupContent({ projectId }: { projectId: string }) {
       <main className={step === 3 ? "relative min-h-0 w-full flex-1 overflow-hidden" : "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-x-hidden overflow-y-auto p-4 sm:p-6"}>
         {step === 1 ? (
           <motion.div key={1} {...panelMotion} className="mx-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
-            <div className="text-sm font-bold uppercase tracking-wide text-teal-600">Étape 1 sur 4</div>
-            <h1 className="mt-2 text-2xl font-black">Nommer le projet</h1>
+            <div className="text-sm font-bold uppercase tracking-wide text-teal-600">{t("Étape 1 sur 4")}</div>
+            <h1 className="mt-2 text-2xl font-black">{t("Nommer le projet")}</h1>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              « Projet sans titre » est accepté.
+              {t("« Projet sans titre » est accepté.")}
             </p>
             <p className="mt-2 text-xs font-semibold text-teal-700">
-              Ce choix n’est pas définitif : vous pourrez modifier le nom du projet plus tard.
+              {t("Ce choix n’est pas définitif : vous pourrez modifier le nom du projet plus tard.")}
             </p>
             <label htmlFor="project-name" className="mt-7 block text-sm font-semibold text-slate-800">
-              Nom du projet
+              {t("Nom du projet")}
             </label>
             <input
               id="project-name"
@@ -1582,10 +1586,10 @@ function SetupContent({ projectId }: { projectId: string }) {
         {step === 2 ? (
           <motion.div key={2} {...panelMotion} className="mx-auto w-full max-w-4xl">
             <div className="mb-5">
-              <div className="text-sm font-bold uppercase tracking-wide text-teal-600">Étape 2 sur 4</div>
-              <h1 className="mt-2 text-2xl font-black">Choisir le fond de carte</h1>
+              <div className="text-sm font-bold uppercase tracking-wide text-teal-600">{t("Étape 2 sur 4")}</div>
+              <h1 className="mt-2 text-2xl font-black">{t("Choisir le fond de carte")}</h1>
               <p className="mt-2 text-xs font-semibold text-teal-700">
-                Ce choix n’est pas définitif : vous pourrez modifier le fond de carte plus tard dans l’éditeur.
+                {t("Ce choix n’est pas définitif : vous pourrez modifier le fond de carte plus tard dans l’éditeur.")}
               </p>
             </div>
 
@@ -1600,7 +1604,7 @@ function SetupContent({ projectId }: { projectId: string }) {
                     />
                     <div className="flex flex-1 items-center justify-between gap-3 xl:flex-col xl:items-start">
                       <span className="text-sm font-bold text-slate-900">
-                        Couleur par défaut des zones
+                        {t("Couleur par défaut des zones")}
                       </span>
                       <ColorPicker
                         value={basemapZoneColor}
@@ -1621,11 +1625,11 @@ function SetupContent({ projectId }: { projectId: string }) {
                 />
 
                 <div className="mx-auto mt-5 max-w-3xl rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
-                  <strong className="text-slate-900">{selectedBasemap.label}</strong> — {selectedBasemap.description}
+                  <strong className="text-slate-900">{t(selectedBasemap.label)}</strong> — {t(selectedBasemap.description)}
                 </div>
                 {isPreparingBasemapWorkspace ? (
                   <p className="mx-auto mt-2 max-w-3xl text-xs font-semibold text-teal-700">
-                    Préparation automatique de la zone du fond blanc…
+                    {t("Préparation automatique de la zone du fond blanc…")}
                   </p>
                 ) : null}
               </section>
@@ -1657,11 +1661,11 @@ function SetupContent({ projectId }: { projectId: string }) {
         {step === 4 ? (
           <motion.div key={4} {...panelMotion}>
             <div className="mb-5">
-              <div className="text-sm font-bold uppercase tracking-wide text-teal-600">Étape 4 sur 4</div>
-              <h1 className="mt-2 text-2xl font-black">Préparer les calques et les données</h1>
-              <p className="mt-2 text-sm text-slate-600">Choisis une structure initiale. Aucun type de calque n’est obligatoire.</p>
+              <div className="text-sm font-bold uppercase tracking-wide text-teal-600">{t("Étape 4 sur 4")}</div>
+              <h1 className="mt-2 text-2xl font-black">{t("Préparer les calques et les données")}</h1>
+              <p className="mt-2 text-sm text-slate-600">{t("Choisis une structure initiale. Aucun type de calque n’est obligatoire.")}</p>
               <p className="mt-2 text-xs font-semibold text-teal-700">
-                Ce choix n’est pas définitif : vous pourrez ajouter, retirer ou modifier les calques plus tard dans l’éditeur.
+                {t("Ce choix n’est pas définitif : vous pourrez ajouter, retirer ou modifier les calques plus tard dans l’éditeur.")}
               </p>
             </div>
 
@@ -1679,8 +1683,8 @@ function SetupContent({ projectId }: { projectId: string }) {
                 onClick={() => setLayerChoiceKind("empty")}
                 className={`rounded-2xl border bg-white p-5 text-left shadow-sm transition hover:border-teal-300 ${layerChoiceKind === "empty" ? "border-teal-600 ring-4 ring-teal-100" : "border-slate-200"}`}
               >
-                <h2 className="font-black">Créer un calque vide</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Commencer avec « Calque 1 », prêt à recevoir les nouveaux objets.</p>
+                <h2 className="font-black">{t("Créer un calque vide")}</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600">{t("Commencer avec « Calque 1 », prêt à recevoir les nouveaux objets.")}</p>
               </button>
 
               <button
@@ -1688,23 +1692,23 @@ function SetupContent({ projectId }: { projectId: string }) {
                 onClick={() => setLayerChoiceKind("none")}
                 className={`rounded-2xl border bg-white p-5 text-left shadow-sm transition hover:border-teal-300 ${layerChoiceKind === "none" ? "border-teal-600 ring-4 ring-teal-100" : "border-slate-200"}`}
               >
-                <h2 className="font-black">Commencer sans calque DroMap</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Autorise un projet composé uniquement de données GeoJSON ou l’ajout de calques plus tard.</p>
+                <h2 className="font-black">{t("Commencer sans calque DroMap")}</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600">{t("Autorise un projet composé uniquement de données GeoJSON ou l’ajout de calques plus tard.")}</p>
               </button>
 
               <div className={`rounded-2xl border bg-white p-5 shadow-sm ${layerChoiceKind === "geojson" ? "border-teal-600 ring-4 ring-teal-100" : "border-slate-200"}`}>
-                <h2 className="font-black">Importer un GeoJSON</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Le fichier reste un calque léger et pourra être transformé en objets DroMap plus tard.</p>
-                <label className="mt-4 block text-xs font-semibold text-slate-700" htmlFor="setup-geojson-precision">Précision d’affichage</label>
+                <h2 className="font-black">{t("Importer un GeoJSON")}</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600">{t("Le fichier reste un calque léger et pourra être transformé en objets DroMap plus tard.")}</p>
+                <label className="mt-4 block text-xs font-semibold text-slate-700" htmlFor="setup-geojson-precision">{t("Précision d’affichage")}</label>
                 <select
                   id="setup-geojson-precision"
                   value={geoJsonPrecision}
                   onChange={(event) => setGeoJsonPrecision(event.target.value as DromapGeoJsonPrecisionMode)}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
-                  <option value="original">Originale</option>
-                  <option value="intermediate">Intermédiaire</option>
-                  <option value="light">Légère</option>
+                  <option value="original">{t("Originale")}</option>
+                  <option value="intermediate">{t("Intermédiaire")}</option>
+                  <option value="light">{t("Légère")}</option>
                 </select>
                 <DromapButton
                   className="mt-3"
@@ -1712,19 +1716,19 @@ function SetupContent({ projectId }: { projectId: string }) {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   {isImportingGeoJson
-                    ? `Analyse${geoJsonImportProgress ? ` · ${geoJsonImportProgress.percent}%` : "…"}`
-                    : "Choisir un fichier"}
+                    ? t("Analyse{0}", geoJsonImportProgress ? ` · ${geoJsonImportProgress.percent}%` : "…")
+                    : t("Choisir un fichier")}
                 </DromapButton>
                 {isImportingGeoJson ? (
                   <div className="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
                     <div className="flex items-center justify-between gap-3 font-bold">
-                      <span>Lecture progressive et recadrage automatique</span>
+                      <span>{t("Lecture progressive et recadrage automatique")}</span>
                       <button
                         type="button"
                         onClick={() => geoJsonImportAbortRef.current?.abort()}
                         className="rounded-lg border border-sky-300 bg-white px-2 py-1 font-black text-sky-800"
                       >
-                        Annuler
+                        {t("Annuler")}
                       </button>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sky-100">
@@ -1737,18 +1741,18 @@ function SetupContent({ projectId }: { projectId: string }) {
                 ) : null}
                 {geoJsonLayer ? (
                   <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                    {geoJsonLayer.name} · {geoJsonLayer.featureCount.toLocaleString("fr-FR")} entité{geoJsonLayer.featureCount > 1 ? "s" : ""}
+                    {geoJsonLayer.name} · {geoJsonLayer.featureCount.toLocaleString(locale)} {t("entité")}{geoJsonLayer.featureCount > 1 ? "s" : ""}
                   </div>
                 ) : null}
                 {geoJsonError ? <div className="mt-3 text-xs text-red-700">{geoJsonError}</div> : null}
               </div>
 
               <div className={`rounded-2xl border bg-white p-5 shadow-sm ${layerChoiceKind === "saved" ? "border-teal-600 ring-4 ring-teal-100" : "border-slate-200"}`}>
-                <h2 className="font-black">Utiliser un calque enregistré {capabilities.canSaveLayersToLibrary ? "" : "🔒"}</h2>
+                <h2 className="font-black">{t("Utiliser un calque enregistré")} {capabilities.canSaveLayersToLibrary ? "" : "🔒"}</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
                   {capabilities.canSaveLayersToLibrary
-                    ? "Ajoute une copie indépendante d’un calque de ta bibliothèque personnelle."
-                    : "La bibliothèque personnelle de calques nécessite un compte."}
+                    ? t("Ajoute une copie indépendante d’un calque de ta bibliothèque personnelle.")
+                    : t("La bibliothèque personnelle de calques nécessite un compte.")}
                 </p>
                 {capabilities.canSaveLayersToLibrary ? (
                   <>
@@ -1756,24 +1760,24 @@ function SetupContent({ projectId }: { projectId: string }) {
                       className="mt-4"
                       onClick={() => setSavedLayersLibraryOpen(true)}
                     >
-                      Ouvrir la bibliothèque de calques
+                      {t("Ouvrir la bibliothèque de calques")}
                     </DromapButton>
                     {selectedLibraryLayerLabel ? (
                       <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                        Calque choisi : <strong>{selectedLibraryLayerLabel}</strong>
+                        {t("Calque choisi :")} <strong>{selectedLibraryLayerLabel}</strong>
                       </div>
                     ) : (
                       <p className="mt-3 text-xs leading-5 text-slate-500">
-                        La bibliothèque affichée est la même que dans l’éditeur, avec prévisualisation des calques DroMap et GeoJSON enregistrés.
+                        {t("La bibliothèque affichée est la même que dans l’éditeur, avec prévisualisation des calques DroMap et GeoJSON enregistrés.")}
                       </p>
                     )}
                   </>
                 ) : (
                   <DromapButton
                     className="mt-4"
-                    onClick={() => router.push("/signup")}
+                    onClick={() => router.push(`/${language}/signup`)}
                   >
-                    Activer le compte de test
+                    {t("Activer le compte de test")}
                   </DromapButton>
                 )}
               </div>
@@ -1785,17 +1789,17 @@ function SetupContent({ projectId }: { projectId: string }) {
       {step !== 3 ? (
         <footer className="shrink-0 border-t border-slate-200 bg-white px-3 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_20px_rgba(15,23,42,0.06)] sm:px-6 sm:py-4">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4">
-            <DromapButton onClick={goBack}>{step === 1 ? "Quitter" : "Retour"}</DromapButton>
+            <DromapButton onClick={goBack}>{step === 1 ? t("Quitter") : t("Retour")}</DromapButton>
             <div className="hidden min-w-0 flex-1 items-center justify-center gap-3 sm:flex">
               <button
                 type="button"
                 onClick={skipSetupAndOpenEditor}
                 className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
               >
-                Passer les étapes
+                {t("Passer les étapes")}
               </button>
               <div className="hidden text-xs text-slate-500 md:block">
-                Le brouillon est enregistré automatiquement sur cet appareil.
+                {t("Le brouillon est enregistré automatiquement sur cet appareil.")}
               </div>
             </div>
             <DromapButton
@@ -1807,7 +1811,7 @@ function SetupContent({ projectId }: { projectId: string }) {
                 <span className="block size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" />
               ) : undefined}
             >
-              {step === 4 ? "Commencer à créer la carte" : "Continuer"}
+              {step === 4 ? t("Commencer à créer la carte") : t("Continuer")}
             </DromapButton>
           </div>
         </footer>
@@ -1849,21 +1853,21 @@ function SetupContent({ projectId }: { projectId: string }) {
         title={
           pendingPerformanceBasemapId
             ? getSetupBasemapPerformanceWarning(pendingPerformanceBasemapId)?.title ??
-              "Attention aux performances"
-            : "Attention aux performances"
+              t("Attention aux performances")
+            : t("Attention aux performances")
         }
         description={
           pendingPerformanceBasemapId
             ? getSetupBasemapPerformanceWarning(pendingPerformanceBasemapId)
                 ?.description ??
-              "Ce fond peut demander davantage de ressources."
-            : "Ce fond peut demander davantage de ressources."
+              t("Ce fond peut demander davantage de ressources.")
+            : t("Ce fond peut demander davantage de ressources.")
         }
         onClose={() => setPendingPerformanceBasemapId(null)}
         footer={
           <>
             <DromapButton onClick={() => setPendingPerformanceBasemapId(null)}>
-              Annuler
+              {t("Annuler")}
             </DromapButton>
             <DromapButton
               variant="primary"
@@ -1875,7 +1879,7 @@ function SetupContent({ projectId }: { projectId: string }) {
                 }
               }}
             >
-              Utiliser ce fond
+              {t("Utiliser ce fond")}
             </DromapButton>
           </>
         }
@@ -1883,12 +1887,12 @@ function SetupContent({ projectId }: { projectId: string }) {
 
       <DromapDialog
         open={quitDialogOpen}
-        title="Quitter le parcours ?"
-        description="Le brouillon est conservé. La prochaine ouverture reprendra à cette étape."
+        title={t("Quitter le parcours ?")}
+        description={t("Le brouillon est conservé. La prochaine ouverture reprendra à cette étape.")}
         onClose={() => setQuitDialogOpen(false)}
         footer={
           <>
-            <DromapButton onClick={() => setQuitDialogOpen(false)}>Rester</DromapButton>
+            <DromapButton onClick={() => setQuitDialogOpen(false)}>{t("Rester")}</DromapButton>
             <DromapButton
               variant="primary"
               onClick={() => {
@@ -1896,7 +1900,7 @@ function SetupContent({ projectId }: { projectId: string }) {
                 router.push("/dashboard");
               }}
             >
-              Quitter vers le tableau de bord
+              {t("Quitter vers le tableau de bord")}
             </DromapButton>
           </>
         }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import L, { type GeoJSON as LeafletGeoJsonLayer, type Path } from "leaflet";
@@ -241,6 +242,7 @@ export function RouteSelectionModal({
   onCancel,
   onConfirm,
 }: RouteSelectionModalProps) {
+  const { t } = useLanguage();
   const [portalReady, setPortalReady] = useState(false);
   const initialSelectedIdsKey = JSON.stringify(initialSelectedIds);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(
@@ -331,18 +333,18 @@ export function RouteSelectionModal({
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-3 shadow-sm">
         <div className="min-w-0">
           <h2 className="text-base font-black text-slate-950">
-            Sélectionner les routes à importer
+            {t("Sélectionner les routes à importer")}
           </h2>
           <p className="mt-0.5 text-xs text-slate-600">
-            Clique sur une route pour la sélectionner. Les routes orange seront regroupées dans un seul calque GeoJSON.
+            {t("Clique sur une route pour la sélectionner. Les routes orange seront regroupées dans un seul calque GeoJSON.")}
           </p>
         </div>
         <button
           type="button"
           onClick={onCancel}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
-          title="Fermer sans importer"
-          aria-label="Fermer sans importer"
+          title={t("Fermer sans importer")}
+          aria-label={t("Fermer sans importer")}
         >
           <CloseIcon />
         </button>
@@ -395,21 +397,21 @@ export function RouteSelectionModal({
 
 
         <div className="pointer-events-none absolute left-4 top-4 z-[1000] rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-xs text-slate-700 shadow-lg backdrop-blur">
-          <div className="font-black text-slate-950">Zone de travail</div>
+          <div className="font-black text-slate-950">{t("Zone de travail")}</div>
           <div className="mt-0.5">
             {selectableEntries.length.toLocaleString("fr-FR")} route{selectableEntries.length > 1 ? "s" : ""} disponible{selectableEntries.length > 1 ? "s" : ""}
           </div>
         </div>
 
         <div className="pointer-events-none absolute bottom-3 right-3 z-[1000] rounded-md bg-white/90 px-2 py-1 text-[10px] font-medium text-slate-600 shadow">
-          Données © OpenStreetMap contributors · fond © IGN
+          {t("Données © OpenStreetMap contributors · fond © IGN")}
         </div>
       </div>
 
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)]">
         <div className="flex flex-wrap items-center gap-2">
           <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-black text-amber-900">
-            {selectedRoadCount.toLocaleString("fr-FR")} sélectionnée{selectedRoadCount > 1 ? "s" : ""}
+            {selectedRoadCount.toLocaleString("fr-FR")} {t("sélectionnée")}{selectedRoadCount > 1 ? "s" : ""}
           </div>
           <button
             type="button"
@@ -417,7 +419,7 @@ export function RouteSelectionModal({
             disabled={selectableEntries.length === 0 || selectedRoadCount === selectableEntries.length}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
           >
-            Tout sélectionner
+            {t("Tout sélectionner")}
           </button>
           <button
             type="button"
@@ -425,13 +427,13 @@ export function RouteSelectionModal({
             disabled={selectedIds.size === 0}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
           >
-            Tout désélectionner
+            {t("Tout désélectionner")}
           </button>
         </div>
 
         <div className="flex items-center gap-2">
           <button type="button" onClick={onCancel} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100">
-            Retour
+            {t("Retour")}
           </button>
           <button
             type="button"
@@ -440,8 +442,8 @@ export function RouteSelectionModal({
             className="rounded-lg bg-amber-500 px-5 py-2 text-xs font-black text-slate-950 shadow-sm transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
             {selectedRoadCount === 0
-              ? "Valider : aucune route"
-              : `Valider ${selectedRoadCount.toLocaleString("fr-FR")} route${selectedRoadCount > 1 ? "s" : ""}`}
+              ? t("Valider : aucune route")
+              : t("Valider {0} route{1}", selectedRoadCount.toLocaleString("fr-FR"), selectedRoadCount > 1 ? "s" : "")}
           </button>
         </div>
       </footer>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { useRef, useState } from "react";
 import { useAnimate, useReducedMotion } from "framer-motion";
 import styles from "./home-page.module.css";
@@ -8,23 +9,24 @@ import styles from "./home-page.module.css";
 const sheetTransition = { type: "spring", stiffness: 410, damping: 34 } as const;
 
 export function DromapHomeShareButton({ url }: { url: string }) {
+  const { messages: { share: copy } } = useLanguage();
   const [dialog, animate] = useAnimate<HTMLDialogElement>();
   const reduceMotion = useReducedMotion();
   const linkInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
-  const title = "Découvrez DroMap";
-  const text = "Un atelier pour créer et partager vos cartes.";
+  const title = copy.title;
+  const text = copy.text;
   const body = `${text}\n${url}`;
   const gmailBody = [
-    "Bonjour,",
+    copy.hello,
     "",
-    "Je voulais vous faire découvrir DroMap, un atelier en ligne pour créer des cartes claires et personnalisées.",
+    copy.intro,
     "",
-    "Un lieu à explorer, un parcours à préparer ou un projet à expliquer : ajoutez vos repères, vos données et vos annotations, puis composez une carte à votre image.",
+    copy.example,
     "",
-    `Découvrir DroMap : ${url}`,
+    `${copy.link} ${url}`,
     "",
-    "Bonne découverte !",
+    copy.end,
   ].join("\n");
 
   function openDialog() {
@@ -58,11 +60,11 @@ export function DromapHomeShareButton({ url }: { url: string }) {
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(url);
-      setMessage("Lien copié !");
+      setMessage(copy.copied);
     } catch {
       linkInput.current?.focus();
       linkInput.current?.select();
-      setMessage("Sélectionnez et copiez le lien ci-dessous.");
+      setMessage(copy.select);
     }
   }
 
@@ -84,11 +86,11 @@ export function DromapHomeShareButton({ url }: { url: string }) {
   async function copyForOtherApp() {
     try {
       await navigator.clipboard.writeText(url);
-      setMessage("Lien copié ! Ce navigateur ne propose pas de menu de partage. Collez le lien dans l’application de votre choix.");
+      setMessage(copy.copiedOther);
     } catch {
       linkInput.current?.focus();
       linkInput.current?.select();
-      setMessage("Ce navigateur ne propose pas de menu de partage. Copiez le lien sélectionné, puis collez-le dans l’application de votre choix.");
+      setMessage(copy.otherHint);
     }
   }
 
@@ -96,7 +98,7 @@ export function DromapHomeShareButton({ url }: { url: string }) {
     <>
       <button type="button" className={styles.shareTrigger} aria-haspopup="dialog" onClick={openDialog}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4" /></svg>
-        Partager
+        {copy.button}
       </button>
       <dialog
         ref={dialog}
@@ -116,21 +118,21 @@ export function DromapHomeShareButton({ url }: { url: string }) {
         }}
       >
         <div className={styles.shareHeading}>
-          <h2 id="home-share-title">Faites découvrir DroMap</h2>
-          <button type="button" aria-label="Fermer" onClick={() => void closeDialog()}>×</button>
+          <h2 id="home-share-title">{copy.heading}</h2>
+          <button type="button" aria-label={copy.close} onClick={() => void closeDialog()}>×</button>
         </div>
-        <p>Un proche, un collègue, un projet en commun ? Envoyez-leur le lien.</p>
+        <p>{copy.description}</p>
         <div className={styles.shareOptions}>
           <button type="button" className={styles.primaryShareOption} onClick={() => {
             window.open(`https://wa.me/?text=${encodeURIComponent(body)}`, "_blank", "noopener,noreferrer");
-          }}>Partager sur WhatsApp <span aria-hidden="true">↗</span></button>
-          <a href={`https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(title)}&body=${encodeURIComponent(gmailBody)}`} target="_blank" rel="noopener noreferrer">Gmail <small>Objet et message déjà remplis</small></a>
-          <button type="button" onClick={() => void share()}>Autres applications…</button>
+          }}>{copy.whatsapp} <span aria-hidden="true">↗</span></button>
+          <a href={`https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(title)}&body=${encodeURIComponent(gmailBody)}`} target="_blank" rel="noopener noreferrer">Gmail <small>{copy.gmail}</small></a>
+          <button type="button" onClick={() => void share()}>{copy.other}</button>
         </div>
-        <label className={styles.shareLabel} htmlFor="home-share-link">Lien à partager</label>
+        <label className={styles.shareLabel} htmlFor="home-share-link">{copy.url}</label>
         <div className={styles.shareCopy}>
           <input ref={linkInput} id="home-share-link" readOnly value={url} onFocus={(event) => event.target.select()} />
-          <button type="button" onClick={() => void copyLink()}>Copier</button>
+          <button type="button" onClick={() => void copyLink()}>{copy.copy}</button>
         </div>
         <p className={styles.shareStatus} role="status">{message}</p>
       </dialog>

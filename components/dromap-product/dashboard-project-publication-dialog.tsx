@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -161,6 +162,7 @@ export function DashboardProjectPublicationDialog({
   onClose: () => void;
   onPublicationChanged?: (publication: DromapPublicPublication | null) => void;
 }) {
+  const { t, language } = useLanguage();
   const router = useRouter();
   const userMode = useDromapProductStore((state) => state.userMode);
   const accountPlan = useDromapProductStore((state) => state.accountPlan);
@@ -228,29 +230,29 @@ export function DashboardProjectPublicationDialog({
         }
       })
       .catch(() => {
-        if (!cancelled) setError("L’état de publication ne peut pas être chargé.");
+        if (!cancelled) setError(t("L’état de publication ne peut pas être chargé."));
       })
       .finally(() => {
         if (!cancelled) setChecking(false);
       });
 
     return () => { cancelled = true; };
-  }, [open, projectId, projectName, userMode]);
+  }, [t, open, projectId, projectName, userMode]);
 
   async function publish() {
     if (working) return;
     if (!subscriber) {
-      setError("La publication de cartes est réservée aux abonnements Plus et Pro.");
+      setError(t("La publication de cartes est réservée aux abonnements Plus et Pro."));
       return;
     }
     if (!title.trim()) {
-      setError("Donne un titre à la carte publique.");
+      setError(t("Donne un titre à la carte publique."));
       return;
     }
 
     setWorking(true);
     setError(null);
-    setMessage("Vérification de la publication…");
+    setMessage(t("Vérification de la publication…"));
     try {
       const preflightResponse = await fetch(
         `/api/dromap/publications/preflight?projectId=${encodeURIComponent(projectId)}&accessMode=${encodeURIComponent(accessMode)}`,
@@ -268,7 +270,7 @@ export function DashboardProjectPublicationDialog({
         );
       }
 
-      setMessage("Synchronisation de ce projet…");
+      setMessage(t("Synchronisation de ce projet…"));
       await flushPersistence();
       const synced = await syncProjectNow(projectId);
       if (!synced && typeof navigator !== "undefined" && navigator.onLine) {
@@ -287,7 +289,7 @@ export function DashboardProjectPublicationDialog({
       });
       if (!input) throw new Error("Une zone de travail validée est nécessaire pour publier la carte.");
 
-      setMessage("Création du rendu public…");
+      setMessage(t("Création du rendu public…"));
       const clearTransientMarkers = setTransientCustomMarkers(project.editorSnapshot.customMarkers ?? []);
       let previewDataUrl: string;
       try {
@@ -302,7 +304,7 @@ export function DashboardProjectPublicationDialog({
         .filter(Boolean)
         .slice(0, 8);
 
-      setMessage(existing ? "Mise à jour de la publication…" : "Publication de la carte…");
+      setMessage(existing ? t("Mise à jour de la publication…") : t("Publication de la carte…"));
       const response = await fetch("/api/dromap/publications", {
         method: "POST",
         credentials: "same-origin",
@@ -327,10 +329,10 @@ export function DashboardProjectPublicationDialog({
       }
       setExisting(payload.publication);
       onPublicationChanged?.(payload.publication);
-      setMessage(existing ? "Publication mise à jour." : "Carte publiée.");
+      setMessage(existing ? t("Publication mise à jour.") : t("Carte publiée."));
     } catch (publishError) {
       setMessage(null);
-      setError(publishError instanceof Error ? publishError.message : "La publication a échoué.");
+      setError(publishError instanceof Error ? publishError.message : t("La publication a échoué."));
     } finally {
       setWorking(false);
     }
@@ -340,7 +342,7 @@ export function DashboardProjectPublicationDialog({
     if (!existing || working) return;
     setWorking(true);
     setError(null);
-    setMessage("Retrait de la publication…");
+    setMessage(t("Retrait de la publication…"));
     try {
       const response = await fetch(`/api/dromap/publications/${encodeURIComponent(existing.slug)}`, {
         method: "DELETE",
@@ -350,10 +352,10 @@ export function DashboardProjectPublicationDialog({
       if (!response.ok) throw new Error(readApiError(payload, "La carte n’a pas pu être retirée de la publication."));
       setExisting(null);
       onPublicationChanged?.(null);
-      setMessage("La carte est de nouveau privée.");
+      setMessage(t("La carte est de nouveau privée."));
     } catch (unpublishError) {
       setMessage(null);
-      setError(unpublishError instanceof Error ? unpublishError.message : "Le retrait de la publication a échoué.");
+      setError(unpublishError instanceof Error ? unpublishError.message : t("Le retrait de la publication a échoué."));
     } finally {
       setWorking(false);
     }
@@ -364,21 +366,21 @@ export function DashboardProjectPublicationDialog({
   return (
     <DromapDialog
       open={open}
-      title={existing ? "Publication de la carte" : "Publier la carte"}
-      description="Choisis précisément ce que les visiteurs auront le droit de faire avec cette carte."
+      title={existing ? t("Publication de la carte") : t("Publier la carte")}
+      description={t("Choisis précisément ce que les visiteurs auront le droit de faire avec cette carte.")}
       onClose={() => { if (!working) onClose(); }}
       maxWidthClassName="max-w-2xl"
       scrollable
       footer={
         <>
-          <DromapButton onClick={onClose} disabled={working}>Fermer</DromapButton>
+          <DromapButton onClick={onClose} disabled={working}>{t("Fermer")}</DromapButton>
           {existing ? (
             <DromapButton variant="danger" onClick={() => void unpublish()} disabled={working}>
-              Retirer de la publication
+              {t("Retirer de la publication")}
             </DromapButton>
           ) : null}
           <DromapButton variant="primary" onClick={() => void publish()} disabled={working || checking || !subscriber}>
-            {working ? "Traitement…" : existing ? "Mettre à jour" : "Publier"}
+            {working ? t("Traitement…") : existing ? t("Mettre à jour") : t("Publier")}
           </DromapButton>
         </>
       }
@@ -386,22 +388,22 @@ export function DashboardProjectPublicationDialog({
       <div className="space-y-5">
         {userMode !== "authenticated" ? (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-            <strong className="block font-black">Connexion nécessaire</strong>
-            La bibliothèque publique est librement consultable, mais publier une carte nécessite un compte avec abonnement Plus ou Pro.
+            <strong className="block font-black">{t("Connexion nécessaire")}</strong>
+            {t("La bibliothèque publique est librement consultable, mais publier une carte nécessite un compte avec abonnement Plus ou Pro.")}
             <div className="mt-3 flex flex-wrap gap-2">
-              <DromapButton variant="primary" onClick={() => router.push(`/signup?returnTo=${encodeURIComponent("/dashboard")}`)}>
-                Créer un compte / se connecter
+              <DromapButton variant="primary" onClick={() => router.push(`/${language}/signup?returnTo=${encodeURIComponent("/dashboard")}`)}>
+                {t("Créer un compte / se connecter")}
               </DromapButton>
-              <DromapButton onClick={() => router.push("/library")}>Voir les cartes publiques</DromapButton>
+              <DromapButton onClick={() => router.push("/library")}>{t("Voir les cartes publiques")}</DromapButton>
             </div>
           </div>
         ) : !subscriber ? (
           <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 text-sm leading-6 text-teal-950">
-            <strong className="block font-black">Fonction réservée aux abonnés</strong>
-            Tu peux consulter toutes les cartes publiques gratuitement. Publier une carte reste réservé à Plus et Pro ; lorsqu’un créateur autorise l’export, une carte publique peut aussi être achetée à l’unité.
+            <strong className="block font-black">{t("Fonction réservée aux abonnés")}</strong>
+            {t("Tu peux consulter toutes les cartes publiques gratuitement. Publier une carte reste réservé à Plus et Pro ; lorsqu’un créateur autorise l’export, une carte publique peut aussi être achetée à l’unité.")}
             <div className="mt-3 flex flex-wrap gap-2">
-              <DromapButton variant="primary" onClick={() => router.push("/pricing")}>Voir les formules</DromapButton>
-              <DromapButton onClick={() => router.push("/library")}>Voir les cartes publiques</DromapButton>
+              <DromapButton variant="primary" onClick={() => router.push("/pricing")}>{t("Voir les formules")}</DromapButton>
+              <DromapButton onClick={() => router.push("/library")}>{t("Voir les cartes publiques")}</DromapButton>
             </div>
           </div>
         ) : null}
@@ -410,11 +412,11 @@ export function DashboardProjectPublicationDialog({
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="font-black">Carte publique</div>
+                <div className="font-black">{t("Carte publique")}</div>
                 <div className="mt-1 text-xs leading-5 text-emerald-800">{getDromapPublicationAccessLabel(existing.accessMode)}.</div>
               </div>
               <Link href={publicHref} target="_blank" className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm font-black text-emerald-800 hover:bg-emerald-100">
-                Ouvrir la page publique ↗
+                {t("Ouvrir la page publique ↗")}
               </Link>
             </div>
           </div>
@@ -422,7 +424,7 @@ export function DashboardProjectPublicationDialog({
 
         <div className="grid gap-4">
           <label className="grid gap-2 text-sm font-semibold text-slate-800">
-            Titre public
+            {t("Titre public")}
             <input
               value={title}
               maxLength={120}
@@ -433,25 +435,25 @@ export function DashboardProjectPublicationDialog({
           </label>
 
           <label className="grid gap-2 text-sm font-semibold text-slate-800">
-            Description <span className="font-normal text-slate-500">(facultatif)</span>
+            {t("Description")} <span className="font-normal text-slate-500">{t("(facultatif)")}</span>
             <textarea
               value={description}
               maxLength={800}
               rows={4}
               onChange={(event) => setDescription(event.target.value)}
               disabled={working || !subscriber}
-              placeholder="Explique brièvement ce que montre la carte."
+              placeholder={t("Explique brièvement ce que montre la carte.")}
               className="resize-y rounded-xl border border-slate-300 px-3 py-2.5 font-normal leading-6 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100 disabled:bg-slate-100"
             />
           </label>
 
           <label className="grid gap-2 text-sm font-semibold text-slate-800">
-            Mots-clés <span className="font-normal text-slate-500">(jusqu’à 8, séparés par des virgules)</span>
+            {t("Mots-clés")} <span className="font-normal text-slate-500">{t("(jusqu’à 8, séparés par des virgules)")}</span>
             <input
               value={tagsText}
               onChange={(event) => setTagsText(event.target.value)}
               disabled={working || !subscriber}
-              placeholder="France, population, transports…"
+              placeholder={t("France, population, transports…")}
               className="rounded-xl border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100 disabled:bg-slate-100"
             />
           </label>
@@ -465,14 +467,14 @@ export function DashboardProjectPublicationDialog({
               className="mt-0.5 h-4 w-4 accent-teal-600"
             />
             <span>
-              <strong className="block text-slate-900">Afficher mon nom de créateur</strong>
-              {showAuthor ? `La bibliothèque affichera « ${accountName} ».` : "La carte sera affichée sans nom de créateur."}
+              <strong className="block text-slate-900">{t("Afficher mon nom de créateur")}</strong>
+              {showAuthor ? t("La bibliothèque affichera « {0} ».", accountName) : t("La carte sera affichée sans nom de créateur.")}
             </span>
           </label>
 
           <fieldset className="rounded-2xl border border-slate-200 bg-white p-4">
-            <legend className="px-1 text-sm font-black text-slate-950">Droits accordés sur la carte</legend>
-            <p className="mb-3 text-xs leading-5 text-slate-600">La consultation de la bibliothèque reste gratuite pour tout le monde. Ces droits concernent l’export et la création d’une copie modifiable.</p>
+            <legend className="px-1 text-sm font-black text-slate-950">{t("Droits accordés sur la carte")}</legend>
+            <p className="mb-3 text-xs leading-5 text-slate-600">{t("La consultation de la bibliothèque reste gratuite pour tout le monde. Ces droits concernent l’export et la création d’une copie modifiable.")}</p>
             <div className="grid gap-2">
               {([
                 ["read-only", "Lecture seule", "Les visiteurs peuvent uniquement consulter la carte."],
@@ -503,8 +505,8 @@ export function DashboardProjectPublicationDialog({
 
           {accessMode !== "read-only" ? (
             <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-950">
-              <div className="font-black">Mention du créateur dans les exports</div>
-              <p className="mt-1 text-xs leading-5 text-teal-800">Les exports porteront uniquement « {accountName} ». Si tu n’autorises pas sa suppression, l’utilisateur pourra déplacer cette mention sur la carte, mais pas la retirer.</p>
+              <div className="font-black">{t("Mention du créateur dans les exports")}</div>
+              <p className="mt-1 text-xs leading-5 text-teal-800">{t("Les exports porteront uniquement «")} {accountName} {t("». Si tu n’autorises pas sa suppression, l’utilisateur pourra déplacer cette mention sur la carte, mais pas la retirer.")}</p>
               <label className="mt-3 flex items-start gap-3 rounded-xl border border-teal-200 bg-white/80 p-3">
                 <input
                   type="checkbox"
@@ -514,8 +516,8 @@ export function DashboardProjectPublicationDialog({
                   className="mt-0.5 h-4 w-4 accent-teal-600"
                 />
                 <span>
-                  <strong className="block text-sm">Autoriser la suppression de mon nom sur l’export</strong>
-                  <span className="mt-0.5 block text-xs leading-5 text-teal-800">{allowCreatorCreditRemoval ? "L’utilisateur pourra masquer ou déplacer la mention." : "La mention restera obligatoire, mais pourra être déplacée."}</span>
+                  <strong className="block text-sm">{t("Autoriser la suppression de mon nom sur l’export")}</strong>
+                  <span className="mt-0.5 block text-xs leading-5 text-teal-800">{allowCreatorCreditRemoval ? t("L’utilisateur pourra masquer ou déplacer la mention.") : t("La mention restera obligatoire, mais pourra être déplacée.")}</span>
                 </span>
               </label>
             </div>
@@ -523,10 +525,10 @@ export function DashboardProjectPublicationDialog({
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600">
-          La publication enregistre un rendu figé de la carte au moment où tu cliques sur Publier ou Mettre à jour. Les modifications futures du projet privé ne changent pas automatiquement la version publique.
+          {t("La publication enregistre un rendu figé de la carte au moment où tu cliques sur Publier ou Mettre à jour. Les modifications futures du projet privé ne changent pas automatiquement la version publique.")}
         </div>
 
-        {checking ? <div className="text-sm text-slate-500">Vérification de la publication…</div> : null}
+        {checking ? <div className="text-sm text-slate-500">{t("Vérification de la publication…")}</div> : null}
         {message ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">{message}</div> : null}
         {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900">{error}</div> : null}
       </div>

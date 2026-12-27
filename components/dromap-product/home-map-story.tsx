@@ -1,10 +1,11 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import Image, { getImageProps } from "next/image";
 import {
   easeInOut, motion, useInView, useMotionValue, useMotionValueEvent, type MotionValue, useTransform,
 } from "framer-motion";
-import { useId, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useId, useLayoutEffect, useMemo, useRef } from "react";
 import { DROMAP_CSS_FONT_FAMILY } from "@/lib/dromap/font-family";
 import { BuildingImport } from "./home-buildings";
 import { ExportPreview, LegendPreview } from "./home-map-output";
@@ -18,23 +19,17 @@ import styles from "./home-page.module.css";
 const scenes = [
   {
     id: "batiments",
-    title: "Faites ressortir des bâtiments",
-    description: "Importez les contours des bâtiments et sélectionnez ceux que vous souhaitez afficher sur la carte. Donnez-leur ensuite l’apparence de votre choix.",
     layout: "reverse", duration: 10.4, Content: BuildingImport,
   },
   {
     id: "legende",
-    title: "La légende est déjà presque prête",
-    description: "La légende est déjà là. Il suffit de l’adapter à vos envies en la personnalisant à votre guise.",
     layout: "framed", duration: 12.9, Content: LegendPreview,
   },
   {
     id: "export",
-    title: "Exportez votre carte",
-    description: "Retrouvez votre carte prête à partager et choisissez le format d’export adapté à votre usage.",
     layout: "standard", duration: 6.2, Content: ExportPreview,
   },
-];
+] as const;
 
 const markerCategories = ["basic", "settlement", "transport", "economy", "energy", "environment", "society", "risk"] as const;
 
@@ -44,21 +39,27 @@ function scrollMarkerGrid(viewport: HTMLDivElement | null, progress: number) {
 }
 
 function MarkerLibrary({ playback, progress }: { playback: MotionValue<number>; progress: MotionValue<number> }) {
+  const { messages: { home } } = useLanguage();
   const x = useTransform(playback, [0, 0.12], ["0%", "-110%"], { ease: easeInOut });
   const viewport = useRef<HTMLDivElement>(null);
   const catalog = useMarkerSymbolCatalog(true);
   const groups = useMemo(() => {
     const options = catalog?.MAIN_MARKER_LIBRARY_SYMBOLS ?? [];
     const sample = markerCategories.flatMap((id) => options.filter((option) => option.categoryId === id).slice(0, 12));
-    return groupMarkerSymbols(sample, false);
-  }, [catalog]);
+    const names: Record<string, string> = home.markerNames;
+    const categories: Record<string, string> = home.markerCategories;
+    return groupMarkerSymbols(sample, false).map(({ category, options }) => ({
+      category: { ...category, label: categories[category.id] ?? category.label },
+      options: options.map((option) => ({ ...option, label: names[option.id] ?? option.label })),
+    }));
+  }, [catalog, home]);
 
   useLayoutEffect(() => scrollMarkerGrid(viewport.current, progress.get()), [groups, progress]);
   useMotionValueEvent(progress, "change", (value) => scrollMarkerGrid(viewport.current, value));
 
   return (
     <motion.div inert className={styles.markerLibrary} style={{ x }}>
-      <strong>Bibliothèque de marqueurs</strong>
+      <strong>{home.markerLibrary}</strong>
       <div ref={viewport} className={styles.markerLibraryScroll}>
         <MarkerSymbolLibraryGrid groups={groups} onSelect={() => {}} defaultStrokeWidth={7} />
       </div>
@@ -68,6 +69,7 @@ function MarkerLibrary({ playback, progress }: { playback: MotionValue<number>; 
 
 
 function WorkspaceScene() {
+  const { messages: { home } } = useLanguage();
   const host = useRef<HTMLElement>(null);
   const { progress, reduced, fade } = useScenePlayback(host, 2.8);
   const outline = useTransform(progress, [0, 0.46], [0, 1], { ease: easeInOut });
@@ -85,13 +87,13 @@ function WorkspaceScene() {
     <article ref={host} id="etape-cadrage">
       <div className={styles.scene} data-layout="wide" data-scene="cadrage">
         <div className={styles.sceneCopy}>
-          <h3>Cadrez votre espace de travail</h3>
-          <p>Sélectionnez une zone dans laquelle travailler.</p>
+          <h3>{home.workspaceTitle}</h3>
+          <p>{home.workspaceIntro}</p>
         </div>
         <div className={styles.sceneDemo}>
           <div className={styles.stage}>
             <motion.div className={styles.workspaceMap} style={{ scale: reduced ? 1.52 : scale, x: reduced ? 0 : x }}>
-              <Image src={`${HOME_ASSETS}/france-cadrage.webp`} alt="Carte de l’Europe avec une zone de travail centrée sur la France"
+              <Image src={`${HOME_ASSETS}/france-cadrage.webp`} alt={home.workspaceAlt}
                 fill sizes="(max-width: 760px) 140vw, 1920px" quality={92} />
               <motion.svg viewBox="0 0 900 400" aria-hidden="true" style={{ opacity: fade }}>
                 <motion.path d={`M0 0H900V400H0Z ${selection}`} fillRule="evenodd"
@@ -246,6 +248,7 @@ function DrawnZone({ playback, coastal }: { playback: MotionValue<number>; coast
 }
 
 function AnimatedMapScene({ zones = false }: { zones?: boolean }) {
+  const { messages: { home } } = useLanguage();
   const host = useRef<HTMLElement>(null);
   const { progress, reduced, fade } = useScenePlayback(host, 6.4);
   const completed = useMotionValue(1);
@@ -256,15 +259,15 @@ function AnimatedMapScene({ zones = false }: { zones?: boolean }) {
     <article ref={host} id={`etape-${id}`}>
       <div className={styles.scene} data-layout={zones ? "reverse" : undefined} data-scene={id}>
         <div className={styles.sceneCopy}>
-          <h3>{zones ? "Dessinez vos zones" : "Tracez et personnalisez"}</h3>
+          <h3>{zones ? home.areasTitle : home.linesTitle}</h3>
           <p>{zones
-            ? "Délimitez une zone libre ou précise, puis faites ressortir chaque surface avec ses propres couleurs, points ou hachures."
-            : "Dessinez un trait ou une flèche et choisissez son apparence."}</p>
+            ? home.areasIntro
+            : home.linesIntro}</p>
         </div>
         <div className={styles.sceneDemo}>
           <div className={styles.stage}>
             <Image src={`${HOME_ASSETS}/${zones ? "marqueur-perso-france" : "france-marqueur-3"}.webp`}
-              alt="Carte de France" fill sizes="(max-width: 760px) 94vw, 600px" quality={92} />
+              alt={home.france} fill sizes="(max-width: 760px) 94vw, 600px" quality={92} />
             <motion.svg className={styles.franceOverlay} viewBox="0 0 673 650" aria-hidden="true" style={{ opacity: fade }}>
               {zones ? <>
                 <DrawnZone playback={playback} coastal />
@@ -287,10 +290,11 @@ function AnimatedMapScene({ zones = false }: { zones?: boolean }) {
 function FranceMap({ playback, libraryProgress, fade }: {
   playback: MotionValue<number>; libraryProgress: MotionValue<number>; fade: MotionValue<number>;
 }) {
+  const { messages: { home } } = useLanguage();
   return (
     <div className={styles.sceneDemo}>
       <div className={styles.stage}>
-        <Image src={`${HOME_ASSETS}/fond-classique-sans-ecritures.webp`} alt="Carte de France"
+        <Image src={`${HOME_ASSETS}/fond-classique-sans-ecritures.webp`} alt={home.france}
           fill sizes="(max-width: 760px) 94vw, 600px" quality={92} />
         <motion.svg className={styles.franceOverlay} viewBox="0 0 673 687" aria-hidden="true" style={{ opacity: fade }}>
           {cities.map((city) => <CityMarker key={city.name} city={city} playback={playback} />)}
@@ -304,16 +308,16 @@ function FranceMap({ playback, libraryProgress, fade }: {
 }
 
 function MarkerScene() {
+  const { messages: { home } } = useLanguage();
   const host = useRef<HTMLElement>(null);
-  const { progress, reduced, fade, library } = useScenePlayback(host, 4.2, true);
+  const { progress, reduced, fade, library, scrollLibrary } = useScenePlayback(host, 4.2, true);
   const placed = useMotionValue(1);
   return (
-    <article ref={host} id="etape-marqueurs" className={styles.sceneTrack}
-      style={{ "--scene-steps": reduced ? 0 : 5 } as CSSProperties}>
+    <article ref={host} id="etape-marqueurs" className={scrollLibrary ? styles.sceneTrack : undefined}>
       <div className={styles.scene} data-layout="reverse" data-scene="marqueurs">
         <div className={styles.sceneCopy}>
-          <h3>Posez des marqueurs</h3>
-          <p>Choisissez un symbole dans la bibliothèque DroMap, puis ajoutez-le sur la carte.</p>
+          <h3>{home.markerTitle}</h3>
+          <p>{home.markerIntro}</p>
         </div>
         <FranceMap playback={reduced ? placed : progress} libraryProgress={library} fade={fade} />
       </div>
@@ -322,11 +326,18 @@ function MarkerScene() {
 }
 
 function MapScene({ scene }: { scene: typeof scenes[number] }) {
+  const { messages: { home } } = useLanguage();
   const host = useRef<HTMLElement>(null);
-  const { id, title, description, layout, Content, duration } = scene;
+  const { id, layout, Content, duration } = scene;
+  const copy = {
+    batiments: [home.buildingsTitle, home.buildingsIntro],
+    legende: [home.legendTitle, home.legendIntro],
+    export: [home.exportTitle, home.exportIntro],
+  } as const;
+  const [title, description] = copy[id];
   const { progress, reduced, fade } = useScenePlayback(host, duration);
   const time = useTransform(progress, value => value * duration);
-  const completed = useMotionValue(duration);
+  const completed = useMotionValue<number>(duration);
   return (
     <article ref={host} id={`etape-${id}`}>
       <div className={styles.scene} data-layout={layout} data-scene={id}>
@@ -352,6 +363,7 @@ function MapScene({ scene }: { scene: typeof scenes[number] }) {
 }
 
 export function HomeMapStory() {
+  const { messages: { home } } = useLanguage();
   const heading = useRef<HTMLDivElement>(null);
   const visible = useInView(heading);
   const reduced = useHomeReducedMotion();
@@ -359,8 +371,8 @@ export function HomeMapStory() {
   return (
     <section className={styles.story} aria-labelledby="home-story-title">
       <div ref={heading} className={styles.storyHeading}>
-        <h2 id="home-story-title">Les fonctionnalités principales de DroMap</h2>
-        <a href="#etape-cadrage" className={styles.storyArrow} aria-label="Découvrir les fonctionnalités de DroMap">
+        <h2 id="home-story-title">{home.features}</h2>
+        <a href="#etape-cadrage" className={styles.storyArrow} aria-label={home.discover}>
           <motion.svg
             width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor"
             strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"

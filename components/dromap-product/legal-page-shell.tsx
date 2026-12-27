@@ -1,3 +1,4 @@
+import { getLocalization, type Language } from "@/lib/dromap/i18n/locale";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -6,6 +7,7 @@ import { DromapLegalContactLink } from "./legal-contact-link";
 import { DromapBrandBlock } from "./dromap-brand";
 
 type LegalPageShellProps = {
+  language: Language;
   eyebrow: string;
   title: string;
   intro: string;
@@ -15,6 +17,7 @@ type LegalPageShellProps = {
 };
 
 export function DromapLegalPageShell({
+  language,
   eyebrow,
   title,
   intro,
@@ -22,18 +25,19 @@ export function DromapLegalPageShell({
   missingConfiguration = [],
   lastUpdated = DROMAP_LEGAL_LAST_UPDATED,
 }: LegalPageShellProps) {
+  const { t } = getLocalization(language);
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-950">
+    <main lang={language} className="min-h-screen bg-slate-50 text-slate-950">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-4 py-4 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8 lg:py-5">
-          <Link href="/accueil" aria-label="Accueil DroMap">
+          <Link href={`/${language}`} aria-label={t("Accueil DroMap")}>
             <DromapBrandBlock markClassName="h-14 w-auto" titleClassName="text-[1.45rem] font-black tracking-tight text-[#123a59]" subtitle="Éditeur cartographique" />
           </Link>
-          <nav className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-slate-600 md:w-auto md:justify-end md:gap-5" aria-label="Navigation juridique">
-            <Link href="/confidentialite" className="hover:text-slate-950">Confidentialité</Link>
-            <Link href="/conditions-generales" className="hover:text-slate-950">Conditions générales</Link>
-            <Link href="/credits" className="hover:text-slate-950">Crédits</Link>
-            <Link href="/dashboard" className="rounded-xl bg-slate-950 px-4 py-2.5 font-black text-white hover:bg-slate-800">Ouvrir DroMap</Link>
+          <nav className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 text-sm font-semibold text-slate-600 md:w-auto md:justify-end md:gap-5" aria-label={t("Navigation juridique")}>
+            <Link href={`/${language}/confidentialite`} className="hover:text-slate-950">{t("Confidentialité")}</Link>
+            <Link href={`/${language}/conditions-generales`} className="hover:text-slate-950">{t("Conditions générales")}</Link>
+            <Link href={`/${language}/credits`} className="hover:text-slate-950">{t("Crédits")}</Link>
+            <Link href="/dashboard" className="rounded-xl bg-slate-950 px-4 py-2.5 font-black text-white hover:bg-slate-800">{t("Ouvrir DroMap")}</Link>
           </nav>
         </div>
       </header>
@@ -43,12 +47,12 @@ export function DromapLegalPageShell({
           <div className="text-xs font-black uppercase tracking-[0.18em] text-teal-600">{eyebrow}</div>
           <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">{title}</h1>
           <p className="mt-5 max-w-3xl text-base leading-8 text-slate-600">{intro}</p>
-          <div className="mt-5 text-sm font-semibold text-slate-500">Dernière mise à jour : {lastUpdated}</div>
+          <div className="mt-5 text-sm font-semibold text-slate-500">{t("Dernière mise à jour :")} {lastUpdated}</div>
 
           {process.env.VERCEL_ENV !== "production" && missingConfiguration.length > 0 ? (
             <div className="mt-7 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-              <strong>Préproduction — informations d’éditeur à compléter.</strong>{" "}
-              Les textes juridiques sont structurés et reliés au produit, mais ces variables doivent être renseignées avant le passage en production : {missingConfiguration.join(", ")}.
+              <strong>{t("Préproduction — informations d’éditeur à compléter.")}</strong>{" "}
+              {t("Les textes juridiques sont structurés et reliés au produit, mais ces variables doivent être renseignées avant le passage en production :")} {missingConfiguration.join(", ")}.
             </div>
           ) : null}
         </div>
@@ -58,12 +62,12 @@ export function DromapLegalPageShell({
         <aside className="self-start rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
           <div className="text-xs font-black uppercase tracking-wide text-slate-400">Documents DroMap</div>
           <div className="mt-3 space-y-1">
-            <Link href="/confidentialite" className="block rounded-lg px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">Politique de confidentialité</Link>
-            <Link href="/conditions-generales" className="block rounded-lg px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">Conditions générales</Link>
-            <Link href="/credits" className="block rounded-lg px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">Crédits & licences</Link>
+            <Link href={`/${language}/confidentialite`} className="block rounded-lg px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">{t("Politique de confidentialité")}</Link>
+            <Link href={`/${language}/conditions-generales`} className="block rounded-lg px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">{t("Conditions générales")}</Link>
+            <Link href={`/${language}/credits`} className="block rounded-lg px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50">{t("Crédits & licences")}</Link>
           </div>
           <div className="mt-4 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">
-            Question juridique ou confidentialité ?<br />
+            {t("Question juridique ou confidentialité ?")}<br />
             <DromapLegalContactLink className="font-bold text-teal-700 hover:underline">contact@dromap.fr</DromapLegalContactLink>
           </div>
         </aside>
@@ -77,8 +81,8 @@ export function DromapLegalPageShell({
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-3 px-4 py-6 text-xs text-slate-500 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <span>© 2026 DroMap</span>
           <div className="flex gap-4">
-            <Link href="/confidentialite" className="hover:text-slate-900">Confidentialité</Link>
-            <Link href="/conditions-generales" className="hover:text-slate-900">Conditions générales</Link>
+            <Link href={`/${language}/confidentialite`} className="hover:text-slate-900">{t("Confidentialité")}</Link>
+            <Link href={`/${language}/conditions-generales`} className="hover:text-slate-900">{t("Conditions générales")}</Link>
             <DromapLegalContactLink className="hover:text-slate-900">Contact</DromapLegalContactLink>
           </div>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEditorFeatureSettingsPreview } from "@/stores/editor-feature-settings-preview";
 
@@ -30,6 +31,7 @@ type GeoJsonFeatureSettingsProps = {
 export function GeoJsonFeatureSettings({
   layer, feature, zIndex, onClose, onApply, onOpenLayer, onConvertFeature, onConvertLayer,
 }: GeoJsonFeatureSettingsProps) {
+  const { t } = useLanguage();
   const panelRef = useRef<HTMLElement | null>(null);
   const [draft, setDraft] = useState<DromapGeoJsonFeatureSettingsPatch>({});
   const originalName = getGeoJsonFeatureName(feature);
@@ -71,7 +73,7 @@ export function GeoJsonFeatureSettings({
     <aside
       ref={panelRef}
       tabIndex={-1}
-      aria-label="Paramètres de l’élément GeoJSON"
+      aria-label={t("Paramètres de l’élément GeoJSON")}
       data-dromap-geojson-feature-settings="true"
       data-dromap-ignore-shortcuts="true"
       className="dromap-window absolute right-4 top-[7.5rem] flex max-h-[calc(100%-8.5rem)] w-[min(23rem,calc(100%-2rem))] flex-col overflow-hidden border border-slate-200 bg-white text-slate-900 focus:outline-none"
@@ -82,25 +84,25 @@ export function GeoJsonFeatureSettings({
     >
       <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3">
         <div className="min-w-0">
-          <h2 className="text-sm font-bold">Paramètres de l’élément</h2>
-          <p className="truncate text-xs text-slate-500">Calque GeoJSON « {layer.name} »</p>
+          <h2 className="text-sm font-bold">{t("Paramètres de l’élément")}</h2>
+          <p className="truncate text-xs text-slate-500">{t("Calque GeoJSON «")} {layer.name} »</p>
         </div>
-        <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-800 motion-safe:transition-transform motion-safe:hover:scale-105">Fermer</button>
+        <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-800 motion-safe:transition-transform motion-safe:hover:scale-105">{t("Fermer")}</button>
       </header>
 
       <form className="space-y-4 overflow-y-auto p-4" onSubmit={(event) => { event.preventDefault(); applyDraft(); }}>
         <label className="block text-xs font-medium text-slate-700">
-          Nom de l’élément
+          {t("Nom de l’élément")}
           <input className={fieldClassName} value={name} required onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} />
         </label>
 
         <div className="grid grid-cols-2 gap-3 text-xs font-medium text-slate-700">
           <div>
-            <div className="mb-1">{isPoint ? "Couleur du point" : "Couleur du trait"}</div>
+            <div className="mb-1">{isPoint ? t("Couleur du point") : t("Couleur du trait")}</div>
             <ColorPicker value={style.strokeColor} onChange={(value) => updateStyle("strokeColor", value)} ariaLabel={isPoint ? "Couleur du point" : "Couleur du trait"} className="w-full" />
           </div>
           <label>
-            {isPoint ? "Taille du point" : "Épaisseur du trait"}
+            {isPoint ? t("Taille du point") : t("Épaisseur du trait")}
             <input
               className={fieldClassName}
               type="number"
@@ -115,27 +117,27 @@ export function GeoJsonFeatureSettings({
             />
           </label>
           <label>
-            {isPoint ? "Opacité du point" : "Opacité du trait"} · {Math.round(style.strokeOpacity * 100)} %
+            {isPoint ? t("Opacité du point") : t("Opacité du trait")} · {Math.round(style.strokeOpacity * 100)} %
             <input className="mt-2 w-full accent-teal-600" type="range" min={0} max={100} value={Math.round(style.strokeOpacity * 100)} onChange={(event) => updateStyle("strokeOpacity", event.target.valueAsNumber / 100)} />
           </label>
           {!isPoint ? (
             <label>
-              Type de trait
+              {t("Type de trait")}
               <select className={fieldClassName} value={style.dashStyle} onChange={(event) => updateStyle("dashStyle", event.target.value as DromapGeoJsonLayerStyle["dashStyle"])}>
-                <option value="solid">Plein</option>
-                <option value="dashed">Tirets</option>
-                <option value="dotted">Pointillés</option>
+                <option value="solid">{t("Plein")}</option>
+                <option value="dashed">{t("Tirets")}</option>
+                <option value="dotted">{t("Pointillés")}</option>
               </select>
             </label>
           ) : null}
           {isZone ? (
             <>
               <div>
-                <div className="mb-1">Couleur du fond</div>
+                <div className="mb-1">{t("Couleur du fond")}</div>
                 <ColorPicker value={style.fillColor} onChange={(value) => updateStyle("fillColor", value)} ariaLabel="Couleur du fond" className="w-full" />
               </div>
               <label>
-                Opacité du fond · {Math.round(style.fillOpacity * 100)} %
+                {t("Opacité du fond ·")} {Math.round(style.fillOpacity * 100)} %
                 <input className="mt-2 w-full accent-teal-600" type="range" min={0} max={100} value={Math.round(style.fillOpacity * 100)} onChange={(event) => updateStyle("fillOpacity", event.target.valueAsNumber / 100)} />
               </label>
             </>
@@ -143,14 +145,14 @@ export function GeoJsonFeatureSettings({
         </div>
 
         <div className="flex justify-end gap-2">
-          <button type="button" disabled={!hasDraft} onClick={() => setDraft({})} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Annuler</button>
-          <button type="submit" disabled={!canApply} className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:bg-slate-100 disabled:text-slate-500">Appliquer à cet élément</button>
+          <button type="button" disabled={!hasDraft} onClick={() => setDraft({})} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{t("Annuler")}</button>
+          <button type="submit" disabled={!canApply} className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:bg-slate-100 disabled:text-slate-500">{t("Appliquer à cet élément")}</button>
         </div>
 
         <div className="grid gap-2 border-t border-slate-200 pt-3">
-          <button type="button" className={actionClassName} disabled={hasDraft} onClick={onOpenLayer}>Modifier tout le calque GeoJSON</button>
-          <button type="button" className={actionClassName} disabled={hasDraft} onClick={onConvertFeature}>Transformer cet élément en objet DroMap</button>
-          <button type="button" className={actionClassName} disabled={hasDraft} onClick={onConvertLayer}>Transformer tout le calque en objets DroMap</button>
+          <button type="button" className={actionClassName} disabled={hasDraft} onClick={onOpenLayer}>{t("Modifier tout le calque GeoJSON")}</button>
+          <button type="button" className={actionClassName} disabled={hasDraft} onClick={onConvertFeature}>{t("Transformer cet élément en objet DroMap")}</button>
+          <button type="button" className={actionClassName} disabled={hasDraft} onClick={onConvertLayer}>{t("Transformer tout le calque en objets DroMap")}</button>
         </div>
       </form>
     </aside>

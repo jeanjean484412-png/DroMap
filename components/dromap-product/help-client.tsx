@@ -1,5 +1,7 @@
 "use client";
 
+import { helpEn } from "@/lib/dromap/i18n/help-en";
+import { useLanguage } from "./language-provider";
 import { useAnimate, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -1159,10 +1161,6 @@ const HELP_ARTICLES: HelpArticle[] = [
   },
 ];
 
-const CATEGORIES = Array.from(
-  new Set(HELP_ARTICLES.map((article) => article.category)),
-);
-
 const HELP_SEARCH_SYNONYMS: Record<string, string[]> = {
   aide: ["tutoriel", "visite", "explication", "documentation"],
   annotation: ["texte", "etiquette", "label"],
@@ -1490,12 +1488,13 @@ function HelpArticleCard({
 }
 
 function HelpBackLink({ projectId }: { projectId?: string }) {
+  const { messages: { auth } } = useLanguage();
   return (
     <Link
       href={projectId ? `/projects/${encodeURIComponent(projectId)}/editor` : "/dashboard"}
       className="inline-flex h-10 items-center rounded-xl bg-teal-600 px-4 text-sm font-black text-white transition hover:bg-teal-500"
     >
-      {projectId ? "Retour au projet" : "Retour aux projets"}
+      {projectId ? auth.backProject : auth.backProjects}
     </Link>
   );
 }
@@ -1517,6 +1516,7 @@ function HelpSearchModal({
   onQueryChange: (value: string) => void;
   onSelect: (articleId: string) => void;
 }) {
+  const { messages: { auth } } = useLanguage();
   const [dialog, animate] = useAnimate<HTMLDialogElement>();
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
@@ -1592,7 +1592,7 @@ function HelpSearchModal({
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="shrink-0" aria-hidden="true">
           <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />
         </svg>
-        <span className="min-w-0 flex-1 truncate">{query.trim() || "Rechercher un article"}</span>
+        <span className="min-w-0 flex-1 truncate">{query.trim() || auth.search}</span>
         <kbd className="hidden shrink-0 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs sm:inline">Ctrl/⌘ K</kbd>
       </button>
       <dialog
@@ -1606,9 +1606,9 @@ function HelpSearchModal({
         <div className="flex max-h-[85dvh] flex-col overflow-hidden">
           <header className="shrink-0 border-b border-slate-200 p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 id="help-search-title" className="font-semibold">Rechercher un article</h2>
-              <button type="button" aria-label="Fermer la recherche" onClick={() => dialog.current?.close()} className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">
-                Échap
+              <h2 id="help-search-title" className="font-semibold">{auth.search}</h2>
+              <button type="button" aria-label={auth.close} onClick={() => dialog.current?.close()} className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">
+                {auth.escape}
               </button>
             </div>
             <input
@@ -1616,7 +1616,7 @@ function HelpSearchModal({
               id="help-search"
               type="search"
               role="combobox"
-              aria-label="Mots-clés"
+              aria-label={auth.keywords}
               aria-autocomplete="list"
               aria-expanded="true"
               aria-controls="help-search-results"
@@ -1628,12 +1628,12 @@ function HelpSearchModal({
                 if (results.current) results.current.scrollTop = 0;
               }}
               onKeyDown={handleSearchKey}
-              placeholder="Ex. zone, légende, bâtiments, Ctrl + Z…"
+              placeholder={auth.example}
               className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-teal-600"
             />
           </header>
           <div ref={results} className="min-h-0 overflow-y-auto overscroll-contain p-2">
-            <ul id="help-search-results" role="listbox" aria-label="Articles d’aide">
+            <ul id="help-search-results" role="listbox" aria-label={auth.articles}>
               {articles.map(({ article }, index) => (
                 <li
                   key={article.id}
@@ -1650,11 +1650,11 @@ function HelpSearchModal({
               ))}
             </ul>
             {articles.length === 0 ? (
-              <p role="status" className="p-4 text-sm text-slate-600">Aucun article trouvé. Essayez un autre mot-clé.</p>
+              <p role="status" className="p-4 text-sm text-slate-600">{auth.noResults}</p>
             ) : null}
           </div>
           <div className="shrink-0 border-t border-slate-200 px-4 py-2.5 text-xs text-slate-600">
-            {articles.length} résultat{articles.length === 1 ? "" : "s"} · ↑ ↓ Naviguer · Entrée Ouvrir
+            {articles.length} {auth.results}{articles.length === 1 ? "" : "s"} · ↑ ↓ {auth.navigate} · {auth.open}
           </div>
         </div>
       </dialog>
@@ -1663,21 +1663,24 @@ function HelpSearchModal({
 }
 
 function HelpContent() {
+  const { language, locale, messages: { auth } } = useLanguage();
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("Toutes");
+  const articles = language === "en" ? helpEn : HELP_ARTICLES;
+  const categories = Array.from(new Set(articles.map((article) => article.category)));
+  const [category, setCategory] = useState<string | null>(null);
   const [openArticleId, setOpenArticleId] = useState<string | null>("first-map");
 
   const rankedArticles = useMemo<RankedHelpArticle[]>(() => {
-    return HELP_ARTICLES.map((article) => ({
+    return articles.map((article) => ({
       article,
       score: scoreHelpArticle(article, query),
     }))
       .filter(({ article, score }) => {
-        if (category !== "Toutes" && article.category !== category) return false;
+        if (category !== null && article.category !== category) return false;
         return query.trim() ? score >= 22 : true;
       })
-      .sort((a, b) => b.score - a.score || a.article.title.localeCompare(b.article.title, "fr"));
-  }, [category, query]);
+      .sort((a, b) => b.score - a.score || a.article.title.localeCompare(b.article.title, locale));
+  }, [articles, category, locale, query]);
 
   function openSuggestion(articleId: string) {
     setOpenArticleId(articleId);
@@ -1691,8 +1694,9 @@ function HelpContent() {
 
   return (
     <DromapProductShell
-      title="Centre d’aide"
-      description="Apprenez à créer une carte en ligne avec légende, marqueurs ou données GeoJSON, puis à préparer son export pour un cours ou une présentation."
+      lang={language}
+      title={auth.helpTitle}
+      description={auth.helpIntro}
       actions={
         <Suspense fallback={<HelpBackLink />}>
           <HelpBackToProject />
@@ -1703,9 +1707,9 @@ function HelpContent() {
         <HelpSearchModal query={query} articles={rankedArticles} onQueryChange={setQuery} onSelect={openSuggestion} />
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {["Toutes", ...CATEGORIES].map((item) => (
+          {[null, ...categories].map((item) => (
             <button
-              key={item}
+              key={item ?? "all"}
               type="button"
               aria-pressed={category === item}
               onClick={() => setCategory(item)}
@@ -1716,7 +1720,7 @@ function HelpContent() {
                   : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
               ].join(" ")}
             >
-              {item}
+              {item ?? auth.all}
             </button>
           ))}
         </div>
@@ -1725,11 +1729,11 @@ function HelpContent() {
       <div className="mt-5 flex items-center justify-between gap-3">
         <div>
           <h2 className="font-black text-slate-950">
-            {query.trim() ? "Résultats proposés" : "Toutes les rubriques"}
+            {query.trim() ? auth.suggestions : auth.allTopics}
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            {rankedArticles.length} article{rankedArticles.length > 1 ? "s" : ""}
-            {query.trim() ? " correspondant à la recherche" : " disponible(s)"}.
+            {rankedArticles.length} {auth.article}{rankedArticles.length > 1 ? "s" : ""}
+            {" "}{query.trim() ? auth.matches : auth.available}.
           </p>
         </div>
         {query.trim() ? (
@@ -1738,7 +1742,7 @@ function HelpContent() {
             onClick={() => setQuery("")}
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
           >
-            Effacer la recherche
+            {auth.clear}
           </button>
         ) : null}
       </div>
@@ -1759,19 +1763,14 @@ function HelpContent() {
 
         {rankedArticles.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm leading-6 text-slate-600">
-            Aucun article n’est assez proche de cette recherche. Essayer avec un mot
-            principal comme « marqueur », « zone », « calque », « légende »,
-            « export », « bâtiments » ou « sauvegarde ».
+            {auth.noMatch}
           </div>
         ) : null}
       </div>
 
       <div className="mt-6 rounded-2xl border border-teal-200 bg-teal-50 p-5 text-sm leading-6 text-teal-950">
-        <strong className="font-black">Besoin d’aide directement dans l’éditeur ?</strong>{" "}
-        Le bouton <strong>?</strong> relance à tout moment la visite guidée. Les
-        Explications détaillées encadrent ensuite les commandes une par une et
-        peuvent ouvrir temporairement les panneaux nécessaires sans modifier le
-        projet.
+        <strong className="font-black">{auth.needHelp}</strong>{" "}
+        {auth.tour}
       </div>
     </DromapProductShell>
   );

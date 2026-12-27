@@ -1,3 +1,4 @@
+import type { Language } from "./i18n/locale";
 import type { DromapAccountPlan } from "@/lib/dromap/plans";
 
 export type DromapAccountSession = {
@@ -109,12 +110,13 @@ export async function signUpDromapAccount(
   lastName: string,
   returnTo = "/dashboard",
   termsVersion?: string,
+  language: Language = "fr",
 ) {
   const response = await fetch("/api/dromap/auth/sign-up", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, firstName, lastName, returnTo, termsVersion }),
+    body: JSON.stringify({ email, password, firstName, lastName, returnTo, termsVersion, language }),
   });
   return readApiJson<{
     authenticated: boolean;
@@ -125,22 +127,22 @@ export async function signUpDromapAccount(
   }>(response);
 }
 
-export async function requestDromapPasswordReset(email: string) {
+export async function requestDromapPasswordReset(email: string, language: Language = "fr") {
   const response = await fetch("/api/dromap/auth/request-reset", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ email, language }),
   });
   return readApiJson<{ ok: boolean; error?: string }>(response);
 }
 
-export async function resendDromapSignupConfirmation(email: string) {
+export async function resendDromapSignupConfirmation(email: string, language: Language = "fr") {
   const response = await fetch("/api/dromap/auth/resend-confirmation", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ email, language }),
   });
   return readApiJson<{ ok: boolean; error?: string }>(response);
 }

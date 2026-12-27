@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useState } from "react";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 
@@ -15,6 +16,7 @@ function replayMapPointerSoon() {
 }
 
 export function UndoRedoControls() {
+  const { t } = useLanguage();
   const [hasMounted, setHasMounted] = useState(false);
 
   const past = useEditorFeaturesStore((state) => state.past);
@@ -50,8 +52,8 @@ export function UndoRedoControls() {
         data-dromap-tool-control="true"
         onClick={handleUndo}
         disabled={!canUndo}
-        title="Annuler"
-        aria-label="Annuler"
+        title={t("Annuler — Ctrl+Z")}
+        aria-label={t("Annuler — Ctrl+Z")}
         className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white text-lg font-bold text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-35"
       >
         ↶
@@ -62,8 +64,8 @@ export function UndoRedoControls() {
         data-dromap-tool-control="true"
         onClick={handleRedo}
         disabled={!canRedo}
-        title="Rétablir"
-        aria-label="Rétablir"
+        title={t("Rétablir — Ctrl+Y")}
+        aria-label={t("Rétablir — Ctrl+Y")}
         className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white text-lg font-bold text-neutral-800 shadow-sm transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-35"
       >
         ↷

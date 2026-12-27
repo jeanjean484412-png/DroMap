@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import Image from "next/image";
 import { easeInOut, motion, useMotionValue, useTransform, type MotionValue } from "framer-motion";
 import { useEffect, useId, useRef, useState } from "react";
@@ -107,6 +108,7 @@ function markerFrame(progress: number) {
 }
 
 function CustomMarker({ playback, fade }: Playback) {
+  const { messages: { home } } = useLanguage();
   const grid = useId();
   const time = useTransform(playback, p => p * markerDuration);
   const frame = useTransform(playback, markerFrame);
@@ -128,7 +130,7 @@ function CustomMarker({ playback, fade }: Playback) {
 
   return (
     <>
-      <Image src={`${HOME_ASSETS}/trait-fleche-style.webp`} alt="Carte de France avec ses repères"
+      <Image src={`${HOME_ASSETS}/trait-fleche-style.webp`} alt={home.markerAlt}
         fill sizes="(max-width: 760px) 94vw, 680px" quality={92} />
       <motion.svg className={styles.franceOverlay} viewBox="0 0 673 650" aria-hidden="true" style={{ opacity: fade }}>
         <pattern id={grid} width="24" height="24" patternUnits="userSpaceOnUse">
@@ -140,7 +142,7 @@ function CustomMarker({ playback, fade }: Playback) {
           <rect x="57" y="152" width="558" height="347" rx="6" fill="#f7faf8" />
           <rect x="57" y="152" width="558" height="347" rx="6" fill={`url(#${grid})`} />
           <path d="M336 152V499M57 325H615" stroke="#9bb6af" strokeDasharray="5 6" />
-          <text x="64" y="124" fontSize="23" fontWeight="700" fill="#1b3733">Éditeur de marqueur</text>
+          <text x="64" y="124" fontSize="23" fontWeight="700" fill="#1b3733">{home.markerEditor}</text>
           <path d="M576 111H608M592 95V127" stroke="#31665e" strokeWidth="3" strokeLinecap="round" />
           <circle cx="78" cy="527" r="11" fill="#102536" />
           <path d="M111 527H157" stroke="#102536" strokeWidth="5" strokeLinecap="round" />
@@ -171,6 +173,7 @@ function Region({ path, index, playback }: { path: string; index: number; playba
 }
 
 function GeoJsonImport({ playback, fade }: Playback) {
+  const { messages: { home } } = useLanguage();
   const [regions, setRegions] = useState<string[]>([]);
   const grid = useId();
   useEffect(() => {
@@ -216,7 +219,7 @@ function GeoJsonImport({ playback, fade }: Playback) {
             <rect width="280" height="82" rx="14" fill="#fff" stroke="#acc9c2" strokeWidth="2" />
             <path d="M23 18H48L63 33V64H23ZM48 18V33H63" fill="#e1f3ea" stroke="#206757" strokeWidth="3" />
             <path d="M32 44H54M32 53H47" stroke="#206757" strokeWidth="3" strokeLinecap="round" />
-            <text x="79" y="49" fontSize="21" fontWeight="650" fill="#16342e">régions.geojson</text>
+            <text x="79" y="49" fontSize="21" fontWeight="650" fill="#16342e">{home.regions}</text>
           </motion.g>
           <MapPointer x={pointerX} y={pointerY} scale={pointerScale} opacity={opacity} />
         </motion.g>
@@ -237,6 +240,7 @@ const crop = { x: 3775, width: 2257, height: 1570 };
 const insetDuration = 6.2;
 
 function MapInset({ playback, fade }: Playback) {
+  const { messages: { home } } = useLanguage();
   const mask = useId();
   const time = useTransform(playback, p => p * insetDuration);
   const camera = useTransform(time, [0.12, 1.35, 2.55, 3.75], [0, 1, 1, 0], { ease: easeInOut });
@@ -268,12 +272,12 @@ function MapInset({ playback, fade }: Playback) {
     <>
       <motion.div className={styles.insetCamera} style={{ x, y, scale, transformOrigin: `${originX}% ${originY}%` }}>
         <div className={styles.insetBase}>
-          <Image src={`${HOME_ASSETS}/zones-styles.webp`} alt="Carte de France" fill quality={92}
+          <Image src={`${HOME_ASSETS}/zones-styles.webp`} alt={home.france} fill quality={92}
             sizes="(max-width: 760px) 140vw, 1440px" />
         </div>
       </motion.div>
       <motion.svg className={styles.franceOverlay} viewBox={`0 0 ${mapWidth} ${mapHeight}`}
-        role="img" aria-label="Encart du centre de Limoges relié à sa position sur la carte" style={{ opacity: fade }}>
+        role="img" aria-label={home.insetAlt} style={{ opacity: fade }}>
         <motion.rect width={mapWidth} height={mapHeight} fill="#102536" style={{ opacity: shade }} />
         <motion.circle cx={detailX} cy={detailY} r={focusRadius} fill="none" stroke="#fff"
           strokeWidth="28" style={{ opacity: focus }} />
@@ -302,25 +306,26 @@ function MapInset({ playback, fade }: Playback) {
 
 const demonstrations = {
   symbole: {
-    title: "Créez un objet personnalisé avec l’éditeur",
-    description: "Dessinez l’objet de votre choix et ajoutez-le à votre carte.",
     layout: "framed", duration: markerDuration, Content: CustomMarker,
   },
   geojson: {
-    title: "Importez un GeoJSON",
-    description: "Déposez un fichier pour faire apparaître ses contours sur la carte, puis choisissez le style du calque.",
     layout: "reverse", duration: 6, Content: GeoJsonImport,
   },
   encart: {
-    title: "Ajoutez un encart",
-    description: "Représentez un zoom ou un autre territoire sur votre carte en ajoutant un encart.",
     layout: "wide", duration: insetDuration, Content: MapInset,
   },
 };
 
 export function MapDemonstration({ id }: { id: keyof typeof demonstrations }) {
+  const { messages: { home } } = useLanguage();
   const host = useRef<HTMLElement>(null);
-  const { title, description, layout, duration, Content } = demonstrations[id];
+  const { layout, duration, Content } = demonstrations[id];
+  const copy = {
+    symbole: [home.customTitle, home.customIntro],
+    geojson: [home.geojsonTitle, home.geojsonIntro],
+    encart: [home.insetsTitle, home.insetsIntro],
+  };
+  const [title, description] = copy[id];
   const { progress, reduced, fade } = useScenePlayback(host, duration);
   const completed = useMotionValue(1);
 

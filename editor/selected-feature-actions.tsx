@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import {
@@ -201,6 +202,7 @@ function chooseActionBarPosition(
 }
 
 export function SelectedFeatureActions() {
+  const { t } = useLanguage();
   const requestDeleteFeatureLayer = useEditorLayerCommandsStore(
     (state) => state.requestDeleteFeatureLayer,
   );
@@ -437,10 +439,10 @@ export function SelectedFeatureActions() {
         >
           <div className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2">
             <div className="text-[9px] font-bold uppercase tracking-[0.14em] text-teal-600">
-              {isSingleFeatureGroup(selectedFeatures) ? "Groupe sélectionné" : "Sélection multiple"}
+              {isSingleFeatureGroup(selectedFeatures) ? t("Groupe sélectionné") : t("Sélection multiple")}
             </div>
             <div className="text-xs font-extrabold text-teal-950">
-              {selectedFeatures.length} objets sélectionnés
+              {selectedFeatures.length} {t("objets sélectionnés")}
             </div>
           </div>
           <button
@@ -448,7 +450,7 @@ export function SelectedFeatureActions() {
             onClick={() => requestOpenFeatureInObjectsPanel(selectedFeatureId)}
             className="flex h-10 items-center justify-center whitespace-nowrap rounded-xl border border-teal-700 bg-teal-600 px-4 text-[11px] font-extrabold text-white shadow-sm transition hover:bg-teal-700"
           >
-            Modifier ensemble
+            {t("Modifier ensemble")}
           </button>
           <FeatureGroupActions features={selectedFeatures} layers={layers} />
           <button
@@ -456,7 +458,7 @@ export function SelectedFeatureActions() {
             onClick={clearSelectedFeatureId}
             className="flex h-10 items-center justify-center whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 text-[11px] font-bold text-slate-700 transition hover:bg-slate-50"
           >
-            Désélectionner
+            {t("Désélectionner")}
           </button>
         </div>
       </div>
@@ -551,7 +553,7 @@ export function SelectedFeatureActions() {
       >
         <div className="min-w-[8.5rem] max-w-[10rem] shrink rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5">
           <div className="text-[9px] font-bold uppercase tracking-[0.14em] text-blue-600">
-            Objet sélectionné
+            {t("Objet sélectionné")}
           </div>
           <div className="truncate text-xs font-bold text-slate-950">
             {getFeatureLabel(selectedFeature)}
@@ -559,7 +561,7 @@ export function SelectedFeatureActions() {
           <div className="truncate text-[9px] font-medium text-slate-600">
             {getFeatureTypeLabel(selectedFeature)} · {featureLayer.name} ·{" "}
             {lockStatusLabel}
-            {geometryLocked ? " · géométrie fixe" : ""}
+            {geometryLocked ? t("· géométrie fixe") : ""}
           </div>
         </div>
 
@@ -568,7 +570,7 @@ export function SelectedFeatureActions() {
           onClick={() => requestOpenFeatureInObjectsPanel(selectedFeatureId)}
           className="flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-teal-300 bg-teal-50 px-3 text-[11px] font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-100"
         >
-          Modifier
+          {t("Modifier")}
         </button>
 
         {selectedFeature.properties.type !== "text" ? (
@@ -585,7 +587,7 @@ export function SelectedFeatureActions() {
                   : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
             ].join(" ")}
           >
-            Étiquette {mapLabelShown ? "visible" : "masquée"}
+            {t("Étiquette")} {mapLabelShown ? "visible" : t("masquée")}
           </button>
         ) : null}
 
@@ -594,23 +596,23 @@ export function SelectedFeatureActions() {
             <button
               type="button"
               onClick={sendToBack}
-              title="Mettre en arrière-plan"
+              title={t("Mettre en arrière-plan")}
               className="flex h-8 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 text-[10px] font-bold text-slate-800 shadow-sm transition hover:bg-slate-50"
             >
-              Arrière
+              {t("Arrière")}
             </button>
             <button
               type="button"
               onClick={bringToFront}
-              title="Mettre au premier plan"
+              title={t("Mettre au premier plan")}
               className="flex h-8 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-2 text-[10px] font-bold text-slate-800 shadow-sm transition hover:bg-slate-50"
             >
-              Avant
+              {t("Avant")}
             </button>
           </div>
         ) : selectedFeature.properties?.type === "zone" ? (
           <div className="shrink-0 whitespace-nowrap rounded-xl border border-slate-300 bg-slate-100 px-2 py-2 text-[10px] font-bold text-slate-600">
-            Arrière-plan fixe
+            {t("Arrière-plan fixe")}
           </div>
         ) : null}
 
@@ -625,7 +627,7 @@ export function SelectedFeatureActions() {
               : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50",
           ].join(" ")}
         >
-          {objectLocked ? "Déverrouiller" : "Verrouiller"}
+          {objectLocked ? t("Déverrouiller") : t("Verrouiller")}
         </button>
 
         <button
@@ -634,8 +636,8 @@ export function SelectedFeatureActions() {
           disabled={locked || geometryLocked}
           title={
             geometryLocked
-              ? "Un bâtiment importé conserve sa forme et sa position réelles."
-              : "Dupliquer l’objet"
+              ? t("Un bâtiment importé conserve sa forme et sa position réelles.")
+              : t("Dupliquer l’objet")
           }
           className={[
             "flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border px-3 text-[11px] font-extrabold shadow-sm transition",
@@ -644,7 +646,7 @@ export function SelectedFeatureActions() {
               : "border-blue-700 bg-blue-600 text-white hover:bg-blue-700",
           ].join(" ")}
         >
-          Dupliquer
+          {t("Dupliquer")}
         </button>
 
         <button
@@ -658,7 +660,7 @@ export function SelectedFeatureActions() {
               : "border-red-700 bg-red-600 text-white hover:bg-red-700",
           ].join(" ")}
         >
-          Supprimer
+          {t("Supprimer")}
         </button>
       </div>
     </div>

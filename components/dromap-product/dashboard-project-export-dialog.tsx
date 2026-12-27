@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useMemo, useState } from "react";
 
 import { DromapButton } from "@/components/dromap-ui/button";
@@ -195,6 +196,7 @@ export function DashboardProjectExportDialog({
   userMode: "guest" | "authenticated";
   onClose: () => void;
 }) {
+  const { t } = useLanguage();
   const loadProject = useDromapProductStore((state) => state.loadProject);
   const accountPreferences = useDromapProductStore((state) => state.accountPreferences);
   const resolvedPreferences = useMemo(
@@ -311,7 +313,7 @@ export function DashboardProjectExportDialog({
 
     setBusyFormat(format);
     setVisualExportProgress({ percent: 0, label: "Chargement du projet…" });
-    setStatus("Préparation du téléchargement…");
+    setStatus(t("Préparation du téléchargement…"));
     try {
       const project = await getLoadedProject();
       const input = createDashboardExportInput(project, {
@@ -340,15 +342,15 @@ export function DashboardProjectExportDialog({
       const zoneLockResult = await persistSingleMapDownloadLock();
       if (zoneLockResult.error) {
         setStatus(
-          `Téléchargement lancé. ${zoneLockResult.error} Ne modifie pas la zone avant d’avoir réessayé la synchronisation.`,
+          t("Téléchargement lancé. {0} Ne modifie pas la zone avant d’avoir réessayé la synchronisation.", zoneLockResult.error),
         );
       } else if (zoneLockResult.locked) {
-        setStatus("Téléchargement lancé. La zone de travail de cette carte est désormais verrouillée.");
+        setStatus(t("Téléchargement lancé. La zone de travail de cette carte est désormais verrouillée."));
       } else {
-        setStatus("Téléchargement lancé.");
+        setStatus(t("Téléchargement lancé."));
       }
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Téléchargement impossible.");
+      setStatus(error instanceof Error ? error.message : t("Téléchargement impossible."));
     } finally {
       setVisualExportProgress(null);
       setBusyFormat(null);
@@ -358,11 +360,11 @@ export function DashboardProjectExportDialog({
   async function runVisualExport(format: VisualFormat) {
     if (busyFormat || billingLoading) return;
     if (format !== "png" && !capabilities.canExportOtherVisualFormats) {
-      setStatus("Ce format nécessite Plus, Pro ou l’Export Max acheté pour cette carte.");
+      setStatus(t("Ce format nécessite Plus, Pro ou l’Export Max acheté pour cette carte."));
       return;
     }
     if (visualQuality !== "standard" && !capabilities.canExportHighQuality) {
-      setStatus("La qualité Haute ou Très haute nécessite Plus, Pro ou l’Export Max acheté pour cette carte.");
+      setStatus(t("La qualité Haute ou Très haute nécessite Plus, Pro ou l’Export Max acheté pour cette carte."));
       return;
     }
     if (singleMapPurchaseRequiresZoneLock && !singleMapZoneLocked) {
@@ -376,12 +378,12 @@ export function DashboardProjectExportDialog({
   async function runDataExport(format: DataFormat) {
     if (busyFormat) return;
     if (!capabilities.canExportProjectData) {
-      setStatus("L’export de données est réservé aux formules Plus et Pro.");
+      setStatus(t("L’export de données est réservé aux formules Plus et Pro."));
       return;
     }
 
     setBusyFormat(format);
-    setStatus("Préparation de l’export…");
+    setStatus(t("Préparation de l’export…"));
     try {
       const project = await getLoadedProject();
       const input = createDashboardExportInput(project, {
@@ -401,9 +403,9 @@ export function DashboardProjectExportDialog({
       } finally {
         clearTransientMarkers();
       }
-      setStatus("Export lancé.");
+      setStatus(t("Export lancé."));
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Export impossible.");
+      setStatus(error instanceof Error ? error.message : t("Export impossible."));
     } finally {
       setBusyFormat(null);
     }
@@ -431,7 +433,7 @@ export function DashboardProjectExportDialog({
         if (!busyFormat) onClose();
       }}
       maxWidthClassName="max-w-xl"
-      footer={<DromapButton onClick={onClose} disabled={Boolean(busyFormat)}>Fermer</DromapButton>}
+      footer={<DromapButton onClick={onClose} disabled={Boolean(busyFormat)}>{t("Fermer")}</DromapButton>}
     >
       {visualExportProgress ? (
         <div className="grid place-items-center py-4">
@@ -440,9 +442,9 @@ export function DashboardProjectExportDialog({
       ) : null}
       <div hidden={visualExportProgress !== null} className="space-y-5">
         <section>
-          <div className="text-sm font-black text-slate-950">Télécharger la carte</div>
+          <div className="text-sm font-black text-slate-950">{t("Télécharger la carte")}</div>
           <div className="mt-3">
-            <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Qualité</div>
+            <div className="text-xs font-bold uppercase tracking-wide text-slate-500">{t("Qualité")}</div>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {visualQualityOptions.map(([quality, label]) => {
                 const locked = quality !== "standard" && !capabilities.canExportHighQuality;
@@ -489,7 +491,7 @@ export function DashboardProjectExportDialog({
         </section>
 
         <section className="border-t border-slate-200 pt-5">
-          <div className="text-sm font-black text-slate-950">Exporter les données</div>
+          <div className="text-sm font-black text-slate-950">{t("Exporter les données")}</div>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {([
               ["project", "Projet DroMap"],
@@ -518,8 +520,8 @@ export function DashboardProjectExportDialog({
 
       <DromapDialog
         open={firstDownloadWarningOpen}
-        title="Premier téléchargement de cette carte"
-        description="Après ce premier téléchargement, la zone de travail de ce projet sera définitivement verrouillée. Les objets, la légende et le rendu resteront modifiables et la carte pourra être retéléchargée."
+        title={t("Premier téléchargement de cette carte")}
+        description={t("Après ce premier téléchargement, la zone de travail de ce projet sera définitivement verrouillée. Les objets, la légende et le rendu resteront modifiables et la carte pourra être retéléchargée.")}
         onClose={() => {
           setFirstDownloadWarningOpen(false);
           setPendingFirstDownloadFormat(null);
@@ -532,7 +534,7 @@ export function DashboardProjectExportDialog({
                 setPendingFirstDownloadFormat(null);
               }}
             >
-              Annuler
+              {t("Annuler")}
             </DromapButton>
             <DromapButton
               variant="primary"
@@ -543,13 +545,13 @@ export function DashboardProjectExportDialog({
                 if (format) void executeVisualExport(format);
               }}
             >
-              Télécharger et verrouiller la zone
+              {t("Télécharger et verrouiller la zone")}
             </DromapButton>
           </>
         }
       >
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-          Le verrouillage ne sera enregistré qu’après la réussite du téléchargement. Si tu annules maintenant, la zone reste modifiable.
+          {t("Le verrouillage ne sera enregistré qu’après la réussite du téléchargement. Si tu annules maintenant, la zone reste modifiable.")}
         </div>
       </DromapDialog>
     </DromapDialog>

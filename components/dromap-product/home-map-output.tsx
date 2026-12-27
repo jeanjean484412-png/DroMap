@@ -1,3 +1,4 @@
+import { useLanguage } from "./language-provider";
 import { easeInOut, motion, useInView, useMotionValue, useTransform, type MotionValue } from "framer-motion";
 import dynamic from "next/dynamic";
 import { useRef } from "react";
@@ -57,6 +58,7 @@ function Composition({ time }: SceneTime) {
 }
 
 export function LegendPreview({ time }: SceneTime) {
+  const { messages: { home } } = useLanguage();
   const button = useTransform(time, [0.85, 1.15], [1, 0]);
   const press = useTransform(time, [0.6, 0.72, 0.88], [1, 0.94, 1]);
   const x = useTransform(time, [0, 0.62, 0.86, 1.2], [696, 540, 540, 646], ease);
@@ -68,7 +70,7 @@ export function LegendPreview({ time }: SceneTime) {
       <Composition time={time} />
       <motion.g style={{ opacity: button, scale: press, transformBox: "fill-box" }}>
         <foreignObject transform="translate(270 11) scale(1.95)" width="236" height="44">
-          <div className="flex justify-center"><RenderButton tabIndex={-1} /></div>
+          <div className="flex justify-center"><RenderButton tabIndex={-1}>{home.render}</RenderButton></div>
         </foreignObject>
       </motion.g>
       <MapPointer x={x} y={y} scale={scale} opacity={opacity} />
@@ -98,6 +100,7 @@ function Format({ time, index }: SceneTime & { index: number }) {
 }
 
 export function ExportPreview({ time }: SceneTime) {
+  const { messages: { home } } = useLanguage();
   const complete = useMotionValue(13);
   const paperX = useTransform(time, [0.1, 0.78, 3.2, 4.28], [55, 22, 22, 108], ease);
   const paperY = useTransform(time, [0.1, 0.78, 3.2, 4.28], [38, 129, 129, 30], ease);
@@ -124,13 +127,13 @@ export function ExportPreview({ time }: SceneTime) {
       <motion.g style={{ x: menuX, y: 233, opacity: menu }}>
         <rect x="-16" y="-16" width="334" height="210" rx="18" fill="white" />
         <rect width="302" height="52" rx="14" fill="#f0fdfa" stroke="#99f6e4" />
-        <text x="17" y="34" fontWeight="700" fill="#115e59" fontSize="23">Télécharger</text>
+        <text x="17" y="34" fontWeight="700" fill="#115e59" fontSize="23">{home.download}</text>
         <motion.path d="M261 22H280L270 32Z" fill="#115e59" style={{ rotate: caret }} />
         {formats.map((format, index) => <Format key={format} time={time} index={index} />)}
       </motion.g>
       <MapPointer x={x} y={y} scale={scale} opacity={opacity} />
       <motion.g style={{ x: 145, y: rise, opacity: saved }}>
-        <text y="40" fontWeight="600" fontSize="26" fill="#0f172a">Repères en France.pdf</text>
+        <text y="40" fontWeight="600" fontSize="26" fill="#0f172a">{home.mapName}.pdf</text>
         <rect y="56" width="710" height="7" rx="3.5" fill="#cbd5e1" />
         <motion.rect y="56" width={width} height="7" rx="3.5" fill="#0d9488" />
         <motion.path d="M672 25l12 12 23-25" stroke="#0f766e" strokeWidth="6" strokeLinecap="round"

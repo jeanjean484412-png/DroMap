@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -9,6 +10,7 @@ import { DromapAuthShell } from "./auth-shell";
 import { PasswordField } from "./password-field";
 
 export function DromapResetPasswordClient() {
+  const { language, messages: { auth, signup } } = useLanguage();
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [password, setPassword] = useState("");
@@ -21,7 +23,7 @@ export function DromapResetPasswordClient() {
     const accessToken = hash.get("access_token");
     const refreshToken = hash.get("refresh_token");
     if (!accessToken || !refreshToken) {
-      setError("Ce lien de réinitialisation est incomplet ou a expiré.");
+      setError(auth.expired);
       setLoading(false);
       return;
     }
@@ -33,44 +35,46 @@ export function DromapResetPasswordClient() {
     ).then((result) => {
       window.history.replaceState({}, "", window.location.pathname);
       if (!result.ok) {
-        setError(result.error ?? "Ce lien n’est plus valide.");
+        setError(auth.invalidReset);
         setLoading(false);
         return;
       }
       setReady(true);
       setLoading(false);
     });
-  }, []);
+  }, [auth]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (password !== confirmPassword) {
-      setError("Les deux mots de passe ne correspondent pas.");
+      setError(signup.mismatch);
       return;
     }
     setLoading(true);
     setError(null);
     const result = await changeDromapPassword(password);
     if (!result.ok) {
-      setError(result.error ?? "Modification impossible.");
+      setError(language === "en" ? auth.changeFailed : result.error ?? auth.changeFailed);
       setLoading(false);
       return;
     }
     await signOutDromapAccount();
-    router.replace("/login?reset=1");
+    router.replace(`/${language}/login?reset=1`);
   }
 
   return (
     <DromapAuthShell
-      title="Nouveau mot de passe"
-      description="Choisis un nouveau mot de passe pour ton compte DroMap."
+      language={language}
+      title={auth.newPassword}
+      description={auth.resetIntro}
     >
-      {error ? <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div> : null}
-      {loading && !ready ? <p className="text-sm text-slate-600">Validation du lien…</p> : null}
+      {error ? <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div> : null}
+      {loading && !ready ? <p className="text-sm text-slate-600">{auth.validating}</p> : null}
       {ready ? (
         <form className="space-y-4" onSubmit={submit}>
           <PasswordField
-            label="Nouveau mot de passe"
+            label={auth.newPassword}
+            visibilityLabels={signup}
             minLength={8}
             autoComplete="new-password"
             required
@@ -78,7 +82,8 @@ export function DromapResetPasswordClient() {
             onChange={(event) => setPassword(event.target.value)}
           />
           <PasswordField
-            label="Confirmer le mot de passe"
+            label={signup.repeat}
+            visibilityLabels={{ show: signup.showRepeat, hide: signup.hideRepeat }}
             minLength={8}
             autoComplete="new-password"
             required
@@ -86,7 +91,7 @@ export function DromapResetPasswordClient() {
             onChange={(event) => setConfirmPassword(event.target.value)}
           />
           <DromapButton type="submit" variant="primary" fullWidth disabled={loading}>
-            {loading ? "Enregistrement…" : "Enregistrer le nouveau mot de passe"}
+            {loading ? auth.saving : auth.save}
           </DromapButton>
         </form>
       ) : null}

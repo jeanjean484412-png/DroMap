@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { getAttachmentPath } from "@/lib/dromap/line-attachments";
 import { getMarkerTextFontFamily as getDromapRuntimeFontFamily } from "./custom-marker-font";
 import { getBuiltinMarkerCompositionSvg } from "./marker-symbol";
@@ -1204,6 +1205,7 @@ export function CustomMarkerFabricCanvas({
   onCommitElements,
   onSwitchToSelect,
 }: CustomMarkerFabricCanvasProps) {
+  const { t } = useLanguage();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasElementRef = useRef<HTMLCanvasElement | null>(null);
   const fabricCanvasRef = useRef<any | null>(null);
@@ -2312,7 +2314,7 @@ export function CustomMarkerFabricCanvas({
         backgroundPosition: "0 0,0 14px,14px -14px,-14px 0px",
       }}
     >
-      <canvas ref={canvasElementRef} aria-label="Zone de dessin du marqueur" />
+      <canvas ref={canvasElementRef} aria-label={t("Zone de dessin du marqueur")} />
     </div>
   );
 }

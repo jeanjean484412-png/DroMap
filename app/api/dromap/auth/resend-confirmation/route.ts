@@ -11,7 +11,8 @@ async function handlePOST(request: Request) {
     return NextResponse.json({ error: "Les comptes DroMap sont momentanément indisponibles." }, { status: 503 });
   }
 
-  const body = (await request.json().catch(() => null)) as { email?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { email?: unknown; language?: unknown } | null;
+  const language = body?.language === "en" ? "en" : "fr";
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!email || email.length > 254) {
     return NextResponse.json({ error: "Renseigne une adresse e-mail valide." }, { status: 400 });
@@ -20,7 +21,7 @@ async function handlePOST(request: Request) {
   if (identityLimit) return identityLimit;
 
   try {
-    const redirectTo = `${getDromapSiteUrl()}/login?confirmed=1`;
+    const redirectTo = `${getDromapSiteUrl()}/${language}/login?confirmed=1`;
     const response = await supabaseAuthFetch(
       `/auth/v1/resend?redirect_to=${encodeURIComponent(redirectTo)}`,
       { method: "POST", body: JSON.stringify({ type: "signup", email }) },

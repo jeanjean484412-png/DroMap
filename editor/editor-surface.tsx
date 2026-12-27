@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import dynamic from "next/dynamic";
 import { DROMAP_BETA } from "@/lib/dromap/release-mode";
 import { useEffect, useRef, useState } from "react";
@@ -27,19 +28,22 @@ import { useDromapProductRuntime } from "@/components/dromap-product/product-run
 import { DromapEditorInspector } from "@/components/dromap-product/editor-inspector";
 import mobileStyles from "@/components/dromap-product/mobile-workspace.module.css";
 
+function EditorMapLoading() {
+  const { t } = useLanguage();
+  return (
+    <p className="flex h-full items-center justify-center text-sm text-neutral-600">
+      {t("Chargement de la carte…")}
+    </p>
+  );
+}
+
 const EditorMap = dynamic<{ onPresentationReady?: () => void }>(
   () => import("./editor-map"),
-  {
-  ssr: false,
-  loading: () => (
-    <p className="flex h-full items-center justify-center text-sm text-neutral-600">
-      Chargement de la carte…
-    </p>
-  ),
-  },
+  { ssr: false, loading: EditorMapLoading },
 );
 
 function ExportSetupPanelLoading() {
+  const { t } = useLanguage();
   const isExportPanelOpen = useEditorExportStore((state) => state.isExportPanelOpen);
   const closeExportPanel = useEditorExportStore((state) => state.closeExportPanel);
   const { enabled: product } = useDromapProductRuntime();
@@ -50,21 +54,21 @@ function ExportSetupPanelLoading() {
     <section
       role="dialog"
       aria-modal="true"
-      aria-label="Légende et rendu final"
+      aria-label={t("Légende et rendu final")}
       className="dromap-window-controls fixed inset-0 z-[40000] flex flex-col bg-slate-100"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:min-h-16 sm:px-5">
-        <h2 className="text-lg font-semibold text-slate-950">Légende &amp; Rendu final</h2>
+        <h2 className="text-lg font-semibold text-slate-950">{t("Légende & Rendu final")}</h2>
         <button
           type="button"
           onClick={closeExportPanel}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 hover:bg-slate-100"
         >
-          {product ? "Retour à l’éditeur" : "Fermer"}
+          {product ? t("Retour à l’éditeur") : t("Fermer")}
         </button>
       </header>
       <p role="status" className="grid flex-1 place-content-center text-sm text-slate-600">
-        Chargement de l’aperçu…
+        {t("Chargement de l’aperçu…")}
       </p>
     </section>
   );
@@ -133,6 +137,7 @@ function EditorMapCore({
 const DroMapAiPanel = dynamic(() => import("./dromap-ai-panel").then((module) => module.DroMapAiPanel), { ssr: false });
 
 function AssistantLauncher() {
+  const { t } = useLanguage();
   const [openedAt, setOpenedAt] = useState<number | null>(null);
   const [startOpen, setStartOpen] = useState(false);
 
@@ -148,17 +153,17 @@ function AssistantLauncher() {
   return (
     <div className="pointer-events-none text-sm relative z-[1300]">
       <MapDockButton
-        icon={<span className="text-lg font-black leading-none">IA</span>}
+        icon={<span className="text-lg font-black leading-none">{t("IA")}</span>}
         onClick={() => {
           window.dispatchEvent(new Event("dromap:open-ai-assistant"));
           setOpenedAt(bringFloatingPanelToFront());
           setStartOpen(true);
         }}
-        title="Ouvrir l’assistant IA DroMap"
+        title={t("Ouvrir l’assistant IA DroMap")}
         className="border-teal-200 text-teal-800 hover:border-teal-400"
-        aria-label="Ouvrir l’assistant IA DroMap"
+        aria-label={t("Ouvrir l’assistant IA DroMap")}
       >
-        Assistant IA
+        {t("Assistant IA")}
       </MapDockButton>
     </div>
   );

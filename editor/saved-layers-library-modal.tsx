@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { bringFloatingPanelToFront } from "./floating-panel-z-index";
@@ -330,6 +331,7 @@ function getGeometryRank(feature: DroMapFeature | DromapGeoJsonFeature) {
 }
 
 function LayerPreview({ entry }: { entry: SavedLayerEntry }) {
+  const { t } = useLanguage();
   const projector = useMemo(() => createProjector(entry), [entry]);
   const renderFeatures = useMemo(
     () =>
@@ -342,7 +344,7 @@ function LayerPreview({ entry }: { entry: SavedLayerEntry }) {
   if (!projector) {
     return (
       <div className="flex h-full min-h-72 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 text-center text-sm text-slate-500">
-        Ce calque ne contient aucune géométrie prévisualisable.
+        {t("Ce calque ne contient aucune géométrie prévisualisable.")}
       </div>
     );
   }
@@ -353,7 +355,7 @@ function LayerPreview({ entry }: { entry: SavedLayerEntry }) {
         viewBox={`0 0 ${PREVIEW_WIDTH} ${PREVIEW_HEIGHT}`}
         className="block h-auto min-h-72 w-full"
         role="img"
-        aria-label={`Prévisualisation du calque ${entry.layer.name}`}
+        aria-label={t("Prévisualisation du calque {0}", entry.layer.name)}
       >
         <defs>
           <pattern id="dromap-layer-preview-grid" width="32" height="32" patternUnits="userSpaceOnUse">
@@ -417,7 +419,7 @@ function LayerPreview({ entry }: { entry: SavedLayerEntry }) {
 
       {getEntryFeatures(entry).length > MAX_FEATURES_TO_RENDER ? (
         <div className="absolute bottom-3 right-3 rounded-full border border-slate-200 bg-white/90 px-3 py-1 text-[11px] font-semibold text-slate-600 shadow-sm backdrop-blur">
-          Aperçu allégé pour rester fluide
+          {t("Aperçu allégé pour rester fluide")}
         </div>
       ) : null}
     </div>
@@ -451,6 +453,7 @@ export function SavedLayersLibraryModal({
   onRenameSavedGeoJsonLayer,
   onDeleteSavedGeoJsonLayer,
 }: SavedLayersLibraryModalProps) {
+  const { t } = useLanguage();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "dromap" | "geojson">("all");
@@ -602,10 +605,10 @@ export function SavedLayersLibraryModal({
             </div>
             <div className="min-w-0">
               <h2 id="dromap-saved-layers-title" className="text-lg font-black text-slate-950">
-                Mes calques enregistrés
+                {t("Mes calques enregistrés")}
               </h2>
               <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">
-                Sélectionne un calque pour voir son contenu avant de l’ajouter à la carte.
+                {t("Sélectionne un calque pour voir son contenu avant de l’ajouter à la carte.")}
               </p>
             </div>
           </div>
@@ -615,18 +618,18 @@ export function SavedLayersLibraryModal({
             onClick={onClose}
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-100"
           >
-            Fermer
+            {t("Fermer")}
           </button>
         </header>
 
         <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[minmax(280px,0.38fr)_minmax(0,0.62fr)] md:overflow-hidden">
           <aside className="flex min-h-0 flex-col border-r border-slate-200 bg-slate-50/70 p-4">
             <label className="block">
-              <span className="sr-only">Rechercher un calque enregistré</span>
+              <span className="sr-only">{t("Rechercher un calque enregistré")}</span>
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Rechercher un calque…"
+                placeholder={t("Rechercher un calque…")}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-teal-400 focus:ring-4 focus:ring-teal-100"
               />
             </label>
@@ -657,8 +660,8 @@ export function SavedLayersLibraryModal({
               {filteredEntries.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">
                   {entries.length === 0
-                    ? "Aucun calque n’est encore enregistré."
-                    : "Aucun calque ne correspond à cette recherche."}
+                    ? t("Aucun calque n’est encore enregistré.")
+                    : t("Aucun calque ne correspond à cette recherche.")}
                 </div>
               ) : (
                 filteredEntries.map((entry) => {
@@ -693,16 +696,16 @@ export function SavedLayersLibraryModal({
                               : "bg-sky-100 text-sky-700",
                           ].join(" ")}
                         >
-                          {entry.kind === "dromap" ? "DroMap" : "GeoJSON"}
+                          {entry.kind === "dromap" ? t("DroMap") : t("GeoJSON")}
                         </span>
                       </div>
 
                       <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-slate-400">
                         <span>{new Date(entry.layer.savedAt).toLocaleDateString("fr-FR")}</span>
                         {isApplied ? (
-                          <span className="font-bold text-emerald-700">Déjà sur la carte</span>
+                          <span className="font-bold text-emerald-700">{t("Déjà sur la carte")}</span>
                         ) : (
-                          <span>Cliquer pour prévisualiser</span>
+                          <span>{t("Cliquer pour prévisualiser")}</span>
                         )}
                       </div>
                     </button>
@@ -729,11 +732,11 @@ export function SavedLayersLibraryModal({
                             : "bg-sky-100 text-sky-700",
                         ].join(" ")}
                       >
-                        {selectedEntry.kind === "dromap" ? "Objets DroMap" : "Calque GeoJSON"}
+                        {selectedEntry.kind === "dromap" ? t("Objets DroMap") : t("Calque GeoJSON")}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-slate-500">
-                      {getEntrySubtitle(selectedEntry)} · enregistré le {new Date(selectedEntry.layer.savedAt).toLocaleDateString("fr-FR")}
+                      {getEntrySubtitle(selectedEntry)} {t("· enregistré le")} {new Date(selectedEntry.layer.savedAt).toLocaleDateString("fr-FR")}
                     </p>
                   </div>
                 </div>
@@ -741,8 +744,8 @@ export function SavedLayersLibraryModal({
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-sm">
                   <div className="text-xs leading-relaxed text-slate-500">
                     {isSelectedEntryApplied
-                      ? "Ce calque est déjà présent dans la carte actuelle."
-                      : "L’ajout crée une copie indépendante : modifier la copie ne change pas le calque enregistré."}
+                      ? t("Ce calque est déjà présent dans la carte actuelle.")
+                      : t("L’ajout crée une copie indépendante : modifier la copie ne change pas le calque enregistré.")}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -753,14 +756,14 @@ export function SavedLayersLibraryModal({
                           onClick={handleRenameSelected}
                           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-100"
                         >
-                          Renommer
+                          {t("Renommer")}
                         </button>
                         <button
                           type="button"
                           onClick={handleDeleteSelected}
                           className="rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700 shadow-sm transition hover:bg-red-50"
                         >
-                          Supprimer
+                          {t("Supprimer")}
                         </button>
                       </>
                     ) : null}
@@ -771,10 +774,10 @@ export function SavedLayersLibraryModal({
                       className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-teal-500 disabled:cursor-not-allowed disabled:bg-slate-300"
                     >
                       {isSelectedEntryApplied
-                        ? "Déjà ajouté"
+                        ? t("Déjà ajouté")
                         : mode === "select"
                           ? selectActionLabel
-                          : "Ajouter à la carte"}
+                          : t("Ajouter à la carte")}
                     </button>
                   </div>
                 </div>
@@ -787,9 +790,9 @@ export function SavedLayersLibraryModal({
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                     <LayersLibraryIcon size={30} />
                   </div>
-                  <h3 className="mt-4 text-lg font-black text-slate-900">Aucun calque à afficher</h3>
+                  <h3 className="mt-4 text-lg font-black text-slate-900">{t("Aucun calque à afficher")}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-slate-500">
-                    Enregistre d’abord un calque depuis la carte actuelle. Il apparaîtra ici avec sa prévisualisation.
+                    {t("Enregistre d’abord un calque depuis la carte actuelle. Il apparaîtra ici avec sa prévisualisation.")}
                   </p>
                 </div>
               </div>

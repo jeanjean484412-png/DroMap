@@ -1,4 +1,5 @@
 "use client";
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { DROMAP_BETA } from "@/lib/dromap/release-mode";
 
 import {
@@ -74,6 +75,7 @@ export function DromapProductRuntimeProvider({
   projectId: string;
   children: ReactNode;
 }) {
+  const { t, language } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const userMode = useDromapProductStore((state) => state.userMode);
@@ -165,13 +167,13 @@ export function DromapProductRuntimeProvider({
       {children}
       <DromapDialog
         open={restriction !== null}
-        title={restriction?.title ?? "Fonction réservée"}
-        description={restriction?.description}
+        title={restriction?.title ? t(restriction.title) : t("Fonction réservée")}
+        description={restriction?.description ? t(restriction.description) : undefined}
         onClose={() => setRestriction(null)}
         footer={
           <>
             <DromapButton onClick={() => setRestriction(null)}>
-              {userMode === "guest" ? "Continuer sans compte" : "Plus tard"}
+              {userMode === "guest" ? t("Continuer sans compte") : t("Plus tard")}
             </DromapButton>
             <DromapButton
               variant="primary"
@@ -182,18 +184,18 @@ export function DromapProductRuntimeProvider({
                   return;
                 }
                 const returnTo = pathname || `/projects/${projectId}/editor`;
-                router.push(`/signup?returnTo=${encodeURIComponent(returnTo)}`);
+                router.push(`/${language}/signup?returnTo=${encodeURIComponent(returnTo)}`);
               }}
             >
-              {userMode === "guest" ? "Créer un compte" : "Voir les formules"}
+              {userMode === "guest" ? t("Créer un compte") : t("Voir les formules")}
             </DromapButton>
           </>
         }
       >
         <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm leading-6 text-teal-950">
           {userMode === "guest"
-            ? "Ton projet actuel reste conservé sur cet appareil. Après la création du compte, il sera transféré automatiquement."
-            : "Ton projet n’est pas modifié. Tu peux consulter les formules disponibles puis revenir dans l’éditeur."}
+            ? t("Ton projet actuel reste conservé sur cet appareil. Après la création du compte, il sera transféré automatiquement.")
+            : t("Ton projet n’est pas modifié. Tu peux consulter les formules disponibles puis revenir dans l’éditeur.")}
         </div>
       </DromapDialog>
     </DromapProductRuntimeContext.Provider>

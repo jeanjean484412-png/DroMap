@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useDromapProductRuntime } from "@/components/dromap-product/product-runtime";
 import { useEditorExportStore } from "@/stores/editor-export";
 
@@ -10,6 +11,7 @@ export const BASEMAP_RENDER_RESTRICTION = {
 };
 
 export function BasemapLabelsButton() {
+  const { t } = useLanguage();
   const { enabled, capabilities, requestRestriction } = useDromapProductRuntime();
   const canCustomize = !enabled || capabilities.canCustomizeBasemapRender;
   const showLabels = useEditorExportStore((state) => state.showBasemapLabels);
@@ -36,18 +38,18 @@ export function BasemapLabelsButton() {
       ].join(" ")}
       title={
         showLabels
-          ? "Masquer les noms, rues, arrêts, pictogrammes et autres symboles du fond vectoriel"
-          : "Réafficher les écritures et petits symboles du fond vectoriel"
+          ? t("Masquer les noms, rues, arrêts, pictogrammes et autres symboles du fond vectoriel")
+          : t("Réafficher les écritures et petits symboles du fond vectoriel")
       }
     >
       {!canCustomize ? (
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true">🔒</span> Écritures du fond
+          <span aria-hidden="true">🔒</span> {t("Écritures du fond")}
         </span>
       ) : showLabels ? (
-        "Masquer les écritures du fond"
+        t("Masquer les écritures du fond")
       ) : (
-        "Réafficher les écritures du fond"
+        t("Réafficher les écritures du fond")
       )}
     </button>
   );

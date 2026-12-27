@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useViewportPopover } from "./use-viewport-popover";
@@ -632,6 +633,7 @@ function restoreLocalExportSettings(value: unknown) {
 }
 
 function LegacySaveLoadControls() {
+  const { t } = useLanguage();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const saveTimeoutRef = useRef<number | null>(null);
   const closeTimeoutRef = useRef<number | null>(null);
@@ -752,7 +754,7 @@ function LegacySaveLoadControls() {
       <div className="flex justify-center">
         <button
           type="button"
-          aria-label="Sauvegarde locale"
+          aria-label={t("Sauvegarde locale")}
           aria-disabled="true"
           tabIndex={-1}
           className="flex h-11 w-11 cursor-not-allowed items-center justify-center rounded-xl border border-neutral-200 bg-neutral-100 text-lg font-bold text-neutral-400 shadow-sm"
@@ -776,7 +778,7 @@ function LegacySaveLoadControls() {
 
     setPanelZIndex(bringFloatingPanelToFront());
     setIsSaving(true);
-    setStatus("Sauvegarde locale en attente...");
+    setStatus(t("Sauvegarde locale en attente..."));
 
     const featuresSnapshot = features;
     const validatedWorkspace = getValidatedWorkspace();
@@ -825,7 +827,7 @@ function LegacySaveLoadControls() {
       saveTimeoutRef.current = null;
       setIsSaving(false);
       setHasLocalSave(true);
-      setStatus("Enregistré avec succès.");
+      setStatus(t("Enregistré avec succès."));
       closeTimeoutRef.current = window.setTimeout(() => {
         setIsOpen(false);
         closeTimeoutRef.current = null;
@@ -838,7 +840,7 @@ function LegacySaveLoadControls() {
     const rawSave = localStorage.getItem(LOCAL_SAVE_KEY);
 
     if (!rawSave) {
-      setStatus("Aucune sauvegarde.");
+      setStatus(t("Aucune sauvegarde."));
       return;
     }
 
@@ -846,7 +848,7 @@ function LegacySaveLoadControls() {
       const parsedSave: unknown = JSON.parse(rawSave);
 
       if (!isLocalSavePayload(parsedSave)) {
-        setStatus("Sauvegarde invalide.");
+        setStatus(t("Sauvegarde invalide."));
         return;
       }
 
@@ -906,12 +908,12 @@ function LegacySaveLoadControls() {
       );
       setIsOpen(false);
     } catch {
-      setStatus("Lecture impossible.");
+      setStatus(t("Lecture impossible."));
     }
   }
 
   function handleClearSave() {
-    const confirmed = window.confirm("Effacer la sauvegarde locale ?");
+    const confirmed = window.confirm(t("Effacer la sauvegarde locale ?"));
 
     if (!confirmed) {
       return;
@@ -919,7 +921,7 @@ function LegacySaveLoadControls() {
 
     localStorage.removeItem(LOCAL_SAVE_KEY);
     setHasLocalSave(false);
-    setStatus("Sauvegarde effacée.");
+    setStatus(t("Sauvegarde effacée."));
   }
 
   const panel =
@@ -937,10 +939,10 @@ function LegacySaveLoadControls() {
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
                 <div className="font-semibold text-neutral-900">
-                  Sauvegarde locale
+                  {t("Sauvegarde locale")}
                 </div>
                 <div className="text-[10px] text-neutral-500">
-                  Navigateur uniquement
+                  {t("Navigateur uniquement")}
                 </div>
               </div>
 
@@ -949,7 +951,7 @@ function LegacySaveLoadControls() {
                 onClick={() => setIsOpen(false)}
                 className="rounded-lg px-2 py-1 text-xs text-neutral-500 transition hover:bg-neutral-100 hover:text-neutral-900"
               >
-                Fermer
+                {t("Fermer")}
               </button>
             </div>
 
@@ -960,7 +962,7 @@ function LegacySaveLoadControls() {
                 disabled={isSaving}
                 className="rounded-xl bg-neutral-900 px-3 py-2 font-medium text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:bg-neutral-400"
               >
-                {isSaving ? "Sauvegarde..." : "Enregistrer"}
+                {isSaving ? t("Sauvegarde...") : t("Enregistrer")}
               </button>
 
               <button
@@ -968,7 +970,7 @@ function LegacySaveLoadControls() {
                 onClick={handleLoad}
                 className="rounded-xl border border-neutral-200 bg-white px-3 py-2 font-medium text-neutral-900 transition hover:bg-neutral-50"
               >
-                Charger
+                {t("Charger")}
               </button>
 
               <button
@@ -982,7 +984,7 @@ function LegacySaveLoadControls() {
                     : "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400",
                 ].join(" ")}
               >
-                Effacer sauvegarde
+                {t("Effacer sauvegarde")}
               </button>
             </div>
 
@@ -1005,8 +1007,8 @@ function LegacySaveLoadControls() {
           setPanelZIndex(bringFloatingPanelToFront());
           setIsOpen((current) => !current);
         }}
-        title="Sauvegarde locale"
-        aria-label="Sauvegarde locale"
+        title={t("Sauvegarde locale")}
+        aria-label={t("Sauvegarde locale")}
         className={[
           "flex h-11 w-11 items-center justify-center rounded-xl border text-lg font-bold shadow-sm transition",
           isOpen

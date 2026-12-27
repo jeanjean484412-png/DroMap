@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -567,6 +568,7 @@ export function ExportControls({
   showBuildingsButton = true,
   docked = false,
 }: ExportControlsProps = {}) {
+  const { t } = useLanguage();
   const { enabled: productRuntimeEnabled, capabilities, requestRestriction } = useDromapProductRuntime();
   const [hasMounted, setHasMounted] = useState(false);
   const [isBuildingsPanelOpen, setIsBuildingsPanelOpen] = useState(false);
@@ -581,7 +583,7 @@ export function ExportControls({
   const [status, setStatus] = useState<ImportStatus>({
     kind: "idle",
     message:
-      "DroMap analyse les bâtiments de la zone, puis te laisse importer tout le calque ou seulement certains bâtiments.",
+      t("DroMap analyse les bâtiments de la zone, puis te laisse importer tout le calque ou seulement certains bâtiments."),
   });
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -761,7 +763,7 @@ export function ExportControls({
         setIsBuildingsChoiceOpen(true);
         setStatus({
           kind: "success",
-          message: `${pending.featureCount.toLocaleString("fr-FR")} bâtiments trouvés dans la zone. Choisis maintenant le mode d’import.`,
+          message: t("{0} bâtiments trouvés dans la zone. Choisis maintenant le mode d’import.", pending.featureCount.toLocaleString("fr-FR")),
         });
         return;
       }
@@ -773,7 +775,7 @@ export function ExportControls({
         setIsBuildingsSelectionOpen(true);
         setStatus({
           kind: "success",
-          message: "Choisis les bâtiments utiles puis valide la sélection.",
+          message: t("Choisis les bâtiments utiles puis valide la sélection."),
         });
         return;
       }
@@ -784,7 +786,7 @@ export function ExportControls({
       setStatus({
         kind: "idle",
         message:
-          "DroMap analyse les bâtiments de la zone, puis te laisse importer tout le calque ou seulement certains bâtiments.",
+          t("DroMap analyse les bâtiments de la zone, puis te laisse importer tout le calque ou seulement certains bâtiments."),
       });
       setIsBuildingsPanelOpen(true);
     };
@@ -820,7 +822,7 @@ export function ExportControls({
       );
       window.removeEventListener("dromap:tour-close-buildings-import-demo", closeTourDemo);
     };
-  }, [normalizedBounds, preferredProvider]);
+  }, [t, normalizedBounds, preferredProvider]);
 
   useEffect(() => {
     if (!canExport && isExportPanelOpen) {
@@ -880,9 +882,9 @@ export function ExportControls({
 
     if (!capabilities.canImportBuildings) {
       requestRestriction({
-        title: "Import de bâtiments réservé aux utilisateurs connectés",
+        title: t("Import de bâtiments réservé aux utilisateurs connectés"),
         description:
-          "L’import de bâtiments nécessite un compte. La carte actuelle ne sera pas modifiée.",
+          t("L’import de bâtiments nécessite un compte. La carte actuelle ne sera pas modifiée."),
       });
       return;
     }
@@ -893,17 +895,17 @@ export function ExportControls({
         ? {
             kind: "warning",
             message:
-              "Le calque complet de cette zone est déjà présent. Tu peux néanmoins analyser la zone pour choisir seulement certains bâtiments à ajouter comme objets DroMap.",
+              t("Le calque complet de cette zone est déjà présent. Tu peux néanmoins analyser la zone pour choisir seulement certains bâtiments à ajouter comme objets DroMap."),
           }
         : {
             kind: "idle",
             message:
-              "DroMap télécharge les bâtiments de la zone, puis te propose de tous les garder dans un calque léger ou d’en sélectionner certains.",
+              t("DroMap télécharge les bâtiments de la zone, puis te propose de tous les garder dans un calque léger ou d’en sélectionner certains."),
           },
     );
     setIsBuildingsPanelOpen(true);
   }, [
-    capabilities.canImportBuildings,
+    t, capabilities.canImportBuildings,
     hasImportableWorkspace,
     preferredAlreadyImported,
     requestRestriction,
@@ -1006,7 +1008,7 @@ export function ExportControls({
           setStatus({
             kind: "loading",
             message:
-              "La source IGN n’a rien renvoyé ou est indisponible. Recherche de secours dans Overture Maps…",
+              t("La source IGN n’a rien renvoyé ou est indisponible. Recherche de secours dans Overture Maps…"),
           });
           payload = await fetchOvertureBuildings();
         }
@@ -1060,7 +1062,7 @@ export function ExportControls({
       });
       setStatus({
         kind: "success",
-        message: `${featureCount.toLocaleString("fr-FR")} bâtiment${featureCount > 1 ? "s" : ""} trouvé${featureCount > 1 ? "s" : ""} avec ${source.sourceLabel}.${nameEnrichment.enrichedCount > 0 ? ` ${nameEnrichment.enrichedCount.toLocaleString("fr-FR")} nom${nameEnrichment.enrichedCount > 1 ? "s" : ""} supplémentaire${nameEnrichment.enrichedCount > 1 ? "s" : ""} obtenu${nameEnrichment.enrichedCount > 1 ? "s" : ""} grâce à Overture Maps Places.` : ""} Choisis maintenant le mode d’import.`,
+        message: t("{0} bâtiment{1} trouvé{2} avec {3}.{4} Choisis maintenant le mode d’import.", featureCount.toLocaleString("fr-FR"), featureCount > 1 ? "s" : "", featureCount > 1 ? "s" : "", source.sourceLabel, nameEnrichment.enrichedCount > 0 ? ` ${nameEnrichment.enrichedCount.toLocaleString("fr-FR")} nom${nameEnrichment.enrichedCount > 1 ? "s" : ""} supplémentaire${nameEnrichment.enrichedCount > 1 ? "s" : ""} obtenu${nameEnrichment.enrichedCount > 1 ? "s" : ""} grâce à Overture Maps Places.` : ""),
       });
       setIsBuildingsPanelOpen(false);
       setIsBuildingsChoiceOpen(true);
@@ -1075,7 +1077,7 @@ export function ExportControls({
         message:
           error instanceof Error
             ? error.message
-            : "L’import des bâtiments a échoué.",
+            : t("L’import des bâtiments a échoué."),
       });
     } finally {
       if (abortControllerRef.current === controller) {
@@ -1139,7 +1141,7 @@ export function ExportControls({
     addGeoJsonLayer(layer);
     setStatus({
       kind: "success",
-      message: `${pendingBuildings.featureCount.toLocaleString("fr-FR")} bâtiment${pendingBuildings.featureCount > 1 ? "s" : ""} ajouté${pendingBuildings.featureCount > 1 ? "s" : ""} dans un calque GeoJSON léger.`,
+      message: t("{0} bâtiment{1} ajouté{2} dans un calque GeoJSON léger.", pendingBuildings.featureCount.toLocaleString("fr-FR"), pendingBuildings.featureCount > 1 ? "s" : "", pendingBuildings.featureCount > 1 ? "s" : ""),
     });
     setIsBuildingsChoiceOpen(false);
     setPendingBuildings(null);
@@ -1207,7 +1209,7 @@ export function ExportControls({
     if (removedFeatureIds.size === 0 && newSelectedEntries.length === 0) {
       setStatus({
         kind: "success",
-        message: "La sélection de bâtiments est inchangée.",
+        message: t("La sélection de bâtiments est inchangée."),
       });
       setIsBuildingsSelectionOpen(false);
       setIsBuildingsChoiceOpen(false);
@@ -1311,7 +1313,7 @@ export function ExportControls({
 
       setStatus({
         kind: "success",
-        message: `Sélection mise à jour : ${parts.join(" · ")}.`,
+        message: t("Sélection mise à jour : {0}.", parts.join(" · ")),
       });
       setIsBuildingsSelectionOpen(false);
       setIsBuildingsChoiceOpen(false);
@@ -1327,7 +1329,7 @@ export function ExportControls({
         message:
           error instanceof Error
             ? error.message
-            : "La mise à jour des bâtiments sélectionnés a échoué.",
+            : t("La mise à jour des bâtiments sélectionnés a échoué."),
       });
     }
   };
@@ -1345,16 +1347,16 @@ export function ExportControls({
         >
         <div className="hidden min-w-0 sm:block">
           <div className="text-xs font-semibold leading-none text-slate-900">
-            {showExportButton || showImportButton ? "Fichiers" : "Données"}
+            {showExportButton || showImportButton ? t("Fichiers") : t("Données")}
           </div>
           <div className="mt-0.5 max-w-40 truncate text-[10px] leading-none text-slate-500">
             {showExportButton || showImportButton
               ? canExport
-                ? "Export et bâtiments disponibles"
+                ? t("Export et bâtiments disponibles")
                 : workspaceBounds
-                  ? "Valide la zone pour continuer"
-                  : "Import disponible"
-              : "Importer les bâtiments de la zone"}
+                  ? t("Valide la zone pour continuer")
+                  : t("Import disponible")
+              : t("Importer les bâtiments de la zone")}
           </div>
         </div>
 
@@ -1365,12 +1367,12 @@ export function ExportControls({
             disabled={!canExport}
             title={
               canExport
-                ? "Exporter la carte"
-                : "Sélectionne et valide d’abord une zone de travail."
+                ? t("Exporter la carte")
+                : t("Sélectionne et valide d’abord une zone de travail.")
             }
             className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-teal-500 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
-            Exporter
+            {t("Exporter")}
           </button>
         ) : null}
 
@@ -1378,10 +1380,10 @@ export function ExportControls({
           <button
             type="button"
             onClick={openImportPanel}
-            title="Importer un projet DroMap JSON ou un calque GeoJSON"
+            title={t("Importer un projet DroMap JSON ou un calque GeoJSON")}
             className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-100"
           >
-            Importer
+            {t("Importer")}
           </button>
         ) : null}
 
@@ -1392,15 +1394,15 @@ export function ExportControls({
             disabled={!hasImportableWorkspace}
             title={
               !hasImportableWorkspace
-                ? "Valide d’abord la zone de travail pour importer ses bâtiments."
+                ? t("Valide d’abord la zone de travail pour importer ses bâtiments.")
                 : capabilities.canImportBuildings
-                  ? "Importer les bâtiments de la zone : IGN en France, Overture Maps ailleurs"
-                  : "Importer des bâtiments — compte requis"
+                  ? t("Importer les bâtiments de la zone : IGN en France, Overture Maps ailleurs")
+                  : t("Importer des bâtiments — compte requis")
             }
             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 shadow-sm transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
           >
             <BuildingsIcon />
-            Bâtiments{capabilities.canImportBuildings ? "" : " 🔒"}
+            {t("Bâtiments")}{capabilities.canImportBuildings ? "" : " 🔒"}
           </button>
         ) : null}
         </section>
@@ -1438,7 +1440,7 @@ export function ExportControls({
                     id="dromap-buildings-title"
                     className="text-base font-black text-slate-950"
                   >
-                    Bâtiments de la zone
+                    {t("Bâtiments de la zone")}
                   </h2>
                 </div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
@@ -1457,8 +1459,8 @@ export function ExportControls({
                   setIsBuildingsTourDemo(false);
                 }}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
-                title="Fermer"
-                aria-label="Fermer"
+                title={t("Fermer")}
+                aria-label={t("Fermer")}
               >
                 <CloseIcon />
               </button>
@@ -1471,7 +1473,7 @@ export function ExportControls({
               >
                 <div>
                   <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                    Largeur
+                    {t("Largeur")}
                   </div>
                   <div className="mt-1 text-sm font-black text-slate-900">
                     {workspaceDimensions
@@ -1481,7 +1483,7 @@ export function ExportControls({
                 </div>
                 <div>
                   <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                    Hauteur
+                    {t("Hauteur")}
                   </div>
                   <div className="mt-1 text-sm font-black text-slate-900">
                     {workspaceDimensions
@@ -1491,13 +1493,13 @@ export function ExportControls({
                 </div>
                 <div>
                   <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                    Zone approximative
+                    {t("Zone approximative")}
                   </div>
                   <div className="mt-1 text-sm font-black text-slate-900">
                     {workspaceDimensions
-                      ? `${workspaceDimensions.areaKm2.toFixed(
+                      ? t("{0} km²", workspaceDimensions.areaKm2.toFixed(
                           workspaceDimensions.areaKm2 < 10 ? 1 : 0,
-                        ).replace(".", ",")} km²`
+                        ).replace(".", ","))
                       : "—"}
                   </div>
                 </div>
@@ -1515,11 +1517,7 @@ export function ExportControls({
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600">
-                DroMap télécharge les bâtiments qui touchent le rectangle de
-                la zone. L’import mondial lit directement les données
-                GeoParquet d’Overture Maps : le premier chargement peut être
-                un peu plus long. Une zone très vaste ou très dense sera
-                refusée plutôt que de bloquer l’éditeur.
+                {t("DroMap télécharge les bâtiments qui touchent le rectangle de la zone. L’import mondial lit directement les données GeoParquet d’Overture Maps : le premier chargement peut être un peu plus long. Une zone très vaste ou très dense sera refusée plutôt que de bloquer l’éditeur.")}
               </div>
             </div>
 
@@ -1533,7 +1531,7 @@ export function ExportControls({
                 }}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
               >
-                Fermer
+                {t("Fermer")}
               </button>
 
               <button
@@ -1548,8 +1546,8 @@ export function ExportControls({
               >
                 <BuildingsIcon />
                 {status.kind === "loading"
-                  ? "Analyse en cours…"
-                  : "Analyser les bâtiments"}
+                  ? t("Analyse en cours…")
+                  : t("Analyser les bâtiments")}
               </button>
             </footer>
           </section>
@@ -1586,19 +1584,18 @@ export function ExportControls({
                     id="dromap-buildings-choice-title"
                     className="text-base font-black text-slate-950"
                   >
-                    Quels bâtiments veux-tu ajouter ?
+                    {t("Quels bâtiments veux-tu ajouter ?")}
                   </h2>
                 </div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  {pendingBuildings.featureCount.toLocaleString("fr-FR")} bâtiment
-                  {pendingBuildings.featureCount > 1 ? "s" : ""} trouvé
-                  {pendingBuildings.featureCount > 1 ? "s" : ""} dans la zone de
-                  travail.
+                  {pendingBuildings.featureCount.toLocaleString("fr-FR")} {t("bâtiment")}
+                  {pendingBuildings.featureCount > 1 ? "s" : ""} {t("trouvé")}
+                  {pendingBuildings.featureCount > 1 ? "s" : ""} {t("dans la zone de travail.")}
                 </p>
                 <p className="mt-1 text-[11px] font-semibold text-teal-700">
-                  Source : {pendingBuildings.source.sourceLabel}
+                  {t("Source :")} {pendingBuildings.source.sourceLabel}
                   {pendingBuildings.source.release
-                    ? ` · version ${pendingBuildings.source.release}`
+                    ? t(" · version {0}", pendingBuildings.source.release)
                     : ""}
                 </p>
               </div>
@@ -1610,8 +1607,8 @@ export function ExportControls({
                   setPendingBuildings(null);
                 }}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
-                title="Fermer"
-                aria-label="Fermer"
+                title={t("Fermer")}
+                aria-label={t("Fermer")}
               >
                 <CloseIcon />
               </button>
@@ -1628,16 +1625,15 @@ export function ExportControls({
                 className="group rounded-2xl border-2 border-slate-200 bg-white p-5 text-left transition hover:border-teal-300 hover:bg-teal-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:opacity-70"
               >
                 <div className="text-sm font-black text-slate-950">
-                  Tous les bâtiments
+                  {t("Tous les bâtiments")}
                 </div>
                 <div className="mt-2 text-xs leading-5 text-slate-600">
-                  Ajoute l’ensemble dans un seul calque GeoJSON léger. C’est le
-                  choix le plus fluide pour afficher et styliser toute la zone.
+                  {t("Ajoute l’ensemble dans un seul calque GeoJSON léger. C’est le choix le plus fluide pour afficher et styliser toute la zone.")}
                 </div>
                 <div className="mt-4 inline-flex rounded-lg bg-teal-600 px-3 py-2 text-xs font-black text-white group-disabled:bg-slate-400">
                   {pendingAlreadyImported
-                    ? "Calque complet déjà présent"
-                    : "Ajouter le calque complet"}
+                    ? t("Calque complet déjà présent")
+                    : t("Ajouter le calque complet")}
                 </div>
               </button>
 
@@ -1651,15 +1647,13 @@ export function ExportControls({
                 className="group rounded-2xl border-2 border-amber-300 bg-amber-50 p-5 text-left transition hover:border-amber-500 hover:bg-amber-100"
               >
                 <div className="text-sm font-black text-slate-950">
-                  Sélectionner certains bâtiments
+                  {t("Sélectionner certains bâtiments")}
                 </div>
                 <div className="mt-2 text-xs leading-5 text-slate-700">
-                  Ouvre la zone en plein écran. Clique uniquement sur les
-                  bâtiments utiles : ils seront ajoutés directement comme objets
-                  DroMap, sans importer les milliers d’empreintes inutiles.
+                  {t("Ouvre la zone en plein écran. Clique uniquement sur les bâtiments utiles : ils seront ajoutés directement comme objets DroMap, sans importer les milliers d’empreintes inutiles.")}
                 </div>
                 <div className="mt-4 inline-flex rounded-lg bg-amber-500 px-3 py-2 text-xs font-black text-slate-950 transition group-hover:bg-amber-400">
-                  Ouvrir la sélection
+                  {t("Ouvrir la sélection")}
                 </div>
               </button>
             </div>

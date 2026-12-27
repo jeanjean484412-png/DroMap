@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useMemo, useState } from "react";
 import type { DragEvent as ReactDragEvent } from "react";
 
@@ -94,6 +95,7 @@ function getEntriesBySection(entries: LegendEntry[]) {
 }
 
 export function ExportLegendControls() {
+  const { t } = useLanguage();
   const [draggedGroupKey, setDraggedGroupKey] = useState<string | null>(null);
 
   const features = useEditorFeaturesStore((state) => state.features);
@@ -296,7 +298,7 @@ export function ExportLegendControls() {
   if (features.length === 0) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-500">
-        Aucun objet à configurer dans la légende.
+        {t("Aucun objet à configurer dans la légende.")}
       </div>
     );
   }
@@ -306,10 +308,10 @@ export function ExportLegendControls() {
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <div className="text-sm font-medium text-slate-900">
-            Groupes et sous-légendes
+            {t("Groupes et sous-légendes")}
           </div>
           <div className="text-[10px] text-slate-500">
-            Glisse un groupe pour changer son ordre ou le déposer dans une sous-légende.
+            {t("Glisse un groupe pour changer son ordre ou le déposer dans une sous-légende.")}
           </div>
         </div>
 
@@ -318,7 +320,7 @@ export function ExportLegendControls() {
           onClick={resetExportLegendConfig}
           className="text-xs text-slate-500 hover:text-slate-900"
         >
-          Réinitialiser
+          {t("Réinitialiser")}
         </button>
       </div>
 
@@ -327,7 +329,7 @@ export function ExportLegendControls() {
         onClick={addLegendSection}
         className="mb-3 w-full rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800 hover:bg-teal-100"
       >
-        + Ajouter une sous-légende
+        {t("+ Ajouter une sous-légende")}
       </button>
 
       <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
@@ -368,8 +370,8 @@ export function ExportLegendControls() {
                   className="min-w-0 max-w-[170px] rounded-md border border-transparent bg-transparent px-2 py-1 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-700 outline-none disabled:cursor-default hover:border-slate-200 hover:bg-white focus:border-teal-300 focus:bg-white focus:ring-2 focus:ring-teal-100"
                   title={
                     isDefaultSection
-                      ? "Section par défaut"
-                      : "Renommer cette sous-légende"
+                      ? t("Section par défaut")
+                      : t("Renommer cette sous-légende")
                   }
                 />
                 <div className="h-px flex-1 bg-slate-300" />
@@ -379,8 +381,8 @@ export function ExportLegendControls() {
                     type="button"
                     onClick={() => removeLegendSection(section)}
                     className="grid size-6 shrink-0 place-items-center rounded-full border border-rose-300 bg-white text-rose-600 hover:bg-rose-50"
-                    title="Supprimer cette sous-légende"
-                    aria-label="Supprimer cette sous-légende"
+                    title={t("Supprimer cette sous-légende")}
+                    aria-label={t("Supprimer cette sous-légende")}
                   >
                     <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
                       <path d="M4 4l8 8m0-8-8 8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -391,7 +393,7 @@ export function ExportLegendControls() {
 
               {sectionEntries.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-slate-300 bg-white/70 px-3 py-4 text-center text-[11px] text-slate-400">
-                  Dépose un groupe ici.
+                  {t("Dépose un groupe ici.")}
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -424,7 +426,7 @@ export function ExportLegendControls() {
                       >
                         <div className="mb-2 grid gap-1">
                           <label className="grid gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-500">
-                            Nom affiché dans la légende
+                            {t("Nom affiché dans la légende")}
                             <input
                               type="text"
                               value={entry.label}
@@ -436,14 +438,14 @@ export function ExportLegendControls() {
                               }
                               onPointerDown={(event) => event.stopPropagation()}
                               className="w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium normal-case tracking-normal text-slate-900 outline-none focus:border-teal-300 focus:ring-2 focus:ring-teal-100"
-                              title="Renommer ce groupe de légende"
+                              title={t("Renommer ce groupe de légende")}
                             />
                           </label>
 
                           {entry.count > 1 ? (
                             <div className="flex items-center gap-2 text-[10px] text-slate-500">
                               <span className="rounded-full bg-teal-50 px-1.5 py-0.5 text-teal-700">
-                                {entry.count} objets regroupés
+                                {entry.count} {t("objets regroupés")}
                               </span>
                             </div>
                           ) : null}
@@ -469,7 +471,7 @@ export function ExportLegendControls() {
                             type="button"
                             onClick={() => moveEntry(entry, "up")}
                             className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
-                            aria-label="Monter dans la légende"
+                            aria-label={t("Monter dans la légende")}
                           >
                             ↑
                           </button>
@@ -478,7 +480,7 @@ export function ExportLegendControls() {
                             type="button"
                             onClick={() => moveEntry(entry, "down")}
                             className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
-                            aria-label="Descendre dans la légende"
+                            aria-label={t("Descendre dans la légende")}
                           >
                             ↓
                           </button>
@@ -494,7 +496,7 @@ export function ExportLegendControls() {
       </div>
 
       <p className="mt-2 text-[10px] text-slate-500">
-        Masquer ici retire seulement l’entrée de la légende d’export. Les objets restent visibles sur la carte.
+        {t("Masquer ici retire seulement l’entrée de la légende d’export. Les objets restent visibles sur la carte.")}
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -372,6 +373,7 @@ export function GeoJsonLibraryBrowser({
   precisionMode,
   onPrecisionModeChange,
 }: GeoJsonLibraryBrowserProps) {
+  const { t, locale } = useLanguage();
   const runtime = useDromapProductRuntime();
   const libraryLocked =
     runtime.enabled && !runtime.capabilities.canUseGeoJsonLibrary;
@@ -470,7 +472,7 @@ export function GeoJsonLibraryBrowser({
 
       event.preventDefault();
       setHeavyWithoutWorkspacePrompt(null);
-      setStatus("Téléchargement annulé. Aucun GeoJSON n’a été téléchargé.");
+      setStatus(t("Téléchargement annulé. Aucun GeoJSON n’a été téléchargé."));
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -479,7 +481,7 @@ export function GeoJsonLibraryBrowser({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [heavyWithoutWorkspacePrompt]);
+  }, [t, heavyWithoutWorkspacePrompt]);
 
   async function fetchTextWithTimeout(
     url: string,
@@ -604,14 +606,14 @@ export function GeoJsonLibraryBrowser({
     sourceAttribution: string;
     sourceVersion: string;
   }) {
-    setStatus(`Téléchargement de « ${options.title} »...`);
+    setStatus(t("Téléchargement de « {0} »...", options.title));
 
     const downloadedText = await fetchTextWithTimeout(
       options.downloadUrl,
       180_000,
       "La source GeoJSON",
     );
-    setStatus(`Analyse de « ${options.title} » et préparation du calque…`);
+    setStatus(t("Analyse de « {0} » et préparation du calque…", options.title));
     await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
     const filtered = filterGeoJsonTextToWorkspace(downloadedText, workspaceBounds);
 
@@ -640,7 +642,7 @@ export function GeoJsonLibraryBrowser({
 
   function dismissPendingLayer() {
     setPendingLayer(null);
-    setStatus("Le calque téléchargé n’a pas été ajouté à la carte.");
+    setStatus(t("Le calque téléchargé n’a pas été ajouté à la carte."));
   }
 
   function confirmPendingLayer() {
@@ -649,7 +651,7 @@ export function GeoJsonLibraryBrowser({
     if (useEditorGeoJsonLayersStore.getState().geoJsonLayers.some(
       (layer) => layer.catalogDatasetId === pendingLayer.catalogDatasetId,
     )) {
-      setStatus(`« ${pendingLayer.name} » est déjà présent sur la carte.`);
+      setStatus(t("« {0} » est déjà présent sur la carte.", pendingLayer.name));
       return;
     }
 
@@ -660,7 +662,7 @@ export function GeoJsonLibraryBrowser({
       requestMapFitToBounds(pendingLayer.bounds);
     }
 
-    setStatus(`« ${pendingLayer.name} » a été ajouté à la carte.`);
+    setStatus(t("« {0} » a été ajouté à la carte.", pendingLayer.name));
   }
 
   async function handleAddCatalogDataset(entry: DromapGeoJsonCatalogEntry) {
@@ -671,7 +673,7 @@ export function GeoJsonLibraryBrowser({
     if (entry.heavy && confirmedHeavyDatasetId !== entry.id) {
       setConfirmedHeavyDatasetId(entry.id);
       setStatus(
-        `« ${entry.title} » est indiqué comme lourd. Aucun fichier n’a encore été téléchargé. Reclique sur Confirmer le téléchargement pour l’ajouter, de préférence avec la précision Légère.`,
+        t("« {0} » est indiqué comme lourd. Aucun fichier n’a encore été téléchargé. Reclique sur Confirmer le téléchargement pour l’ajouter, de préférence avec la précision Légère.", entry.title),
       );
       return;
     }
@@ -687,7 +689,7 @@ export function GeoJsonLibraryBrowser({
         title: entry.title,
       });
       setStatus(
-        `« ${entry.title} » est lourd et aucune zone de travail n’est validée. Tu peux sélectionner une zone pour ne conserver que les entités utiles, ou télécharger quand même l’ensemble.`,
+        t("« {0} » est lourd et aucune zone de travail n’est validée. Tu peux sélectionner une zone pour ne conserver que les entités utiles, ou télécharger quand même l’ensemble.", entry.title),
       );
       return;
     }
@@ -712,7 +714,7 @@ export function GeoJsonLibraryBrowser({
         error instanceof Error
           ? error.message
           : "Le jeu de données n’a pas pu être téléchargé.";
-      setStatus(`Import impossible pour « ${entry.title} » : ${message}`);
+      setStatus(t("Import impossible pour « {0} » : {1}", entry.title, message));
     } finally {
       setLoadingDatasetId(null);
     }
@@ -777,10 +779,10 @@ export function GeoJsonLibraryBrowser({
         setHeavyWithoutWorkspacePrompt({
           datasetId: geoBoundariesDatasetId,
           kind: "geoboundaries",
-          title: `${selectedGeoBoundariesCountry.label} — ${geoBoundariesAdmLevel}`,
+          title: `${t(selectedGeoBoundariesCountry.label)} — ${geoBoundariesAdmLevel}`,
         });
         setStatus(
-          `${selectedGeoBoundariesCountry.label} ${geoBoundariesAdmLevel} est lourd et aucune zone de travail n’est validée. Sélectionner une zone permet de ne conserver que les entités utiles.`,
+          t("{0} {1} est lourd et aucune zone de travail n’est validée. Sélectionner une zone permet de ne conserver que les entités utiles.", selectedGeoBoundariesCountry.label, geoBoundariesAdmLevel),
         );
         return;
       }
@@ -795,7 +797,7 @@ export function GeoJsonLibraryBrowser({
           error instanceof Error
             ? error.message
             : "Le jeu geoBoundaries n’a pas pu être téléchargé.";
-        setStatus(`Import geoBoundaries impossible : ${message}`);
+        setStatus(t("Import geoBoundaries impossible : {0}", message));
       } finally {
         setLoadingDatasetId(null);
       }
@@ -815,7 +817,7 @@ export function GeoJsonLibraryBrowser({
       setLoadingDatasetId(geoBoundariesDatasetId);
       setPendingGeoBoundariesDownload(null);
       setStatus(
-        `Vérification de la disponibilité de ${selectedGeoBoundariesCountry.label} ${geoBoundariesAdmLevel}. Aucun GeoJSON n’est encore téléchargé.`,
+        t("Vérification de la disponibilité de {0} {1}. Aucun GeoJSON n’est encore téléchargé.", selectedGeoBoundariesCountry.label, geoBoundariesAdmLevel),
       );
 
       const availability =
@@ -829,7 +831,7 @@ export function GeoJsonLibraryBrowser({
 
       if (!availability.ok) {
         setStatus(
-          `${selectedGeoBoundariesCountry.label} ${geoBoundariesAdmLevel} indisponible. ${availability.message} Aucun GeoJSON n’a été téléchargé.`,
+          t("{0} {1} indisponible. {2} Aucun GeoJSON n’a été téléchargé.", selectedGeoBoundariesCountry.label, geoBoundariesAdmLevel, availability.message),
         );
         return;
       }
@@ -860,7 +862,7 @@ export function GeoJsonLibraryBrowser({
       if (isGeoBoundariesMetadataHeavy(metadata, geoBoundariesGeometryMode)) {
         setPendingGeoBoundariesDownload(pending);
         setStatus(
-          `${selectedGeoBoundariesCountry.label} ${geoBoundariesAdmLevel} est disponible : ${formatGeoBoundariesUnitCount(metadata.admUnitCount)}. Le GeoJSON n’a pas été téléchargé. Confirme le chargement pour continuer.`,
+          t("{0} {1} est disponible : {2}. Le GeoJSON n’a pas été téléchargé. Confirme le chargement pour continuer.", selectedGeoBoundariesCountry.label, geoBoundariesAdmLevel, formatGeoBoundariesUnitCount(metadata.admUnitCount)),
         );
       } else {
         await downloadPreparedGeoBoundaries(pending);
@@ -873,7 +875,7 @@ export function GeoJsonLibraryBrowser({
           : error instanceof Error
             ? error.message
             : "Le niveau demandé n’a pas pu être vérifié.";
-      setStatus(`Import geoBoundaries impossible : ${message}`);
+      setStatus(t("Import geoBoundaries impossible : {0}", message));
     } finally {
       setLoadingDatasetId(null);
     }
@@ -888,26 +890,24 @@ export function GeoJsonLibraryBrowser({
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold text-slate-950">
-              Bibliothèque de données GeoJSON
+              {t("Bibliothèque de données GeoJSON")}
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-slate-600">
-              La bibliothèque DroMap de jeux GeoJSON prêts à l’emploi est
-              disponible après création d’un compte. L’import d’un fichier
-              GeoJSON depuis ton ordinateur reste disponible séparément.
+              {t("La bibliothèque DroMap de jeux GeoJSON prêts à l’emploi est disponible après création d’un compte. L’import d’un fichier GeoJSON depuis ton ordinateur reste disponible séparément.")}
             </p>
             <button
               type="button"
               onClick={() =>
                 runtime.requestRestriction({
-                  title: "Bibliothèque GeoJSON réservée aux comptes DroMap",
+                  title: t("Bibliothèque GeoJSON réservée aux comptes DroMap"),
                   description:
-                    "Crée un compte gratuit pour accéder à la bibliothèque de données GeoJSON DroMap. Ton projet actuel reste conservé.",
+                    t("Crée un compte gratuit pour accéder à la bibliothèque de données GeoJSON DroMap. Ton projet actuel reste conservé."),
                 })
               }
               className="mt-3 inline-flex items-center gap-2 rounded-xl border border-teal-300 bg-teal-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-teal-500"
             >
               <LockIcon className="h-3.5 w-3.5" />
-              Créer un compte pour accéder à la bibliothèque
+              {t("Créer un compte pour accéder à la bibliothèque")}
             </button>
           </div>
         </div>
@@ -928,14 +928,14 @@ export function GeoJsonLibraryBrowser({
             <div className="mt-1.5">
               <progress
                 className="block h-2 w-full accent-teal-600"
-                aria-label="Progression du téléchargement GeoJSON"
+                aria-label={t("Progression du téléchargement GeoJSON")}
                 value={downloadPercent}
                 max={100}
               />
               {downloadPercent !== undefined ? (
                 <p className="mt-1 tabular-nums">{downloadPercent} %</p>
               ) : transferProgress && transferProgress.receivedBytes > 0 ? (
-                <p className="mt-1 tabular-nums">{formatReceivedBytes(transferProgress.receivedBytes)} reçus</p>
+                <p className="mt-1 tabular-nums">{formatReceivedBytes(transferProgress.receivedBytes)} {t("reçus")}</p>
               ) : null}
             </div>
           ) : null}
@@ -945,18 +945,16 @@ export function GeoJsonLibraryBrowser({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-slate-950">
-              Bibliothèque de données GeoJSON
+              {t("Bibliothèque de données GeoJSON")}
             </h3>
           </div>
           <p className="mt-1 text-sm leading-relaxed text-slate-600">
-            Recherche un jeu prêt à l’emploi ou choisis les limites administratives
-            d’un pays. Les fichiers restent chez leurs fournisseurs jusqu’à ce que
-            tu demandes explicitement leur ajout.
+            {t("Recherche un jeu prêt à l’emploi ou choisis les limites administratives d’un pays. Les fichiers restent chez leurs fournisseurs jusqu’à ce que tu demandes explicitement leur ajout.")}
           </p>
         </div>
 
         <label className="shrink-0 text-xs font-semibold text-teal-900">
-          Précision d’import
+          {t("Précision d’import")}
           <select
             value={precisionMode}
             onChange={(event: ChangeEvent<HTMLSelectElement>) =>
@@ -968,7 +966,7 @@ export function GeoJsonLibraryBrowser({
           >
             {PRECISION_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(option.label)}
               </option>
             ))}
           </select>
@@ -976,21 +974,17 @@ export function GeoJsonLibraryBrowser({
       </div>
 
       <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs leading-relaxed text-emerald-950">
-        <strong>Aucun téléchargement automatique.</strong> DroMap embarque seulement
-        le petit catalogue de noms, descriptions et liens. Un fichier GeoJSON est
-        récupéré depuis sa source uniquement après un clic sur Ajouter à la carte.
+        <strong>{t("Aucun téléchargement automatique.")}</strong> {t("DroMap embarque seulement le petit catalogue de noms, descriptions et liens. Un fichier GeoJSON est récupéré depuis sa source uniquement après un clic sur Ajouter à la carte.")}
       </div>
 
       <section className="mt-4 rounded-2xl border border-sky-200 bg-sky-50/70 p-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h4 className="text-sm font-semibold text-slate-950">
-              Limites administratives par pays
+              {t("Limites administratives par pays")}
             </h4>
             <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">
-              Accès à la collection ouverte geoBoundaries. Choisis un pays ou
-              territoire et un niveau ADM. DroMap vérifie d’abord les métadonnées,
-              puis télécharge la géométrie seulement après ton action.
+              {t("Accès à la collection ouverte geoBoundaries. Choisis un pays ou territoire et un niveau ADM. DroMap vérifie d’abord les métadonnées, puis télécharge la géométrie seulement après ton action.")}
             </p>
           </div>
           <a
@@ -999,13 +993,13 @@ export function GeoJsonLibraryBrowser({
             rel="noreferrer"
             className="text-xs font-semibold text-sky-700 underline decoration-sky-300 underline-offset-2 hover:text-sky-900"
           >
-            Source geoBoundaries
+            {t("Source geoBoundaries")}
           </a>
         </div>
 
         <div className="mt-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
           <label className="text-xs font-semibold text-slate-700">
-            Pays ou territoire
+            {t("Pays ou territoire")}
             <select
               value={geoBoundariesCountryIso3}
               onChange={(event: ChangeEvent<HTMLSelectElement>) => {
@@ -1024,7 +1018,7 @@ export function GeoJsonLibraryBrowser({
           </label>
 
           <label className="text-xs font-semibold text-slate-700">
-            Niveau administratif
+            {t("Niveau administratif")}
             <select
               value={geoBoundariesAdmLevel}
               onChange={(event: ChangeEvent<HTMLSelectElement>) => {
@@ -1046,8 +1040,8 @@ export function GeoJsonLibraryBrowser({
                     value={option.value}
                     disabled={isVerifiedUnavailable}
                   >
-                    {option.label}
-                    {isVerifiedUnavailable ? " — indisponible" : ""}
+                    {t(option.label)}
+                    {isVerifiedUnavailable ? t("— indisponible") : ""}
                   </option>
                 );
               })}
@@ -1055,7 +1049,7 @@ export function GeoJsonLibraryBrowser({
           </label>
 
           <label className="text-xs font-semibold text-slate-700">
-            Géométrie distante
+            {t("Géométrie distante")}
             <select
               value={geoBoundariesGeometryMode}
               onChange={(event: ChangeEvent<HTMLSelectElement>) => {
@@ -1066,29 +1060,29 @@ export function GeoJsonLibraryBrowser({
               }}
               className="mt-1 block w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
             >
-              <option value="simplified">Simplifiée — conseillée</option>
-              <option value="original">Originale — potentiellement très lourde</option>
+              <option value="simplified">{t("Simplifiée — conseillée")}</option>
+              <option value="original">{t("Originale — potentiellement très lourde")}</option>
             </select>
           </label>
         </div>
 
         {verifiedGeoBoundariesLevels !== null ? (
           <p className="mt-2 text-[11px] font-medium text-sky-800">
-            Niveaux confirmés pour {selectedGeoBoundariesCountry.label} :{" "}
+            {t("Niveaux confirmés pour")} {t(selectedGeoBoundariesCountry.label)} :{" "}
             {verifiedGeoBoundariesLevels.length > 0
               ? verifiedGeoBoundariesLevels.join(", ")
-              : "aucun niveau gbOpen disponible"}
+              : t("aucun niveau gbOpen disponible")}
           </p>
         ) : null}
 
         {pendingGeoBoundariesDownload ? (
           <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-950">
-            <strong>Confirmation nécessaire :</strong>{" "}
+            <strong>{t("Confirmation nécessaire :")}</strong>{" "}
             {pendingGeoBoundariesDownload.countryLabel}{" "}
             {pendingGeoBoundariesDownload.metadata.boundaryType} contient {" "}
             {formatGeoBoundariesUnitCount(
               pendingGeoBoundariesDownload.metadata.admUnitCount,
-            )}. Le fichier GeoJSON n’a pas encore été téléchargé.
+            )}{t(". Le fichier GeoJSON n’a pas encore été téléchargé.")}
           </div>
         ) : null}
 
@@ -1101,15 +1095,15 @@ export function GeoJsonLibraryBrowser({
           className="mt-3 w-full rounded-xl bg-sky-700 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-slate-300"
         >
           {isGeoBoundariesAlreadyApplied
-            ? "Ce niveau est déjà présent sur la carte"
+            ? t("Ce niveau est déjà présent sur la carte")
             : loadingDatasetId === geoBoundariesDatasetId
-              ? "Traitement en cours..."
+              ? t("Traitement en cours...")
               : pendingGeoBoundariesDownload?.datasetId ===
                     geoBoundariesDatasetId &&
                   pendingGeoBoundariesDownload.geometryMode ===
                     geoBoundariesGeometryMode
-                ? "Confirmer le téléchargement et ajouter"
-                : "Vérifier la disponibilité puis ajouter"}
+                ? t("Confirmer le téléchargement et ajouter")
+                : t("Vérifier la disponibilité puis ajouter")}
         </button>
       </section>
 
@@ -1117,20 +1111,20 @@ export function GeoJsonLibraryBrowser({
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h4 className="text-sm font-semibold text-slate-950">
-              Catalogue thématique prêt à l’emploi
+              {t("Catalogue thématique prêt à l’emploi")}
             </h4>
             <p className="mt-1 text-xs text-slate-500">
-              {DROMAP_GEOJSON_CATALOG.length} références distantes Natural Earth et France.
+              {DROMAP_GEOJSON_CATALOG.length} {t("références distantes Natural Earth et France.")}
             </p>
           </div>
           <span className="text-[11px] text-slate-500">
-            Les sources et licences sont conservées dans chaque calque.
+            {t("Les sources et licences sont conservées dans chaque calque.")}
           </span>
         </div>
 
         <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_15rem]">
           <label className="relative block">
-            <span className="sr-only">Rechercher dans la bibliothèque</span>
+            <span className="sr-only">{t("Rechercher dans la bibliothèque")}</span>
             <input
               type="search"
               value={searchQuery}
@@ -1138,13 +1132,13 @@ export function GeoJsonLibraryBrowser({
                 setSearchQuery(event.target.value);
                 setVisibleCatalogCount(CATALOG_PAGE_SIZE);
               }}
-              placeholder="Rechercher : pays, provinces, glaciers, bathymétrie..."
+              placeholder={t("Rechercher : pays, provinces, glaciers, bathymétrie...")}
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
             />
           </label>
 
           <label>
-            <span className="sr-only">Filtrer par catégorie</span>
+            <span className="sr-only">{t("Filtrer par catégorie")}</span>
             <select
               value={categoryFilter}
               onChange={(event: ChangeEvent<HTMLSelectElement>) => {
@@ -1155,7 +1149,7 @@ export function GeoJsonLibraryBrowser({
             >
               {DROMAP_GEOJSON_CATALOG_CATEGORIES.map((category) => (
                 <option key={category.value} value={category.value}>
-                  {category.label}
+                  {t(category.label)}
                 </option>
               ))}
             </select>
@@ -1164,16 +1158,16 @@ export function GeoJsonLibraryBrowser({
 
         <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-slate-500">
           <span>
-            {filteredEntries.length} jeu{filteredEntries.length > 1 ? "x" : ""} de données correspondant
+            {filteredEntries.length} jeu{filteredEntries.length > 1 ? "x" : ""} {t("de données correspondant")}
           </span>
           <span>
-            {Math.min(visibleEntries.length, filteredEntries.length)} affiché{visibleEntries.length > 1 ? "s" : ""}
+            {Math.min(visibleEntries.length, filteredEntries.length)} {t("affiché")}{visibleEntries.length > 1 ? "s" : ""}
           </span>
         </div>
 
         {filteredEntries.length === 0 ? (
           <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-            Aucun jeu ne correspond à cette recherche.
+            {t("Aucun jeu ne correspond à cette recherche.")}
           </div>
         ) : (
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
@@ -1193,7 +1187,7 @@ export function GeoJsonLibraryBrowser({
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h5 className="font-semibold leading-snug text-slate-950">
-                        {entry.title}
+                        {t(entry.title)}
                       </h5>
                       <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-semibold">
                         <span className="rounded-full bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200">
@@ -1209,25 +1203,25 @@ export function GeoJsonLibraryBrowser({
                           {entry.sizeLabel}
                         </span>
                         <span className="rounded-full bg-teal-50 px-2 py-0.5 text-teal-700 ring-1 ring-teal-100">
-                          conseillé : {getPrecisionLabel(entry.recommendedPrecision)}
+                          {t("conseillé :")} {getPrecisionLabel(entry.recommendedPrecision)}
                         </span>
                       </div>
                     </div>
 
                     {isApplied ? (
                       <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700">
-                        Déjà ajouté
+                        {t("Déjà ajouté")}
                       </span>
                     ) : null}
                   </div>
 
                   <p className="mt-3 text-xs leading-relaxed text-slate-600">
-                    {entry.description}
+                    {t(entry.description)}
                   </p>
 
                   <div className="mt-3 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] leading-relaxed text-slate-600">
                     <div>
-                      <span className="font-semibold text-slate-800">Source :</span>{" "}
+                      <span className="font-semibold text-slate-800">{t("Source :")}</span>{" "}
                       <a
                         href={entry.sourceUrl}
                         target="_blank"
@@ -1238,7 +1232,7 @@ export function GeoJsonLibraryBrowser({
                       </a>
                     </div>
                     <div>
-                      <span className="font-semibold text-slate-800">Licence :</span>{" "}
+                      <span className="font-semibold text-slate-800">{t("Licence :")}</span>{" "}
                       {entry.sourceLicense}
                     </div>
                     <div>{entry.versionLabel}</div>
@@ -1255,14 +1249,14 @@ export function GeoJsonLibraryBrowser({
                     }`}
                   >
                     {isApplied
-                      ? "Présent sur la carte"
+                      ? t("Présent sur la carte")
                       : isLoading
-                        ? "Téléchargement..."
+                        ? t("Téléchargement...")
                         : entry.heavy && confirmedHeavyDatasetId === entry.id
-                          ? "Confirmer le téléchargement"
+                          ? t("Confirmer le téléchargement")
                           : needsHeavyConfirmation
-                            ? "Ajouter à la carte"
-                            : "Ajouter à la carte"}
+                            ? t("Ajouter à la carte")
+                            : t("Ajouter à la carte")}
                   </button>
                 </article>
               );
@@ -1278,7 +1272,7 @@ export function GeoJsonLibraryBrowser({
             }
             className="mt-3 w-full rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-bold text-teal-800 transition hover:bg-teal-100"
           >
-            Afficher {Math.min(CATALOG_PAGE_SIZE, filteredEntries.length - visibleEntries.length)} jeu{filteredEntries.length - visibleEntries.length > 1 ? "x" : ""} supplémentaire{filteredEntries.length - visibleEntries.length > 1 ? "s" : ""}
+            {t("Afficher")} {Math.min(CATALOG_PAGE_SIZE, filteredEntries.length - visibleEntries.length)} jeu{filteredEntries.length - visibleEntries.length > 1 ? "x" : ""} {t("supplémentaire")}{filteredEntries.length - visibleEntries.length > 1 ? "s" : ""}
           </button>
         ) : null}
       </div>
@@ -1300,13 +1294,13 @@ export function GeoJsonLibraryBrowser({
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-700">
-                        Import GeoJSON lourd
+                        {t("Import GeoJSON lourd")}
                       </p>
                       <h3
                         id="dromap-heavy-geojson-title"
                         className="mt-1 text-lg font-semibold text-slate-950"
                       >
-                        Sélectionner une zone de travail ?
+                        {t("Sélectionner une zone de travail ?")}
                       </h3>
                     </div>
                     <button
@@ -1314,11 +1308,11 @@ export function GeoJsonLibraryBrowser({
                       onClick={() => {
                         setHeavyWithoutWorkspacePrompt(null);
                         setStatus(
-                          "Téléchargement annulé. Aucun GeoJSON n’a été téléchargé.",
+                          t("Téléchargement annulé. Aucun GeoJSON n’a été téléchargé."),
                         );
                       }}
                       className="rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-amber-100"
-                      aria-label="Fermer"
+                      aria-label={t("Fermer")}
                     >
                       ×
                     </button>
@@ -1330,16 +1324,13 @@ export function GeoJsonLibraryBrowser({
                     <strong className="text-slate-950">
                       {heavyWithoutWorkspacePrompt.title}
                     </strong>{" "}
-                    est un jeu volumineux. Aucune zone de travail n’est actuellement
-                    validée.
+                    {t("est un jeu volumineux. Aucune zone de travail n’est actuellement validée.")}
                   </p>
                   <p className="mt-3">
-                    En sélectionnant d’abord une zone, DroMap ne conservera que les
-                    entités qui la croisent. Cela réduit fortement la mémoire utilisée
-                    et améliore la fluidité.
+                    {t("En sélectionnant d’abord une zone, DroMap ne conservera que les entités qui la croisent. Cela réduit fortement la mémoire utilisée et améliore la fluidité.")}
                   </p>
                   <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                    Aucun GeoJSON lourd n’a encore été téléchargé.
+                    {t("Aucun GeoJSON lourd n’a encore été téléchargé.")}
                   </p>
                 </div>
 
@@ -1349,12 +1340,12 @@ export function GeoJsonLibraryBrowser({
                     onClick={() => {
                       setHeavyWithoutWorkspacePrompt(null);
                       setStatus(
-                        "Téléchargement annulé. Aucun GeoJSON n’a été téléchargé.",
+                        t("Téléchargement annulé. Aucun GeoJSON n’a été téléchargé."),
                       );
                     }}
                     className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
                   >
-                    Annuler
+                    {t("Annuler")}
                   </button>
                   <button
                     type="button"
@@ -1379,7 +1370,7 @@ export function GeoJsonLibraryBrowser({
                     }}
                     className="rounded-xl border border-amber-400 bg-white px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100"
                   >
-                    Télécharger quand même
+                    {t("Télécharger quand même")}
                   </button>
                   <button
                     type="button"
@@ -1391,7 +1382,7 @@ export function GeoJsonLibraryBrowser({
                     }}
                     className="rounded-xl bg-amber-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-amber-600"
                   >
-                    Sélectionner une zone
+                    {t("Sélectionner une zone")}
                   </button>
                 </footer>
               </section>
@@ -1403,7 +1394,7 @@ export function GeoJsonLibraryBrowser({
       {pendingLayer ? (
         <DromapDialog
           open
-          title="Téléchargement terminé"
+          title={t("Téléchargement terminé")}
           onClose={dismissPendingLayer}
           footer={(
             <>
@@ -1412,22 +1403,22 @@ export function GeoJsonLibraryBrowser({
                 onClick={dismissPendingLayer}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
               >
-                Ne pas ajouter
+                {t("Ne pas ajouter")}
               </button>
               <button
                 type="button"
                 onClick={confirmPendingLayer}
                 className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800"
               >
-                Ajouter à la carte
+                {t("Ajouter à la carte")}
               </button>
             </>
           )}
         >
           <p className="break-words text-sm text-slate-700">
-            Le calque « {pendingLayer.name} » contient{" "}
-            <strong>{pendingLayer.featureCount.toLocaleString("fr-FR")} élément{pendingLayer.featureCount > 1 ? "s" : ""}</strong>
-            {workspaceBounds ? ` retenu${pendingLayer.featureCount > 1 ? "s" : ""} dans la zone de travail` : ""}.
+            {t("Le calque «")} {pendingLayer.name} {t("» contient")}{" "}
+            <strong>{pendingLayer.featureCount.toLocaleString(locale)} {t("élément")}{pendingLayer.featureCount > 1 ? "s" : ""}</strong>
+            {workspaceBounds ? t(" retenu{0} dans la zone de travail", pendingLayer.featureCount > 1 ? "s" : "") : ""}.
           </p>
         </DromapDialog>
       ) : null}

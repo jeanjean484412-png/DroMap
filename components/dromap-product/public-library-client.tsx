@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
@@ -7,14 +8,6 @@ import { DromapProductBootstrap } from "./product-bootstrap";
 import { DromapProductShell } from "./product-shell";
 import { DromapEmptyState } from "@/components/dromap-ui/empty-state";
 import { getDromapPublicationAccessLabel, type DromapPublicPublication } from "@/lib/dromap/publications";
-
-function formatDate(value: string) {
-  try {
-    return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value));
-  } catch {
-    return value;
-  }
-}
 
 function usePublicLibraryPublications() {
   const [publications, setPublications] = useState<DromapPublicPublication[]>([]);
@@ -54,6 +47,7 @@ function PublicLibraryContent({
   loading,
   error,
 }: ReturnType<typeof usePublicLibraryPublications>) {
+  const { t, formatDate } = useLanguage();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"recent" | "title">("recent");
 
@@ -79,35 +73,35 @@ function PublicLibraryContent({
 
   return (
     <DromapProductShell
-      title="Cartes publiques"
-      description="Parcours librement les cartes publiées par la communauté DroMap."
+      title={t("Cartes publiques")}
+      description={t("Parcours librement les cartes publiées par la communauté DroMap.")}
     >
       <div className="mx-auto max-w-7xl">
         <div className="mb-6 rounded-2xl border border-teal-200 bg-teal-50 px-5 py-4 text-sm leading-6 text-teal-950">
-          <strong className="block font-black">Bibliothèque publique DroMap</strong>
-          Tout le monde peut consulter les cartes gratuitement. Chaque créateur choisit ensuite si sa carte reste en lecture seule, peut être exportée, ou peut aussi être copiée et modifiée.
+          <strong className="block font-black">{t("Bibliothèque publique DroMap")}</strong>
+          {t("Tout le monde peut consulter les cartes gratuitement. Chaque créateur choisit ensuite si sa carte reste en lecture seule, peut être exportée, ou peut aussi être copiée et modifiée.")}
         </div>
 
         <div className="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <label className="min-w-[16rem] flex-1 text-sm font-semibold text-slate-800">
-            Rechercher
+            {t("Rechercher")}
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Titre, créateur, mot-clé…"
+              placeholder={t("Titre, créateur, mot-clé…")}
               className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
             />
           </label>
           <label className="text-sm font-semibold text-slate-800">
-            Trier par
+            {t("Trier par")}
             <select
               value={sort}
               onChange={(event) => setSort(event.target.value === "title" ? "title" : "recent")}
               className="mt-2 block rounded-xl border border-slate-300 bg-white px-3 py-2.5 font-normal outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
             >
-              <option value="recent">Plus récentes</option>
-              <option value="title">Titre</option>
+              <option value="recent">{t("Plus récentes")}</option>
+              <option value="title">{t("Titre")}</option>
             </select>
           </label>
         </div>
@@ -129,8 +123,8 @@ function PublicLibraryContent({
           <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-900">{error}</div>
         ) : visible.length === 0 ? (
           <DromapEmptyState
-            title={publications.length === 0 ? "Aucune carte publique pour le moment" : "Aucun résultat"}
-            description={publications.length === 0 ? "Les premières cartes publiées apparaîtront ici." : "Essaie un autre terme de recherche."}
+            title={publications.length === 0 ? t("Aucune carte publique pour le moment") : t("Aucun résultat")}
+            description={publications.length === 0 ? t("Les premières cartes publiées apparaîtront ici.") : t("Essaie un autre terme de recherche.")}
             icon="◎"
           />
         ) : (
@@ -145,7 +139,7 @@ function PublicLibraryContent({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={publication.thumbnailDataUrl}
-                    alt={`Aperçu de ${publication.title}`}
+                    alt={t("Aperçu de {0}", publication.title)}
                     draggable={false}
                     loading="lazy"
                     decoding="async"
@@ -153,7 +147,7 @@ function PublicLibraryContent({
                     onContextMenu={(event) => event.preventDefault()}
                   />
                   <div className="absolute left-3 top-3 rounded-full border border-white/70 bg-slate-950/75 px-2.5 py-1 text-[11px] font-black text-white">
-                    Publique
+                    {t("Publique")}
                   </div>
                   <div className="absolute bottom-3 right-3 rounded-full border border-white/70 bg-white px-2.5 py-1 text-[10px] font-black text-slate-800 shadow-sm">
                     {getDromapPublicationAccessLabel(publication.accessMode)}
@@ -162,7 +156,7 @@ function PublicLibraryContent({
                 <div className="p-4">
                   <h2 className="line-clamp-2 font-black text-slate-950">{publication.title}</h2>
                   <div className="mt-1 text-xs text-slate-500">
-                    {publication.authorName ? `${publication.authorName} · ` : ""}publiée le {formatDate(publication.publishedAt)}
+                    {publication.authorName ? `${publication.authorName} · ` : ""}{t("publiée le")} {formatDate(publication.publishedAt, { dateStyle: "medium" })}
                   </div>
                   {publication.description ? (
                     <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">{publication.description}</p>

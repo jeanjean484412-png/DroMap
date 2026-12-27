@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: "/:lang(fr|en)/accueil", destination: "/:lang", permanent: true },
       {
         source: "/editor/test",
         destination: "/editor",

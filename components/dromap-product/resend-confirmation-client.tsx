@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -8,6 +9,7 @@ import { resendDromapSignupConfirmation } from "@/lib/dromap/account";
 import { DromapAuthShell } from "./auth-shell";
 
 export function DromapResendConfirmationClient() {
+  const { language, messages: { auth, signup } } = useLanguage();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -18,14 +20,14 @@ export function DromapResendConfirmationClient() {
     setLoading(true);
     setError(null);
     try {
-      const result = await resendDromapSignupConfirmation(email);
+      const result = await resendDromapSignupConfirmation(email, language);
       if (!result.ok) {
-        setError(result.error ?? "Envoi impossible pour le moment.");
+        setError(language === "en" ? auth.sendFailed : result.error ?? auth.sendFailed);
         return;
       }
       setSent(true);
     } catch {
-      setError("Envoi impossible pour le moment. Réessaie plus tard.");
+      setError(auth.sendFailed);
     } finally {
       setLoading(false);
     }
@@ -33,23 +35,24 @@ export function DromapResendConfirmationClient() {
 
   return (
     <DromapAuthShell
-      title="Renvoyer l’e-mail de confirmation"
-      description="Indique l’adresse utilisée lors de ton inscription pour recevoir un nouveau lien de confirmation."
+      language={language}
+      title={auth.resendTitle}
+      description={auth.resendIntro}
     >
       {sent ? (
         <div className="space-y-4">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-900">
-            Si cette adresse correspond à un compte en attente, un nouveau lien de confirmation a été demandé. Vérifie aussi les courriers indésirables.
+            {auth.resendSent}
           </div>
-          <Link href="/login" className="inline-flex w-full justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">
-            Retour à la connexion
+          <Link href={`/${language}/login`} className="inline-flex w-full justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">
+            {auth.back}
           </Link>
         </div>
       ) : (
         <form className="space-y-4" onSubmit={submit}>
-          {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div> : null}
+          {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div> : null}
           <label className="block text-sm font-semibold text-slate-800">
-            Adresse e-mail
+            {signup.email}
             <input
               type="email"
               autoComplete="email"
@@ -60,10 +63,10 @@ export function DromapResendConfirmationClient() {
             />
           </label>
           <DromapButton type="submit" variant="primary" fullWidth disabled={loading}>
-            {loading ? "Envoi…" : "Renvoyer le lien"}
+            {loading ? auth.sending : auth.resend}
           </DromapButton>
-          <Link href="/login" className="block text-center text-sm font-semibold text-teal-700 hover:text-teal-600">
-            Retour à la connexion
+          <Link href={`/${language}/login`} className="block text-center text-sm font-semibold text-teal-700 hover:text-teal-600">
+            {auth.back}
           </Link>
         </form>
       )}

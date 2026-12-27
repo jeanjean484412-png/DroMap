@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import type { DroMapMarkerBuiltinSymbol, DroMapMarkerSymbol } from "@/lib/dromap/feature";
 import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getLibraryMarkerColor, isNatoLibrarySymbol, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
 import { useEditorCustomMarkersStore } from "@/stores/editor-custom-markers";
@@ -101,6 +102,7 @@ export function MarkerSymbolLibraryGrid({
   onSelect: (id: DroMapMarkerBuiltinSymbol) => void;
   defaultStrokeWidth: number;
 }) {
+  const { t } = useLanguage();
   return (
     <>
       {groups.map(({ category, options }) => {
@@ -111,7 +113,7 @@ export function MarkerSymbolLibraryGrid({
             className="scroll-mt-3 space-y-2"
           >
             <h3 className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
-              {category.label}
+              {t(category.label)}
             </h3>
 
             <div className="grid grid-cols-4 gap-2">
@@ -130,7 +132,7 @@ export function MarkerSymbolLibraryGrid({
                         ? "border-blue-500 bg-blue-50 text-blue-700"
                         : "border-neutral-200 bg-white text-neutral-700",
                     ].join(" ")}
-                    title={option.label}
+                    title={t(option.label)}
                   >
                     <span className={motionStyles.libraryIcon}>
                       <MarkerSymbolPreview
@@ -143,7 +145,7 @@ export function MarkerSymbolLibraryGrid({
                       />
                     </span>
                     <span className="line-clamp-2 text-[10px] leading-tight">
-                      {option.label}
+                      {t(option.label)}
                     </span>
                   </button>
                 );

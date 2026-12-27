@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { DromapAiAssistantIcon } from "@/components/dromap-product/ai-assistant-icon";
 import { MapDockButton } from "./map-dock-button";
 
@@ -348,6 +349,7 @@ export function DroMapAiPanel({
   initiallyOpen = false,
   initialZIndex,
 }: DroMapAiPanelProps = {}) {
+  const { t } = useLanguage();
   const {
     enabled: productRuntimeEnabled,
     projectId: productProjectId,
@@ -887,11 +889,11 @@ export function DroMapAiPanel({
       cancelPreview();
     }
     if (!workspaceMode) {
-      setError("Choisis d'abord le mode de sélection de la zone.");
+      setError(t("Choisis d'abord le mode de sélection de la zone."));
       return;
     }
     if (workspaceMode === "manual" && !workspaceValidated) {
-      setError("Sélectionne puis valide la zone de travail manuelle.");
+      setError(t("Sélectionne puis valide la zone de travail manuelle."));
       return;
     }
 
@@ -1667,7 +1669,7 @@ Routes validées. Voici la suite du plan.`,
     if (!result) {
       setPreviewResult(null);
       setIsOpen(true);
-      setError("L'aperçu temporaire n'est plus disponible.");
+      setError(t("L'aperçu temporaire n'est plus disponible."));
       return;
     }
 
@@ -1688,7 +1690,7 @@ Routes validées. Voici la suite du plan.`,
     if (executionResult || isApplying ) return;
     const dependents = plan ? getAiPlanDependents(plan, command.id) : [];
     if (dependents.length) {
-      setError(`Cette étape est utilisée par ${dependents.length} étape${dependents.length > 1 ? "s" : ""} suivante${dependents.length > 1 ? "s" : ""}. Ajuste-les avant de la supprimer.`);
+      setError(t("Cette étape est utilisée par {0} étape{1} suivante{2}. Ajuste-les avant de la supprimer.", dependents.length, dependents.length > 1 ? "s" : "", dependents.length > 1 ? "s" : ""));
       return;
     }
     if (previewResult) {
@@ -1817,10 +1819,10 @@ Routes validées. Voici la suite du plan.`,
           <div className="pointer-events-auto flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center gap-2 rounded-2xl border border-teal-300 bg-white px-4 py-3 shadow-lg">
             <div className="mr-2 min-w-[14rem] flex-1">
               <p className="text-xs font-black uppercase tracking-wide text-teal-700">
-                Aperçu IA temporaire — non validé
+                {t("Aperçu IA temporaire — non validé")}
               </p>
               <p className="mt-0.5 text-xs text-slate-600">
-                La carte montre le plan proposé. Aucun export n’est ouvert et rien n’est enregistré tant que tu ne valides pas.
+                {t("La carte montre le plan proposé. Aucun export n’est ouvert et rien n’est enregistré tant que tu ne valides pas.")}
               </p>
             </div>
             <button
@@ -1828,21 +1830,21 @@ Routes validées. Voici la suite du plan.`,
               onClick={returnToPlanFromPreview}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
             >
-              Modifier le plan
+              {t("Modifier le plan")}
             </button>
             <button
               type="button"
               onClick={abandonPreview}
               className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100"
             >
-              Abandonner
+              {t("Abandonner")}
             </button>
             <button
               type="button"
               onClick={validatePreview}
               className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-black text-white shadow-md transition hover:bg-teal-700"
             >
-              Valider ce rendu
+              {t("Valider ce rendu")}
             </button>
           </div>
         </div>
@@ -1856,10 +1858,10 @@ Routes validées. Voici la suite du plan.`,
         >
           <div className="max-w-2xl rounded-2xl border border-teal-300 bg-white px-4 py-3 shadow-lg">
             <p className="text-xs font-black uppercase tracking-wide text-teal-700">
-              Étape 1 — Sélection de la zone en cours
+              {t("Étape 1 — Sélection de la zone en cours")}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-slate-700">
-              Ajuste la zone si nécessaire, puis valide-la avec ✓.
+              {t("Ajuste la zone si nécessaire, puis valide-la avec ✓.")}
             </p>
           </div>
         </div>
@@ -1875,9 +1877,9 @@ Routes validées. Voici la suite du plan.`,
           <div className="dromap-window flex max-w-md flex-col items-center gap-4 border border-teal-200 bg-white px-6 py-5 text-center">
             <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-teal-200 border-t-teal-600" aria-hidden="true" />
             <div>
-              <p className="text-sm font-black text-slate-900">Chargement des bâtiments…</p>
+              <p className="text-sm font-black text-slate-900">{t("Chargement des bâtiments…")}</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                DroMap analyse la zone et prépare les bâtiments. Patiente quelques instants.
+                {t("DroMap analyse la zone et prépare les bâtiments. Patiente quelques instants.")}
               </p>
             </div>
           </div>
@@ -1894,9 +1896,9 @@ Routes validées. Voici la suite du plan.`,
           <div className="dromap-window flex max-w-md flex-col items-center gap-4 border border-teal-200 bg-white px-6 py-5 text-center">
             <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-teal-200 border-t-teal-600" aria-hidden="true" />
             <div>
-              <p className="text-sm font-black text-slate-900">Chargement des routes…</p>
+              <p className="text-sm font-black text-slate-900">{t("Chargement des routes…")}</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                DroMap analyse la zone et prépare les routes. Patiente quelques instants.
+                {t("DroMap analyse la zone et prépare les routes. Patiente quelques instants.")}
               </p>
             </div>
           </div>
@@ -1914,13 +1916,13 @@ Routes validées. Voici la suite du plan.`,
       {!isOpen ? (
         previewResult || showAutomaticZoneOnlyGuidance || isAiSuspendedForBuildingSelection || isAiSuspendedForRouteSelection ? null : (
         <MapDockButton
-          icon={<span className="text-lg font-black leading-none">IA</span>}
+          icon={<span className="text-lg font-black leading-none">{t("IA")}</span>}
           onClick={openAssistant}
-          title="Ouvrir l'assistant IA DroMap"
+          title={t("Ouvrir l'assistant IA DroMap")}
           className="border-teal-200 text-teal-800 hover:border-teal-400"
-          aria-label="Ouvrir l'assistant IA DroMap"
+          aria-label={t("Ouvrir l'assistant IA DroMap")}
         >
-          Assistant IA
+          {t("Assistant IA")}
         </MapDockButton>
         )
       ) : (
@@ -1940,13 +1942,13 @@ Routes validées. Voici la suite du plan.`,
                 <span className="flex h-7 w-7 items-center justify-center rounded-md border border-teal-200 bg-white">
                   <DromapAiAssistantIcon className="h-4 w-4 text-teal-700" />
                 </span>
-                <span>Assistant IA</span>
+                <span>{t("Assistant IA")}</span>
                 <span className={`hidden rounded-md px-2 py-1 text-[10px] font-semibold sm:inline-flex ${isAiWorking ? "bg-teal-100 text-teal-900" : executionResult ? "bg-emerald-100 text-emerald-900" : "bg-white text-slate-600"}`} role="status" aria-live="polite">
                   {assistantStatus}
                 </span>
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                Cartographier, modifier et comprendre votre carte.
+                {t("Cartographier, modifier et comprendre votre carte.")}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1955,13 +1957,13 @@ Routes validées. Voici la suite du plan.`,
                 onClick={startNewConversation}
                 className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
               >
-                Nouvelle discussion
+                {t("Nouvelle discussion")}
               </button>
               <button
                 type="button"
                 onClick={closeAssistant}
                 className="rounded-lg px-2 py-1 text-lg leading-none text-slate-500 transition hover:bg-white hover:text-slate-900"
-                aria-label="Fermer l'assistant IA"
+                aria-label={t("Fermer l'assistant IA")}
               >
                 ×
               </button>
@@ -1973,10 +1975,10 @@ Routes validées. Voici la suite du plan.`,
               <div className="mx-auto max-w-2xl space-y-3">
                 <div>
                   <p className="text-base font-semibold text-[#173c49]">
-                    Comment définir la zone de la carte ?
+                    {t("Comment définir la zone de la carte ?")}
                   </p>
                   <p className="mt-1 text-sm text-slate-500">
-                    Choisissez un cadrage manuel ou laissez DroMap l’adapter au résultat.
+                    {t("Choisissez un cadrage manuel ou laissez DroMap l’adapter au résultat.")}
                   </p>
                 </div>
                 <button
@@ -1986,14 +1988,14 @@ Routes validées. Voici la suite du plan.`,
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-[#173c49]">
-                      Sélection manuelle
+                      {t("Sélection manuelle")}
                     </span>
                     <span className="rounded-md bg-teal-700 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                      Recommandée
+                      {t("Recommandée")}
                     </span>
                   </span>
                   <span className="mt-1 block text-sm leading-relaxed text-slate-600">
-                    Tracez et validez la zone sur la carte. Si elle existe déjà, la discussion s’ouvre immédiatement.
+                    {t("Tracez et validez la zone sur la carte. Si elle existe déjà, la discussion s’ouvre immédiatement.")}
                   </span>
                 </button>
                 <button
@@ -2002,10 +2004,10 @@ Routes validées. Voici la suite du plan.`,
                   className="w-full rounded-lg border border-slate-200 bg-white p-4 text-left transition hover:border-teal-400 hover:bg-[#f5faf9]"
                 >
                   <span className="font-semibold text-[#173c49]">
-                    Cadrage automatique
+                    {t("Cadrage automatique")}
                   </span>
                   <span className="mt-1 block text-sm leading-relaxed text-slate-600">
-                    DroMap définit la zone autour des éléments ajoutés. Une zone déjà tracée sera retirée.
+                    {t("DroMap définit la zone autour des éléments ajoutés. Une zone déjà tracée sera retirée.")}
                   </span>
                 </button>
               </div>
@@ -2016,12 +2018,12 @@ Routes validées. Voici la suite du plan.`,
                 <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2.5">
                   <div>
                     <p className="text-xs font-semibold text-[#173c49]">
-                      Discussion
+                      {t("Discussion")}
                     </p>
                     <p className="text-[11px] text-slate-500">
                       {workspaceMode === "manual"
-                        ? "Zone manuelle · la sélection validée restera inchangée"
-                        : "Zone automatique · calculée autour du résultat"}
+                        ? t("Zone manuelle · la sélection validée restera inchangée")
+                        : t("Zone automatique · calculée autour du résultat")}
                     </p>
                   </div>
                   <button
@@ -2032,7 +2034,7 @@ Routes validées. Voici la suite du plan.`,
                     }}
                     className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
                   >
-                    Changer de mode
+                    {t("Changer de mode")}
                   </button>
                 </div>
 
@@ -2042,8 +2044,8 @@ Routes validées. Voici la suite du plan.`,
                 >
                   {!messages.some((message) => message.role === "user") && !isGenerating ? (
                     <div className="mx-auto max-w-xl rounded-lg border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-700">
-                      <p className="font-semibold text-[#173c49]">Que souhaitez-vous faire sur cette carte ?</p>
-                      <p className="mt-1 text-xs text-slate-600">Décrivez le résultat avec vos mots. Je répondrai directement ou vous proposerai des étapes à vérifier avant toute modification.</p>
+                      <p className="font-semibold text-[#173c49]">{t("Que souhaitez-vous faire sur cette carte ?")}</p>
+                      <p className="mt-1 text-xs text-slate-600">{t("Décrivez le résultat avec vos mots. Je répondrai directement ou vous proposerai des étapes à vérifier avant toute modification.")}</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {["Place un marqueur à Paris", "Colorie la France en rouge", "Comment créer une légende ?"].map((example) => (
                           <button key={example} type="button" onClick={() => setPrompt(example)} className="rounded-md border border-teal-200 bg-[#f5faf9] px-2.5 py-1.5 text-xs font-medium text-teal-900 hover:bg-teal-50">
@@ -2074,7 +2076,7 @@ Routes validées. Voici la suite du plan.`,
                           }`}
                         >
                           <span className={`mb-1 block text-[10px] font-semibold ${isUser ? "text-teal-50" : "text-slate-500"}`}>
-                            {isUser ? "Vous" : isError ? "Impossible pour le moment" : isSystem ? "Information" : "Assistant DroMap"}
+                            {isUser ? t("Vous") : isError ? t("Impossible pour le moment") : isSystem ? t("Information") : t("Assistant DroMap")}
                           </span>
                           <span className="whitespace-pre-wrap">{message.text}</span>
                         </div>
@@ -2110,13 +2112,13 @@ Routes validées. Voici la suite du plan.`,
                       }
                     }}
                     rows={2}
-                    placeholder="Décrivez ce que vous voulez voir sur la carte…"
-                    aria-label="Votre demande à l'assistant IA"
+                    placeholder={t("Décrivez ce que vous voulez voir sur la carte…")}
+                    aria-label={t("Votre demande à l'assistant IA")}
                     className="min-h-12 max-h-32 w-full resize-none rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
                   />
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-500">
-                      Entrée : nouvelle ligne · Ctrl+Entrée : envoyer
+                      {t("Entrée : nouvelle ligne · Ctrl+Entrée : envoyer")}
                     </span>
                     <button
                       type="button"
@@ -2124,7 +2126,7 @@ Routes validées. Voici la suite du plan.`,
                       disabled={!canGenerate}
                       className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {isGenerating ? "Préparation…" : "Envoyer"}
+                      {isGenerating ? t("Préparation…") : t("Envoyer")}
                     </button>
                   </div>
                 </div>
@@ -2135,25 +2137,25 @@ Routes validées. Voici la suite du plan.`,
                   <div>
                     <p className="text-xs font-black text-slate-900">
                       {isAutomaticBuildingZonePending || isAutomaticRouteZonePending
-                        ? "Étape 1 — Zone de travail"
+                        ? t("Étape 1 — Zone de travail")
                         : isRouteSelectionPlan
                           ? workspaceMode === "automatic"
-                            ? "Étape 2 — Sélection des routes"
-                            : "Phase 1 — Sélection des routes"
+                            ? t("Étape 2 — Sélection des routes")
+                            : t("Phase 1 — Sélection des routes")
                           : isBuildingSelectionPlan
                             ? workspaceMode === "automatic"
-                              ? "Étape 2 — Sélection des bâtiments"
-                              : "Phase 1 — Sélection des bâtiments"
-                            : "Plan de la carte"}
+                              ? t("Étape 2 — Sélection des bâtiments")
+                              : t("Phase 1 — Sélection des bâtiments")
+                            : t("Plan de la carte")}
                     </p>
                     <p className="text-[11px] text-slate-500">
                       {isAutomaticBuildingZonePending || isAutomaticRouteZonePending
-                        ? `Valide la zone proposée ou ajuste-la manuellement avant d'analyser les ${automaticSelectionKind}.`
+                        ? t("Valide la zone proposée ou ajuste-la manuellement avant d'analyser les {0}.", automaticSelectionKind)
                         : isRouteSelectionPlan
-                          ? "Vérifie les axes utiles. Les routes déjà présentes sont présélectionnées ; toute désélection sera répercutée dans le calque GeoJSON."
+                          ? t("Vérifie les axes utiles. Les routes déjà présentes sont présélectionnées ; toute désélection sera répercutée dans le calque GeoJSON.")
                           : isBuildingSelectionPlan
-                            ? "Vérifie les bonnes emprises. La suite du plan sera générée après validation des bâtiments."
-                            : "Chaque étape peut être corrigée séparément avant application."}
+                            ? t("Vérifie les bonnes emprises. La suite du plan sera générée après validation des bâtiments.")
+                            : t("Chaque étape peut être corrigée séparément avant application.")}
                     </p>
                   </div>
                   {plan && !showAutomaticZoneOnlyGuidance ? (
@@ -2181,9 +2183,9 @@ Routes validées. Voici la suite du plan.`,
                     prePlanQuestions.length > 0 ? (
                       <div className="space-y-3 rounded-2xl border border-teal-200 bg-teal-50/60 p-4">
                         <div>
-                          <p className="text-sm font-black text-teal-950">Préciser avant le plan</p>
+                          <p className="text-sm font-black text-teal-950">{t("Préciser avant le plan")}</p>
                           <p className="mt-1 text-xs leading-relaxed text-teal-800">
-                            Coche rapidement les choix utiles. L’assistant préparera ensuite le plan en tenant compte de tes réponses.
+                            {t("Coche rapidement les choix utiles. L’assistant préparera ensuite le plan en tenant compte de tes réponses.")}
                           </p>
                         </div>
                         {prePlanQuestions.map((question) => {
@@ -2218,7 +2220,7 @@ Routes validées. Voici la suite du plan.`,
                                 })}
                               </div>
                               {question.multiple ? (
-                                <p className="mt-2 text-[10px] text-slate-500">Plusieurs réponses possibles.</p>
+                                <p className="mt-2 text-[10px] text-slate-500">{t("Plusieurs réponses possibles.")}</p>
                               ) : null}
                             </fieldset>
                           );
@@ -2230,7 +2232,7 @@ Routes validées. Voici la suite du plan.`,
                             disabled={isGenerating}
                             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                           >
-                            Passer ces précisions
+                            {t("Passer ces précisions")}
                           </button>
                           <button
                             type="button"
@@ -2238,22 +2240,22 @@ Routes validées. Voici la suite du plan.`,
                             disabled={isGenerating}
                             className="rounded-lg bg-teal-600 px-3 py-2 text-xs font-black text-white hover:bg-teal-700 disabled:opacity-50"
                           >
-                            Préparer le plan
+                            {t("Préparer le plan")}
                           </button>
                         </div>
                       </div>
                     ) : (
                       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-500">
-                        Pose une question ou décris une modification. L’assistant répondra directement et ne proposera un plan que si une action sur la carte est utile.
+                        {t("Pose une question ou décris une modification. L’assistant répondra directement et ne proposera un plan que si une action sur la carte est utile.")}
                       </div>
                     )
                   ) : showAutomaticZoneOnlyGuidance ? (
                     <div className="rounded-xl border border-teal-200 bg-teal-50 p-4">
                       <p className="text-xs font-black uppercase tracking-wide text-teal-700">
-                        Étape 1 — Sélection de la zone en cours
+                        {t("Étape 1 — Sélection de la zone en cours")}
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-slate-700">
-                        Valide ou ajuste d’abord la zone sur la carte. Le reste du plan sera affiché seulement après cette étape.
+                        {t("Valide ou ajuste d’abord la zone sur la carte. Le reste du plan sera affiché seulement après cette étape.")}
                       </p>
                     </div>
                   ) : executionResult ? (
@@ -2263,15 +2265,15 @@ Routes validées. Voici la suite du plan.`,
                           ✓
                         </span>
                         <div>
-                          <p className="text-sm font-black">Plan appliqué</p>
+                          <p className="text-sm font-black">{t("Plan appliqué")}</p>
                           <p className="mt-1 text-xs leading-relaxed text-emerald-900">
                             {plan.summary} {executionResult.appliedCommandCount} action
-                            {executionResult.appliedCommandCount > 1 ? "s" : ""} appliquée
+                            {executionResult.appliedCommandCount > 1 ? "s" : ""} {t("appliquée")}
                             {executionResult.appliedCommandCount > 1 ? "s" : ""}.
                           </p>
                           {executionResult.warnings.length > 0 ? (
                             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
-                              <p className="text-xs font-bold">À vérifier</p>
+                              <p className="text-xs font-bold">{t("À vérifier")}</p>
                               <ul className="mt-1 space-y-1 text-xs">
                                 {executionResult.warnings.map((warning, index) => (
                                   <li key={`${warning}-${index}`}>• {warning}</li>
@@ -2286,11 +2288,11 @@ Routes validées. Voici la suite du plan.`,
                     <>
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-bold text-slate-900">Plan proposé</p>
+                          <p className="font-bold text-slate-900">{t("Plan proposé")}</p>
                           <div className="flex items-center gap-1.5">
                             {grounded ? (
                               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
-                                Données recherchées
+                                {t("Données recherchées")}
                               </span>
                             ) : null}
                           </div>
@@ -2302,7 +2304,7 @@ Routes validées. Voici la suite du plan.`,
 
                       {plan.warnings.length > 0 ? (
                         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                          <p className="text-xs font-bold text-amber-900">À vérifier</p>
+                          <p className="text-xs font-bold text-amber-900">{t("À vérifier")}</p>
                           <ul className="mt-1 space-y-1 text-xs text-amber-800">
                             {plan.warnings.map((warning, index) => (
                               <li key={`${warning}-${index}`}>• {warning}</li>
@@ -2314,7 +2316,7 @@ Routes validées. Voici la suite du plan.`,
                       {plan.facts.length > 0 ? (
                         <details className="rounded-xl border border-sky-200 bg-sky-50 p-3">
                           <summary className="text-xs font-bold text-sky-950">
-                            Données utilisées ({plan.facts.length})
+                            {t("Données utilisées (")}{plan.facts.length})
                           </summary>
                           <div className="mt-2 space-y-2">
                             {plan.facts.map((fact, index) => (
@@ -2338,16 +2340,14 @@ Routes validées. Voici la suite du plan.`,
                       {(isAutomaticBuildingZonePending && automaticBuildingZoneReview) ||
                       (isAutomaticRouteZonePending && automaticRouteZoneReview) ? (
                         <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs text-teal-950">
-                          <p className="font-black">Zone proposée</p>
+                          <p className="font-black">{t("Zone proposée")}</p>
                           <p className="mt-1 leading-relaxed">
-                            Secteur : {(automaticRouteZoneReview ?? automaticBuildingZoneReview)?.proposal.label}.
-                            La zone est déjà dessinée sur la carte. Valide-la avec le bouton ✓ de DroMap,
-                            ou redessine le rectangle avant de valider.
+                            {t("Secteur :")} {(automaticRouteZoneReview ?? automaticBuildingZoneReview)?.proposal.label}{t(". La zone est déjà dessinée sur la carte. Valide-la avec le bouton ✓ de DroMap, ou redessine le rectangle avant de valider.")}
                           </p>
                           <p className="mt-2 text-[11px] font-semibold text-teal-700">
                             {isAutomaticRouteZonePending
-                              ? "Aucune route n’est encore chargée à cette étape."
-                              : "Aucun bâtiment n’est encore chargé à cette étape."}
+                              ? t("Aucune route n’est encore chargée à cette étape.")
+                              : t("Aucun bâtiment n’est encore chargé à cette étape.")}
                           </p>
                         </div>
                       ) : (
@@ -2379,7 +2379,7 @@ Routes validées. Voici la suite du plan.`,
                                       }}
                                       disabled={Boolean(executionResult) }
                                       className="min-w-0 flex-1 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-teal-300 disabled:cursor-not-allowed"
-                                      title="Cliquer pour ajuster cette étape"
+                                      title={t("Cliquer pour ajuster cette étape")}
                                     >
                                       <p className="text-xs font-bold text-slate-900">
                                         {commandTitle(command)}
@@ -2400,7 +2400,7 @@ Routes validées. Voici la suite du plan.`,
                                         disabled={Boolean(executionResult) || isApplying}
                                         className="rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[10px] font-bold text-teal-700 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-40"
                                       >
-                                        {isEditing ? "Fermer" : "Modifier l’étape"}
+                                        {isEditing ? t("Fermer") : t("Modifier l’étape")}
                                       </button>
                                       <button
                                         type="button"
@@ -2410,9 +2410,9 @@ Routes validées. Voici la suite du plan.`,
                                           isApplying
                                         }
                                         className="rounded-lg border border-red-200 bg-white px-2 py-1 text-[10px] font-bold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                        title="Supprimer cette étape du plan"
+                                        title={t("Supprimer cette étape du plan")}
                                       >
-                                        Supprimer
+                                        {t("Supprimer")}
                                       </button>
                                     </div>
                                   </div>
@@ -2438,7 +2438,7 @@ Routes validées. Voici la suite du plan.`,
                       {plan.sources.length > 0 ? (
                         <details className="rounded-xl border border-slate-200 bg-white p-3">
                           <summary className="text-xs font-bold text-slate-900">
-                            Sources ({plan.sources.length})
+                            {t("Sources (")}{plan.sources.length})
                           </summary>
                           <ul className="mt-2 space-y-1.5 text-xs">
                             {plan.sources.map((source, index) => (
@@ -2468,7 +2468,7 @@ Routes validées. Voici la suite du plan.`,
                       onClick={undoLastPlan}
                       className="mr-auto rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
                     >
-                      Annuler l’action IA
+                      {t("Annuler l’action IA")}
                     </button>
                   ) : null}
                   {plan && !executionResult ? (
@@ -2478,7 +2478,7 @@ Routes validées. Voici la suite du plan.`,
                       disabled={isApplying || isGenerating }
                       className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
                     >
-                      Refaire le plan
+                      {t("Refaire le plan")}
                     </button>
                   ) : null}
                   {plan && !isBuildingSelectionPlan && !isRouteSelectionPlan ? (
@@ -2487,9 +2487,9 @@ Routes validées. Voici la suite du plan.`,
                       onClick={() => void viewRender()}
                       disabled={!canApply || Boolean(executionResult) || Boolean(previewResult)}
                       className="rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-black text-teal-700 shadow-sm transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
-                      title="Affiche temporairement le plan sur la carte, sans ouvrir l'export et sans le valider"
+                      title={t("Affiche temporairement le plan sur la carte, sans ouvrir l'export et sans le valider")}
                     >
-                      {isApplying ? "Préparation…" : "Voir le rendu"}
+                      {isApplying ? t("Préparation…") : t("Voir le rendu")}
                     </button>
                   ) : null}
                   {plan && !isBuildingSelectionPlan && !isRouteSelectionPlan ? (
@@ -2499,7 +2499,7 @@ Routes validées. Voici la suite du plan.`,
                       disabled={!canApply || Boolean(executionResult)}
                       className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-black text-white shadow-md transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {isApplying ? "Application…" : `Appliquer ${commandCountLabel}`}
+                      {isApplying ? t("Application…") : t("Appliquer {0}", commandCountLabel)}
                     </button>
                   ) : null}
                   {plan && (isAutomaticBuildingZonePending || isAutomaticRouteZonePending) ? (
@@ -2508,7 +2508,7 @@ Routes validées. Voici la suite du plan.`,
                       onClick={() => setIsOpen(false)}
                       className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-black text-white shadow-md transition hover:bg-teal-700"
                     >
-                      Valider ou ajuster la zone
+                      {t("Valider ou ajuster la zone")}
                     </button>
                   ) : null}
                   {plan && isRouteSelectionPlan && !isAutomaticRouteZonePending ? (
@@ -2523,10 +2523,10 @@ Routes validées. Voici la suite du plan.`,
                       className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 shadow-md transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isPreparingRoutes
-                        ? "Analyse des routes…"
+                        ? t("Analyse des routes…")
                         : routeFlow && routeFlow.commands.length > 1
                           ? `Sélectionner les routes (${Math.min(routeFlow.currentIndex + 1, routeFlow.commands.length)}/${routeFlow.commands.length})`
-                          : "Sélectionner les routes"}
+                          : t("Sélectionner les routes")}
                     </button>
                   ) : null}
                   {plan && isBuildingSelectionPlan && !isAutomaticBuildingZonePending ? (
@@ -2541,10 +2541,10 @@ Routes validées. Voici la suite du plan.`,
                       className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 shadow-md transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isPreparingBuildings
-                        ? "Préparation des bâtiments…"
+                        ? t("Préparation des bâtiments…")
                         : buildingFlow && buildingFlow.commands.length > 1
                           ? `Sélectionner les bâtiments (${Math.min(buildingFlow.currentIndex + 1, buildingFlow.commands.length)}/${buildingFlow.commands.length})`
-                          : "Sélectionner les bâtiments"}
+                          : t("Sélectionner les bâtiments")}
                     </button>
                   ) : null}
                 </footer>

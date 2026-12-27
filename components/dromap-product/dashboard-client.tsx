@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import dynamic from "next/dynamic";
 import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
@@ -21,6 +22,7 @@ import {
   type DromapEditorProjectSnapshot,
 } from "@/lib/dromap/editor-project-persistence";
 import { useDromapProductStore } from "@/stores/dromap-product";
+import { singleMapPrice } from "@/lib/dromap/plans";
 import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
 import { resolveDromapPreferences, type DromapDashboardViewPreference } from "@/lib/dromap/preferences";
 import type { DromapPublicPublication } from "@/lib/dromap/publications";
@@ -29,17 +31,6 @@ import styles from "./dashboard-project-card.module.css";
 
 const DashboardProjectExportDialog = dynamic(() => import("./dashboard-project-export-dialog").then((module) => module.DashboardProjectExportDialog), { ssr: false });
 const DashboardProjectPublicationDialog = dynamic(() => import("./dashboard-project-publication-dialog").then((module) => module.DashboardProjectPublicationDialog), { ssr: false });
-
-function formatDate(value: string) {
-  try {
-    return new Intl.DateTimeFormat("fr-FR", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
-  } catch {
-    return value;
-  }
-}
 
 function projectLayout(viewMode: DromapDashboardViewPreference) {
   return viewMode === "list" ? "space-y-3" : "grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
@@ -50,8 +41,9 @@ function previewSize(viewMode: DromapDashboardViewPreference) {
 }
 
 function ProjectListSkeleton({ viewMode = "grid" }: { viewMode?: DromapDashboardViewPreference }) {
+  const { messages: { dashboard } } = useLanguage();
   return (
-    <div role="status" aria-label="Chargement des projets" className={projectLayout(viewMode)}>
+    <div role="status" aria-label={dashboard.loading} className={projectLayout(viewMode)}>
       {Array.from({ length: viewMode === "list" ? 3 : 8 }, (_, index) => (
         <div key={index} aria-hidden="true" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className={`dromap-skeleton ${previewSize(viewMode)}`} />
@@ -82,6 +74,7 @@ function ProjectCard({
   publicPublication?: DromapPublicPublication | null;
   onPublicationChanged?: (publication: DromapPublicPublication | null) => void;
 }) {
+  const { formatDate, locale, messages: { dashboard, status } } = useLanguage();
   const router = useRouter();
   const userMode = useDromapProductStore((state) => state.userMode);
   const duplicateProject = useDromapProductStore(
@@ -151,13 +144,13 @@ function ProjectCard({
     try {
       const copyId = await duplicateProject(project.id);
       if (!copyId) {
-        setDuplicateError(useDromapProductStore.getState().lastSyncError ?? "La copie n’a pas pu être créée.");
+        setDuplicateError(useDromapProductStore.getState().lastSyncError ?? dashboard.duplicateError);
         return;
       }
       const copy = useDromapProductStore.getState().projects.find((item) => item.id === copyId);
       router.push(`/projects/${copyId}/${copy?.setupComplete ? "editor" : "setup"}`);
     } catch {
-      setDuplicateError("La copie n’a pas pu être créée.");
+      setDuplicateError(dashboard.duplicateError);
     } finally {
       setDuplicating(false);
     }
@@ -168,7 +161,7 @@ function ProjectCard({
       <button
         type="button"
         onClick={() => router.push(targetHref)}
-        aria-label={`Ouvrir le projet ${project.name}`}
+        aria-label={dashboard.open(project.name)}
         className="block w-full text-left"
       >
         <div className={`relative overflow-hidden bg-[#edf4f2] ${previewSize(viewMode)}`}>
@@ -177,7 +170,7 @@ function ProjectCard({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={source}
-                alt={`Aperçu du projet ${project.name}`}
+                alt={dashboard.preview(project.name)}
                 loading="lazy"
                 decoding="async"
                 onLoad={() => setThumbnail({ source, failed: false })}
@@ -197,35 +190,35 @@ function ProjectCard({
             >
               <div className="rounded-xl border border-white/80 bg-white px-4 py-3 shadow-sm">
                 <div className="text-xs font-bold uppercase tracking-wide text-teal-600">
-                  Fond sélectionné
+                  {dashboard.basemap}
                 </div>
                 <div className="mt-1 font-black text-slate-950">{basemap.label}</div>
                 <div className="mt-1 text-xs text-slate-500">
-                  Le rendu réel apparaîtra après l’ouverture ou l’enregistrement du projet.
+                  {dashboard.previewHint}
                 </div>
               </div>
             </div>
           )}
           {selectForSingleMap && project.setupComplete ? (
             <div className="absolute right-3 top-3 rounded-full border border-emerald-200 bg-emerald-600 px-2.5 py-1 text-[11px] font-black text-white shadow-sm">
-              Sélectionner cette carte
+              {dashboard.select}
             </div>
           ) : null}
           {!selectForSingleMap && publicPublication ? (
             <div className="absolute right-3 top-3 rounded-full border border-emerald-200 bg-emerald-600 px-2.5 py-1 text-[11px] font-black text-white shadow-sm">
-              Publique
+              {dashboard.public}
             </div>
           ) : null}
           <div className="absolute left-3 top-3">
             <DromapStatusBadge
               status={project.status}
-              label={getProjectStatusLabel(project, userMode)}
+              label={getProjectStatusLabel(project, userMode, status)}
             />
           </div>
           <div className={`${styles.details} absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/40 to-transparent px-3 pb-2 pt-6 text-white`}>
             <p className="truncate text-[11px] font-semibold">{project.creatorName}</p>
-            <p className="text-[10px]">Créé le {formatDate(project.createdAt)}</p>
-            <p className="text-[10px]">Modifié le {formatDate(project.updatedAt)}</p>
+            <p className="text-[10px]">{dashboard.createdAt(formatDate(project.createdAt))}</p>
+            <p className="text-[10px]">{dashboard.updatedAt(formatDate(project.updatedAt))}</p>
           </div>
         </div>
       </button>
@@ -235,7 +228,7 @@ function ProjectCard({
           type="button"
           onClick={() => router.push(targetHref)}
           className="min-w-0 flex-1 text-left focus-visible:rounded focus-visible:outline-2 focus-visible:outline-teal-600"
-          aria-label={`Ouvrir le projet ${project.name}`}
+          aria-label={dashboard.open(project.name)}
         >
           <motion.h2
             key={renameAnimation}
@@ -247,7 +240,7 @@ function ProjectCard({
             {project.name}
           </motion.h2>
           {!project.setupComplete ? (
-            <span className="text-xs text-slate-500">Étape {project.setup.currentStep} sur 4</span>
+            <span className="text-xs text-slate-500">{dashboard.step(project.setup.currentStep)}</span>
           ) : null}
         </button>
         {!selectForSingleMap ? (
@@ -256,7 +249,7 @@ function ProjectCard({
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white font-black text-slate-700 transition hover:bg-slate-100"
-            aria-label={`Actions pour ${project.name}`}
+            aria-label={dashboard.actions(project.name)}
             aria-expanded={menuOpen}
             aria-controls={menuOpen ? menuId : undefined}
           >
@@ -268,7 +261,7 @@ function ProjectCard({
           </button>
         ) : (
           <span className="text-xs font-black text-emerald-700">
-            {project.setupComplete ? "Choisir" : "Configuration à terminer"}
+            {project.setupComplete ? dashboard.choose : dashboard.unfinished}
           </span>
         )}
 
@@ -277,7 +270,7 @@ function ProjectCard({
             ref={menuPanelRef}
             id={menuId}
             role="group"
-            aria-label={`Actions pour ${project.name}`}
+            aria-label={dashboard.actions(project.name)}
             className="dromap-window fixed z-[1400] w-56 overflow-y-auto overscroll-contain border border-slate-200 bg-white p-1.5 text-sm"
           >
             <button
@@ -285,9 +278,9 @@ function ProjectCard({
               onClick={() => void handleDuplicate()}
               className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100 disabled:text-slate-400"
               disabled={userMode === "guest" || duplicating}
-              title={userMode === "guest" ? "Un compte est nécessaire pour dupliquer un projet." : undefined}
+              title={userMode === "guest" ? dashboard.duplicateHint : undefined}
             >
-              Dupliquer le projet {userMode === "guest" ? "🔒" : ""}
+              {dashboard.duplicate} {userMode === "guest" ? "🔒" : ""}
             </button>
             <button
               type="button"
@@ -298,7 +291,7 @@ function ProjectCard({
               }}
               className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100"
             >
-              Renommer
+              {dashboard.rename}
             </button>
             <button
               type="button"
@@ -308,7 +301,7 @@ function ProjectCard({
               }}
               className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100"
             >
-              Informations
+              {dashboard.info}
             </button>
             <button
               type="button"
@@ -318,9 +311,9 @@ function ProjectCard({
                 setExportOpen(true);
               }}
               className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100"
-              title="Choisir directement un format de téléchargement ou d’export, sans ouvrir le projet."
+              title={dashboard.exportHint}
             >
-              Télécharger / exporter
+              {dashboard.export}
             </button>
             <button
               type="button"
@@ -330,9 +323,9 @@ function ProjectCard({
                 setPublicationOpen(true);
               }}
               className="w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100"
-              title="Publier une version en lecture seule dans la bibliothèque publique DroMap."
+              title={dashboard.publishHint}
             >
-              {publicPublication ? "Gérer la publication" : "Publier la carte"}
+              {publicPublication ? dashboard.manage : dashboard.publish}
             </button>
             <button
               type="button"
@@ -342,14 +335,14 @@ function ProjectCard({
               }}
               className="w-full rounded-lg px-3 py-2 text-left text-red-700 hover:bg-red-50"
             >
-              Déplacer vers la corbeille
+              {dashboard.trash}
             </button>
           </div>,
           document.body,
         ) : null}
       </div>
 
-      {duplicating ? <p role="status" className="px-4 pb-3 text-xs text-slate-600">Duplication du projet…</p> : null}
+      {duplicating ? <p role="status" className="px-4 pb-3 text-xs text-slate-600">{dashboard.duplicating}</p> : null}
       {duplicateError ? <p role="alert" className="px-4 pb-3 text-xs text-red-700">{duplicateError}</p> : null}
 
       {exportVisited ? (
@@ -374,83 +367,86 @@ function ProjectCard({
 
       <DromapDialog
         open={infoOpen}
-        title="Informations du projet"
-        description="Détails du projet et contenu principal enregistré."
+        title={dashboard.details}
+        description={dashboard.detailsIntro}
         onClose={() => setInfoOpen(false)}
         footer={
           <DromapButton variant="primary" onClick={() => setInfoOpen(false)}>
-            Fermer
+            {dashboard.close}
           </DromapButton>
         }
       >
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Créateur</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.creator}</dt>
             <dd className="mt-1 font-semibold text-slate-900">{project.creatorName}</dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">État</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.status}</dt>
             <dd className="mt-1 font-semibold text-slate-900">
-              {getProjectStatusLabel(project, userMode)}
+              {getProjectStatusLabel(project, userMode, status)}
             </dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Création</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.created}</dt>
             <dd className="mt-1 font-semibold text-slate-900">{formatDate(project.createdAt)}</dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Dernière modification</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.updated}</dt>
             <dd className="mt-1 font-semibold text-slate-900">{formatDate(project.updatedAt)}</dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Fond</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.background}</dt>
             <dd className="mt-1 break-words font-semibold text-slate-900">
               {project.editorSnapshot?.basemapId ?? project.setup.basemapId}
             </dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Zone de travail</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.workspace}</dt>
             <dd className="mt-1 font-semibold text-slate-900">
               {(project.editorSnapshot?.workspaceBounds ??
                 project.setup.workspaceBounds)
-                ? "Définie"
-                : "Non définie"}
+                ? dashboard.defined
+                : dashboard.undefined}
             </dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Calques DroMap</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.layers}</dt>
             <dd className="mt-1 font-semibold text-slate-900">
-              {project.contentLoaded === false ? "Chargé à l’ouverture" : project.editorSnapshot?.layers?.length ?? 0}
+              {project.contentLoaded === false ? dashboard.loaded : (project.editorSnapshot?.layers?.length ?? 0).toLocaleString(locale)}
             </dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Objets / GeoJSON</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.objects}</dt>
             <dd className="mt-1 font-semibold text-slate-900">
-              {project.contentLoaded === false ? "Chargé à l’ouverture" : `${project.editorSnapshot?.features.length ?? 0} objet(s) · ${project.editorSnapshot?.geoJsonLayers?.length ?? 0} calque(s) GeoJSON`}
+              {project.contentLoaded === false ? dashboard.loaded : dashboard.counts(
+                (project.editorSnapshot?.features.length ?? 0).toLocaleString(locale),
+                (project.editorSnapshot?.geoJsonLayers?.length ?? 0).toLocaleString(locale),
+              )}
             </dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Accès</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.access}</dt>
             <dd className="mt-1 font-semibold text-slate-900">
-              {userMode === "guest" ? "Privé · enregistré sur cet appareil" : "Privé · enregistré en ligne"}
+              {userMode === "guest" ? dashboard.local : dashboard.online}
             </dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Format de rendu</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.format}</dt>
             <dd className="mt-1 font-semibold text-slate-900">
-              {project.contentLoaded === false ? "Chargé à l’ouverture" : project.editorSnapshot?.exportSettings?.exportFormat ?? "Automatique"}
+              {project.contentLoaded === false ? dashboard.loaded : project.editorSnapshot?.exportSettings?.exportFormat ?? dashboard.automatic}
             </dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Marqueurs personnalisés</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.markers}</dt>
             <dd className="mt-1 font-semibold text-slate-900">
-              {project.contentLoaded === false ? "Chargé à l’ouverture" : project.editorSnapshot?.customMarkers?.length ?? 0}
+              {project.contentLoaded === false ? dashboard.loaded : (project.editorSnapshot?.customMarkers?.length ?? 0).toLocaleString(locale)}
             </dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
-            <dt className="text-xs font-semibold text-slate-500">Fichier de projet importé</dt>
+            <dt className="text-xs font-semibold text-slate-500">{dashboard.imported}</dt>
             <dd className="mt-1 break-words font-semibold text-slate-900">
-              {project.importedFileName ?? "Aucun"}
+              {project.importedFileName ?? dashboard.none}
             </dd>
           </div>
         </dl>
@@ -458,11 +454,11 @@ function ProjectCard({
 
       <DromapDialog
         open={renameOpen}
-        title="Renommer le projet"
+        title={dashboard.renameTitle}
         onClose={() => setRenameOpen(false)}
         footer={
           <>
-            <DromapButton onClick={() => setRenameOpen(false)}>Annuler</DromapButton>
+            <DromapButton onClick={() => setRenameOpen(false)}>{dashboard.cancel}</DromapButton>
             <DromapButton
               variant="primary"
               onClick={() => {
@@ -471,13 +467,13 @@ function ProjectCard({
                 setRenameOpen(false);
               }}
             >
-              Enregistrer
+              {dashboard.save}
             </DromapButton>
           </>
         }
       >
         <label className="block text-sm font-semibold text-slate-800" htmlFor={`rename-${project.id}`}>
-          Nom du projet
+          {dashboard.name}
         </label>
         <input
           id={`rename-${project.id}`}
@@ -492,6 +488,7 @@ function ProjectCard({
 }
 
 function DashboardContent() {
+  const { language, locale, formatEuro, messages: { dashboard } } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectForSingleMap = searchParams.get("selectFor") === "single-map";
@@ -585,7 +582,7 @@ function DashboardContent() {
     }
     if (!id) {
       setOpeningNewProject(false);
-      setImportError(useDromapProductStore.getState().lastSyncError ?? "Le projet n’a pas pu être créé.");
+      setImportError(useDromapProductStore.getState().lastSyncError ?? dashboard.createError);
       return;
     }
     if (id) {
@@ -625,7 +622,7 @@ function DashboardContent() {
       });
     } catch (error) {
       setImportError(
-        error instanceof Error ? error.message : "Import du projet impossible.",
+        error instanceof Error ? error.message : dashboard.importError,
       );
     }
   }
@@ -642,7 +639,7 @@ function DashboardContent() {
     });
 
     if (!id) {
-      setImportError("Le projet n’a pas pu être créé.");
+      setImportError(dashboard.createError);
       setPendingImport(null);
       return;
     }
@@ -653,28 +650,29 @@ function DashboardContent() {
 
   return (
     <DromapProductShell
-      title="Mes projets"
+      lang={language}
+      title={dashboard.title}
       description={
         userMode === "guest"
-          ? "Un projet temporaire est conservé sur cet appareil."
-          : "Tes projets sauvegardés en ligne."
+          ? dashboard.guest
+          : dashboard.account
       }
       actions={
         selectForSingleMap ? undefined : (
           <>
-            <DromapButton onClick={requestImport}>Importer un Projet DroMap</DromapButton>
+            <DromapButton onClick={requestImport}>{dashboard.import}</DromapButton>
             <DromapButton variant="primary" onClick={() => startNewProject(false)}>
-              Nouveau projet
+              {dashboard.newProject}
             </DromapButton>
           </>
         )
       }
     >
       {openingNewProject ? (
-        <div className="fixed inset-0 z-[10000] grid place-items-center bg-slate-50 p-6" role="status" aria-live="polite" aria-label="Ouverture du nouveau projet">
+        <div className="fixed inset-0 z-[10000] grid place-items-center bg-slate-50 p-6" role="status" aria-live="polite" aria-label={dashboard.opening}>
           <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-6 py-5 text-sm font-semibold text-slate-700 shadow-lg">
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-teal-600 border-t-transparent" aria-hidden="true" />
-            Ouverture du nouveau projet…
+            {dashboard.openingStatus}
           </div>
         </div>
       ) : null}
@@ -689,12 +687,12 @@ function DashboardContent() {
       {selectForSingleMap ? (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-950">
           <div>
-            <strong className="block font-black">Choisis la carte à débloquer pour 3 €</strong>
+            <strong className="block font-black">{dashboard.unlock(formatEuro(singleMapPrice))}</strong>
             <span className="mt-0.5 block text-xs leading-5 text-emerald-800">
-              Clique sur un projet configuré. Tu reviendras ensuite sur la formule Export Max pour cette carte.
+              {dashboard.unlockIntro}
             </span>
           </div>
-          <DromapButton onClick={() => router.push("/pricing")}>Annuler</DromapButton>
+          <DromapButton onClick={() => router.push(`/${language}/pricing`)}>{dashboard.cancel}</DromapButton>
         </div>
       ) : null}
 
@@ -708,11 +706,11 @@ function DashboardContent() {
         <ProjectListSkeleton viewMode={resolvedPreferences.dashboardView} />
       ) : projects.length === 0 ? (
         <DromapEmptyState
-          title="Crée ta première carte"
+          title={dashboard.first}
           description=""
           action={
             <DromapButton variant="primary" onClick={() => startNewProject(false)}>
-              Nouveau projet
+              {dashboard.newProject}
             </DromapButton>
           }
           icon="⌖"
@@ -753,17 +751,17 @@ function DashboardContent() {
 
       <DromapDialog
         open={pendingImport !== null}
-        title="Importer ce Projet DroMap ?"
-        description="Vérifie le contenu détecté avant de créer le projet et d’ouvrir l’éditeur."
+        title={dashboard.importTitle}
+        description={dashboard.importIntro}
         onClose={() => setPendingImport(null)}
         maxWidthClassName="max-w-2xl"
         footer={
           <>
             <DromapButton onClick={() => setPendingImport(null)}>
-              Annuler
+              {dashboard.cancel}
             </DromapButton>
             <DromapButton variant="primary" onClick={confirmPendingImport}>
-              Ouvrir le projet
+              {dashboard.openProject}
             </DromapButton>
           </>
         }
@@ -775,7 +773,7 @@ function DashboardContent() {
                 htmlFor="imported-project-name"
                 className="text-sm font-semibold text-slate-800"
               >
-                Nom du projet
+                {dashboard.name}
               </label>
               <input
                 id="imported-project-name"
@@ -793,47 +791,46 @@ function DashboardContent() {
 
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs font-semibold text-slate-500">Fichier</dt>
+                <dt className="text-xs font-semibold text-slate-500">{dashboard.file}</dt>
                 <dd className="mt-1 break-all font-semibold text-slate-900">
                   {pendingImport.fileName}
                 </dd>
               </div>
               <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs font-semibold text-slate-500">Fond</dt>
+                <dt className="text-xs font-semibold text-slate-500">{dashboard.background}</dt>
                 <dd className="mt-1 font-semibold text-slate-900">
-                  {pendingImport.snapshot.basemapId ?? "Fond par défaut"}
+                  {pendingImport.snapshot.basemapId ?? dashboard.defaultBasemap}
                 </dd>
               </div>
               <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs font-semibold text-slate-500">Zone</dt>
+                <dt className="text-xs font-semibold text-slate-500">{dashboard.zone}</dt>
                 <dd className="mt-1 font-semibold text-slate-900">
-                  {pendingImport.snapshot.workspaceBounds ? "Définie" : "Absente"}
+                  {pendingImport.snapshot.workspaceBounds ? dashboard.defined : dashboard.missing}
                 </dd>
               </div>
               <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs font-semibold text-slate-500">Objets</dt>
+                <dt className="text-xs font-semibold text-slate-500">{dashboard.features}</dt>
                 <dd className="mt-1 font-semibold text-slate-900">
-                  {pendingImport.snapshot.features.length.toLocaleString("fr-FR")}
+                  {pendingImport.snapshot.features.length.toLocaleString(locale)}
                 </dd>
               </div>
               <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs font-semibold text-slate-500">Calques DroMap</dt>
+                <dt className="text-xs font-semibold text-slate-500">{dashboard.layers}</dt>
                 <dd className="mt-1 font-semibold text-slate-900">
-                  {pendingImport.snapshot.layers?.length ?? 0}
+                  {(pendingImport.snapshot.layers?.length ?? 0).toLocaleString(locale)}
                 </dd>
               </div>
               <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs font-semibold text-slate-500">Calques GeoJSON</dt>
+                <dt className="text-xs font-semibold text-slate-500">{dashboard.geojson}</dt>
                 <dd className="mt-1 font-semibold text-slate-900">
-                  {pendingImport.snapshot.geoJsonLayers?.length ?? 0}
+                  {(pendingImport.snapshot.geoJsonLayers?.length ?? 0).toLocaleString(locale)}
                 </dd>
               </div>
             </dl>
 
             {!pendingImport.snapshot.workspaceBounds ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">
-                Le fichier ne contient pas de zone exploitable. L’éditeur pourra
-                s’ouvrir, mais une zone devra être définie avant l’export visuel.
+                {dashboard.noArea}
               </div>
             ) : null}
           </div>
@@ -842,8 +839,8 @@ function DashboardContent() {
 
       <DromapDialog
         open={replaceDialogOpen}
-        title="Remplacer le projet temporaire ?"
-        description="Le mode invité ne conserve qu’un seul projet actif sur cet appareil."
+        title={dashboard.replaceTitle}
+        description={dashboard.replaceIntro}
         onClose={() => {
           setReplaceDialogOpen(false);
           setPendingAction(null);
@@ -856,7 +853,7 @@ function DashboardContent() {
                 setPendingAction(null);
               }}
             >
-              Annuler
+              {dashboard.cancel}
             </DromapButton>
             <DromapButton
               variant="danger"
@@ -868,25 +865,24 @@ function DashboardContent() {
                 if (action === "import") fileInputRef.current?.click();
               }}
             >
-              Remplacer le projet
+              {dashboard.replace}
             </DromapButton>
             <DromapButton
               variant="primary"
               onClick={() => {
                 setReplaceDialogOpen(false);
                 setPendingAction(null);
-                router.push("/signup?returnTo=%2Fdashboard");
+                router.push(`/${language}/signup?returnTo=%2Fdashboard`);
               }}
             >
-              Créer un compte
+              {dashboard.signup}
             </DromapButton>
           </>
         }
       >
         <p className="text-sm leading-6 text-slate-700">
-          Remplacer supprimera le projet temporaire actif après confirmation.
-          Créer un compte permet de conserver le projet actuel et d’en créer plusieurs,
-          avec sauvegarde en ligne.
+          {dashboard.replaceWarning}
+          {dashboard.signupHint}
         </p>
       </DromapDialog>
     </DromapProductShell>

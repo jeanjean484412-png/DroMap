@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -24,6 +25,7 @@ export function DromapDialog({
   scrollable?: boolean;
   showCloseButton?: boolean;
 }) {
+  const { t } = useLanguage();
   useEffect(() => {
     if (!open) return;
 
@@ -63,7 +65,7 @@ export function DromapDialog({
           {showCloseButton ? <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={t("Fermer")}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-lg text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
           >
             ×

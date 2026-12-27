@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -175,6 +176,7 @@ function statusClassName(status: RoadImportStatus) {
 }
 
 export function RoadImportController() {
+  const { t, locale } = useLanguage();
   const { enabled: productRuntimeEnabled, capabilities, requestRestriction } = useDromapProductRuntime();
   const workspaceBounds = useEditorWorkspaceStore((state) => state.workspaceBounds);
   const currentMode = useEditorModeStore((state) => state.currentMode);
@@ -188,7 +190,7 @@ export function RoadImportController() {
   const [panelZIndex, setPanelZIndex] = useState(getInitialFloatingPanelZIndex());
   const [status, setStatus] = useState<RoadImportStatus>({
     kind: "idle",
-    message: "Choisis les catégories de routes à rechercher dans la zone de travail.",
+    message: t("Choisis les catégories de routes à rechercher dans la zone de travail."),
   });
   const abortControllerRef = useRef<AbortController | null>(null);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
@@ -223,19 +225,19 @@ export function RoadImportController() {
     if (!hasImportableWorkspace) return;
     if (!canUseRoadImport) {
       requestRestriction({
-        title: "Import de routes réservé aux offres premium",
+        title: t("Import de routes réservé aux offres premium"),
         description:
-          "L’import cartographique de routes utilise pour l’instant le même niveau d’accès que l’import de bâtiments. La carte actuelle ne sera pas modifiée.",
+          t("L’import cartographique de routes utilise pour l’instant le même niveau d’accès que l’import de bâtiments. La carte actuelle ne sera pas modifiée."),
       });
       return;
     }
     setPanelZIndex(bringFloatingPanelToFront());
     setStatus({
       kind: "idle",
-      message: "Choisis les catégories de routes. La taille maximale autorisée s’adapte automatiquement au niveau de détail demandé.",
+      message: t("Choisis les catégories de routes. La taille maximale autorisée s’adapte automatiquement au niveau de détail demandé."),
     });
     setIsPanelOpen(true);
-  }, [canUseRoadImport, hasImportableWorkspace, requestRestriction]);
+  }, [t, canUseRoadImport, hasImportableWorkspace, requestRestriction]);
 
   useEffect(() => {
     const handleOpen = () => openPanel();
@@ -280,7 +282,7 @@ export function RoadImportController() {
         setIsChoiceOpen(true);
         setStatus({
           kind: "success",
-          message: `${pending.features.length.toLocaleString("fr-FR")} routes trouvées dans la zone. Choisis maintenant le mode d’import.`,
+          message: t("{0} routes trouvées dans la zone. Choisis maintenant le mode d’import.", pending.features.length.toLocaleString("fr-FR")),
         });
         return;
       }
@@ -292,7 +294,7 @@ export function RoadImportController() {
         setIsSelectionOpen(true);
         setStatus({
           kind: "success",
-          message: "Choisis les routes utiles puis valide la sélection.",
+          message: t("Choisis les routes utiles puis valide la sélection."),
         });
         return;
       }
@@ -303,7 +305,7 @@ export function RoadImportController() {
       setStatus({
         kind: "idle",
         message:
-          "Choisis les catégories de routes. La taille maximale autorisée s’adapte automatiquement au niveau de détail demandé.",
+          t("Choisis les catégories de routes. La taille maximale autorisée s’adapte automatiquement au niveau de détail demandé."),
       });
       setIsPanelOpen(true);
     };
@@ -332,7 +334,7 @@ export function RoadImportController() {
       window.removeEventListener("dromap:tour-routes-import-demo-stage", setTourDemoStage);
       window.removeEventListener("dromap:tour-close-routes-import-demo", closeTourDemo);
     };
-  }, [normalizedBounds]);
+  }, [t, normalizedBounds]);
 
   useEffect(() => {
     if (isTourDemo || (hasImportableWorkspace && canUseRoadImport)) return;
@@ -367,7 +369,7 @@ export function RoadImportController() {
     });
     setStatus({
       kind: "idle",
-      message: "Catégories modifiées. Vérifie la limite de zone avant de lancer l’analyse.",
+      message: t("Catégories modifiées. Vérifie la limite de zone avant de lancer l’analyse."),
     });
   };
 
@@ -379,7 +381,7 @@ export function RoadImportController() {
     abortControllerRef.current = controller;
     setStatus({
       kind: "loading",
-      message: "Analyse des routes OpenStreetMap présentes dans la zone…",
+      message: t("Analyse des routes OpenStreetMap présentes dans la zone…"),
     });
 
     try {
@@ -399,7 +401,7 @@ export function RoadImportController() {
       });
       setStatus({
         kind: "success",
-        message: `${features.length.toLocaleString("fr-FR")} route${features.length > 1 ? "s" : ""} trouvée${features.length > 1 ? "s" : ""}. Choisis maintenant le mode d’import.`,
+        message: t("{0} route{1} trouvée{2}. Choisis maintenant le mode d’import.", features.length.toLocaleString("fr-FR"), features.length > 1 ? "s" : "", features.length > 1 ? "s" : ""),
       });
       setIsPanelOpen(false);
       setIsChoiceOpen(true);
@@ -408,7 +410,7 @@ export function RoadImportController() {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setStatus({
         kind: "error",
-        message: error instanceof Error ? error.message : "L’analyse des routes a échoué.",
+        message: error instanceof Error ? error.message : t("L’analyse des routes a échoué."),
       });
     } finally {
       if (abortControllerRef.current === controller) abortControllerRef.current = null;
@@ -432,10 +434,10 @@ export function RoadImportController() {
         kind: "success",
         message:
           result.selectedCount > 0
-            ? `${result.selectedCount.toLocaleString("fr-FR")} route${result.selectedCount > 1 ? "s" : ""} conservée${result.selectedCount > 1 ? "s" : ""} dans le calque GeoJSON ${result.layerName ?? "Routes"}.`
+            ? t("{0} route{1} conservée{2} dans le calque GeoJSON {3}.", result.selectedCount.toLocaleString("fr-FR"), result.selectedCount > 1 ? "s" : "", result.selectedCount > 1 ? "s" : "", result.layerName ?? "Routes")
             : result.removed
-              ? "Toutes les routes ont été désélectionnées : le calque Routes a été retiré."
-              : "Aucune route n’a été importée.",
+              ? t("Toutes les routes ont été désélectionnées : le calque Routes a été retiré.")
+              : t("Aucune route n’a été importée."),
       });
       setIsChoiceOpen(false);
       setIsSelectionOpen(false);
@@ -446,7 +448,7 @@ export function RoadImportController() {
       setPanelZIndex(bringFloatingPanelToFront());
       setStatus({
         kind: "error",
-        message: error instanceof Error ? error.message : "L’import des routes a échoué.",
+        message: error instanceof Error ? error.message : t("L’import des routes a échoué."),
       });
     }
   };
@@ -465,11 +467,11 @@ export function RoadImportController() {
 
   const derivedStatus: RoadImportStatus =
     categories.length === 0
-      ? { kind: "warning", message: "Coche au moins une catégorie de routes." }
+      ? { kind: "warning", message: t("Coche au moins une catégorie de routes.") }
       : !areaIsAllowed && workspaceDimensions
         ? {
             kind: "error",
-            message: `La zone actuelle fait environ ${formatArea(workspaceDimensions.areaKm2)}. Avec ces catégories, la limite est ${formatArea(maxAreaKm2)}. Réduis la zone ou décoche les catégories les plus détaillées.`,
+            message: t("La zone actuelle fait environ {0}. Avec ces catégories, la limite est {1}. Réduis la zone ou décoche les catégories les plus détaillées.", formatArea(workspaceDimensions.areaKm2), formatArea(maxAreaKm2)),
           }
         : status;
 
@@ -502,14 +504,14 @@ export function RoadImportController() {
                 <div className="flex items-center gap-2 text-slate-800">
                   <RoadIcon size={20} />
                   <h2 id="dromap-routes-title" className="text-base font-black text-slate-950">
-                    Routes de la zone
+                    {t("Routes de la zone")}
                   </h2>
                 </div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  Choisis d’abord le niveau de détail. Plus tu demandes de petites routes, plus la zone maximale doit être réduite. Après l’analyse, tu pourras importer toutes les routes trouvées ou en sélectionner seulement certaines.
+                  {t("Choisis d’abord le niveau de détail. Plus tu demandes de petites routes, plus la zone maximale doit être réduite. Après l’analyse, tu pourras importer toutes les routes trouvées ou en sélectionner seulement certaines.")}
                 </p>
               </div>
-              <button type="button" onClick={() => { abortControllerRef.current?.abort(); setIsPanelOpen(false); setIsTourDemo(false); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-950" title="Fermer" aria-label="Fermer">
+              <button type="button" onClick={() => { abortControllerRef.current?.abort(); setIsPanelOpen(false); setIsTourDemo(false); }} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-950" title={t("Fermer")} aria-label={t("Fermer")}>
                 <CloseIcon />
               </button>
             </header>
@@ -517,15 +519,15 @@ export function RoadImportController() {
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
               <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-3">
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Largeur</div>
+                  <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t("Largeur")}</div>
                   <div className="mt-1 text-sm font-black text-slate-900">{workspaceDimensions ? formatDimension(workspaceDimensions.widthKm) : "—"}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Hauteur</div>
+                  <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t("Hauteur")}</div>
                   <div className="mt-1 text-sm font-black text-slate-900">{workspaceDimensions ? formatDimension(workspaceDimensions.heightKm) : "—"}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Zone approximative</div>
+                  <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t("Zone approximative")}</div>
                   <div className="mt-1 text-sm font-black text-slate-900">{workspaceDimensions ? formatArea(workspaceDimensions.areaKm2) : "—"}</div>
                 </div>
               </div>
@@ -541,11 +543,11 @@ export function RoadImportController() {
                     checked={allCategoriesSelected}
                     onChange={(event) => {
                       setCategories(event.target.checked ? DROMAP_ROAD_IMPORT_CATEGORIES.map((item) => item.id) : []);
-                      setStatus({ kind: "idle", message: "Catégories modifiées. Vérifie la limite de zone avant de lancer l’analyse." });
+                      setStatus({ kind: "idle", message: t("Catégories modifiées. Vérifie la limite de zone avant de lancer l’analyse.") });
                     }}
                     className="h-4 w-4"
                   />
-                  Tout sélectionner
+                  {t("Tout sélectionner")}
                 </label>
 
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -558,9 +560,9 @@ export function RoadImportController() {
                         className="mt-0.5 h-4 w-4"
                       />
                       <span className="min-w-0">
-                        <span className="block text-xs font-black text-slate-900">{category.label}</span>
-                        <span className="mt-0.5 block text-[10px] leading-4 text-slate-500">{category.description}</span>
-                        <span className="mt-1 block text-[10px] font-bold text-teal-700">Zone max seule : {formatArea(category.maxAreaKm2)}</span>
+                        <span className="block text-xs font-black text-slate-900">{t(category.label)}</span>
+                        <span className="mt-0.5 block text-[10px] leading-4 text-slate-500">{t(category.description)}</span>
+                        <span className="mt-1 block text-[10px] font-bold text-teal-700">{t("Zone max seule :")} {formatArea(category.maxAreaKm2)}</span>
                       </span>
                     </label>
                   ))}
@@ -571,8 +573,8 @@ export function RoadImportController() {
                 data-dromap-tour="routes-import-limit"
                 className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs leading-5 text-teal-900"
               >
-                <strong>Limite avec la sélection actuelle :</strong>{" "}
-                {categories.length ? formatArea(maxAreaKm2) : "—"}. La catégorie la plus détaillée cochée impose la limite.
+                <strong>{t("Limite avec la sélection actuelle :")}</strong>{" "}
+                {categories.length ? formatArea(maxAreaKm2) : "—"}{t(". La catégorie la plus détaillée cochée impose la limite.")}
               </div>
 
               <div className={`rounded-xl border px-4 py-3 text-sm leading-5 ${statusClassName(derivedStatus)}`}>
@@ -583,13 +585,13 @@ export function RoadImportController() {
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600">
-                Données routières : OpenStreetMap. Les bretelles et sorties (_link), chemins, pistes agricoles, pistes cyclables et voies piétonnes sont exclues afin d’éviter les traits parasites et les chargements inutiles.
+                {t("Données routières : OpenStreetMap. Les bretelles et sorties (_link), chemins, pistes agricoles, pistes cyclables et voies piétonnes sont exclues afin d’éviter les traits parasites et les chargements inutiles.")}
               </div>
             </div>
 
             <footer className="shrink-0 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4">
               <button type="button" onClick={() => { abortControllerRef.current?.abort(); setIsPanelOpen(false); setIsTourDemo(false); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100">
-                Fermer
+                {t("Fermer")}
               </button>
               <button
                 type="button"
@@ -602,7 +604,7 @@ export function RoadImportController() {
                 className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
               >
                 <RoadIcon />
-                {derivedStatus.kind === "loading" ? "Analyse en cours…" : "Analyser les routes"}
+                {derivedStatus.kind === "loading" ? t("Analyse en cours…") : t("Analyser les routes")}
               </button>
             </footer>
           </section>
@@ -633,22 +635,22 @@ export function RoadImportController() {
                 <div className="flex items-center gap-2 text-slate-800">
                   <RoadIcon size={20} />
                   <h2 id="dromap-routes-choice-title" className="text-base font-black text-slate-950">
-                    Quelles routes veux-tu ajouter ?
+                    {t("Quelles routes veux-tu ajouter ?")}
                   </h2>
                 </div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  {pendingRoads.features.length.toLocaleString("fr-FR")} route{pendingRoads.features.length > 1 ? "s" : ""} trouvée{pendingRoads.features.length > 1 ? "s" : ""} dans la zone de travail.
+                  {t("{0} route{1} trouvée{1} dans la zone de travail.", pendingRoads.features.length.toLocaleString(locale), pendingRoads.features.length > 1 ? "s" : "")}
                 </p>
                 <p className="mt-1 text-[11px] font-semibold text-teal-700">
-                  Source : {pendingRoads.source.sourceLabel}
+                  {t("Source :")} {pendingRoads.source.sourceLabel}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => { setIsChoiceOpen(false); setPendingRoads(null); }}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
-                title="Fermer"
-                aria-label="Fermer"
+                title={t("Fermer")}
+                aria-label={t("Fermer")}
               >
                 <CloseIcon />
               </button>
@@ -663,12 +665,12 @@ export function RoadImportController() {
                 }}
                 className="group rounded-2xl border-2 border-slate-200 bg-white p-5 text-left transition hover:border-teal-300 hover:bg-teal-50"
               >
-                <div className="text-sm font-black text-slate-950">Toutes les routes</div>
+                <div className="text-sm font-black text-slate-950">{t("Toutes les routes")}</div>
                 <div className="mt-2 text-xs leading-5 text-slate-600">
-                  Ajoute directement toutes les routes trouvées dans un seul calque GeoJSON léger, sans ouvrir la fenêtre de sélection.
+                  {t("Ajoute directement toutes les routes trouvées dans un seul calque GeoJSON léger, sans ouvrir la fenêtre de sélection.")}
                 </div>
                 <div className="mt-4 inline-flex rounded-lg bg-teal-600 px-3 py-2 text-xs font-black text-white">
-                  Ajouter le calque complet
+                  {t("Ajouter le calque complet")}
                 </div>
               </button>
 
@@ -681,12 +683,12 @@ export function RoadImportController() {
                 }}
                 className="group rounded-2xl border-2 border-amber-300 bg-amber-50 p-5 text-left transition hover:border-amber-500 hover:bg-amber-100"
               >
-                <div className="text-sm font-black text-slate-950">Sélectionner certaines routes</div>
+                <div className="text-sm font-black text-slate-950">{t("Sélectionner certaines routes")}</div>
                 <div className="mt-2 text-xs leading-5 text-slate-700">
-                  Ouvre la zone en plein écran pour choisir uniquement les axes utiles. La sélection validée sera elle aussi importée dans un seul calque GeoJSON.
+                  {t("Ouvre la zone en plein écran pour choisir uniquement les axes utiles. La sélection validée sera elle aussi importée dans un seul calque GeoJSON.")}
                 </div>
                 <div className="mt-4 inline-flex rounded-lg bg-amber-500 px-3 py-2 text-xs font-black text-slate-950 transition group-hover:bg-amber-400">
-                  Ouvrir la sélection
+                  {t("Ouvrir la sélection")}
                 </div>
               </button>
             </div>

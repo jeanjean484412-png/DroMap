@@ -1,16 +1,13 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { motion, useMotionTemplate, useReducedMotion, useSpring } from "framer-motion";
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
 import styles from "./home-page.module.css";
 
-const links = [
-  { href: "/pricing", label: "Les formules" },
-  { href: "/help", label: "Aide" },
-];
-
 export function DromapHomeSpotlightNav({ children }: { children: ReactNode }) {
+  const { language, setPreference, messages: { home } } = useLanguage();
   const rail = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
   // Le halo de Spotlight Navbar suit le pointeur ou le contrôle au clavier.
@@ -30,7 +27,7 @@ export function DromapHomeSpotlightNav({ children }: { children: ReactNode }) {
     <nav
       ref={rail}
       className={styles.nav}
-      aria-label="Navigation publique"
+      aria-label={home.navigation}
       onPointerMove={(event) => {
         if (event.pointerType === "touch" || reduceMotion) return;
         if (event.target instanceof Element && event.target.closest("dialog")) return;
@@ -50,11 +47,13 @@ export function DromapHomeSpotlightNav({ children }: { children: ReactNode }) {
       }}
     >
       <div className={styles.spotlightLinks}>
-        {links.map(({ href, label }) => (
-          <Link key={href} href={href} className={styles.spotlightLink}>
-            {label}
-          </Link>
-        ))}
+        <Link href={`/${language}/pricing`} className={styles.spotlightLink}>{home.plans}</Link>
+        <Link href={`/${language}/help`} className={styles.spotlightLink}>{home.help}</Link>
+        <Link href={language === "fr" ? "/en" : "/fr"} hrefLang={language === "fr" ? "en" : "fr"}
+          className={styles.spotlightLink} title={home.language}
+          onClick={() => setPreference(language === "fr" ? "en" : "fr")}>
+          <span lang={language === "fr" ? "en" : "fr"}>{language === "fr" ? "English" : "Français"}</span>
+        </Link>
       </div>
       <div className={styles.navActions}>{children}</div>
       <div aria-hidden="true" className={styles.spotlightEffects}>

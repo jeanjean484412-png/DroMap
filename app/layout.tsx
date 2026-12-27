@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
+import { LanguageProvider } from "@/components/dromap-product/language-provider";
 import { DromapWebAnalytics } from "@/components/dromap-product/web-analytics";
 import {
   DROMAP_CANONICAL_ORIGIN,
@@ -86,8 +87,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        {children}
-        <DromapWebAnalytics />
+        <LanguageProvider>
+          {children}
+          <DromapWebAnalytics />
+        </LanguageProvider>
       </body>
     </html>
   );

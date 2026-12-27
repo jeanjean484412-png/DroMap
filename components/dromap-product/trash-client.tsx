@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./language-provider";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useMemo, useRef, useState } from "react";
 import { DROMAP_BETA } from "@/lib/dromap/release-mode";
@@ -78,19 +79,9 @@ function HoldToDeleteButton({ label, onConfirm }: { label: string; onConfirm: ()
   );
 }
 
-function formatDate(value: string) {
-  try {
-    return new Intl.DateTimeFormat("fr-FR", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
-  } catch {
-    return value;
-  }
-}
-
 
 function TrashContent() {
+  const { t, formatDate } = useLanguage();
   const reduceMotion = useReducedMotion();
   const allProjects = useDromapProductStore((state) => state.projects);
   const userMode = useDromapProductStore((state) => state.userMode);
@@ -152,20 +143,20 @@ function TrashContent() {
 
   return (
     <DromapProductShell
-      title="Corbeille"
-      description={DROMAP_BETA ? "Les cartes supprimées dans la version de test restent restaurables une heure. Les anciennes suppressions conservent leur échéance." : `Les projets restent restaurables pendant ${DROMAP_TRASH_RETENTION_DAYS} jours.`}
+      title={t("Corbeille")}
+      description={DROMAP_BETA ? t("Les cartes supprimées dans la version de test restent restaurables une heure. Les anciennes suppressions conservent leur échéance.") : t("Les projets restent restaurables pendant {0} jours.", DROMAP_TRASH_RETENTION_DAYS)}
       actions={
         sortedProjects.length > 0 ? (
           <DromapButton variant="danger" disabled={deleting} onClick={() => setEmptyDialogOpen(true)}>
-            Vider la corbeille
+            {t("Vider la corbeille")}
           </DromapButton>
         ) : null
       }
     >
-      {deleting ? <p role="status" className="mb-3 text-sm text-slate-600">Suppression en cours…</p> : null}
+      {deleting ? <p role="status" className="mb-3 text-sm text-slate-600">{t("Suppression en cours…")}</p> : null}
       {deletionFailed ? (
         <p role="alert" className="mb-3 text-sm text-red-700">
-          La suppression de certains projets a échoué. Les projets encore présents peuvent être supprimés à nouveau.
+          {t("La suppression de certains projets a échoué. Les projets encore présents peuvent être supprimés à nouveau.")}
         </p>
       ) : null}
       <div className="relative flex flex-col gap-3" aria-busy={deleting}>
@@ -186,24 +177,24 @@ function TrashContent() {
                     {project.name}
                   </h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    Supprimé le {formatDate(project.deletedAt ?? project.updatedAt)}
+                    {t("Supprimé le")} {formatDate(project.deletedAt ?? project.updatedAt)}
                   </p>
                   <p className="mt-1 text-xs font-semibold text-amber-700">
-                    Suppression définitive dans {remainingDays} jour
+                    {t("Suppression définitive dans")} {remainingDays} jour
                     {remainingDays > 1 ? "s" : ""}
-                    {deletionAt ? ` · le ${formatDate(deletionAt)}` : ""}
+                    {deletionAt ? t(" · le {0}", formatDate(deletionAt)) : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <DromapButton disabled={deleting} onClick={() => requestRestore(project.id)}>
-                    Restaurer
+                    {t("Restaurer")}
                   </DromapButton>
                   <DromapButton
                     variant="danger"
                     disabled={deleting}
                     onClick={() => setProjectToDelete(project.id)}
                   >
-                    Supprimer définitivement
+                    {t("Supprimer définitivement")}
                   </DromapButton>
                 </div>
               </motion.article>
@@ -217,8 +208,8 @@ function TrashContent() {
               transition={{ duration: 0.2 }}
             >
               <DromapEmptyState
-                title="La corbeille est vide"
-                description={DROMAP_BETA ? "Les cartes supprimées depuis la version de test sont conservées une heure." : "Les projets supprimés apparaîtront ici pendant dix jours avant leur suppression définitive."}
+                title={t("La corbeille est vide")}
+                description={DROMAP_BETA ? t("Les cartes supprimées depuis la version de test sont conservées une heure.") : t("Les projets supprimés apparaîtront ici pendant dix jours avant leur suppression définitive.")}
               />
             </motion.div>
           ) : null}
@@ -227,13 +218,13 @@ function TrashContent() {
 
       <DromapDialog
         open={selectedRestoreProject !== undefined}
-        title="Un projet invité est déjà actif"
-        description="Le mode invité ne peut conserver qu’un seul projet actif à la fois."
+        title={t("Un projet invité est déjà actif")}
+        description={t("Le mode invité ne peut conserver qu’un seul projet actif à la fois.")}
         onClose={() => setProjectToRestore(null)}
         footer={
           <>
             <DromapButton onClick={() => setProjectToRestore(null)}>
-              Annuler
+              {t("Annuler")}
             </DromapButton>
             <DromapButton
               variant="danger"
@@ -245,7 +236,7 @@ function TrashContent() {
                 setProjectToRestore(null);
               }}
             >
-              Remplacer le projet actif
+              {t("Remplacer le projet actif")}
             </DromapButton>
             <DromapButton
               variant="primary"
@@ -254,31 +245,29 @@ function TrashContent() {
                 window.location.href = "/signup?returnTo=%2Ftrash";
               }}
             >
-              Créer un compte
+              {t("Créer un compte")}
             </DromapButton>
           </>
         }
       >
         <p className="text-sm leading-6 text-slate-700">
-          Restaurer <strong>{selectedRestoreProject?.name}</strong> peut soit
-          déplacer le projet actif vers la corbeille, soit créer un compte pour
-          conserver les deux projets avec sauvegarde en ligne.
+          {t("Restaurer")} <strong>{selectedRestoreProject?.name}</strong> {t("peut soit déplacer le projet actif vers la corbeille, soit créer un compte pour conserver les deux projets avec sauvegarde en ligne.")}
         </p>
       </DromapDialog>
 
       <DromapDialog
         open={selectedProject !== undefined}
-        title="Supprimer définitivement ce projet ?"
-        description="Cette action est irréversible. Le projet et toutes ses données seront supprimés."
+        title={t("Supprimer définitivement ce projet ?")}
+        description={t("Cette action est irréversible. Le projet et toutes ses données seront supprimés.")}
         onClose={() => setProjectToDelete(null)}
         footer={
           <>
             <DromapButton onClick={() => setProjectToDelete(null)}>
-              Annuler
+              {t("Annuler")}
             </DromapButton>
             <HoldToDeleteButton
               key={selectedProject?.id}
-              label="Maintenir pour supprimer"
+              label={t("Maintenir pour supprimer")}
               onConfirm={() => {
                 if (selectedProject) void confirmDeletion(selectedProject.id);
               }}
@@ -287,25 +276,25 @@ function TrashContent() {
         }
       >
         <p className="text-sm text-slate-700">
-          Projet concerné : <strong>{selectedProject?.name}</strong>
+          {t("Projet concerné :")} <strong>{selectedProject?.name}</strong>
         </p>
         <p className="mt-2 text-sm text-slate-600">
-          Maintenez le bouton enfoncé 1,5 seconde, puis relâchez. Au clavier, utilisez Espace ou Entrée.
+          {t("Maintenez le bouton enfoncé 1,5 seconde, puis relâchez. Au clavier, utilisez Espace ou Entrée.")}
         </p>
       </DromapDialog>
 
       <DromapDialog
         open={emptyDialogOpen}
-        title="Vider toute la corbeille ?"
-        description="Tous les projets présents dans la corbeille seront supprimés définitivement."
+        title={t("Vider toute la corbeille ?")}
+        description={t("Tous les projets présents dans la corbeille seront supprimés définitivement.")}
         onClose={() => setEmptyDialogOpen(false)}
         footer={
           <>
             <DromapButton onClick={() => setEmptyDialogOpen(false)}>
-              Annuler
+              {t("Annuler")}
             </DromapButton>
             <HoldToDeleteButton
-              label="Maintenir pour vider"
+              label={t("Maintenir pour vider")}
               onConfirm={() => void confirmDeletion()}
             />
           </>
@@ -313,11 +302,11 @@ function TrashContent() {
       >
         <p className="text-sm text-slate-700">
           {sortedProjects.length} projet{sortedProjects.length > 1 ? "s" : ""} sera
-          {sortedProjects.length > 1 ? "ont" : ""} supprimé
+          {sortedProjects.length > 1 ? "ont" : ""} {t("supprimé")}
           {sortedProjects.length > 1 ? "s" : ""}.
         </p>
         <p className="mt-2 text-sm text-slate-600">
-          Maintenez le bouton enfoncé 1,5 seconde, puis relâchez. Au clavier, utilisez Espace ou Entrée.
+          {t("Maintenez le bouton enfoncé 1,5 seconde, puis relâchez. Au clavier, utilisez Espace ou Entrée.")}
         </p>
       </DromapDialog>
     </DromapProductShell>

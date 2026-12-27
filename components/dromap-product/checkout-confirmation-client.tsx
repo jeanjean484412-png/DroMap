@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -38,35 +39,36 @@ async function refreshConfirmedCheckoutAccess() {
   return false;
 }
 
-function destinationFor(data: DromapCheckoutConfirmation) {
+function destinationFor(data: DromapCheckoutConfirmation, t: ReturnType<typeof useLanguage>["t"]) {
   if (data.kind === "single-map" && data.projectId) {
     return {
       href: `/projects/${encodeURIComponent(data.projectId)}/render`,
-      label: "Ouvrir le rendu final",
+      label: t("Ouvrir le rendu final"),
       secondaryHref: "/dashboard",
-      secondaryLabel: "Mes projets",
-      message: "Export Max est débloqué pour cette carte.",
+      secondaryLabel: t("Mes projets"),
+      message: t("Export Max est débloqué pour cette carte."),
     };
   }
   if (data.kind === "public-map" && data.slug) {
     return {
       href: `/library/${encodeURIComponent(data.slug)}`,
-      label: "Ouvrir la carte",
+      label: t("Ouvrir la carte"),
       secondaryHref: "/library",
-      secondaryLabel: "Cartes publiques",
-      message: "Les droits autorisés par le créateur sont débloqués sur le compte.",
+      secondaryLabel: t("Cartes publiques"),
+      message: t("Les droits autorisés par le créateur sont débloqués sur le compte."),
     };
   }
   return {
     href: "/account",
-    label: "Voir le compte",
+    label: t("Voir le compte"),
     secondaryHref: "/dashboard",
-    secondaryLabel: "Mes projets",
-    message: "Abonnement activé. Les nouveaux droits DroMap sont disponibles.",
+    secondaryLabel: t("Mes projets"),
+    message: t("Abonnement activé. Les nouveaux droits DroMap sont disponibles."),
   };
 }
 
 export function DromapCheckoutConfirmationClient() {
+  const { t, language } = useLanguage();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id")?.trim() ?? "";
   const [state, setState] = useState<ConfirmationState>(
@@ -88,7 +90,7 @@ export function DromapCheckoutConfirmationClient() {
         setState({ status: "auth", sessionId });
         return;
       }
-      setState({ status: "error", message: result.error ?? "La vérification du paiement a échoué." });
+      setState({ status: "error", message: t("La vérification du paiement a échoué.") });
       return;
     }
 
@@ -98,13 +100,13 @@ export function DromapCheckoutConfirmationClient() {
       return;
     }
     if (!data?.ok || !data.kind) {
-      setState({ status: "error", message: "Le paiement n’a pas pu être confirmé." });
+      setState({ status: "error", message: t("Le paiement n’a pas pu être confirmé.") });
       return;
     }
 
     const accountSessionRefreshed = await refreshConfirmedCheckoutAccess();
     setState({ status: "success", data, accountSessionRefreshed });
-  }, [sessionId]);
+  }, [sessionId, t]);
 
   useEffect(() => {
     if (!sessionId || confirmedSessionRef.current === sessionId) return;
@@ -113,8 +115,8 @@ export function DromapCheckoutConfirmationClient() {
   }, [sessionId, verify]);
 
   const destination = useMemo(
-    () => (state.status === "success" ? destinationFor(state.data) : null),
-    [state],
+    () => (state.status === "success" ? destinationFor(state.data, t) : null),
+    [state, t],
   );
 
   const loginReturnTo = sessionId
@@ -122,9 +124,9 @@ export function DromapCheckoutConfirmationClient() {
     : "/confirmation";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f7f9f8] px-6 py-12">
+    <main lang={language} className="flex min-h-screen items-center justify-center bg-[#f7f9f8] px-6 py-12">
       <section className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white px-7 py-8 text-center shadow-sm sm:px-10 sm:py-10">
-        <Link href="/" aria-label="Accueil DroMap" className="inline-flex items-center justify-center gap-3">
+        <Link href="/" aria-label={t("Accueil DroMap")} className="inline-flex items-center justify-center gap-3">
           <span className="grid h-14 w-14 place-items-center rounded-xl border border-[#b9ddd7] bg-[#e9f6f3]">
             <DromapLogoMark className="h-11 w-11 object-contain" />
           </span>
@@ -134,9 +136,9 @@ export function DromapCheckoutConfirmationClient() {
         {state.status === "checking" ? (
           <>
             <div className="mx-auto mt-9 h-7 w-7 animate-spin rounded-full border-2 border-slate-200 border-t-[#2b8e88]" aria-hidden="true" />
-            <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-950">Vérification du paiement</h1>
+            <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-950">{t("Vérification du paiement")}</h1>
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              La confirmation Stripe est en cours. Les droits ne sont activés qu’après vérification du paiement.
+              {t("La confirmation Stripe est en cours. Les droits ne sont activés qu’après vérification du paiement.")}
             </p>
           </>
         ) : null}
@@ -148,7 +150,7 @@ export function DromapCheckoutConfirmationClient() {
                 <path d="m5 12 4 4L19 6" />
               </svg>
             </div>
-            <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-950">Paiement confirmé</h1>
+            <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-950">{t("Paiement confirmé")}</h1>
             <p className="mt-3 text-sm leading-6 text-slate-600">{destination.message}</p>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
               <Link
@@ -179,9 +181,9 @@ export function DromapCheckoutConfirmationClient() {
 
         {state.status === "pending" ? (
           <>
-            <h1 className="mt-9 text-2xl font-bold tracking-tight text-slate-950">Activation en cours</h1>
+            <h1 className="mt-9 text-2xl font-bold tracking-tight text-slate-950">{t("Activation en cours")}</h1>
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              Le paiement a été reçu mais Stripe n’a pas encore confirmé son état final. Aucun droit n’est accordé tant que la vérification n’est pas terminée.
+              {t("Le paiement a été reçu mais Stripe n’a pas encore confirmé son état final. Aucun droit n’est accordé tant que la vérification n’est pas terminée.")}
             </p>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
               <button
@@ -189,10 +191,10 @@ export function DromapCheckoutConfirmationClient() {
                 onClick={() => void verify()}
                 className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#123a59] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f314b]"
               >
-                Réessayer la vérification
+                {t("Réessayer la vérification")}
               </button>
               <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-[#2b8e88] hover:text-[#123a59]">
-                Retour à DroMap
+                {t("Retour à DroMap")}
               </Link>
             </div>
           </>
@@ -200,16 +202,16 @@ export function DromapCheckoutConfirmationClient() {
 
         {state.status === "auth" ? (
           <>
-            <h1 className="mt-9 text-2xl font-bold tracking-tight text-slate-950">Connexion requise</h1>
+            <h1 className="mt-9 text-2xl font-bold tracking-tight text-slate-950">{t("Connexion requise")}</h1>
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              La session DroMap doit correspondre au compte ayant effectué le paiement avant d’activer les droits.
+              {t("La session DroMap doit correspondre au compte ayant effectué le paiement avant d’activer les droits.")}
             </p>
             <div className="mt-7">
               <Link
-                href={`/login?returnTo=${encodeURIComponent(loginReturnTo)}`}
+                href={`/${language}/login?returnTo=${encodeURIComponent(loginReturnTo)}`}
                 className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#123a59] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f314b]"
               >
-                Se connecter
+                {t("Se connecter")}
               </Link>
             </div>
           </>
@@ -217,13 +219,13 @@ export function DromapCheckoutConfirmationClient() {
 
         {state.status === "missing" ? (
           <>
-            <h1 className="mt-9 text-2xl font-bold tracking-tight text-slate-950">Confirmation indisponible</h1>
+            <h1 className="mt-9 text-2xl font-bold tracking-tight text-slate-950">{t("Confirmation indisponible")}</h1>
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              Aucune session de paiement valide n’est associée à cette adresse.
+              {t("Aucune session de paiement valide n’est associée à cette adresse.")}
             </p>
             <div className="mt-7">
               <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#123a59] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f314b]">
-                Retour à DroMap
+                {t("Retour à DroMap")}
               </Link>
             </div>
           </>
@@ -231,7 +233,7 @@ export function DromapCheckoutConfirmationClient() {
 
         {state.status === "error" ? (
           <>
-            <h1 className="mt-9 text-2xl font-bold tracking-tight text-slate-950">Vérification impossible</h1>
+            <h1 className="mt-9 text-2xl font-bold tracking-tight text-slate-950">{t("Vérification impossible")}</h1>
             <p className="mt-3 text-sm leading-6 text-red-700" role="alert">{state.message}</p>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
               <button
@@ -239,10 +241,10 @@ export function DromapCheckoutConfirmationClient() {
                 onClick={() => void verify()}
                 className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#123a59] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f314b]"
               >
-                Réessayer
+                {t("Réessayer")}
               </button>
-              <Link href="/help" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-[#2b8e88] hover:text-[#123a59]">
-                Centre d’aide
+              <Link href={`/${language}/help`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-[#2b8e88] hover:text-[#123a59]">
+                {t("Centre d’aide")}
               </Link>
             </div>
           </>

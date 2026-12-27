@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { isBoundaryFillZoneFeature, isFeatureGeometryLocked, type DroMapFeature } from "@/lib/dromap/feature";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import { isFeatureEffectivelyLocked, type DroMapLayer } from "@/stores/editor-layers";
@@ -13,6 +14,7 @@ export function FeatureGroupActions({ features, layers }: {
   features: DroMapFeature[];
   layers: DroMapLayer[];
 }) {
+  const { t } = useLanguage();
   const groupedFeatures = features.filter((feature) => feature.properties.featureGroupId);
   const singleGroup = isSingleFeatureGroup(features);
   const canFuse = features.length > 1 && !singleGroup &&
@@ -43,12 +45,12 @@ export function FeatureGroupActions({ features, layers }: {
   return (
     <>
       <button type="button" className={buttonClass} onClick={fuse} disabled={!canFuse}
-        title={singleGroup ? "Les objets sont déjà fusionnés" : canFuse ? "Former un groupe déplaçable" : "Sélectionne plusieurs objets déplaçables"}>
-        Fusionner
+        title={singleGroup ? t("Les objets sont déjà fusionnés") : canFuse ? t("Former un groupe déplaçable") : t("Sélectionne plusieurs objets déplaçables")}>
+        {t("Fusionner")}
       </button>
       <button type="button" className={buttonClass} onClick={unfuse} disabled={!canUnfuse}
-        title={groupedFeatures.length === 0 ? "Sélectionne un groupe pour le défusionner" : canUnfuse ? "Dissoudre le groupe" : "Déverrouille le groupe pour le défusionner"}>
-        Défusionner
+        title={groupedFeatures.length === 0 ? t("Sélectionne un groupe pour le défusionner") : canUnfuse ? t("Dissoudre le groupe") : t("Déverrouille le groupe pour le défusionner")}>
+        {t("Défusionner")}
       </button>
     </>
   );

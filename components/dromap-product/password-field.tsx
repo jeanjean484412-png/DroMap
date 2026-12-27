@@ -3,14 +3,16 @@
 import { useId, useState, type ComponentPropsWithoutRef } from "react";
 
 type PasswordFieldProps = Omit<ComponentPropsWithoutRef<"input">, "type" | "id"> & {
+  visibilityLabels?: { show: string; hide: string };
   label: string;
   danger?: boolean;
 };
 
-export function PasswordField({ label, danger, className, children, ...inputProps }: PasswordFieldProps) {
+export function PasswordField({ visibilityLabels, label, danger, className, children, ...inputProps }: PasswordFieldProps) {
   const id = useId();
   const [visible, setVisible] = useState(false);
   const action = visible ? "Masquer" : "Afficher";
+  const visibilityLabel = visibilityLabels && (visible ? visibilityLabels.hide : visibilityLabels.show);
   const border = danger
     ? "border-red-300 focus:border-red-500 focus:ring-red-100"
     : "border-slate-300 focus:border-teal-500 focus:ring-teal-100";
@@ -31,8 +33,8 @@ export function PasswordField({ label, danger, className, children, ...inputProp
         />
         <button
           type="button"
-          aria-label={`${action} le mot de passe du champ « ${label} »`}
-          title={`${action} le mot de passe`}
+          aria-label={visibilityLabel ?? `${action} le mot de passe du champ « ${label} »`}
+          title={visibilityLabel ?? `${action} le mot de passe`}
           onClick={() => setVisible((previous) => !previous)}
           className="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center rounded-xl text-slate-500 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-teal-600"
         >

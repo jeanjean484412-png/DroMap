@@ -1,13 +1,14 @@
+{{ $en := eq .RedirectTo "https://dromap.fr/en/reset-password" }}
 <!doctype html>
-<html lang="fr">
+<html lang="{{ if $en }}en{{ else }}fr{{ end }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Réinitialiser le mot de passe — DroMap</title>
+    <title>{{ if $en }}Reset your password — DroMap{{ else }}Réinitialiser le mot de passe — DroMap{{ end }}</title>
   </head>
   <body style="margin:0;padding:0;background:#f7f5ee;font-family:Arial,Helvetica,sans-serif;color:#1c4355;">
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;">
-      Choisis un nouveau mot de passe pour retrouver tes cartes sur DroMap.
+      {{ if $en }}Choose a new password to access your maps on DroMap.{{ else }}Choisis un nouveau mot de passe pour retrouver tes cartes sur DroMap.{{ end }}
     </div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f5ee">
       <tr>
@@ -23,28 +24,28 @@
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                   <tr>
                     <td bgcolor="#1c4355" style="border-radius:15px 15px 0 0;padding:32px 26px;color:#ffffff;">
-                      <p style="margin:0 0 10px;color:#b5e3d9;font-size:13px;font-weight:bold;line-height:19px;">Ton compte DroMap</p>
-                      <h1 style="margin:0;font-size:29px;line-height:36px;letter-spacing:-0.6px;">Réinitialiser le mot de passe</h1>
+                      <p style="margin:0 0 10px;color:#b5e3d9;font-size:13px;font-weight:bold;line-height:19px;">{{ if $en }}Your DroMap account{{ else }}Ton compte DroMap{{ end }}</p>
+                      <h1 style="margin:0;font-size:29px;line-height:36px;letter-spacing:-0.6px;">{{ if $en }}Reset your password{{ else }}Réinitialiser le mot de passe{{ end }}</h1>
                     </td>
                   </tr>
                   <tr>
                     <td style="padding:28px 26px 30px;">
                       <p style="margin:0 0 24px;color:#405963;font-size:16px;line-height:25px;">
-                        Tu as demandé à réinitialiser ton mot de passe. Utilise le bouton ci-dessous pour en choisir un nouveau.
+                        {{ if $en }}You requested a password reset. Use the button below to choose a new password.{{ else }}Tu as demandé à réinitialiser ton mot de passe. Utilise le bouton ci-dessous pour en choisir un nouveau.{{ end }}
                       </p>
                       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                         <tr>
                           <td align="center" bgcolor="#246b62" style="border-radius:9px;">
-                            <a href="{{ .ConfirmationURL }}" style="display:block;padding:15px 10px;border-radius:9px;background:#246b62;color:#ffffff;font-weight:bold;font-size:16px;line-height:22px;text-decoration:none;">Choisir mon nouveau mot de passe</a>
+                            <a href="{{ .ConfirmationURL }}" style="display:block;padding:15px 10px;border-radius:9px;background:#246b62;color:#ffffff;font-weight:bold;font-size:16px;line-height:22px;text-decoration:none;">{{ if $en }}Choose my new password{{ else }}Choisir mon nouveau mot de passe{{ end }}</a>
                           </td>
                         </tr>
                       </table>
                       <p style="margin:16px 0 26px;text-align:center;color:#536970;font-size:14px;line-height:21px;">
-                        Le bouton ne fonctionne pas ? <a href="{{ .ConfirmationURL }}" style="color:#1c4355;text-decoration:underline;">Ouvre le lien de réinitialisation</a>.
+                        Le bouton ne fonctionne pas ? <a href="{{ .ConfirmationURL }}" style="color:#1c4355;text-decoration:underline;">{{ if $en }}Open the password reset link{{ else }}Ouvre le lien de réinitialisation{{ end }}</a>.
                       </p>
                       <p style="margin:0;padding:16px 18px;background:#edf5f2;border-radius:9px;color:#36535a;font-size:14px;line-height:22px;">
-                        <strong>Tu n’as pas fait cette demande ?</strong><br>
-                        Tu peux ignorer cet e-mail. Ton mot de passe restera le même.
+                        <strong>{{ if $en }}Didn’t request this change?{{ else }}Tu n’as pas fait cette demande ?{{ end }}</strong><br>
+                        {{ if $en }}You can ignore this email. Your password will stay the same.{{ else }}Tu peux ignorer cet e-mail. Ton mot de passe restera le même.{{ end }}
                       </p>
                     </td>
                   </tr>
@@ -53,7 +54,7 @@
             </tr>
             <tr>
               <td style="padding:20px 4px 0;color:#536970;font-size:13px;line-height:21px;">
-                Besoin d’aide ? <a href="https://dromap.fr/help" style="color:#1c4355;text-decoration:underline;">Consulte le centre d’aide DroMap</a>.
+                Besoin d’aide ? <a href="https://dromap.fr/{{ if $en }}en{{ else }}fr{{ end }}/help" style="color:#1c4355;text-decoration:underline;">{{ if $en }}Visit the DroMap help center{{ else }}Consulte le centre d’aide DroMap{{ end }}</a>.
               </td>
             </tr>
           </table>
