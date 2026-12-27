@@ -81,7 +81,7 @@ function HoldToDeleteButton({ label, onConfirm }: { label: string; onConfirm: ()
 
 
 function TrashContent() {
-  const { t, formatDate } = useLanguage();
+  const { t, displayProjectName, formatDate } = useLanguage();
   const reduceMotion = useReducedMotion();
   const allProjects = useDromapProductStore((state) => state.projects);
   const userMode = useDromapProductStore((state) => state.userMode);
@@ -174,7 +174,7 @@ function TrashContent() {
               >
                 <div className="min-w-0">
                   <h2 className="truncate font-black text-slate-950">
-                    {project.name}
+                    {displayProjectName(project.name)}
                   </h2>
                   <p className="mt-1 text-sm text-slate-600">
                     {t("Supprimé le")} {formatDate(project.deletedAt ?? project.updatedAt)}

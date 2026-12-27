@@ -74,7 +74,8 @@ function ProjectCard({
   publicPublication?: DromapPublicPublication | null;
   onPublicationChanged?: (publication: DromapPublicPublication | null) => void;
 }) {
-  const { formatDate, locale, messages: { dashboard, status } } = useLanguage();
+  const { displayProjectName, formatDate, locale, messages: { dashboard, status } } = useLanguage();
+  const projectName = displayProjectName(project.name);
   const router = useRouter();
   const userMode = useDromapProductStore((state) => state.userMode);
   const duplicateProject = useDromapProductStore(
@@ -161,7 +162,7 @@ function ProjectCard({
       <button
         type="button"
         onClick={() => router.push(targetHref)}
-        aria-label={dashboard.open(project.name)}
+        aria-label={dashboard.open(projectName)}
         className="block w-full text-left"
       >
         <div className={`relative overflow-hidden bg-[#edf4f2] ${previewSize(viewMode)}`}>
@@ -170,7 +171,7 @@ function ProjectCard({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={source}
-                alt={dashboard.preview(project.name)}
+                alt={dashboard.preview(projectName)}
                 loading="lazy"
                 decoding="async"
                 onLoad={() => setThumbnail({ source, failed: false })}
@@ -228,7 +229,7 @@ function ProjectCard({
           type="button"
           onClick={() => router.push(targetHref)}
           className="min-w-0 flex-1 text-left focus-visible:rounded focus-visible:outline-2 focus-visible:outline-teal-600"
-          aria-label={dashboard.open(project.name)}
+          aria-label={dashboard.open(projectName)}
         >
           <motion.h2
             key={renameAnimation}
@@ -237,7 +238,7 @@ function ProjectCard({
             transition={{ duration: 0.18, ease: "easeOut" }}
             className="truncate text-sm font-black text-slate-950"
           >
-            {project.name}
+            {projectName}
           </motion.h2>
           {!project.setupComplete ? (
             <span className="text-xs text-slate-500">{dashboard.step(project.setup.currentStep)}</span>
@@ -249,7 +250,7 @@ function ProjectCard({
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white font-black text-slate-700 transition hover:bg-slate-100"
-            aria-label={dashboard.actions(project.name)}
+            aria-label={dashboard.actions(projectName)}
             aria-expanded={menuOpen}
             aria-controls={menuOpen ? menuId : undefined}
           >
@@ -270,7 +271,7 @@ function ProjectCard({
             ref={menuPanelRef}
             id={menuId}
             role="group"
-            aria-label={dashboard.actions(project.name)}
+            aria-label={dashboard.actions(projectName)}
             className="dromap-window fixed z-[1400] w-56 overflow-y-auto overscroll-contain border border-slate-200 bg-white p-1.5 text-sm"
           >
             <button
@@ -349,7 +350,7 @@ function ProjectCard({
         <DashboardProjectExportDialog
           open={exportOpen}
           projectId={project.id}
-          projectName={project.name}
+          projectName={projectName}
           userMode={userMode}
           onClose={() => setExportOpen(false)}
         />
@@ -359,7 +360,7 @@ function ProjectCard({
         <DashboardProjectPublicationDialog
           open={publicationOpen}
           projectId={project.id}
-          projectName={project.name}
+          projectName={projectName}
           onClose={() => setPublicationOpen(false)}
           onPublicationChanged={onPublicationChanged}
         />
@@ -477,7 +478,7 @@ function ProjectCard({
         </label>
         <input
           id={`rename-${project.id}`}
-          value={nameDraft}
+          value={displayProjectName(nameDraft)}
           onChange={(event) => setNameDraft(event.target.value)}
           className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-semibold text-slate-950 caret-teal-600 shadow-inner outline-none placeholder:text-slate-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
           autoFocus

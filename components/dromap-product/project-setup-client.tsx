@@ -1042,7 +1042,7 @@ function SetupMapStep({
 }
 
 function SetupContent({ projectId }: { projectId: string }) {
-  const { t, locale, language } = useLanguage();
+  const { t, displayProjectName, locale, language } = useLanguage();
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const [stepDirection, setStepDirection] = useState<-1 | 0 | 1>(0);
@@ -1532,7 +1532,7 @@ function SetupContent({ projectId }: { projectId: string }) {
             </span>
             <div>
               <div className="font-black">{t("DroMap")}</div>
-              <div className="max-w-72 truncate text-xs text-slate-500">{activeProject.name}</div>
+              <div className="max-w-72 truncate text-xs text-slate-500">{displayProjectName(activeProject.name)}</div>
             </div>
           </div>
           <div className="order-3 col-span-2 w-full sm:order-none sm:col-span-1 sm:max-w-md"><StepProgress step={step} /></div>
@@ -1575,7 +1575,7 @@ function SetupContent({ projectId }: { projectId: string }) {
             </label>
             <input
               id="project-name"
-              value={nameDraft}
+              value={displayProjectName(nameDraft)}
               onChange={(event) => setNameDraft(event.target.value)}
               className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 text-base outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-100"
               autoFocus

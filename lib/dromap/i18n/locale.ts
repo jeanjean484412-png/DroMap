@@ -70,5 +70,9 @@ export function getLocalization(language: Language) {
     return values.length ? translated.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])) : translated;
   }
 
-  return { language, locale, messages, formatDate, formatEuro, formatBytes, t };
+  function displayProjectName(name: string) {
+    return name === "Projet sans titre" ? t("Projet sans titre") : name;
+  }
+
+  return { language, locale, messages, formatDate, formatEuro, formatBytes, displayProjectName, t };
 }

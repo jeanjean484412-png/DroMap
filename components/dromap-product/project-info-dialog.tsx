@@ -14,7 +14,7 @@ import { useEditorLayersStore } from "@/stores/editor-layers";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 
 export function DromapProjectInfoDialog({ projectId }: { projectId: string }) {
-  const { t, locale, formatBytes, formatDate, messages: { status } } = useLanguage();
+  const { t, displayProjectName, locale, formatBytes, formatDate, messages: { status } } = useLanguage();
   const [open, setOpen] = useState(false);
   const project = useDromapProductStore((state) =>
     state.projects.find((item) => item.id === projectId),
@@ -101,7 +101,7 @@ export function DromapProjectInfoDialog({ projectId }: { projectId: string }) {
               {t("Informations du projet")}
             </div>
             <h2 id="dromap-project-info-title" className="mt-1 text-xl font-black text-slate-950">
-              {project.name}
+              {displayProjectName(project.name)}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               {t("Vue synthétique du contenu, du rendu et de l’état de sauvegarde.")}

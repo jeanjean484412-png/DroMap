@@ -345,7 +345,7 @@ function customMarkerDefinitionsMatch(a: DroMapCustomMarkerDefinition, b: DroMap
 }
 
 export function ExportSetupPanel() {
-  const { t, locale, formatBytes: formatImportFileSize } = useLanguage();
+  const { t, displayProjectName, locale, formatBytes: formatImportFileSize } = useLanguage();
   const router = useRouter();
   const {
     enabled: productRuntimeEnabled,
@@ -2696,7 +2696,7 @@ export function ExportSetupPanel() {
           <DashboardProjectPublicationDialog
             open={publicationDialogOpen}
             projectId={productProjectId}
-            projectName={productProjectName}
+            projectName={displayProjectName(productProjectName)}
             onClose={() => setPublicationDialogOpen(false)}
           />
         ) : null}

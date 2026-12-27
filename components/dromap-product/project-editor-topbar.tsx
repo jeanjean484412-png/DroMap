@@ -22,7 +22,7 @@ type DromapProjectEditorTopbarProps = {
 export function DromapProjectEditorTopbar({
   projectId,
 }: DromapProjectEditorTopbarProps) {
-  const { t, language, locale, messages: { status } } = useLanguage();
+  const { t, displayProjectName, language, locale, messages: { status } } = useLanguage();
   const router = useRouter();
   const project = useDromapProductStore((state) =>
     state.projects.find((item) => item.id === projectId),
@@ -100,7 +100,7 @@ export function DromapProjectEditorTopbar({
 
       <div className="min-w-0 flex-1 basis-40">
         <input
-          value={nameDraft}
+          value={displayProjectName(nameDraft)}
           onChange={(event) => setNameDraft(event.target.value)}
           onBlur={() => renameProject(activeProject.id, nameDraft)}
           onKeyDown={(event) => {

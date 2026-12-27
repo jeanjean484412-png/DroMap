@@ -8,7 +8,7 @@ import { DromapDialog } from "@/components/dromap-ui/dialog";
 import { useDromapProductStore } from "@/stores/dromap-product";
 
 export function DromapProjectSyncConflictDialog() {
-  const { t, formatDate } = useLanguage();
+  const { t, displayProjectName, formatDate } = useLanguage();
   const conflicts = useDromapProductStore((state) => state.projectConflicts);
   const projects = useDromapProductStore((state) => state.projects);
   const resolve = useDromapProductStore((state) => state.resolveProjectConflict);
@@ -76,7 +76,7 @@ export function DromapProjectSyncConflictDialog() {
     >
       <div className="space-y-3 text-sm text-slate-700">
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <div className="font-bold text-slate-950">{conflict.project?.name ?? t("Projet DroMap")}</div>
+          <div className="font-bold text-slate-950">{displayProjectName(conflict.project?.name ?? t("Projet DroMap"))}</div>
           <div className="mt-1 text-xs text-slate-600">
             {t("Ma copie :")} {formatDate(conflict.details.localUpdatedAt)}
           </div>

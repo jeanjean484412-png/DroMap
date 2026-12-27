@@ -1596,14 +1596,16 @@ export function LayersPanel({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-semibold text-slate-950">
-                            {layer.name}
+                            {layer.catalogDatasetId && layer.name === layer.sourceName ? t(layer.name) : layer.name}
                           </span>
                           <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
                             {t("GeoJSON")}
                           </span>
                         </div>
                         <div className="mt-0.5 text-xs text-slate-500">
-                          {layer.featureCount} {t("entité")}{layer.featureCount > 1 ? "s" : ""} · {layer.coordinateCount.toLocaleString()} {t("coordonnée")}{layer.coordinateCount > 1 ? "s" : ""} {t("· précision")} {t(getGeoJsonPrecisionModeLabel(layer.precisionMode))} {t("· opacité")} {formatOpacity(layer.opacity)}
+                          {t("{0} entité{1} · {2} coordonnée{3}",
+                            layer.featureCount, layer.featureCount > 1 ? "s" : "",
+                            layer.coordinateCount.toLocaleString(), layer.coordinateCount > 1 ? "s" : "")} {t("· précision")} {t(getGeoJsonPrecisionModeLabel(layer.precisionMode))} {t("· opacité")} {formatOpacity(layer.opacity)}
                           {layer.locked ? t("· verrouillé") : ""}
                           {!layer.visible ? t("· masqué") : ""}
                         </div>
@@ -1628,8 +1630,8 @@ export function LayersPanel({
                               </>
                             ) : null}
                             {layer.sourceLabel && layer.sourceLicense ? " · " : ""}
-                            {layer.sourceLicense ? layer.sourceLicense : null}
-                            {layer.sourceVersion ? ` · ${layer.sourceVersion}` : ""}
+                            {layer.sourceLicense ? t(layer.sourceLicense) : null}
+                            {layer.sourceVersion ? ` · ${t(layer.sourceVersion)}` : ""}
                           </div>
                         ) : null}
                       </div>

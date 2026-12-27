@@ -120,7 +120,7 @@ export function DromapContactDialog({
   onClose: () => void;
   initialCategory?: DromapContactCategory;
 }) {
-  const { t, formatDate } = useLanguage();
+  const { t, displayProjectName, formatDate } = useLanguage();
   const userMode = useDromapProductStore((state) => state.userMode);
   const accountName = useDromapProductStore((state) => state.accountName);
   const accountEmail = useDromapProductStore((state) => state.accountEmail);
@@ -466,7 +466,7 @@ export function DromapContactDialog({
                   >
                     {selectableProjects.map((project) => (
                       <option key={project.id} value={project.id}>
-                        {project.name}{project.status === "trashed" ? t("— Corbeille") : ""}
+                        {displayProjectName(project.name)}{project.status === "trashed" ? t("— Corbeille") : ""}
                       </option>
                     ))}
                   </select>

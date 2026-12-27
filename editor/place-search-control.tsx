@@ -427,7 +427,7 @@ export function PlaceSearchControl({ product = false }: { product?: boolean } = 
               role="status"
               aria-live="polite"
             >
-              {status.message}
+              {status.kind === "idle" ? t(status.message) : status.message}
             </div>
 
             {results.length > 0 ? (

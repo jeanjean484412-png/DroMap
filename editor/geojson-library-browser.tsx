@@ -652,7 +652,7 @@ export function GeoJsonLibraryBrowser({
     if (useEditorGeoJsonLayersStore.getState().geoJsonLayers.some(
       (layer) => layer.catalogDatasetId === pendingLayer.catalogDatasetId,
     )) {
-      setStatus(t("« {0} » est déjà présent sur la carte.", pendingLayer.name));
+      setStatus(t("« {0} » est déjà présent sur la carte.", t(pendingLayer.name)));
       return;
     }
 
@@ -663,7 +663,7 @@ export function GeoJsonLibraryBrowser({
       requestMapFitToBounds(pendingLayer.bounds);
     }
 
-    setStatus(t("« {0} » a été ajouté à la carte.", pendingLayer.name));
+    setStatus(t("« {0} » a été ajouté à la carte.", t(pendingLayer.name)));
   }
 
   async function handleAddCatalogDataset(entry: DromapGeoJsonCatalogEntry) {
@@ -674,7 +674,7 @@ export function GeoJsonLibraryBrowser({
     if (entry.heavy && confirmedHeavyDatasetId !== entry.id) {
       setConfirmedHeavyDatasetId(entry.id);
       setStatus(
-        t("« {0} » est indiqué comme lourd. Aucun fichier n’a encore été téléchargé. Reclique sur Confirmer le téléchargement pour l’ajouter, de préférence avec la précision Légère.", entry.title),
+        t("« {0} » est indiqué comme lourd. Aucun fichier n’a encore été téléchargé. Reclique sur Confirmer le téléchargement pour l’ajouter, de préférence avec la précision Légère.", t(entry.title)),
       );
       return;
     }
@@ -690,7 +690,7 @@ export function GeoJsonLibraryBrowser({
         title: entry.title,
       });
       setStatus(
-        t("« {0} » est lourd et aucune zone de travail n’est validée. Tu peux sélectionner une zone pour ne conserver que les entités utiles, ou télécharger quand même l’ensemble.", entry.title),
+        t("« {0} » est lourd et aucune zone de travail n’est validée. Tu peux sélectionner une zone pour ne conserver que les entités utiles, ou télécharger quand même l’ensemble.", t(entry.title)),
       );
       return;
     }
@@ -715,7 +715,7 @@ export function GeoJsonLibraryBrowser({
         error instanceof Error
           ? error.message
           : "Le jeu de données n’a pas pu être téléchargé.";
-      setStatus(t("Import impossible pour « {0} » : {1}", entry.title, message));
+      setStatus(t("Import impossible pour « {0} » : {1}", t(entry.title), message));
     } finally {
       setLoadingDatasetId(null);
     }
@@ -1192,7 +1192,7 @@ export function GeoJsonLibraryBrowser({
                       </h5>
                       <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] font-semibold">
                         <span className="rounded-full bg-white px-2 py-0.5 text-slate-600 ring-1 ring-slate-200">
-                          {entry.geography}
+                          {t(entry.geography)}
                         </span>
                         <span
                           className={`rounded-full px-2 py-0.5 ring-1 ${
@@ -1201,10 +1201,10 @@ export function GeoJsonLibraryBrowser({
                               : "bg-white text-slate-600 ring-slate-200"
                           }`}
                         >
-                          {entry.sizeLabel}
+                          {t(entry.sizeLabel)}
                         </span>
                         <span className="rounded-full bg-teal-50 px-2 py-0.5 text-teal-700 ring-1 ring-teal-100">
-                          {t("conseillé :")} {getPrecisionLabel(entry.recommendedPrecision)}
+                          {t("conseillé :")} {t(getPrecisionLabel(entry.recommendedPrecision))}
                         </span>
                       </div>
                     </div>
@@ -1234,9 +1234,9 @@ export function GeoJsonLibraryBrowser({
                     </div>
                     <div>
                       <span className="font-semibold text-slate-800">{t("Licence :")}</span>{" "}
-                      {entry.sourceLicense}
+                      {t(entry.sourceLicense)}
                     </div>
-                    <div>{entry.versionLabel}</div>
+                    <div>{t(entry.versionLabel)}</div>
                   </div>
 
                   <button
@@ -1323,7 +1323,7 @@ export function GeoJsonLibraryBrowser({
                 <div className="px-5 py-4 text-sm leading-relaxed text-slate-700">
                   <p>
                     <strong className="text-slate-950">
-                      {heavyWithoutWorkspacePrompt.title}
+                      {t(heavyWithoutWorkspacePrompt.title)}
                     </strong>{" "}
                     {t("est un jeu volumineux. Aucune zone de travail n’est actuellement validée.")}
                   </p>
@@ -1417,7 +1417,7 @@ export function GeoJsonLibraryBrowser({
           )}
         >
           <p className="break-words text-sm text-slate-700">
-            {t("Le calque «")} {pendingLayer.name} {t("» contient")}{" "}
+            {t("Le calque «")} {t(pendingLayer.name)} {t("» contient")}{" "}
             <strong>{pendingLayer.featureCount.toLocaleString(locale)} {t("élément")}{pendingLayer.featureCount > 1 ? "s" : ""}</strong>
             {workspaceBounds ? t(" retenu{0} dans la zone de travail", pendingLayer.featureCount > 1 ? "s" : "") : ""}.
           </p>
