@@ -12,6 +12,7 @@ import { getEffectiveGeoJsonFeatureStyle } from "./geojson-layer-style";
 
 import {
   DEFAULT_LEGEND_SECTION_LABEL,
+  type LegendTranslator,
   type LegendEntry,
 } from "./legend-entry";
 
@@ -146,12 +147,14 @@ function getDefaultLegendLabel(
   layer: DromapGeoJsonLayer,
   kind: GeoJsonLayerLegendKind,
   kindsCount: number,
+  t?: LegendTranslator,
 ) {
   if (kindsCount <= 1) {
     return layer.name;
   }
 
-  return `${layer.name} · ${getKindLabel(kind)}`;
+  const label = getKindLabel(kind);
+  return `${layer.name} · ${t?.(label) ?? label}`;
 }
 
 function createRepresentativeFeature(
@@ -261,6 +264,7 @@ function normalizeSectionLabel(section: unknown) {
 export function getGeoJsonLayerLegendEntries(
   layers: DromapGeoJsonLayer[],
   options: {
+    t?: LegendTranslator;
     legendGroupLabels?: Record<string, string>;
     legendGroupSections?: Record<string, string>;
     hiddenLegendFeatureIds?: string[];
@@ -285,7 +289,7 @@ export function getGeoJsonLayerLegendEntries(
         const [defaultGroup] = styleGroups.splice(defaultIndex, 1);
         styleGroups.unshift(defaultGroup);
       }
-      const baseLabel = getDefaultLegendLabel(layer, kind, kinds.length);
+      const baseLabel = getDefaultLegendLabel(layer, kind, kinds.length, options.t);
       const baseDedupeKey = getGeoJsonLayerLegendDedupeKey(layer.id, kind);
 
       // Les classes d’une carte choroplèthe ont déjà leurs entrées personnalisées.
@@ -302,7 +306,7 @@ export function getGeoJsonLayerLegendEntries(
         const customSection = options.legendGroupSections?.[dedupeKey] ?? options.legendGroupSections?.[baseDedupeKey];
         const featureName = styleKey ? getGeoJsonFeatureName(group.sourceFeature, "") : null;
         const defaultLabel = styleKey
-          ? featureName ? (group.count === 1 ? featureName : `${featureName} et autres`) : `${baseLabel} · style ${index + 1}`
+          ? featureName ? (group.count === 1 ? featureName : options.t?.("{0} et autres", featureName) ?? `${featureName} et autres`) : `${baseLabel} · style ${index + 1}`
           : baseLabel;
         const label = typeof customLabel === "string" && customLabel.trim() ? customLabel.trim() : defaultLabel;
 
@@ -328,6 +332,7 @@ export function mergeLegendEntriesWithGeoJsonLayers(
   baseEntries: LegendEntry[],
   layers: DromapGeoJsonLayer[],
   options: {
+    t?: LegendTranslator;
     legendGroupLabels?: Record<string, string>;
     legendGroupSections?: Record<string, string>;
     legendGroupOrder?: string[];

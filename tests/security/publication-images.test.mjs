@@ -25,11 +25,13 @@ function loadSource(relativePath, mocks = {}) {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     if (name === "server-only") return {};
     if (name === "sharp") return sharp;
-    if (name === "next/server") return nativeRequire("next/server");
+    if (name === "next/server" || name === "node:crypto") return nativeRequire(name);
     if (name === "@/lib/dromap/server/request-security") return loadSharedSource("lib/dromap/server/request-security.ts");
     throw new Error(`Import non simulé dans le test : ${name}`);
   };
-  compileFunction(outputText, ["require", "module", "exports"], { filename })(isolatedRequire, loadedModule, loadedModule.exports);
+  compileFunction(outputText, ["require", "module", "exports", "fetch"], { filename })(
+    isolatedRequire, loadedModule, loadedModule.exports, mocks.fetch,
+  );
   return loadedModule.exports;
 }
 
@@ -147,13 +149,23 @@ function routeFixture(relativePath, options = {}) {
     getPublicationViewerAccess: async () => ({ canExport: options.canExport !== false }),
     freezePublicationSourceFromProject: async () => { throw new Error("Copie modifiable hors de ce test"); },
   };
+  const { readPublicLibrary } = loadSource("lib/dromap/server/publications.ts", {
+    "./publication-content": {},
+    "@/lib/dromap/server/supabase-rest": {
+      getSupabaseConfig: () => ({ url: "https://example.test" }),
+      getSupabaseAdminKey: () => "cle-simulee",
+      parseJsonResponse: (response) => response.json(),
+    },
+    "@/lib/dromap/publications": publicationValues,
+    fetch: (url, init) => publications.publicationsAdminFetch(url, init),
+  });
   const routes = loadSource(relativePath, {
     "@/lib/dromap/server/image-data-url": imageModule,
     "next/cache": {
       revalidatePath: (path) => invalidatedPaths.push(path),
       revalidateTag: (tag, profile) => invalidatedTags.push([tag, profile]),
     },
-    "@/lib/dromap/server/publications": publications,
+    "@/lib/dromap/server/publications": { ...publications, readPublicLibrary },
     "@/lib/dromap/publications": publicationValues,
     "@/lib/dromap/server/supabase-rest": {
       getAuthenticatedRequestUser: async () => auth,
@@ -219,11 +231,15 @@ test("publication : création et mise à jour conservent les images et le filtre
 });
 
 test("bibliothèque : cache limité à la liste et invalidation immédiate après dépublication", async () => {
-  const list = routeFixture("app/api/dromap/publications/route.ts");
+  const list = routeFixture("app/api/dromap/publications/route.ts", {
+    row: { slug: "carte-test", title: "Carte", published_at: "2026-01-01", updated_at: "2026-01-02" },
+  });
   const detail = routeFixture("app/api/dromap/publications/[slug]/route.ts");
   const url = "http://localhost/api/dromap/publications";
   const context = { params: Promise.resolve({ slug: "carte-test" }) };
-  assert.equal((await list.GET(new Request(url))).status, 200);
+  const response = await list.GET(new Request(url));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).publications[0].thumbnailDataUrl, "/library/carte-test/share-image?v=2026-01-02");
   assert.deepEqual(list.reads[0].next, { revalidate: 30, tags: ["dromap-publication-list"] });
   assert.equal((await detail.GET(new Request(`${url}/carte-test`), context)).status, 200);
   assert.equal(detail.reads[0].next, undefined);
@@ -278,5 +294,8 @@ test("optimiseur Next : seul le logo peut être traité, redirection historique 
     assert.equal(hasLocalMatch(config.images.localPatterns, url), false, url);
   }
   assert.deepEqual(config.images.remotePatterns, []);
-  assert.deepEqual(await config.redirects(), [{ source: "/editor/test", destination: "/editor", permanent: true }]);
+  assert.deepEqual(await config.redirects(), [
+    { source: "/:lang(fr|en)/accueil", destination: "/:lang", permanent: true },
+    { source: "/editor/test", destination: "/editor", permanent: true },
+  ]);
 });

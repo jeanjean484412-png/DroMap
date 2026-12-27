@@ -89,7 +89,7 @@ function CreditsContent() {
           {Object.entries(creditsByCategory).map(([category, credits]) => (
             <section key={category}>
               <h3 className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">
-                {CATEGORY_LABELS[category] ?? category}
+                {t(CATEGORY_LABELS[category] ?? category)}
               </h3>
               <div className="mt-3 grid gap-3 lg:grid-cols-2">
                 {credits.map((credit) => (
@@ -100,11 +100,11 @@ function CreditsContent() {
                       rel="noreferrer"
                       className="font-black text-slate-950 underline decoration-slate-300 underline-offset-4 hover:text-teal-700"
                     >
-                      {credit.title}
+                      {t(credit.title)}
                     </a>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">{credit.usage}</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">{t(credit.usage)}</p>
                     <p className="mt-2 text-xs font-bold leading-5 text-slate-500">
-                      {t("Licence / conditions :")} {credit.license}
+                      {t("Licence / conditions :")} {t(credit.license)}
                     </p>
                   </article>
                 ))}
@@ -126,7 +126,7 @@ function CreditsContent() {
 
 export function DromapCreditsClient() {
   return (
-    <DromapProductBootstrap>
+    <DromapProductBootstrap renderWhileHydrating>
       <CreditsContent />
     </DromapProductBootstrap>
   );

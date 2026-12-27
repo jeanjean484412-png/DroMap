@@ -37,10 +37,10 @@ export function NatoCataloguePicker({
     return symbols.filter((symbol) => {
       if (family && symbol.family !== family) return false;
       if (!words.length) return true;
-      const text = normalizeSearch(`${symbol.label} ${symbol.keywords.join(" ")}`);
+      const text = normalizeSearch(`${symbol.label} ${t(symbol.family)} ${symbol.keywords.join(" ")}`);
       return words.every((word) => text.includes(word));
     });
-  }, [family, open, query, symbols]);
+  }, [family, open, query, symbols, t]);
   const grouped = new Map<string, typeof filtered>();
   for (const symbol of filtered.slice(0, visibleCount)) {
     const options = grouped.get(symbol.family);
@@ -68,7 +68,7 @@ export function NatoCataloguePicker({
           setOpen(true);
         }}
       >
-        Ouvrir le catalogue OTAN
+        {t("Ouvrir le catalogue OTAN")}
       </button>
       <dialog
         ref={dialogRef}
@@ -84,18 +84,18 @@ export function NatoCataloguePicker({
         {open && (
           <div className="dromap-dialog-with-scroll flex flex-col max-h-[85dvh] min-w-0 overscroll-contain">
             <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <h2 id={titleId} className="text-base font-bold">Catalogue OTAN</h2>
+              <h2 id={titleId} className="text-base font-bold">{t("Catalogue OTAN")}</h2>
               <button type="button" onClick={close} className="rounded-md border border-slate-200 px-3 py-1.5 text-sm">
                 {t("Fermer")}
               </button>
             </header>
             <div className="grid gap-3 border-b border-slate-200 px-4 py-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
               <label className="grid min-w-0 gap-1 text-xs font-semibold">
-                Rechercher un symbole OTAN
+                {t("Rechercher un symbole OTAN")}
                 <input
                   autoFocus
                   type="search"
-                  placeholder="Nom ou code SIDC"
+                  placeholder={t("Nom ou code SIDC")}
                   value={query}
                   onChange={(event) => {
                     setQuery(event.currentTarget.value);
@@ -115,7 +115,7 @@ export function NatoCataloguePicker({
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal"
                 >
                   <option value="">{t("Toutes les catégories")}</option>
-                  {families.map((name) => <option key={name}>{name}</option>)}
+                  {families.map((name) => <option key={name} value={name}>{t(name)}</option>)}
                 </select>
               </label>
             </div>
@@ -125,7 +125,7 @@ export function NatoCataloguePicker({
               </p>
               {[...grouped].map(([name, options]) => (
                 <section key={name} className="space-y-2">
-                  <h3 className="text-sm font-bold">{name}</h3>
+                  <h3 className="text-sm font-bold">{t(name)}</h3>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
                     {options.map((symbol) => (
                       <button

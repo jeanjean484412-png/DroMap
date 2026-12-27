@@ -40,6 +40,12 @@ import {
 
 export const DEFAULT_LEGEND_SECTION_LABEL = "Général";
 
+export type LegendTranslator = (source: string, ...values: unknown[]) => string;
+
+export function getLegendDisplayTitle(title: string, t: LegendTranslator) {
+  return title === "Légende" ? t("Légende") : title;
+}
+
 export function getInsetLegendMarkers(insets: DromapMapInset[]) {
   return insets.flatMap(({ id, map, visible }) => {
     if (visible === false) return [];
@@ -169,8 +175,6 @@ function getFallbackLegendLabel(feature: DroMapFeature) {
 
   if (type === "text") return "Texte";
   if (type === "marker") return "Marqueur";
-  const boundary = feature.properties.style?.natoBoundaryEchelon;
-  if (type === "line" && boundary && boundary !== "none") return `Limite de fuseau — ${getNatoEchelon(boundary).label}`;
   if (type === "line")
     return isTracedLineFeature(feature)
       ? "Trait suivi"
@@ -183,14 +187,20 @@ function getFallbackLegendLabel(feature: DroMapFeature) {
   return "Objet";
 }
 
-export function getLegendFeatureLabel(feature: DroMapFeature) {
+export function getLegendFeatureLabel(feature: DroMapFeature, t?: LegendTranslator) {
   const legendLabel = feature.properties?.legendLabel;
 
   if (typeof legendLabel === "string" && legendLabel.trim().length > 0) {
     return legendLabel.trim();
   }
 
-  return getFallbackLegendLabel(feature);
+  const boundary = feature.properties.style?.natoBoundaryEchelon;
+  if (feature.properties.type === "line" && boundary && boundary !== "none") {
+    const echelon = getNatoEchelon(boundary).label;
+    return t ? t("Limite de fuseau — {0}", t(echelon)) : `Limite de fuseau — ${echelon}`;
+  }
+  const fallback = getFallbackLegendLabel(feature);
+  return t?.(fallback) ?? fallback;
 }
 
 export function getLegendFeatureTypeLabel(feature: DroMapFeature) {
@@ -1211,6 +1221,7 @@ function getAutomaticZoneOverlapEntries(features: DroMapFeature[]) {
 export function getLegendEntries(
   features: DroMapFeature[],
   options: {
+    t?: LegendTranslator;
     basemap?: DromapBasemapConfig;
     basemapZoneColor?: string;
     legendGroupLabels?: Record<string, string>;
@@ -1246,7 +1257,7 @@ export function getLegendEntries(
       label:
         hasCustomGroupLabel && typeof customGroupLabel === "string"
           ? customGroupLabel
-          : getLegendFeatureLabel(feature),
+          : getLegendFeatureLabel(feature, options.t),
       section: normalizeSectionLabel(customSection),
       typeLabel: getLegendFeatureTypeLabel(feature),
       representativeFeature: composition ? {
@@ -1279,14 +1290,16 @@ export function getLegendEntries(
     const label = options.legendGroupLabels?.[entry.dedupeKey];
     entries.push({
       ...entry,
-      label: hasCustomLabel && typeof label === "string" ? label : entry.label,
+      label: hasCustomLabel && typeof label === "string"
+        ? label
+        : entry.label.replace("Zone superposée", options.t?.("Zone superposée") ?? "Zone superposée"),
       section: normalizeSectionLabel(options.legendGroupSections?.[entry.dedupeKey]),
     });
   }
 
   if (options.basemap && supportsDromapBasemapZoneColor(options.basemap)) {
     const id = "basemap:default-zone-fill";
-    const label = options.legendGroupLabels?.[id] ?? "Zones par défaut";
+    const label = options.legendGroupLabels?.[id] ?? options.t?.("Zones par défaut") ?? "Zones par défaut";
     entries.push({
       id,
       dedupeKey: id,

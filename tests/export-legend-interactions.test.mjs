@@ -2,6 +2,31 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadSource } from "./security/load-source.mjs";
 
+test("les légendes automatiques suivent la langue sans modifier les noms ni les clés des groupes", () => {
+  const { getLegendEntries, getLegendDisplayTitle } = loadSource("editor/legend-entry.ts");
+  const { getLocalization } = loadSource("lib/dromap/i18n/locale.ts");
+  const { t } = getLocalization("en");
+  const marker = {
+    type: "Feature", id: "marker", geometry: { type: "Point", coordinates: [0, 0] },
+    properties: { type: "marker", label: "Marqueur", style: {} },
+  };
+  const boundary = {
+    type: "Feature", id: "boundary", geometry: { type: "LineString", coordinates: [[0, 0], [1, 1]] },
+    properties: { type: "line", style: { natoBoundaryEchelon: "regiment" } },
+  };
+  const features = [marker, boundary];
+  const fr = getLegendEntries(features);
+  const en = getLegendEntries(features, { t });
+  assert.deepEqual(fr.map(entry => entry.label), ["Marqueur", "Limite de fuseau — Régiment"]);
+  assert.deepEqual(en.map(entry => entry.label), ["Marker", "Boundary — Regiment"]);
+  assert.deepEqual(en.map(entry => entry.dedupeKey), fr.map(entry => entry.dedupeKey));
+  assert.equal(getLegendDisplayTitle("Légende", t), "Legend");
+  assert.equal(getLegendDisplayTitle("Mon atlas", t), "Mon atlas");
+  assert.equal(getLegendEntries(features, { t, legendGroupLabels: { [fr[0].dedupeKey]: "Marqueur" } })[0].label, "Marqueur");
+  marker.properties.legendLabel = "Marqueur";
+  assert.equal(getLegendEntries(features, { t })[0].label, "Marqueur");
+});
+
 test("la mention applique le texte personnalisé tout en conservant DroMap", () => {
   const { getGuestWatermarkLabel } = loadSource("lib/dromap/guest-watermark.ts");
   const { useEditorExportStore: store } = loadSource("stores/editor-export.ts");

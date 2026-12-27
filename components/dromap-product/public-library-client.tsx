@@ -9,12 +9,18 @@ import { DromapProductShell } from "./product-shell";
 import { DromapEmptyState } from "@/components/dromap-ui/empty-state";
 import { getDromapPublicationAccessLabel, type DromapPublicPublication } from "@/lib/dromap/publications";
 
-function usePublicLibraryPublications() {
-  const [publications, setPublications] = useState<DromapPublicPublication[]>([]);
-  const [loading, setLoading] = useState(true);
+function usePublicLibraryPublications(initialPublications: DromapPublicPublication[] | null) {
+  const [publications, setPublications] = useState(initialPublications ?? []);
+  const [loading, setLoading] = useState(initialPublications === null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (initialPublications !== null) {
+      setPublications(initialPublications);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -37,7 +43,7 @@ function usePublicLibraryPublications() {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [initialPublications]);
 
   return { publications, loading, error };
 }
@@ -178,10 +184,12 @@ function PublicLibraryContent({
   );
 }
 
-export function DromapPublicLibraryClient() {
-  const library = usePublicLibraryPublications();
+export function DromapPublicLibraryClient({ initialPublications }: {
+  initialPublications: DromapPublicPublication[] | null;
+}) {
+  const library = usePublicLibraryPublications(initialPublications);
   return (
-    <DromapProductBootstrap>
+    <DromapProductBootstrap renderWhileHydrating>
       <PublicLibraryContent {...library} />
     </DromapProductBootstrap>
   );

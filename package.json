@@ -12,6 +12,7 @@
   "dependencies": {
     "@geoarrow/geoarrow-wasm": "0.2.0-beta.5",
     "@geoman-io/leaflet-geoman-free": "^2.19.3",
+    "@turf/simplify": "7.3.5",
     "@vercel/analytics": "^2.0.1",
     "dompurify": "3.4.17",
     "fabric": "7.4.0",

@@ -128,7 +128,7 @@ import {
   wrapLegendTextLines,
   type ExportLegendDisplayItem,
 } from "./export-legend-layout";
-import { getInsetLegendMarkers, getLegendEntries, type LegendEntry } from "./legend-entry";
+import { getInsetLegendMarkers, getLegendDisplayTitle, getLegendEntries, type LegendEntry, type LegendTranslator } from "./legend-entry";
 import { mergeLegendEntriesWithGeoJsonLayers } from "./geojson-layer-legend";
 import {
   mergeLegendEntriesWithCustomEntries,
@@ -197,6 +197,7 @@ type FeatureStyle = {
 };
 
 export type DownloadCanvasExportInput = {
+  t?: LegendTranslator;
   mapInsets?: DromapMapInset[];
   insetMargin?: number;
   mainMapPlacement?: import("@/lib/dromap/map-insets").MainMapPlacement | null;
@@ -5278,6 +5279,7 @@ async function renderCanvasExportToCanvas(
   const visibleLegendEntries = mergeLegendEntriesWithCustomEntries(
     mergeLegendEntriesWithGeoJsonLayers(
       getLegendEntries(allLegendFeatures, {
+        t: input.t,
         basemap,
         basemapZoneColor: input.basemapZoneColor,
         legendGroupLabels: input.legendGroupLabels,
@@ -5286,6 +5288,7 @@ async function renderCanvasExportToCanvas(
       }),
       input.geoJsonLayers ?? [],
       {
+        t: input.t,
         legendGroupLabels: input.legendGroupLabels,
         legendGroupSections: input.legendGroupSections,
         legendGroupOrder: input.legendGroupOrder,
@@ -5335,7 +5338,7 @@ async function renderCanvasExportToCanvas(
     },
   );
 
-  const safeLegendTitle = getSafeLegendTitle(input.legendTitle);
+  const safeLegendTitle = getSafeLegendTitle(input.t ? getLegendDisplayTitle(input.legendTitle, input.t) : input.legendTitle);
   const hasVisibleLegendEntries = visibleLegendEntries.length > 0;
   const hasVisibleLegendSections = visibleLegendDisplayItems.some(
     (item) => item.type === "section",
@@ -5400,7 +5403,7 @@ async function renderCanvasExportToCanvas(
 
             return {
               type: "entry" as const,
-              label: visibleLegendEntries[item.entryIndex]?.label ?? "Sans nom",
+              label: visibleLegendEntries[item.entryIndex]?.label ?? input.t?.("Sans nom") ?? "Sans nom",
               symbolSize: metrics?.symbolSize ?? appearance.symbolSize,
               symbolBoxWidth:
                 metrics?.symbolBoxWidth ??
@@ -5466,7 +5469,7 @@ async function renderCanvasExportToCanvas(
     drawInsetDelimitations(ctx, inset, getInsetRect(inset, page), input.workspaceBounds, layout.mapRect);
   }
   for (const [index, inset] of visibleInsets.entries()) {
-    onProgress?.({ percent: 89, label: `Rendu de l’encart ${index + 1}…` });
+    onProgress?.({ percent: 89, label: input.t?.("Rendu de l’encart {0}…", index + 1) ?? `Rendu de l’encart ${index + 1}…` });
     const rect = getInsetRect(inset, page);
     const artwork = await getInsetArtwork(inset, { width: rect.width, height: rect.height });
     ctx.drawImage(artwork, rect.x, rect.y, rect.width, rect.height);
@@ -5500,7 +5503,7 @@ async function renderCanvasExportToCanvas(
       await drawLegend(
         ctx,
         { x: 0, y: 0, width: width / legendScale, height: height / legendScale },
-        input.legendTitle,
+        safeLegendTitle,
         visibleLegendEntries,
         visibleLegendDisplayItems,
         appearance,

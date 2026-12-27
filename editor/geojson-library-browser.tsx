@@ -177,6 +177,7 @@ const PRECISION_OPTIONS: Array<{
   label: string;
 }> = [
   { value: "original", label: "Originale" },
+  { value: "automatic", label: "Automatique" },
   { value: "intermediate", label: "Intermédiaire" },
   { value: "light", label: "Légère" },
 ];
@@ -954,7 +955,7 @@ export function GeoJsonLibraryBrowser({
         </div>
 
         <label className="shrink-0 text-xs font-semibold text-teal-900">
-          {t("Précision d’import")}
+          {t("Précision d’affichage")}
           <select
             value={precisionMode}
             onChange={(event: ChangeEvent<HTMLSelectElement>) =>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DromapPublicLibraryClient } from "@/components/dromap-product/public-library-client";
 import { createDromapPublicMetadata } from "@/lib/dromap/seo";
+import { dromapPublicationsConfigured, readPublicLibrary } from "@/lib/dromap/server/publications";
 
 export const metadata: Metadata = createDromapPublicMetadata({
   title: "Cartes publiques",
@@ -8,6 +9,9 @@ export const metadata: Metadata = createDromapPublicMetadata({
   path: "/library",
 });
 
-export default function PublicLibraryPage() {
-  return <DromapPublicLibraryClient />;
+export default async function PublicLibraryPage() {
+  const publications = dromapPublicationsConfigured()
+    ? await readPublicLibrary().catch(() => null)
+    : null;
+  return <DromapPublicLibraryClient initialPublications={publications} />;
 }

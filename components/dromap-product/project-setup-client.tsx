@@ -1104,7 +1104,7 @@ function SetupContent({ projectId }: { projectId: string }) {
       : null,
   );
   const [geoJsonPrecision, setGeoJsonPrecision] =
-    useState<DromapGeoJsonPrecisionMode>("original");
+    useState<DromapGeoJsonPrecisionMode>("automatic");
   const [geoJsonError, setGeoJsonError] = useState<string | null>(null);
   const [isImportingGeoJson, setIsImportingGeoJson] = useState(false);
   const [geoJsonImportProgress, setGeoJsonImportProgress] =
@@ -1707,6 +1707,7 @@ function SetupContent({ projectId }: { projectId: string }) {
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
                   <option value="original">{t("Originale")}</option>
+                  <option value="automatic">{t("Automatique")}</option>
                   <option value="intermediate">{t("Intermédiaire")}</option>
                   <option value="light">{t("Légère")}</option>
                 </select>

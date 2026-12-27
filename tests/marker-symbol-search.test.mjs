@@ -10,6 +10,15 @@ function search(query) {
   return searchMarkerSymbols(MAIN_MARKER_LIBRARY_SYMBOLS, normalizeMarkerSearchText(query));
 }
 
+test("les noms affichés en anglais sont trouvables et la recherche française reste disponible", () => {
+  const { getLocalization } = loadSource("lib/dromap/i18n/locale.ts");
+  const { t } = getLocalization("en");
+  const searchEn = (query) => searchMarkerSymbols(MAIN_MARKER_LIBRARY_SYMBOLS, normalizeMarkerSearchText(query), t);
+  assert.equal(searchEn("Road junction")[0].label, "Nœud de route");
+  assert.equal(searchEn("Flag South Africa")[0].label, "Drapeau — Afrique du Sud");
+  assert.equal(search("Nœud de route")[0].label, "Nœud de route");
+});
+
 test("les drapeaux sont disponibles par pays et conservent leurs couleurs", async () => {
   const { getFeatureMarkerSymbol, getBuiltinMarkerCompositionSvg, loadMarkerSymbolCatalog, markerSymbolSupportsColor } =
     loadSource("editor/marker-symbol.ts");

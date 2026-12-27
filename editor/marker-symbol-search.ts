@@ -132,12 +132,17 @@ function tokenize(value: string) {
   return value ? value.split(" ") : [];
 }
 
-function getSearchFields(option: DroMapMarkerSymbolOption) {
-  const label = normalizeMarkerSearchText(option.label);
+type TranslateLabel = (label: string) => string;
+
+function getSearchFields(option: DroMapMarkerSymbolOption, t?: TranslateLabel) {
+  const label = normalizeMarkerSearchText(t?.(option.label) ?? option.label);
   const id = normalizeMarkerSearchText(option.id);
   const source = normalizeMarkerSearchText(option.sourceIcon);
   const keywords = option.keywords.map(normalizeMarkerSearchText);
   const aliases = (option.searchAliases ?? []).map(normalizeMarkerSearchText);
+  const original = normalizeMarkerSearchText(option.label);
+  if (label !== original) aliases.push(original);
+  const category = CATEGORY_LABELS.get(option.categoryId) ?? "";
   return {
     label,
     id,
@@ -148,11 +153,14 @@ function getSearchFields(option: DroMapMarkerSymbolOption) {
     idWords: [...new Set([...tokenize(source), ...tokenize(id)])],
     keywordWords: [...new Set(keywords.flatMap(tokenize))],
     aliasWords: [...new Set(aliases.flatMap(tokenize))],
-    categoryWords: tokenize(normalizeMarkerSearchText(CATEGORY_LABELS.get(option.categoryId) ?? "")),
+    categoryWords: tokenize(normalizeMarkerSearchText(t?.(category) ?? category)),
   };
 }
 
-const searchFields = new WeakMap<DroMapMarkerSymbolOption, ReturnType<typeof getSearchFields>>();
+const searchFields = new WeakMap<DroMapMarkerSymbolOption, {
+  t?: TranslateLabel;
+  fields: ReturnType<typeof getSearchFields>;
+}>();
 
 function variantsOf(word: string) {
   if (word.length >= 5 && word.endsWith("aux")) return [word, word.slice(0, -3) + "al", word.slice(0, -1)];
@@ -213,6 +221,7 @@ function tokenScore(tokens: string[], variants: string[], exact: number, prefix:
 export function searchMarkerSymbols<Option extends DroMapMarkerSymbolOption>(
   options: readonly Option[],
   query: string,
+  t?: TranslateLabel,
 ): readonly Option[] {
   if (!query) return options;
   const words = tokenize(query);
@@ -220,11 +229,12 @@ export function searchMarkerSymbols<Option extends DroMapMarkerSymbolOption>(
   const terms = [...new Set(significantWords.length ? significantWords : words)].map(createSearchTerm);
 
   return options.flatMap((option) => {
-    let fields = searchFields.get(option);
-    if (!fields) {
-      fields = getSearchFields(option);
-      searchFields.set(option, fields);
+    let cached = searchFields.get(option);
+    if (!cached || cached.t !== t) {
+      cached = { t, fields: getSearchFields(option, t) };
+      searchFields.set(option, cached);
     }
+    const { fields } = cached;
 
     if (fields.label === query) return [{ option, score: 700 }];
     if (fields.id === query || fields.source === query) return [{ option, score: 650 }];

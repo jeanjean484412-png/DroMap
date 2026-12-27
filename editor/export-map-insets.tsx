@@ -47,7 +47,7 @@ export function ExportInsetControls({ selectedId, onSelect, mainBounds }: Select
           <div className="grid gap-2">
             <label className="flex items-center justify-between gap-2">
               {t("Couleur du cadre")}
-              <ColorPicker ariaLabel="Couleur du cadre" value={selected.frameColor ?? "#94a3b8"} onChange={(frameColor) => updateInset(selected.id, { frameColor })} />
+              <ColorPicker ariaLabel={t("Couleur du cadre")} value={selected.frameColor ?? "#94a3b8"} onChange={(frameColor) => updateInset(selected.id, { frameColor })} />
             </label>
             <label className="grid gap-1">
               {t("Épaisseur du cadre")}
@@ -122,8 +122,9 @@ function InsetRange({ label, min, max, value, onChange }: { label: string; min: 
 }
 
 export function InsetMarginControl() {
+  const { t } = useLanguage();
   const margin = useEditorExportStore((state) => state.insetMargin);
-  return <InsetRange label={`Marge autour de la carte (${Math.round(margin * 100)} %)`} min={0} max={50}
+  return <InsetRange label={t("Marge autour de la carte ({0} %)", Math.round(margin * 100))} min={0} max={50}
     value={Math.round(margin * 100)} onChange={(value) => useEditorExportStore.setState((state) => {
       const currentScale = 1 + 2 * state.insetMargin;
       const rebase = (placement: MainMapPlacement | null) => placement && !placement.reference ? {
@@ -168,7 +169,7 @@ export function ExportMainMapFrame({ rect, page, scale, onDraft, target = "mainM
   target?: "mainMapPlacement" | "legendPlacement";
 }) {
   const { t } = useLanguage();
-  const label = target === "mainMapPlacement" ? "la carte principale" : "la légende";
+  const label = target === "mainMapPlacement" ? t("la carte principale") : t("la légende");
   const reference = target === "mainMapPlacement" ? "base" : undefined;
   const commit = (placement: MainMapPlacement) => useEditorExportStore.setState({ [target]: { ...placement, reference } });
   const savedLegendHeight = useEditorExportStore((state) => state.legendPlacement?.height);
@@ -241,7 +242,7 @@ export function ExportMainMapFrame({ rect, page, scale, onDraft, target = "mainM
             ...(target === "legendPlacement" && savedLegendHeight && { height: savedLegendHeight }) });
         }} />
       {corners.map((corner) => (
-        <button key={corner.label} type="button" aria-label={t("Redimensionner {0}, coin {1}", label, corner.label)}
+        <button key={corner.label} type="button" aria-label={t("Redimensionner {0}, coin {1}", label, t(corner.label))}
           className={`pointer-events-auto absolute z-10 touch-none rounded-sm border border-teal-700 bg-white shadow-sm ${corner.style}`}
           style={{ width: handleSize, height: handleSize }}
           onPointerDown={(event) => start(event, { corner })} {...handlers}
@@ -257,7 +258,7 @@ export function ExportMainMapFrame({ rect, page, scale, onDraft, target = "mainM
           }} />
       ))}
       {target === "legendPlacement" ? legendEdges.map((edge) => (
-        <button key={edge.label} type="button" aria-label={t("Redimensionner la légende en {0}", edge.label)}
+        <button key={edge.label} type="button" aria-label={t("Redimensionner la légende en {0}", t(edge.label))}
           className={`pointer-events-auto absolute z-10 touch-none rounded-sm border border-teal-700 bg-teal-50 ${edge.style}`}
           style={{ width: handleSize, height: handleSize }} {...handlers}
           onPointerDown={(event) => start(event, { edge })}
@@ -362,7 +363,7 @@ function InsetFrame({
       ) : null}
       {inset.scaleBarEnabled ? renderScaleBar(inset, rect) : null}
       {selected && corners.map((corner) => (
-        <button key={corner.label} type="button" aria-label={t("Redimensionner {0}, coin {1}", label, corner.label)}
+        <button key={corner.label} type="button" aria-label={t("Redimensionner {0}, coin {1}", label, t(corner.label))}
           className={`pointer-events-auto absolute z-10 touch-none rounded-sm border border-teal-700 bg-white shadow-sm focus-visible:outline-2 focus-visible:outline-teal-700 ${corner.style}`}
           style={{ width: handleSize, height: handleSize }}
           onPointerDown={(event) => start(event, corner)} {...handlers}

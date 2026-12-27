@@ -70,9 +70,9 @@ function LanguageSettings({ children, fixedLanguage }: { children: ReactNode; fi
 
   const language = fixedLanguage ?? resolveLanguage(preference, languages);
   useEffect(() => {
-    if (!fixedLanguage && /^\/(fr|en)(?:\/|$)/.test(pathname)) return;
-    document.documentElement.lang = language;
-  }, [fixedLanguage, language, pathname]);
+    const routeLanguage = pathname?.split("/")[1];
+    document.documentElement.lang = isLanguage(routeLanguage) ? routeLanguage : language;
+  }, [language, pathname]);
   return (
     <LanguageContext.Provider value={{ ...localizations[language], preference, setPreference: changePreference }}>
       {children}

@@ -91,6 +91,7 @@ function PricingContent() {
   const { language, formatEuro, messages: { pricing, plans } } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const hydrated = useDromapProductStore((state) => state.hydrated);
   const userMode = useDromapProductStore((state) => state.userMode);
   const accountPlan = useDromapProductStore((state) => state.accountPlan);
   const singleMapMaxExportProjectIds = useDromapProductStore(
@@ -266,7 +267,7 @@ function PricingContent() {
         <button
           type="button"
           className={primaryAction}
-          disabled={workingId !== null}
+          disabled={!hydrated || workingId !== null}
           onClick={() => void startSingleMapPurchase()}
         >
           {workingId === id ? pricing.opening : repurchaseIntent
@@ -283,7 +284,7 @@ function PricingContent() {
           className={plan === featuredPlan
             ? `${actionClass} bg-teal-300 text-[#123a59] hover:bg-teal-200`
             : primaryAction}
-          disabled={workingId !== null}
+          disabled={!hydrated || workingId !== null}
           onClick={() => void startSubscription(id)}
         >
           {workingId === `${id}-${interval}` ? pricing.opening : pricing.choose(name)}
@@ -492,7 +493,7 @@ function PricingContent() {
 
 export function DromapPricingClient() {
   return (
-    <DromapProductBootstrap>
+    <DromapProductBootstrap renderWhileHydrating>
       <PricingContent />
     </DromapProductBootstrap>
   );
@@ -501,7 +502,7 @@ export function DromapPricingClient() {
 export function DromapBetaPricing() {
   const { language, messages: { pricing, beta } } = useLanguage();
   return (
-    <DromapProductBootstrap>
+    <DromapProductBootstrap renderWhileHydrating>
       <DromapProductShell lang={language} title={pricing.title}>
         <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-100 p-8 text-slate-600">
           <h2 className="text-2xl font-bold">{beta.coming}</h2>

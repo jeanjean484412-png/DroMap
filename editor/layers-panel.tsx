@@ -31,7 +31,6 @@ import {
 } from "@/stores/editor-layers";
 import {
   createDromapSavedGeoJsonLayer,
-  getGeoJsonLayerDisplayCoordinateCount,
   getGeoJsonLayerSettings,
   getGeoJsonPrecisionModeLabel,
   remapSavedGeoJsonLayerToMap,
@@ -79,14 +78,19 @@ const GEOJSON_PRECISION_OPTIONS: Array<{
     description: "Toutes les coordonnées du fichier sont utilisées pour l’affichage.",
   },
   {
+    value: "automatic",
+    label: "Automatique",
+    description: "Adapte le détail des tracés au zoom. Les exports utilisent les coordonnées originales.",
+  },
+  {
     value: "intermediate",
     label: "Intermédiaire",
-    description: "Environ un tiers des coordonnées est retiré pour gagner en fluidité.",
+    description: "Simplifie les tracés compatibles avec une tolérance modérée.",
   },
   {
     value: "light",
     label: "Légère",
-    description: "Environ trois quarts des coordonnées sont retirés pour les gros calques.",
+    description: "Simplifie davantage les tracés compatibles pour un affichage plus fluide.",
   },
 ];
 
@@ -1599,7 +1603,7 @@ export function LayersPanel({
                           </span>
                         </div>
                         <div className="mt-0.5 text-xs text-slate-500">
-                          {layer.featureCount} {t("entité")}{layer.featureCount > 1 ? "s" : ""} · {getGeoJsonLayerDisplayCoordinateCount(layer).toLocaleString()} / {layer.coordinateCount.toLocaleString()} {t("coordonnée")}{layer.coordinateCount > 1 ? "s" : ""} {t("affichée")}{getGeoJsonLayerDisplayCoordinateCount(layer) > 1 ? "s" : ""} {t("· précision")} {getGeoJsonPrecisionModeLabel(layer.precisionMode)} {t("· opacité")} {formatOpacity(layer.opacity)}
+                          {layer.featureCount} {t("entité")}{layer.featureCount > 1 ? "s" : ""} · {layer.coordinateCount.toLocaleString()} {t("coordonnée")}{layer.coordinateCount > 1 ? "s" : ""} {t("· précision")} {t(getGeoJsonPrecisionModeLabel(layer.precisionMode))} {t("· opacité")} {formatOpacity(layer.opacity)}
                           {layer.locked ? t("· verrouillé") : ""}
                           {!layer.visible ? t("· masqué") : ""}
                         </div>
@@ -1713,11 +1717,11 @@ export function LayersPanel({
                         ))}
                       </select>
                       <span className="mt-1 block text-[11px] leading-relaxed text-slate-500">
-                        {
+                        {t(
                           GEOJSON_PRECISION_OPTIONS.find(
                             (option) => option.value === layer.precisionMode,
-                          )?.description
-                        }
+                          )?.description ?? "",
+                        )}
                       </span>
                     </label>
 

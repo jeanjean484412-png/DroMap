@@ -21,7 +21,7 @@ import {
   useEditorExportStore,
 } from "@/stores/editor-export";
 
-import type { LegendEntry } from "./legend-entry";
+import { getLegendDisplayTitle, type LegendEntry } from "./legend-entry";
 import {
   DEFAULT_EXPORT_LEGEND_SYMBOL_SIZE,
   MAX_EXPORT_LEGEND_SYMBOL_SIZE,
@@ -636,7 +636,7 @@ function FullLegendEditorOverview({
                     paintOrder: mapMode ? "stroke fill" : undefined,
                   }}
                 >
-                  {entry.section}
+                  {entry.section === DEFAULT_LEGEND_SECTION ? t("Général") : entry.section}
                 </div>
               ) : null}
               <button
@@ -865,7 +865,7 @@ function LegendKindPicker({
               </span>
               <span>
                 <span className="block text-sm font-semibold text-slate-900">
-                  {item.label}
+                  {t(item.label)}
                 </span>
                 <span className="block text-[11px] leading-tight text-slate-500">
                   {item.value === "marker"
@@ -975,9 +975,9 @@ function MarkerPicker({
     if (!markerCatalog) return [];
     const options = markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS;
     return normalizedSearch
-      ? searchMarkerSymbols(options, normalizedSearch)
+      ? searchMarkerSymbols(options, normalizedSearch, t)
       : options.filter((option) => option.categoryId === category);
-  }, [category, markerCatalog, normalizedSearch]);
+  }, [category, markerCatalog, normalizedSearch, t]);
 
   return (
     <div className="space-y-2">
@@ -1003,7 +1003,7 @@ function MarkerPicker({
         >
           {DROMAP_MARKER_SYMBOL_CATEGORIES.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.label}
+              {t(item.label)}
             </option>
           ))}
         </select>
@@ -1040,7 +1040,7 @@ function MarkerPicker({
                   ? "border-teal-500 ring-2 ring-teal-200"
                   : "border-slate-200"
               }`}
-              title={option.label}
+              title={t(option.label)}
             >
               <span
                 className="mb-1 flex h-8 items-center justify-center"
@@ -1048,7 +1048,7 @@ function MarkerPicker({
                   __html: getMarkerSymbolHtml(previewFeature, { size: 28, legendArtwork: true }),
                 }}
               />
-              <span className="line-clamp-2">{option.label}</span>
+              <span className="line-clamp-2">{t(option.label)}</span>
             </button>
           );
         })}
@@ -1085,7 +1085,7 @@ export function AdvancedLegendEditor({
   const legendPosition = useEditorExportStore(
     (state) => state.legendPosition,
   );
-  const legendTitle = useEditorExportStore((state) => state.legendTitle);
+  const legendTitle = getLegendDisplayTitle(useEditorExportStore((state) => state.legendTitle), t);
   const legendBackgroundColor = useEditorExportStore(
     (state) => state.legendBackgroundColor,
   );
@@ -1208,7 +1208,7 @@ export function AdvancedLegendEditor({
 
   function beginCreateEntry() {
     const id = addCustomLegendEntry({
-      label: "Nouvel élément",
+      label: t("Nouvel élément"),
       section: DEFAULT_LEGEND_SECTION,
       symbol: "marker",
       color: "#111827",
@@ -1380,11 +1380,11 @@ export function AdvancedLegendEditor({
     if (!query) return entries;
 
     return entries.filter((entry) =>
-      `${entry.label} ${entry.section} ${entry.typeLabel}`
+      `${entry.label} ${entry.section} ${t(entry.typeLabel)}`
         .toLowerCase()
         .includes(query),
     );
-  }, [entries, search]);
+  }, [entries, search, t]);
   const selectedEntry = selectedGroupKey === null
     ? null
     : entries[entryIndexes.get(selectedGroupKey) ?? -1] ?? null;
@@ -1660,7 +1660,7 @@ export function AdvancedLegendEditor({
                         {entry.label || t("Sans nom")}
                       </div>
                       <div className="truncate text-xs text-slate-500">
-                        {entry.section} · {entry.typeLabel}
+                        {entry.section === DEFAULT_LEGEND_SECTION ? t("Général") : entry.section} · {t(entry.typeLabel)}
                       </div>
                     </div>
                   </button>

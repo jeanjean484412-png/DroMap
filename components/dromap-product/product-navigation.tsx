@@ -152,10 +152,11 @@ function NavigationLink({
 }
 
 export function DromapProductNavigation() {
-  const { language, messages: { nav } } = useLanguage();
+  const { language, t, messages: { nav } } = useLanguage();
   const pathname = usePathname();
   const userMode = useDromapProductStore((state) => state.userMode);
-  const accountName = useDromapProductStore((state) => state.accountName);
+  const storedName = useDromapProductStore((state) => state.accountName);
+  const accountName = storedName === "Utilisateur DroMap" ? t(storedName) : storedName;
   const accountEmail = useDromapProductStore((state) => state.accountEmail);
   const preferences = useDromapProductStore((state) => state.accountPreferences);
   const systemReduceMotion = useReducedMotion();

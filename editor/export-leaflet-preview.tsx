@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { getDromapRuntimeFontFamily } from "@/lib/dromap/font-family";
 
 import { memo, useEffect, useMemo, useRef } from "react";
@@ -888,6 +889,7 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
   navigation,
   hideAttribution = false,
 }: ExportLeafletPreviewProps) {
+  const { t } = useLanguage();
   const workspaceBounds = useEditorWorkspaceStore(
     (state) => source ? source.workspaceBounds : state.workspaceBounds,
   );
@@ -988,7 +990,7 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
   if (!leafletBounds) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-slate-100 p-4 text-center text-sm text-slate-500">
-        Aucune zone de travail à prévisualiser.
+        {t("Aucune zone de travail à prévisualiser.")}
       </div>
     );
   }

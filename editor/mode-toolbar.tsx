@@ -947,11 +947,11 @@ export default function ModeToolbar({
   const markerSymbolOptions = useMemo(() => {
     if (!markerLibraryOpen || !markerCatalog) return [];
     const options = markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS;
-    if (markerSearchQuery) return searchMarkerSymbols(options, markerSearchQuery);
+    if (markerSearchQuery) return searchMarkerSymbols(options, markerSearchQuery, t);
     return [...options].sort((a, b) =>
       Number(POPULAR_MARKER_SYMBOL_IDS.has(b.id)) - Number(POPULAR_MARKER_SYMBOL_IDS.has(a.id)),
     );
-  }, [markerCatalog, markerLibraryOpen, markerSearchQuery]);
+  }, [markerCatalog, markerLibraryOpen, markerSearchQuery, t]);
   const markerSymbolGroups = useMemo(() => groupMarkerSymbols(
     markerSearchQuery ? markerSymbolOptions.slice(0, visibleMarkerSymbolCount) : markerSymbolOptions,
     Boolean(markerSearchQuery),
@@ -1989,12 +1989,9 @@ export default function ModeToolbar({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-neutral-900">
-                      {getMarkerSymbolLabel({
-                        properties: {
-                          style: markerStyle,
-                          symbol: markerSymbol,
-                        },
-                      })}
+                      {selectedMarkerIsBuiltin
+                        ? t(getMarkerSymbolLabel({ properties: { symbol: markerSymbol } }))
+                        : getMarkerSymbolLabel({ properties: { symbol: markerSymbol } })}
                     </div>
                   </div>
                   {editableShortcutMarker && canEditCustomMarkers ? (

@@ -153,13 +153,14 @@ export function ExportLegendControls() {
   const legendEntries = useMemo(
     () =>
       getLegendEntries(orderedFeatures, {
+        t,
         basemap: getDromapBasemapConfig(basemapId),
         basemapZoneColor,
         legendGroupLabels,
         legendGroupSections,
         legendGroupOrder,
       }),
-    [orderedFeatures, basemapId, basemapZoneColor, legendGroupLabels, legendGroupSections, legendGroupOrder],
+    [orderedFeatures, basemapId, basemapZoneColor, legendGroupLabels, legendGroupSections, legendGroupOrder, t],
   );
 
   const sections = useMemo(
@@ -326,7 +327,7 @@ export function ExportLegendControls() {
 
       <button
         type="button"
-        onClick={addLegendSection}
+        onClick={() => addLegendSection(t("Sous-titre"))}
         className="mb-3 w-full rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-medium text-teal-800 hover:bg-teal-100"
       >
         {t("+ Ajouter une sous-légende")}
@@ -350,7 +351,7 @@ export function ExportLegendControls() {
                 <div className="h-px flex-1 bg-slate-300" />
                 <input
                   type="text"
-                  defaultValue={section}
+                  defaultValue={isDefaultSection ? t("Général") : section}
                   disabled={isDefaultSection}
                   onBlur={(event) => {
                     const nextSection = event.currentTarget.value.trim();

@@ -212,7 +212,7 @@ function createRoadGeoJsonLayer(input: {
       sourceName: input.source.sourceName,
       layerName: input.layerName,
       existingLayerCount: input.existingLayerCount,
-      precisionMode: "original",
+      precisionMode: "automatic",
       sourceLabel: input.source.sourceLabel,
       sourceUrl: input.source.sourceUrl,
       sourceLicense: input.source.license,
@@ -263,7 +263,15 @@ export function reconcileDromapRoadImport(input: {
     const next = [...groups].map(([category, features], index) => {
       const previous = managedLayers.find(layer => layer.sourceVersion === `dromap-routes-v2:${category}`);
       const layer = createRoadGeoJsonLayer({ ...input, features, categories: [category], layerName: `Routes — ${getDromapRoadImportCategoryLabel(category)}`, existingLayerCount: otherLayers.length + index });
-      return previous ? { ...layer, id: previous.id, style: previous.style, visible: previous.visible, opacity: previous.opacity, createdAt: previous.createdAt } : layer;
+      return previous ? {
+        ...layer,
+        id: previous.id,
+        style: previous.style,
+        visible: previous.visible,
+        opacity: previous.opacity,
+        precisionMode: previous.precisionMode,
+        createdAt: previous.createdAt,
+      } : layer;
     });
     useEditorFeaturesStore.getState().commitFeaturesHistory({ includeParticipants: true });
     store.setGeoJsonLayers([...otherLayers, ...next]);
@@ -305,6 +313,7 @@ export function reconcileDromapRoadImport(input: {
       visible: primary.visible,
       opacity: primary.opacity,
       locked: primary.locked,
+      precisionMode: primary.precisionMode,
       order: primary.order,
       createdAt: primary.createdAt,
       style: primary.style,

@@ -327,9 +327,9 @@ export function ColorPicker({
           setRecentColors(readRecentColors());
           setOpen(true);
         }}
-        aria-label={ariaLabel}
+        aria-label={t(ariaLabel)}
         aria-expanded={open}
-        title={`${ariaLabel} : ${normalizedValue.toUpperCase()}`}
+        title={`${t(ariaLabel)} : ${normalizedValue.toUpperCase()}`}
         className={[
           "group relative inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white p-1 shadow-sm transition hover:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-200 disabled:cursor-not-allowed disabled:opacity-50",
           className,

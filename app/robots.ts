@@ -23,6 +23,5 @@ export default function robots(): MetadataRoute.Robots {
       ],
     },
     sitemap: `${DROMAP_CANONICAL_ORIGIN}/sitemap.xml`,
-    host: DROMAP_CANONICAL_ORIGIN,
   };
 }

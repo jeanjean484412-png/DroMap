@@ -10,7 +10,7 @@ import {
 } from "@/lib/dromap/workspace-object-loading";
 
 export type DromapGeoJsonLayerDashStyle = "solid" | "dashed" | "dotted";
-export type DromapGeoJsonPrecisionMode = "original" | "intermediate" | "light";
+export type DromapGeoJsonPrecisionMode = "original" | "automatic" | "intermediate" | "light";
 
 export type DromapGeoJsonLayerStyle = {
   strokeColor: string;
@@ -650,6 +650,7 @@ function getWorkspaceLoadingCacheKey(workspaceBounds: WorkspaceBounds | null | u
 }
 
 function normalizePrecisionMode(value: unknown): DromapGeoJsonPrecisionMode {
+  if (value === "automatic") return value;
   if (value === "light") {
     return "light";
   }
@@ -662,6 +663,7 @@ function normalizePrecisionMode(value: unknown): DromapGeoJsonPrecisionMode {
 }
 
 export function getGeoJsonPrecisionModeLabel(mode: DromapGeoJsonPrecisionMode) {
+  if (mode === "automatic") return "Automatique";
   if (mode === "light") {
     return "Légère";
   }
@@ -672,148 +674,6 @@ export function getGeoJsonPrecisionModeLabel(mode: DromapGeoJsonPrecisionMode) {
 
   return "Originale";
 }
-
-function getGeoJsonPrecisionRatio(mode: DromapGeoJsonPrecisionMode) {
-  if (mode === "light") {
-    return 0.25;
-  }
-
-  if (mode === "intermediate") {
-    return 2 / 3;
-  }
-
-  return 1;
-}
-
-function samePosition(a: [number, number] | undefined, b: [number, number] | undefined) {
-  return Boolean(a && b && Math.abs(a[0] - b[0]) < 1e-12 && Math.abs(a[1] - b[1]) < 1e-12);
-}
-
-function pickEvenlySpacedPositions(
-  coordinates: [number, number][],
-  targetCount: number,
-): [number, number][] {
-  if (coordinates.length <= targetCount) {
-    return coordinates.map((position) => [...position] as [number, number]);
-  }
-
-  const result: [number, number][] = [];
-  const usedIndexes = new Set<number>();
-  const lastIndex = coordinates.length - 1;
-
-  for (let i = 0; i < targetCount; i += 1) {
-    const index = Math.min(
-      lastIndex,
-      Math.max(0, Math.round((i * lastIndex) / Math.max(1, targetCount - 1))),
-    );
-
-    if (usedIndexes.has(index)) {
-      continue;
-    }
-
-    usedIndexes.add(index);
-    const coordinate = coordinates[index];
-    if (coordinate) {
-      result.push([...coordinate] as [number, number]);
-    }
-  }
-
-  const first = coordinates[0];
-  const last = coordinates[lastIndex];
-
-  if (first && !samePosition(result[0], first)) {
-    result.unshift([...first] as [number, number]);
-  }
-
-  if (last && !samePosition(result[result.length - 1], last)) {
-    result.push([...last] as [number, number]);
-  }
-
-  return result;
-}
-
-function simplifyOpenLineCoordinates(
-  coordinates: [number, number][],
-  ratio: number,
-): [number, number][] {
-  if (ratio >= 0.999 || coordinates.length <= 2) {
-    return coordinates.map((position) => [...position] as [number, number]);
-  }
-
-  const targetCount = Math.max(2, Math.ceil(coordinates.length * ratio));
-  return pickEvenlySpacedPositions(coordinates, targetCount);
-}
-
-function simplifyClosedRingCoordinates(
-  coordinates: [number, number][],
-  ratio: number,
-): [number, number][] {
-  if (coordinates.length <= 4 || ratio >= 0.999) {
-    const cloned = coordinates.map((position) => [...position] as [number, number]);
-    const first = cloned[0];
-    if (first && !samePosition(first, cloned[cloned.length - 1])) {
-      cloned.push([...first] as [number, number]);
-    }
-    return cloned;
-  }
-
-  const alreadyClosed = samePosition(coordinates[0], coordinates[coordinates.length - 1]);
-  const core = alreadyClosed ? coordinates.slice(0, -1) : coordinates;
-  const targetCoreCount = Math.max(3, Math.ceil(core.length * ratio));
-  const simplifiedCore = pickEvenlySpacedPositions(core, targetCoreCount);
-  const first = simplifiedCore[0];
-
-  if (first && !samePosition(first, simplifiedCore[simplifiedCore.length - 1])) {
-    simplifiedCore.push([...first] as [number, number]);
-  }
-
-  return simplifiedCore.length >= 4
-    ? simplifiedCore
-    : simplifyClosedRingCoordinates(coordinates, 1);
-}
-
-function simplifyGeoJsonGeometry(
-  geometry: DromapGeoJsonGeometry,
-  ratio: number,
-): DromapGeoJsonGeometry {
-  if (ratio >= 0.999) {
-    return cloneJsonValue(geometry);
-  }
-
-  if (geometry.type === "Point" || geometry.type === "MultiPoint") {
-    return cloneJsonValue(geometry);
-  }
-
-  if (geometry.type === "LineString") {
-    return {
-      type: "LineString",
-      coordinates: simplifyOpenLineCoordinates(geometry.coordinates, ratio),
-    };
-  }
-
-  if (geometry.type === "MultiLineString") {
-    return {
-      type: "MultiLineString",
-      coordinates: geometry.coordinates.map((line) => simplifyOpenLineCoordinates(line, ratio)),
-    };
-  }
-
-  if (geometry.type === "Polygon") {
-    return {
-      type: "Polygon",
-      coordinates: geometry.coordinates.map((ring) => simplifyClosedRingCoordinates(ring, ratio)),
-    };
-  }
-
-  return {
-    type: "MultiPolygon",
-    coordinates: geometry.coordinates.map((polygon) =>
-      polygon.map((ring) => simplifyClosedRingCoordinates(ring, ratio)),
-    ),
-  };
-}
-
-const displayDataCache = new WeakMap<DromapGeoJsonLayer, DromapGeoJsonFeatureCollection>();
 
 /**
  * Les empreintes de bâtiments IGN ou Overture doivent conserver chaque angle
@@ -846,35 +706,8 @@ export function isIgnBdTopoBuildingsLayer(
   return isIgnBuildings || isOvertureBuildings;
 }
 
-export function getGeoJsonLayerDisplayData(
-  layer: DromapGeoJsonLayer,
-): DromapGeoJsonFeatureCollection {
-  if (
-    layer.precisionMode === "original" ||
-    isIgnBdTopoBuildingsLayer(layer)
-  ) {
-    return layer.data;
-  }
-
-  const cached = displayDataCache.get(layer);
-  if (cached) {
-    return cached;
-  }
-
-  const ratio = getGeoJsonPrecisionRatio(layer.precisionMode);
-  const displayData: DromapGeoJsonFeatureCollection = {
-    type: "FeatureCollection",
-    features: layer.data.features.map((feature) => ({
-      ...feature,
-      properties: cloneJsonValue(feature.properties ?? {}),
-      geometry: simplifyGeoJsonGeometry(feature.geometry, ratio),
-    })),
-  };
-
-  displayDataCache.set(layer, displayData);
-  return displayData;
-}
-
+// Le dessin adaptatif reste dans l’éditeur. Les exports et les outils
+// géométriques utilisent les données sources, même en mode léger.
 const loadedDisplayDataCache = new WeakMap<
   DromapGeoJsonLayer,
   Map<string, DromapGeoJsonFeatureCollection>
@@ -887,10 +720,10 @@ export function getGeoJsonLayerLoadedDisplayData(
   const loadingBounds = getWorkspaceObjectLoadingBounds(workspaceBounds);
 
   if (!loadingBounds) {
-    return getGeoJsonLayerDisplayData(layer);
+    return layer.data;
   }
 
-  const cacheKey = `${layer.precisionMode}:${getWorkspaceLoadingCacheKey(workspaceBounds)}`;
+  const cacheKey = getWorkspaceLoadingCacheKey(workspaceBounds);
   const layerCache = loadedDisplayDataCache.get(layer) ?? new Map<string, DromapGeoJsonFeatureCollection>();
   const cached = layerCache.get(cacheKey);
 
@@ -898,7 +731,7 @@ export function getGeoJsonLayerLoadedDisplayData(
     return cached;
   }
 
-  const displayData = getGeoJsonLayerDisplayData(layer);
+  const displayData = layer.data;
   const loadedData: DromapGeoJsonFeatureCollection = {
     type: "FeatureCollection",
     features: displayData.features.filter((feature) =>
@@ -920,10 +753,6 @@ export function getGeoJsonLayerLoadedFeatureCount(
   workspaceBounds: WorkspaceBounds | null | undefined,
 ) {
   return getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds).features.length;
-}
-
-export function getGeoJsonLayerDisplayCoordinateCount(layer: DromapGeoJsonLayer) {
-  return getGeoJsonLayerCoordinateCount({ data: getGeoJsonLayerDisplayData(layer) });
 }
 
 export function getGeoJsonLayerBoundsFromFeatures(

@@ -15,6 +15,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Quand tu modifies du code, mets à jour **les deux documents** dans le même changement. Dans `ARCHITECTURE.md`, actualise le parcours, le flux ou les points d’entrée concernés. Dans `ARCH_Precis.md`, actualise les fiches des fichiers touchés. Pour tout ajout, déplacement, renommage ou suppression, synchronise l’index du premier document et les fiches du second.
 - Pour une correction locale qui préserve les points d’entrée et les responsabilités, actualise la ligne « Dernière mise à jour » dans les deux documents avec un bref résumé de la correction. Préserve les autres sections.
 
+## Textes français et anglais
+
+- Pour chaque texte visible ou audible ajouté ou modifié dans DroMap, livre le français et l’anglais dans le même changement. Cela inclut les boutons, menus, infobulles, attributs d’accessibilité, messages d’erreur et de progression, notifications, aides, e-mails, libellés générés et exports.
+- Réutilise les catalogues de `lib/dromap/i18n/` et le mécanisme de traduction existant du parcours. Pour `t("Texte français")`, ajoute aussi la correspondance dans `ui-en.ts`. Traduis les phrases entières avec leurs paramètres et vérifie les pluriels. Préserve les noms, contenus saisis et identifiants enregistrés par les utilisateurs.
+- Vérifie les deux langues sur le parcours concerné avant de terminer, y compris les états conditionnels et les libellés automatiques. Si une vérification est impossible, indique précisément ce qui reste à contrôler.
+
 ## Licences tierces
 
 - Quand tu intègres un composant externe, y compris si tu copies ou adaptes son code (par exemple Vengeance UI), ou que tu ajoutes une dépendance (par exemple Motion), mets à jour [public/THIRD_PARTY_LICENSES.txt](public/THIRD_PARTY_LICENSES.txt) dans le même changement. Ajoute le nom du composant ou du paquet, la version ou la référence source utilisée, la notice de copyright d’origine et le texte intégral de la licence applicable, vérifiés dans la source officielle de cette version.

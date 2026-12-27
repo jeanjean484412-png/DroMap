@@ -214,7 +214,7 @@ type EditorExportState = {
   setLegendGroupLabel: (groupKey: string, label: string) => void;
   setLegendGroupSection: (groupKey: string, section: string) => void;
   moveLegendGroup: (groupKey: string, section: string | undefined, groupOrder: string[]) => void;
-  addLegendSection: () => void;
+  addLegendSection: (base?: string) => void;
   renameLegendSection: (currentSection: string, nextSection: string) => void;
   removeLegendSection: (section: string) => void;
   resetExportLegendConfig: () => void;
@@ -270,18 +270,18 @@ function getLegendGroupSectionUpdate(state: EditorExportState, groupKey: string,
   };
 }
 
-function createNewSectionName(existingSections: string[]) {
+function createNewSectionName(existingSections: string[], base = DEFAULT_NEW_LEGEND_SECTION_BASE) {
   const existingKeys = new Set(existingSections.map(normalizeSectionKey));
 
   for (let index = 1; index < 100; index += 1) {
-    const candidate = `${DEFAULT_NEW_LEGEND_SECTION_BASE} ${index}`;
+    const candidate = `${base} ${index}`;
 
     if (!existingKeys.has(normalizeSectionKey(candidate))) {
       return candidate;
     }
   }
 
-  return `${DEFAULT_NEW_LEGEND_SECTION_BASE} ${Date.now()}`;
+  return `${base} ${Date.now()}`;
 }
 
 function createCustomLegendEntryId() {
@@ -789,14 +789,14 @@ export const useEditorExportStore = create<EditorExportState>(
       });
     },
 
-    addLegendSection: () => {
+    addLegendSection: (base) => {
       set((state) => {
         const sections = [
           DEFAULT_LEGEND_SECTION,
           ...state.legendSectionOrder,
           ...Object.values(state.legendGroupSections),
         ];
-        const newSection = createNewSectionName(sections);
+        const newSection = createNewSectionName(sections, base);
 
         return {
           legendSectionOrder: appendSectionIfNeeded(

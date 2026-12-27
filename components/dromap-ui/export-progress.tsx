@@ -7,7 +7,7 @@ export function ExportProgress({ percent, label }: VisualExportProgress) {
     <div className="dromap-window w-full max-w-sm border border-slate-200 bg-white p-5">
       <h3 className="text-sm font-semibold text-slate-950">{t("Export de la carte")}</h3>
       <div className="my-2 flex items-center justify-between gap-3 text-xs text-slate-600">
-        <span role="status">{label}</span>
+        <span role="status">{t(label)}</span>
         <span className="shrink-0 tabular-nums" aria-hidden="true">{percent} %</span>
       </div>
       <progress

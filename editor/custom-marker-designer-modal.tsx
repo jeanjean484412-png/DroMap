@@ -166,8 +166,8 @@ export function CustomMarkerDesignerModal({
   const hasCustomLegend = Boolean(legendElements) || (editingLegend && index.current > 0);
   const results = useMemo(() => {
     if (drawer !== "symbols" || !markerCatalog) return [];
-    return searchMarkerSymbols(markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS, normalizeMarkerSearchText(search));
-  }, [drawer, markerCatalog, search]);
+    return searchMarkerSymbols(markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS, normalizeMarkerSearchText(search), t);
+  }, [drawer, markerCatalog, search, t]);
 
   function commit(next: Element[], key?: string) {
     if (JSON.stringify(next) === JSON.stringify(elementsRef.current)) return;
@@ -467,9 +467,9 @@ export function CustomMarkerDesignerModal({
     action: () => void,
     active = false,
   ) => (
-    <button type="button" title={label} aria-pressed={active} onClick={action}>
+    <button type="button" title={t(label)} aria-pressed={active} onClick={action}>
       <span aria-hidden="true">{icon}</span>
-      {label}
+      {t(label)}
     </button>
   );
   return typeof document === "undefined"
@@ -566,13 +566,13 @@ export function CustomMarkerDesignerModal({
                   <div className={styles.shapeChoices}>
                     {SHAPES.map(([kind, label, icon, radius]) => (
                       <button
-                        key={label}
+                        key={t(label)}
                         type="button"
-                        title={label}
+                        title={t(label)}
                         onClick={() => shape(kind, radius)}
                       >
                         <span aria-hidden="true">{icon}</span>
-                        {label}
+                        {t(label)}
                       </button>
                     ))}
                   </div>
@@ -663,8 +663,8 @@ export function CustomMarkerDesignerModal({
                         <button
                           type="button"
                           key={s.id}
-                          title={s.label}
-                          aria-label={t("Ajouter {0}", s.label)}
+                          title={t(s.label)}
+                          aria-label={t("Ajouter {0}", t(s.label))}
                           onClick={() => {
                             shape("rectangle", 0, s.id);
                             setDrawer(null);
@@ -674,7 +674,7 @@ export function CustomMarkerDesignerModal({
                             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(getBuiltinMarkerCompositionSvg(s.id, getLibraryMarkerColor(s.id)))}`}
                             alt=""
                           />
-                          <span>{s.label}</span>
+                          <span>{t(s.label)}</span>
                         </button>
                       ))}
                       {!markerCatalog ? <p>{t("Chargement des symboles…")}</p> : !results.length && <p>{t("Aucun symbole trouvé.")}</p>}
@@ -806,7 +806,7 @@ export function CustomMarkerDesignerModal({
                           <button
                             type="button"
                             key={direction}
-                            title={label}
+                            title={t(label)}
                             onClick={() =>
                               commit(
                                 alignMarkerElements(
@@ -817,7 +817,7 @@ export function CustomMarkerDesignerModal({
                               )
                             }
                           >
-                            {label}
+                            {t(label)}
                           </button>
                         ))}
                       </div>
@@ -838,7 +838,7 @@ export function CustomMarkerDesignerModal({
                             key={d}
                             onClick={() => order(d)}
                           >
-                            {label}
+                            {t(label)}
                           </button>
                         ))}
                       </div>

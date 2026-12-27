@@ -6,7 +6,6 @@ import { decodeSupportedImageDataUrl } from "@/lib/dromap/server/image-data-url"
 
 import {
   getAuthenticatedRequestUser,
-  parseJsonResponse,
 } from "@/lib/dromap/server/supabase-rest";
 import {
   createUniquePublicationSlug,
@@ -14,11 +13,10 @@ import {
   dromapPublicationsConfigured,
   freezePublicationSourceFromProject,
   publicationRowToPublic,
-  publicationRowToPublicWithImageRoutes,
   publicationsAdminFetch,
   readOwnedPublication,
   readPublicationBySlug,
-  type DromapPublicationRow,
+  readPublicLibrary,
 } from "@/lib/dromap/server/publications";
 import {
   getDromapBillingAccessForSession,
@@ -122,17 +120,10 @@ async function handleGET() {
   }
 
   try {
-    const response = await publicationsAdminFetch(
-      "/dromap_publications?select=slug,title,description,author_name,tags,access_mode,allow_creator_credit_removal,creator_credit_name,published_at,updated_at&order=published_at.desc&limit=120",
-      { method: "GET", next: { revalidate: 30, tags: [DROMAP_PUBLICATION_LIST_CACHE_TAG] } },
-    );
-    const rows = response.ok ? await parseJsonResponse<DromapPublicationRow[]>(response) : null;
-    if (!response.ok || !rows) {
+    const publications = await readPublicLibrary();
+    if (!publications) {
       return NextResponse.json({ error: "La bibliothèque publique ne peut pas être chargée." }, { status: 502 });
     }
-    const publications = rows
-      .map((row) => publicationRowToPublicWithImageRoutes(row))
-      .filter((item): item is NonNullable<typeof item> => Boolean(item));
     return NextResponse.json({ publications });
   } catch {
     return NextResponse.json({ error: "La bibliothèque publique est momentanément indisponible." }, { status: 503 });

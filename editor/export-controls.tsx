@@ -568,7 +568,7 @@ export function ExportControls({
   showBuildingsButton = true,
   docked = false,
 }: ExportControlsProps = {}) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { enabled: productRuntimeEnabled, capabilities, requestRestriction } = useDromapProductRuntime();
   const [hasMounted, setHasMounted] = useState(false);
   const [isBuildingsPanelOpen, setIsBuildingsPanelOpen] = useState(false);
@@ -763,7 +763,7 @@ export function ExportControls({
         setIsBuildingsChoiceOpen(true);
         setStatus({
           kind: "success",
-          message: t("{0} bâtiments trouvés dans la zone. Choisis maintenant le mode d’import.", pending.featureCount.toLocaleString("fr-FR")),
+          message: t("{0} bâtiments trouvés dans la zone. Choisis maintenant le mode d’import.", pending.featureCount.toLocaleString(locale)),
         });
         return;
       }
@@ -822,7 +822,7 @@ export function ExportControls({
       );
       window.removeEventListener("dromap:tour-close-buildings-import-demo", closeTourDemo);
     };
-  }, [t, normalizedBounds, preferredProvider]);
+  }, [t, locale, normalizedBounds, preferredProvider]);
 
   useEffect(() => {
     if (!canExport && isExportPanelOpen) {
@@ -946,7 +946,7 @@ export function ExportControls({
       setStatus({
         kind: "loading",
         message:
-          "Source détectée : IGN BD TOPO®. Analyse puis téléchargement des bâtiments français…",
+          t("Source détectée : IGN BD TOPO®. Analyse puis téléchargement des bâtiments français…"),
       });
 
       const searchParams = new URLSearchParams({
@@ -966,7 +966,7 @@ export function ExportControls({
       if (!response.ok) {
         throw createBuildingServiceError(
           payload.error ??
-            "L’import des bâtiments IGN de cette zone n’a pas pu être effectué.",
+            t("L’import des bâtiments IGN de cette zone n’a pas pu être effectué."),
           { code: payload.code, status: response.status },
         );
       }
@@ -1022,7 +1022,7 @@ export function ExportControls({
 
       if (payload.type !== "FeatureCollection" || receivedFeatures.length === 0) {
         throw new Error(
-          "Aucun bâtiment exploitable n’a été reçu pour cette zone.",
+          t("Aucun bâtiment exploitable n’a été reçu pour cette zone."),
         );
       }
 
@@ -1062,7 +1062,7 @@ export function ExportControls({
       });
       setStatus({
         kind: "success",
-        message: t("{0} bâtiment{1} trouvé{2} avec {3}.{4} Choisis maintenant le mode d’import.", featureCount.toLocaleString("fr-FR"), featureCount > 1 ? "s" : "", featureCount > 1 ? "s" : "", source.sourceLabel, nameEnrichment.enrichedCount > 0 ? ` ${nameEnrichment.enrichedCount.toLocaleString("fr-FR")} nom${nameEnrichment.enrichedCount > 1 ? "s" : ""} supplémentaire${nameEnrichment.enrichedCount > 1 ? "s" : ""} obtenu${nameEnrichment.enrichedCount > 1 ? "s" : ""} grâce à Overture Maps Places.` : ""),
+        message: t("{0} bâtiment{1} trouvé{2} avec {3}.{4} Choisis maintenant le mode d’import.", featureCount.toLocaleString(locale), featureCount > 1 ? "s" : "", featureCount > 1 ? "s" : "", t(source.sourceLabel), nameEnrichment.enrichedCount > 0 ? t(" {0} nom{1} supplémentaire{1} obtenu{1} grâce à Overture Maps Places.", nameEnrichment.enrichedCount.toLocaleString(locale), nameEnrichment.enrichedCount > 1 ? "s" : "") : ""),
       });
       setIsBuildingsPanelOpen(false);
       setIsBuildingsChoiceOpen(true);
@@ -1133,7 +1133,7 @@ export function ExportControls({
     }
 
     const layer = createBuildingsGeoJsonLayer(pendingBuildings.features, {
-      layerName: `Bâtiments de la zone (${pendingBuildings.featureCount.toLocaleString("fr-FR")})`,
+      layerName: t("Bâtiments de la zone ({0})", pendingBuildings.featureCount.toLocaleString(locale)),
       source: pendingBuildings.source,
       catalogDatasetId: pendingBuildings.buildingsKey,
     });
@@ -1141,7 +1141,7 @@ export function ExportControls({
     addGeoJsonLayer(layer);
     setStatus({
       kind: "success",
-      message: t("{0} bâtiment{1} ajouté{2} dans un calque GeoJSON léger.", pendingBuildings.featureCount.toLocaleString("fr-FR"), pendingBuildings.featureCount > 1 ? "s" : "", pendingBuildings.featureCount > 1 ? "s" : ""),
+      message: t("{0} bâtiment{1} ajouté{2} dans un calque GeoJSON léger.", pendingBuildings.featureCount.toLocaleString(locale), pendingBuildings.featureCount > 1 ? "s" : "", pendingBuildings.featureCount > 1 ? "s" : ""),
     });
     setIsBuildingsChoiceOpen(false);
     setPendingBuildings(null);
@@ -1223,7 +1223,7 @@ export function ExportControls({
       let convertedFeatures: DroMapFeature[] = [];
 
       if (newSelectedEntries.length > 0) {
-        const layerName = `Bâtiments sélectionnés (${selectedIds.size.toLocaleString("fr-FR")})`;
+        const layerName = t("Bâtiments sélectionnés ({0})", selectedIds.size.toLocaleString(locale));
         const featuresToConvert = newSelectedEntries.map(({ id, feature }) => ({
           ...feature,
           id:
@@ -1261,7 +1261,7 @@ export function ExportControls({
 
         if (convertedFeatures.length === 0) {
           throw new Error(
-            "Aucun nouveau bâtiment sélectionné n’a pu être converti en objet DroMap.",
+            t("Aucun nouveau bâtiment sélectionné n’a pu être converti en objet DroMap."),
           );
         }
 
@@ -1297,17 +1297,17 @@ export function ExportControls({
       const parts: string[] = [];
       if (retainedSelectionIds.size > 0) {
         parts.push(
-          `${retainedSelectionIds.size.toLocaleString("fr-FR")} conservé${retainedSelectionIds.size > 1 ? "s" : ""}`,
+          t("{0} conservé{1}", retainedSelectionIds.size.toLocaleString(locale), retainedSelectionIds.size > 1 ? "s" : ""),
         );
       }
       if (newSelectedEntries.length > 0) {
         parts.push(
-          `${newSelectedEntries.length.toLocaleString("fr-FR")} ajouté${newSelectedEntries.length > 1 ? "s" : ""}`,
+          t("{0} ajouté{1}", newSelectedEntries.length.toLocaleString(locale), newSelectedEntries.length > 1 ? "s" : ""),
         );
       }
       if (removedSelectionIds.size > 0) {
         parts.push(
-          `${removedSelectionIds.size.toLocaleString("fr-FR")} supprimé${removedSelectionIds.size > 1 ? "s" : ""}`,
+          t("{0} supprimé{1}", removedSelectionIds.size.toLocaleString(locale), removedSelectionIds.size > 1 ? "s" : ""),
         );
       }
 
@@ -1444,10 +1444,7 @@ export function ExportControls({
                   </h2>
                 </div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  Source choisie automatiquement : IGN BD TOPO® en France,
-                  Overture Maps dans le reste du monde. Après l’analyse, tu
-                  choisis entre un calque complet léger ou une sélection de
-                  bâtiments directement éditables.
+                  {t("Source choisie automatiquement : IGN BD TOPO® en France, Overture Maps dans le reste du monde. Après l’analyse, tu choisis entre un calque complet léger ou une sélection de bâtiments directement éditables.")}
                 </p>
               </div>
 
@@ -1588,12 +1585,11 @@ export function ExportControls({
                   </h2>
                 </div>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
-                  {pendingBuildings.featureCount.toLocaleString("fr-FR")} {t("bâtiment")}
-                  {pendingBuildings.featureCount > 1 ? "s" : ""} {t("trouvé")}
-                  {pendingBuildings.featureCount > 1 ? "s" : ""} {t("dans la zone de travail.")}
+                  {t("{0} bâtiment{1} trouvé{1} dans la zone de travail.",
+                    pendingBuildings.featureCount.toLocaleString(locale), pendingBuildings.featureCount > 1 ? "s" : "")}
                 </p>
                 <p className="mt-1 text-[11px] font-semibold text-teal-700">
-                  {t("Source :")} {pendingBuildings.source.sourceLabel}
+                  {t("Source :")} {t(pendingBuildings.source.sourceLabel)}
                   {pendingBuildings.source.release
                     ? t(" · version {0}", pendingBuildings.source.release)
                     : ""}

@@ -22,7 +22,7 @@ export const helpEn = [
     steps: [
       "Choose a basemap and frame the area you want to explain.",
       "Add markers, areas, text or GeoJSON data to illustrate your points.",
-      "In Legend & preview, add a title and organize the legend so your audience can follow it.",
+      "In Legend & final preview, add a title and organize the legend so your audience can follow it.",
       "Select Download and choose a format and quality available with your plan.",
     ],
   },
@@ -49,7 +49,7 @@ export const helpEn = [
       "Open Basemaps in the editor.",
       "Classic and satellite maps show geographic context. Blank maps make your own objects stand out.",
       "When you change the basemap, DroMap keeps your workspace, center and zoom where possible.",
-      "In Legend & preview, you can hide labels and small symbols on supported vector basemaps.",
+      "In Legend & final preview, you can hide labels and small symbols on supported vector basemaps.",
     ],
   },
   {
@@ -363,7 +363,7 @@ export const helpEn = [
     summary: "Check the finished layout before downloading.",
     keywords: ["export","render","download","pdf","png"],
     steps: [
-      "Open Legend & preview over the current editor.",
+      "Open Legend & final preview over the current editor.",
       "Adjust the title, legend, scale, north arrow, basemap labels and level of detail.",
       "For a legend on the map, drag the entire block or use the handles to reorder individual items.",
       "Open Legend appearance to adjust sizes, spacing and advanced settings.",
@@ -393,7 +393,7 @@ export const helpEn = [
     summary: "Place a title directly on the map.",
     keywords: ["map","title"],
     steps: [
-      "In Legend & preview, open Map title.",
+      "In Legend & final preview, open Map title.",
       "Enter the title.",
       "Adjust its size and color, then drag it in the preview.",
       "The map title is separate from the legend title and is saved with the project and exports.",

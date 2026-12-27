@@ -255,14 +255,6 @@ function getFeatureLockButtonLabel(feature: LegendFeature) {
   return isFeatureLocked(feature) ? "Déverrouiller" : "Verrouiller";
 }
 
-function getDefaultFeatureLabel(feature: LegendFeature, index: number) {
-  if (feature.properties?.type === "text") {
-    return "Texte";
-  }
-
-  return `${getFeatureTypeLabel(feature)} ${index + 1}`;
-}
-
 function getFeatureLegendLabelFallback(feature: LegendFeature) {
   const type = feature.properties?.type;
 
@@ -699,8 +691,8 @@ function MapLabelVisibilityControl({
     <SegmentedRadioGroup
       className="col-span-2"
       label={t("Étiquette du nom sur la carte")}
-      status={visible ? "visible" : "masquée"}
-      options={MAP_LABEL_VISIBILITY_OPTIONS}
+      status={visible ? "visible" : t("masquée")}
+      options={MAP_LABEL_VISIBILITY_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
       value={value}
       onChange={onChange}
     />
@@ -848,9 +840,9 @@ export function LegendPanel({
     if (!openMarkerLibraryFeatureId || !markerCatalog) return [];
     const options = markerCatalog.MAIN_MARKER_LIBRARY_SYMBOLS;
     return normalizedMarkerLibrarySearch
-      ? searchMarkerSymbols(options, normalizedMarkerLibrarySearch)
+      ? searchMarkerSymbols(options, normalizedMarkerLibrarySearch, t)
       : options.filter((option) => option.categoryId === markerLibraryCategoryId);
-  }, [markerCatalog, markerLibraryCategoryId, normalizedMarkerLibrarySearch, openMarkerLibraryFeatureId]);
+  }, [markerCatalog, markerLibraryCategoryId, normalizedMarkerLibrarySearch, openMarkerLibraryFeatureId, t]);
   const normalizedSearchQuery = searchQuery.trim().toLocaleLowerCase("fr");
   const filteredFeatures = useMemo(() => {
     if (!normalizedSearchQuery) {
@@ -861,7 +853,7 @@ export function LegendPanel({
       const searchableText = [
         feature.properties.label,
         feature.properties.legendLabel,
-        getFeatureTypeLabel(feature),
+        t(getFeatureTypeLabel(feature)),
       ]
         .filter(Boolean)
         .join(" ")
@@ -869,7 +861,7 @@ export function LegendPanel({
 
       return searchableText.includes(normalizedSearchQuery);
     });
-  }, [features, normalizedSearchQuery]);
+  }, [features, normalizedSearchQuery, t]);
   const pageCount = Math.max(
     1,
     Math.ceil(filteredFeatures.length / OBJECTS_PANEL_PAGE_SIZE),
@@ -2033,7 +2025,7 @@ export function LegendPanel({
                                   event.target.value,
                                 );
                               }}
-                              placeholder={getDefaultFeatureLabel(feature, index)}
+                              placeholder={`${t(getFeatureTypeLabel(feature))} ${index + 1}`}
                             />
                           )}
                         </label>
@@ -2052,13 +2044,13 @@ export function LegendPanel({
                                 event.target.value,
                               );
                             }}
-                            placeholder={getFeatureLegendLabelFallback(feature)}
+                            placeholder={t(getFeatureLegendLabelFallback(feature))}
                           />
                         </label>
 
                         <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
                           <span>
-                            {getFeatureTypeLabel(feature)}
+                            {t(getFeatureTypeLabel(feature))}
                             {t(getFeatureLockStatusLabel(feature, layers))}
                           </span>
                           <button
@@ -3622,7 +3614,9 @@ export function LegendPanel({
 
                         <span className="min-w-0 flex-1">
                           <strong className="block truncate text-xs text-slate-800">
-                            {getMarkerSymbolLabel(feature)}
+                            {getFeatureMarkerSymbol(feature).type === "builtin"
+                              ? t(getMarkerSymbolLabel(feature))
+                              : getMarkerSymbolLabel(feature)}
                           </strong>
                           <span className="mt-0.5 block text-[10px] text-slate-500">
                             {t("Cliquer pour ouvrir la bibliothèque visuelle")}
@@ -3715,7 +3709,7 @@ export function LegendPanel({
                           <div className="flex items-center justify-between text-[10px] text-slate-500">
                             <span>
                               {markerCatalog
-                                ? markerLibraryOptions.length + t("résultat") + (markerLibraryOptions.length > 1 ? "s" : "")
+                                ? t("{0} résultat{1}", markerLibraryOptions.length, markerLibraryOptions.length > 1 ? "s" : "")
                                 : t("Chargement des symboles…")}
                             </span>
                             <span className="font-medium text-slate-600">

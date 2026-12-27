@@ -75,7 +75,7 @@ import {
   isDefaultLegendSection,
   type ExportLegendDisplayItem,
 } from "./export-legend-layout";
-import { getInsetLegendMarkers, getLegendEntries, type LegendEntry } from "./legend-entry";
+import { getInsetLegendMarkers, getLegendDisplayTitle, getLegendEntries, type LegendEntry } from "./legend-entry";
 import { mergeLegendEntriesWithCustomEntries } from "./export-custom-legend";
 
 import { createExportScaleBarModel, drawInsetScaleBar, getInsetScaleBarPlacement, type ExportScaleUnits } from "./export-scale";
@@ -1938,7 +1938,7 @@ export function ExportLegendPreview({
                     <button
                       type="button"
                       data-legend-entry-hitbox="true"
-                      aria-label={t("Déplacer {0} dans la légende", entry.label || "cet élément")}
+                      aria-label={t("Déplacer {0} dans la légende", entry.label || t("cet élément"))}
                       title={t("Glisser pour réordonner cet élément dans la légende")}
                       onPointerDown={(event) => {
                         event.stopPropagation();
@@ -2944,8 +2944,8 @@ function MapElementControls(input: {
                   key={option.value}
                   type="button"
                   onClick={() => input.onScaleStyleChange(option.value)}
-                  title={option.label}
-                  aria-label={option.label}
+                  title={t(option.label)}
+                  aria-label={t(option.label)}
                   className={[
                     "flex h-14 items-center justify-center rounded-xl border transition",
                     input.scaleBarStyle === option.value
@@ -2987,7 +2987,7 @@ function MapElementControls(input: {
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
                   ].join(" ")}
                 >
-                  {option.label}
+                  {t(option.label)}
                 </button>
               ))}
             </div>
@@ -3039,8 +3039,8 @@ function MapElementControls(input: {
                   key={option.value}
                   type="button"
                   onClick={() => input.onNorthStyleChange(option.value)}
-                  title={option.label}
-                  aria-label={option.label}
+                  title={t(option.label)}
+                  aria-label={t(option.label)}
                   className={[
                     "flex h-16 items-center justify-center rounded-xl border transition",
                     input.northArrowStyle === option.value
@@ -3086,7 +3086,7 @@ function MapElementControls(input: {
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
                   ].join(" ")}
                 >
-                  {option.label}
+                  {t(option.label)}
                 </button>
               ))}
             </div>
@@ -3144,6 +3144,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   showDromapGuestWatermark = false,
   onGuestWatermarkClick,
 }: ExportPreviewSceneProps) {
+  const { t } = useLanguage();
   const {
     enabled: productRuntimeEnabled,
     projectId: productProjectId,
@@ -3219,7 +3220,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     setIsAdvancedLegendEditorOpen(true);
   }, [advancedLegendEditorRequestId]);
 
-  const legendTitle = useEditorExportStore((state) => state.legendTitle);
+  const legendTitle = getLegendDisplayTitle(useEditorExportStore((state) => state.legendTitle), t);
   const setLegendTitle = useEditorExportStore(
     (state) => state.setLegendTitle,
   );
@@ -3519,6 +3520,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     () =>
       mergeLegendEntriesWithGeoJsonLayers(
         getLegendEntries(allLegendFeatures, {
+          t,
           basemap,
           basemapZoneColor,
           legendGroupLabels,
@@ -3526,6 +3528,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
         }),
         geoJsonLayers,
         {
+          t,
           legendGroupLabels,
           legendGroupSections,
           workspaceBounds,
@@ -3539,6 +3542,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
       legendGroupLabels,
       legendGroupSections,
       workspaceBounds,
+      t,
     ],
   );
 
@@ -3631,7 +3635,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
 
         return {
           type: "entry" as const,
-          label: visibleLegendEntries[item.entryIndex]?.label ?? "Sans nom",
+          label: visibleLegendEntries[item.entryIndex]?.label ?? t("Sans nom"),
           symbolSize: metrics?.symbolSize ?? appearance.symbolSize,
           symbolBoxWidth:
             metrics?.symbolBoxWidth ??
@@ -3646,7 +3650,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
         };
       }),
     };
-  }, [appearance.symbolSize, safeLegendTitle, visibleLegendDisplayItems, visibleLegendEntries]);
+  }, [appearance.symbolSize, safeLegendTitle, visibleLegendDisplayItems, visibleLegendEntries, t]);
 
   const insetMargin = useEditorExportStore((state) => state.insetMargin);
   const scaleInset = openMapElementMenu === "scale" && scaleInsetId
@@ -4187,7 +4191,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
   if (!layout || !creditsLayout || !workspaceBounds) {
     return (
       <div className="flex h-full min-h-0 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-        Aucune zone de travail à prévisualiser.
+        {t("Aucune zone de travail à prévisualiser.")}
       </div>
     );
   }
@@ -4325,7 +4329,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
             onClick={(event) => {
               event.stopPropagation();
               setIsMapTitleMenuOpen((current) => !current);
-              if (!mapTitle.trim()) setMapTitle("Titre de la carte");
+              if (!mapTitle.trim()) setMapTitle(t("Titre de la carte"));
             }}
             className={[
               "rounded-xl border px-3 py-2 text-xs font-bold transition",
@@ -4333,9 +4337,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 ? "border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100"
                 : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50",
             ].join(" ")}
-            title="Ajouter ou modifier un titre directement sur la carte"
+            title={t("Ajouter ou modifier un titre directement sur la carte")}
           >
-            Titre de la carte
+            {t("Titre de la carte")}
           </button>
 
           {isMapTitleMenuOpen ? (
@@ -4345,18 +4349,18 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
               onClick={(event) => event.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-3">
-                <h3 className="text-sm font-black text-slate-950">Titre de la carte</h3>
+                <h3 className="text-sm font-black text-slate-950">{t("Titre de la carte")}</h3>
                 <button
                   type="button"
                   onClick={() => setIsMapTitleMenuOpen(false)}
                   className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
                 >
-                  Fermer
+                  {t("Fermer")}
                 </button>
               </div>
 
               <label htmlFor="export-map-title" className="mt-3 block text-xs font-semibold text-slate-700">
-                Texte
+                {t("Texte")}
               </label>
               <textarea
                 id="export-map-title"
@@ -4365,21 +4369,21 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 rows={2}
                 maxLength={240}
                 className="mt-1 w-full resize-none rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm font-semibold text-slate-950 placeholder:text-slate-400 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                placeholder="Titre de la carte"
+                placeholder={t("Titre de la carte")}
               />
 
               <SegmentedRadioGroup
                 className="mt-3 text-xs"
-                label="Emplacement"
-                options={MAP_TITLE_PLACEMENT_OPTIONS}
+                label={t("Emplacement")}
+                options={MAP_TITLE_PLACEMENT_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
                 value={mapTitlePlacement}
                 onChange={setMapTitlePlacement}
               />
               {mapTitlePlacement === "page" ? (
                 <SegmentedRadioGroup
                   className="mt-2 text-xs"
-                  label="Centrer par rapport à"
-                  options={PAGE_TITLE_ALIGNMENT_OPTIONS}
+                  label={t("Centrer par rapport à")}
+                  options={PAGE_TITLE_ALIGNMENT_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
                   value={mapTitlePageAlignment}
                   onChange={setMapTitlePageAlignment}
                 />
@@ -4387,7 +4391,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
 
               <div className="mt-3 grid grid-cols-[1fr_92px] gap-3">
                 <label className="text-xs font-semibold text-slate-700">
-                  Taille
+                  {t("Taille")}
                   <input
                     type="range"
                     min={12}
@@ -4399,7 +4403,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                   />
                 </label>
                 <label className="text-xs font-semibold text-slate-700">
-                  Valeur
+                  {t("Valeur")}
                   <input
                     type="number"
                     min={12}
@@ -4412,7 +4416,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
               </div>
 
               <label htmlFor="export-map-title-color" className="mt-3 block text-xs font-semibold text-slate-700">
-                Couleur
+                {t("Couleur")}
               </label>
               <div className="mt-1 flex items-center gap-2">
                 <input
@@ -4426,13 +4430,13 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                   value={mapTitleColor}
                   onChange={(event) => setMapTitleColor(event.currentTarget.value)}
                   className="min-w-0 flex-1 rounded-xl border border-slate-400 bg-white px-3 py-2 text-sm font-semibold text-slate-950"
-                  aria-label="Couleur hexadécimale du titre"
+                  aria-label={t("Couleur hexadécimale du titre")}
                 />
               </div>
 
               {mapTitlePlacement === "map" ? (
                 <p className="mt-3 text-xs font-medium leading-5 text-slate-700">
-                  Glisse le titre directement dans l’aperçu pour le déplacer.
+                  {t("Glisse le titre directement dans l’aperçu pour le déplacer.")}
                 </p>
               ) : null}
 
@@ -4443,7 +4447,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                     onClick={() => setMapTitlePosition({ x: 0.5, y: 0.08 })}
                     className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    Recentrer en haut
+                    {t("Recentrer en haut")}
                   </button>
                 ) : null}
                 <button
@@ -4451,7 +4455,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                   onClick={() => setMapTitle("")}
                   className="rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
                 >
-                  Supprimer
+                  {t("Supprimer")}
                 </button>
               </div>
             </div>
@@ -4464,19 +4468,19 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
             type="button"
             onClick={() => setLegendTitle("Légende")}
             className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            title="Ajouter un titre de légende"
+            title={t("Ajouter un titre de légende")}
           >
-            + Titre
+            {t("+ Titre")}
           </button>
         ) : null}
 
         <button
           type="button"
-          onClick={() => addLegendSection()}
+          onClick={() => addLegendSection(t("Sous-titre"))}
           className="rounded-xl border border-teal-300 bg-teal-50 px-2.5 py-2 text-xs font-semibold text-teal-700 transition hover:bg-teal-100"
-          title="Ajouter un sous-titre directement dans la légende"
+          title={t("Ajouter un sous-titre directement dans la légende")}
         >
-          + Sous-titre
+          {t("+ Sous-titre")}
         </button>
 
         {hiddenEntriesCount > 0 ? (
@@ -4486,9 +4490,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
               type="button"
               onClick={() => setIsHiddenListOpen((isOpen) => !isOpen)}
               className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-              title="Réafficher des groupes masqués"
+              title={t("Réafficher des groupes masqués")}
             >
-              Masqués ({hiddenEntriesCount})
+              {t("Masqués ({0})", hiddenEntriesCount)}
             </button>
 
             {isHiddenListOpen ? (
@@ -4498,7 +4502,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Éléments masqués
+                  {t("Éléments masqués")}
                 </div>
                 <div className="max-h-64 overflow-y-auto">
                   {hiddenLegendEntries.map((entry) => (
@@ -4507,7 +4511,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                       className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-slate-50"
                     >
                       <span className="min-w-0 truncate font-medium text-slate-700">
-                        {entry.label || "Sans nom"}
+                        {entry.label || t("Sans nom")}
                       </span>
                       <button
                         type="button"
@@ -4517,7 +4521,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                         }}
                         className="shrink-0 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100"
                       >
-                        Réafficher
+                        {t("Réafficher")}
                       </button>
                     </div>
                   ))}
@@ -4539,7 +4543,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
           ].join(":") : undefined}
           northAnchorRef={northMapAnchorRef}
           showScaleRestore={!scaleBarEnabled && !scaleInset}
-          scaleInsetTitle={scaleInset ? scaleInset.title.trim() || "Encart" : undefined}
+          scaleInsetTitle={scaleInset ? scaleInset.title.trim() || t("Encart") : undefined}
           scaleBarEnabled={scaleInset ? true : scaleBarEnabled}
           scaleBarStyle={scaleInset ? scaleInset.scaleBarStyle ?? "line" : scaleBarStyle}
           scaleBarPosition={scaleInset ? scaleInset.scaleBarPosition ?? "bottom-left" : scaleBarPosition}
@@ -4582,7 +4586,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-700">
-                <span className="inline-flex items-center gap-1">{!canCustomizeBasemapRender ? <span aria-hidden="true">🔒</span> : null} Détail du fond</span>
+                <span className="inline-flex items-center gap-1">{!canCustomizeBasemapRender ? <span aria-hidden="true">🔒</span> : null} {t("Détail du fond")}</span>
                 <span className="tabular-nums text-slate-500">
                   z{formatBasemapDetailZoom(basemapDetailZoomValue)} ·{" "}
                   {formatBasemapDetailDelta(
@@ -4600,7 +4604,7 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 onChange={canCustomizeBasemapRender ? handleBasemapDetailChange : undefined}
                 disabled={!canCustomizeBasemapRender}
                 className="mt-0.5 w-full accent-teal-600 disabled:cursor-not-allowed disabled:opacity-45"
-                title="Change la quantité de détails du fond vectoriel sans modifier la zone de travail"
+                title={t("Change la quantité de détails du fond vectoriel sans modifier la zone de travail")}
               />
             </div>
           </div>
@@ -4782,9 +4786,9 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                   onPointerCancel={handleResizePointerUp}
                   className="absolute z-[1200] rounded-full bg-teal-600/80 outline-none ring-4 ring-white/80 transition hover:bg-teal-500"
                   style={resizeHandleStyle}
-                  title="Tirer pour redimensionner la légende"
+                  title={t("Tirer pour redimensionner la légende")}
                 >
-                  <span className="sr-only">Redimensionner la légende</span>
+                  <span className="sr-only">{t("Redimensionner la légende")}</span>
                 </button>
               ) : null}
             </div>
@@ -4809,15 +4813,12 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
               id="map-element-disable-title"
               className="text-base font-semibold text-slate-950"
             >
-              Désactiver{" "}
               {pendingMapElementDisable === "scale-bar"
-                ? "l’échelle"
-                : "la flèche du nord"}{" "}
-              ?
+                ? t("Désactiver l’échelle ?")
+                : t("Désactiver la flèche du nord ?")}
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Cet élément ne sera plus visible dans la prévisualisation ni dans
-              les exports. Tu pourras le réactiver à tout moment.
+              {t("Cet élément ne sera plus visible dans la prévisualisation ni dans les exports. Tu pourras le réactiver à tout moment.")}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -4825,14 +4826,14 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
                 onClick={() => setPendingMapElementDisable(null)}
                 className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
               >
-                Conserver
+                {t("Conserver")}
               </button>
               <button
                 type="button"
                 onClick={confirmMapElementDisable}
                 className="rounded-xl border border-rose-600 bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
               >
-                Désactiver
+                {t("Désactiver")}
               </button>
             </div>
           </div>

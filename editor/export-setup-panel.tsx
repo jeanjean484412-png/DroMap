@@ -221,16 +221,21 @@ const GEOJSON_PRECISION_IMPORT_OPTIONS: Array<{
       "Conserve exactement toutes les coordonnées du fichier importé.",
   },
   {
+    value: "automatic",
+    label: "Automatique",
+    description: "Adapte le détail des tracés au zoom. Les exports utilisent les coordonnées originales.",
+  },
+  {
     value: "intermediate",
     label: "Intermédiaire",
     description:
-      "Réduit environ un tiers des coordonnées pour un rendu plus fluide.",
+      "Simplifie les tracés compatibles avec une tolérance modérée.",
   },
   {
     value: "light",
     label: "Légère",
     description:
-      "Réduit environ trois quarts des coordonnées pour les fichiers lourds.",
+      "Simplifie davantage les tracés compatibles pour un affichage plus fluide.",
   },
 ];
 
@@ -285,29 +290,17 @@ type PendingDromapProjectImport = {
   project: ImportedDromapProject;
 };
 
-function formatImportFileSize(bytes: number) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 o";
-  const units = ["o", "Ko", "Mo", "Go"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: value >= 10 ? 1 : 2 }).format(value)} ${units[unit]}`;
-}
-
-function buildProjectImportWarnings(project: ImportedDromapProject, fileSizeBytes: number) {
+function buildProjectImportWarnings(project: ImportedDromapProject, fileSizeBytes: number, t: ReturnType<typeof useLanguage>["t"], locale: string) {
   const warnings: string[] = [];
   const geoJsonFeatureCount = project.geoJsonLayers.reduce((sum, layer) => sum + Math.max(0, layer.featureCount ?? 0), 0);
   if (fileSizeBytes >= 25 * 1024 * 1024) {
-    warnings.push("Ce Projet DroMap est volumineux. L’ajout peut prendre quelques secondes.");
+    warnings.push(t("Ce Projet DroMap est volumineux. L’ajout peut prendre quelques secondes."));
   }
   if (project.features.length >= 5_000) {
-    warnings.push(`${project.features.length.toLocaleString("fr-FR")} objets DroMap vont être ajoutés. La carte peut être plus lourde à manipuler.`);
+    warnings.push(t("{0} objets DroMap vont être ajoutés. La carte peut être plus lourde à manipuler.", project.features.length.toLocaleString(locale)));
   }
   if (geoJsonFeatureCount >= 50_000) {
-    warnings.push(`Les calques GeoJSON contiennent environ ${geoJsonFeatureCount.toLocaleString("fr-FR")} entités. Ils resteront regroupés pour préserver les performances.`);
+    warnings.push(t("Les calques GeoJSON contiennent environ {0} entités. Ils resteront regroupés pour préserver les performances.", geoJsonFeatureCount.toLocaleString(locale)));
   }
   return warnings;
 }
@@ -352,7 +345,7 @@ function customMarkerDefinitionsMatch(a: DroMapCustomMarkerDefinition, b: DroMap
 }
 
 export function ExportSetupPanel() {
-  const { t } = useLanguage();
+  const { t, locale, formatBytes: formatImportFileSize } = useLanguage();
   const router = useRouter();
   const {
     enabled: productRuntimeEnabled,
@@ -406,7 +399,7 @@ export function ExportSetupPanel() {
   const [useImportedBasemap, setUseImportedBasemap] = useState(false);
   const [useImportedWorkspace, setUseImportedWorkspace] = useState(false);
   const [geoJsonImportPrecision, setGeoJsonImportPrecision] =
-    useState<DromapGeoJsonPrecisionMode>("original");
+    useState<DromapGeoJsonPrecisionMode>("automatic");
   const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
   const [renderPreviewUrl, setRenderPreviewUrl] = useState<string | null>(null);
@@ -763,10 +756,10 @@ export function ExportSetupPanel() {
     supportsDromapHighQualityExport(basemap);
   const highQualityBasemapExplanation =
     basemapExportQualityMode === "raster-native-detail"
-      ? "Les qualités supérieures chargent des orthophotographies IGN plus précises, sans modifier l’emprise ni la position des objets."
+      ? t("Les qualités supérieures chargent des orthophotographies IGN plus précises, sans modifier l’emprise ni la position des objets.")
       : basemapExportQualityMode === "vector"
         ? null
-        : "Ce fond ne possède pas de source plus détaillée utilisable sans modifier son contenu cartographique.";
+        : t("Ce fond ne possède pas de source plus détaillée utilisable sans modifier son contenu cartographique.");
   const isVisualExportBusy =
     isDownloadingPng ||
     isDownloadingJpeg ||
@@ -784,6 +777,7 @@ export function ExportSetupPanel() {
     }
 
     return {
+      t,
       features: options.includeHiddenLayers ? features : renderableFeatures,
       mapInsets: useEditorExportStore.getState().mapInsets,
       insetMargin: useEditorExportStore.getState().insetMargin,
@@ -894,7 +888,7 @@ export function ExportSetupPanel() {
       if (result.ok) {
         return { locked: true, error: null as string | null };
       }
-      lastError = result.error ?? "Synchronisation du verrouillage impossible.";
+      lastError = result.error ?? t("Synchronisation du verrouillage impossible.");
       if (attempt < 2) {
         await new Promise((resolve) => window.setTimeout(resolve, 250 * (attempt + 1)));
       }
@@ -904,7 +898,7 @@ export function ExportSetupPanel() {
       locked: true,
       error:
         lastError ??
-        "La zone est verrouillée dans cette session, mais DroMap n’a pas pu synchroniser ce verrouillage avec le serveur.",
+        t("La zone est verrouillée dans cette session, mais DroMap n’a pas pu synchroniser ce verrouillage avec le serveur."),
     };
   }
 
@@ -960,7 +954,7 @@ export function ExportSetupPanel() {
 
     if (quality !== "standard" && !supportsHighQualityBasemapExport) {
       setDownloadStatus(
-        "Les qualités supérieures ne sont pas disponibles pour ce fond de carte.",
+        t("Les qualités supérieures ne sont pas disponibles pour ce fond de carte."),
       );
       return;
     }
@@ -999,7 +993,7 @@ export function ExportSetupPanel() {
     try {
       clearSelectedFeatureId();
       setIsDownloadingPng(true);
-      setDownloadStatus("Préparation du PNG...");
+      setDownloadStatus(t("Préparation du PNG..."));
 
       await downloadCanvasExportAsPng(exportInput, {
         quality,
@@ -1010,17 +1004,17 @@ export function ExportSetupPanel() {
       const zoneLockResult = await lockSingleMapZoneAfterSuccessfulDownload();
       setDownloadStatus(
         zoneLockResult.error
-          ? `PNG téléchargé. ${zoneLockResult.error}`
+          ? t("PNG téléchargé. {0}", zoneLockResult.error)
           : zoneLockResult.locked
-            ? "PNG téléchargé. La zone de travail de cette carte est désormais verrouillée."
-            : "PNG téléchargé.",
+            ? t("PNG téléchargé. La zone de travail de cette carte est désormais verrouillée.")
+            : t("PNG téléchargé."),
       );
     } catch (error) {
       console.error(error);
       setDownloadStatus(
         error instanceof SatelliteCoverageError
-          ? error.message
-          : "Export PNG impossible pour l’instant. Le rendu canvas n’a pas pu générer l’image.",
+          ? t(error.message)
+          : t("Export PNG impossible pour l’instant. Le rendu canvas n’a pas pu générer l’image."),
       );
     } finally {
       setVisualExportProgress(null);
@@ -1038,7 +1032,7 @@ export function ExportSetupPanel() {
     try {
       clearSelectedFeatureId();
       setIsDownloadingPdf(true);
-      setDownloadStatus("Préparation du PDF...");
+      setDownloadStatus(t("Préparation du PDF..."));
 
       await downloadCanvasExportAsPdf(exportInput, {
         quality,
@@ -1049,17 +1043,17 @@ export function ExportSetupPanel() {
       const zoneLockResult = await lockSingleMapZoneAfterSuccessfulDownload();
       setDownloadStatus(
         zoneLockResult.error
-          ? `PDF téléchargé. ${zoneLockResult.error}`
+          ? t("PDF téléchargé. {0}", zoneLockResult.error)
           : zoneLockResult.locked
-            ? "PDF téléchargé. La zone de travail de cette carte est désormais verrouillée."
-            : "PDF téléchargé.",
+            ? t("PDF téléchargé. La zone de travail de cette carte est désormais verrouillée.")
+            : t("PDF téléchargé."),
       );
     } catch (error) {
       console.error(error);
       setDownloadStatus(
         error instanceof SatelliteCoverageError
-          ? error.message
-          : "Export PDF impossible pour l’instant. Le rendu canvas n’a pas pu générer le document.",
+          ? t(error.message)
+          : t("Export PDF impossible pour l’instant. Le rendu canvas n’a pas pu générer le document."),
       );
     } finally {
       setVisualExportProgress(null);
@@ -1077,7 +1071,7 @@ export function ExportSetupPanel() {
     try {
       clearSelectedFeatureId();
       setIsDownloadingJpeg(true);
-      setDownloadStatus("Préparation du JPEG...");
+      setDownloadStatus(t("Préparation du JPEG..."));
 
       await downloadCanvasExportAsJpeg(exportInput, {
         quality,
@@ -1088,17 +1082,17 @@ export function ExportSetupPanel() {
       const zoneLockResult = await lockSingleMapZoneAfterSuccessfulDownload();
       setDownloadStatus(
         zoneLockResult.error
-          ? `JPEG téléchargé. ${zoneLockResult.error}`
+          ? t("JPEG téléchargé. {0}", zoneLockResult.error)
           : zoneLockResult.locked
-            ? "JPEG téléchargé. La zone de travail de cette carte est désormais verrouillée."
-            : "JPEG téléchargé.",
+            ? t("JPEG téléchargé. La zone de travail de cette carte est désormais verrouillée.")
+            : t("JPEG téléchargé."),
       );
     } catch (error) {
       console.error(error);
       setDownloadStatus(
         error instanceof SatelliteCoverageError
-          ? error.message
-          : "Export JPEG impossible pour l’instant. Le rendu canvas n’a pas pu générer l’image.",
+          ? t(error.message)
+          : t("Export JPEG impossible pour l’instant. Le rendu canvas n’a pas pu générer l’image."),
       );
     } finally {
       setVisualExportProgress(null);
@@ -1116,7 +1110,7 @@ export function ExportSetupPanel() {
     try {
       clearSelectedFeatureId();
       setIsDownloadingWebp(true);
-      setDownloadStatus("Préparation du WebP...");
+      setDownloadStatus(t("Préparation du WebP..."));
 
       await downloadCanvasExportAsWebp(exportInput, {
         quality,
@@ -1127,17 +1121,17 @@ export function ExportSetupPanel() {
       const zoneLockResult = await lockSingleMapZoneAfterSuccessfulDownload();
       setDownloadStatus(
         zoneLockResult.error
-          ? `WebP téléchargé. ${zoneLockResult.error}`
+          ? t("WebP téléchargé. {0}", zoneLockResult.error)
           : zoneLockResult.locked
-            ? "WebP téléchargé. La zone de travail de cette carte est désormais verrouillée."
-            : "WebP téléchargé.",
+            ? t("WebP téléchargé. La zone de travail de cette carte est désormais verrouillée.")
+            : t("WebP téléchargé."),
       );
     } catch (error) {
       console.error(error);
       setDownloadStatus(
         error instanceof SatelliteCoverageError
-          ? error.message
-          : "Export WebP impossible pour l’instant. Le navigateur n’a pas pu générer l’image.",
+          ? t(error.message)
+          : t("Export WebP impossible pour l’instant. Le navigateur n’a pas pu générer l’image."),
       );
     } finally {
       setVisualExportProgress(null);
@@ -1155,7 +1149,7 @@ export function ExportSetupPanel() {
     try {
       clearSelectedFeatureId();
       setIsDownloadingSvg(true);
-      setDownloadStatus("Préparation du SVG...");
+      setDownloadStatus(t("Préparation du SVG..."));
 
       await downloadCanvasExportAsSvg(exportInput, {
         quality,
@@ -1166,17 +1160,17 @@ export function ExportSetupPanel() {
       const zoneLockResult = await lockSingleMapZoneAfterSuccessfulDownload();
       setDownloadStatus(
         zoneLockResult.error
-          ? `SVG téléchargé. ${zoneLockResult.error}`
+          ? t("SVG téléchargé. {0}", zoneLockResult.error)
           : zoneLockResult.locked
-            ? "SVG téléchargé. La zone de travail de cette carte est désormais verrouillée."
-            : "SVG téléchargé.",
+            ? t("SVG téléchargé. La zone de travail de cette carte est désormais verrouillée.")
+            : t("SVG téléchargé."),
       );
     } catch (error) {
       console.error(error);
       setDownloadStatus(
         error instanceof SatelliteCoverageError
-          ? error.message
-          : "Export SVG impossible pour l’instant. Le rendu canvas n’a pas pu générer le fichier SVG.",
+          ? t(error.message)
+          : t("Export SVG impossible pour l’instant. Le rendu canvas n’a pas pu générer le fichier SVG."),
       );
     } finally {
       setVisualExportProgress(null);
@@ -1199,15 +1193,15 @@ export function ExportSetupPanel() {
 
     try {
       setIsDownloadingCsv(true);
-      setDownloadStatus("Préparation du CSV...");
+      setDownloadStatus(t("Préparation du CSV..."));
 
       downloadFeaturesAsCsv(renderableFeatures, useEditorExportStore.getState().mapInsets);
 
-      setDownloadStatus("CSV téléchargé.");
+      setDownloadStatus(t("CSV téléchargé."));
     } catch (error) {
       console.error(error);
       setDownloadStatus(
-        "Export CSV impossible pour l’instant. Les objets n’ont pas pu être convertis en tableau.",
+        t("Export CSV impossible pour l’instant. Les objets n’ont pas pu être convertis en tableau."),
       );
     } finally {
       setIsDownloadingCsv(false);
@@ -1231,15 +1225,15 @@ export function ExportSetupPanel() {
 
     try {
       setIsDownloadingJson(true);
-      setDownloadStatus("Préparation du JSON...");
+      setDownloadStatus(t("Préparation du JSON..."));
 
       downloadProjectAsJson(exportInput);
 
-      setDownloadStatus("JSON téléchargé.");
+      setDownloadStatus(t("JSON téléchargé."));
     } catch (error) {
       console.error(error);
       setDownloadStatus(
-        "Export JSON impossible pour l’instant. Le projet n’a pas pu être converti.",
+        t("Export JSON impossible pour l’instant. Le projet n’a pas pu être converti."),
       );
     } finally {
       setIsDownloadingJson(false);
@@ -1263,15 +1257,15 @@ export function ExportSetupPanel() {
 
     try {
       setIsDownloadingGeoJson(true);
-      setDownloadStatus("Préparation du GeoJSON...");
+      setDownloadStatus(t("Préparation du GeoJSON..."));
 
       downloadFeaturesAsGeoJson(exportInput);
 
-      setDownloadStatus("GeoJSON téléchargé.");
+      setDownloadStatus(t("GeoJSON téléchargé."));
     } catch (error) {
       console.error(error);
       setDownloadStatus(
-        "Export GeoJSON impossible pour l’instant. Les objets n’ont pas pu être convertis.",
+        t("Export GeoJSON impossible pour l’instant. Les objets n’ont pas pu être convertis."),
       );
     } finally {
       setIsDownloadingGeoJson(false);
@@ -1294,25 +1288,25 @@ export function ExportSetupPanel() {
 
     try {
       setIsImportingProject(true);
-      setDownloadStatus("Analyse du Projet DroMap…");
+      setDownloadStatus(t("Analyse du Projet DroMap…"));
       const importedProject = parseDromapProjectJson(await file.text());
       setPendingProjectImport({
         fileName: file.name,
         fileSizeBytes: file.size,
-        warnings: buildProjectImportWarnings(importedProject, file.size),
+        warnings: buildProjectImportWarnings(importedProject, file.size, t, locale),
         project: importedProject,
       });
       setUseImportedBasemap(false);
       setUseImportedWorkspace(false);
       setDownloadStatus(
-        `Projet analysé (${formatImportFileSize(file.size)}) : ${importedProject.features.length.toLocaleString("fr-FR")} objet${importedProject.features.length > 1 ? "s" : ""}, ${importedProject.layers.length.toLocaleString("fr-FR")} calque${importedProject.layers.length > 1 ? "s" : ""} DroMap et ${importedProject.geoJsonLayers.length.toLocaleString("fr-FR")} calque${importedProject.geoJsonLayers.length > 1 ? "s" : ""} GeoJSON.`,
+        t("Projet analysé ({0}) : {1} objet{2}, {3} calque{4} DroMap et {5} calque{6} GeoJSON.", formatImportFileSize(file.size), importedProject.features.length.toLocaleString(locale), importedProject.features.length > 1 ? "s" : "", importedProject.layers.length.toLocaleString(locale), importedProject.layers.length > 1 ? "s" : "", importedProject.geoJsonLayers.length.toLocaleString(locale), importedProject.geoJsonLayers.length > 1 ? "s" : ""),
       );
     } catch (error) {
       console.error(error);
       setDownloadStatus(
         error instanceof Error
-          ? error.message
-          : "Import impossible : le fichier ne correspond pas à un Projet DroMap valide.",
+          ? t(error.message)
+          : t("Import impossible : le fichier ne correspond pas à un Projet DroMap valide."),
       );
     } finally {
       setIsImportingProject(false);
@@ -1488,7 +1482,7 @@ export function ExportSetupPanel() {
       : 0;
     setPendingProjectImport(null);
     setDownloadStatus(
-      `${importedFeatures.length.toLocaleString("fr-FR")} objet${importedFeatures.length > 1 ? "s" : ""}, ${importedLayers.length.toLocaleString("fr-FR")} calque${importedLayers.length > 1 ? "s" : ""} DroMap et ${importedGeoJsonLayers.length.toLocaleString("fr-FR")} calque${importedGeoJsonLayers.length > 1 ? "s" : ""} GeoJSON ajoutés au projet courant.${outsideCount > 0 ? ` ${outsideCount.toLocaleString("fr-FR")} objet${outsideCount > 1 ? "s sont" : " est"} hors de la zone actuelle et reste${outsideCount > 1 ? "nt" : ""} conservé${outsideCount > 1 ? "s" : ""}.` : ""}`,
+      t("{0} objet{1}, {2} calque{3} DroMap et {4} calque{5} GeoJSON ajoutés au projet courant.", importedFeatures.length.toLocaleString(locale), importedFeatures.length > 1 ? "s" : "", importedLayers.length.toLocaleString(locale), importedLayers.length > 1 ? "s" : "", importedGeoJsonLayers.length.toLocaleString(locale), importedGeoJsonLayers.length > 1 ? "s" : "") + (outsideCount > 0 ? t(" {0} objet{1} hors de la zone actuelle et reste{2} conservé{3}.", outsideCount.toLocaleString(locale), outsideCount > 1 ? "s sont" : " est", outsideCount > 1 ? "nt" : "", outsideCount > 1 ? "s" : "") : ""),
     );
   }
 
@@ -1514,7 +1508,7 @@ export function ExportSetupPanel() {
       setIsImportingGeoJson(true);
       setGeoJsonImportProgress(null);
       setPendingGeoJsonImportSummary(null);
-      setDownloadStatus("Lecture du GeoJSON...");
+      setDownloadStatus(t("Lecture du GeoJSON..."));
 
       const result = await importGeoJsonFileAutomatically(file, {
         workspaceBounds,
@@ -1524,7 +1518,7 @@ export function ExportSetupPanel() {
         onProgress: (progress) => {
           setGeoJsonImportProgress(progress);
           setDownloadStatus(
-            `Analyse du GeoJSON : ${progress.percent}% · ${progress.parsedFeatures.toLocaleString("fr-FR")} entité${progress.parsedFeatures > 1 ? "s" : ""} lue${progress.parsedFeatures > 1 ? "s" : ""}.`,
+            t("Analyse du GeoJSON : {0}% · {1} entité{2} lue{2}.", progress.percent, progress.parsedFeatures.toLocaleString(locale), progress.parsedFeatures > 1 ? "s" : ""),
           );
         },
       });
@@ -1533,21 +1527,20 @@ export function ExportSetupPanel() {
       setPendingGeoJsonImport(importedLayer);
       setPendingGeoJsonImportSummary(result.summary);
       setDownloadStatus(
-        `GeoJSON analysé (${formatImportFileSize(file.size)}) : ${importedLayer.featureCount.toLocaleString("fr-FR")} entité${
-          importedLayer.featureCount > 1 ? "s" : ""
-        } conservée${importedLayer.featureCount > 1 ? "s" : ""} dans la zone et ${importedLayer.coordinateCount.toLocaleString("fr-FR")} coordonnée${
-          importedLayer.coordinateCount > 1 ? "s" : ""
-        }. Choisis maintenant le mode d’import.`,
+        t("GeoJSON analysé ({0}) : {1} entité{2} conservée{2} dans la zone et {3} coordonnée{4}. Choisis maintenant le mode d’import.",
+          formatImportFileSize(file.size), importedLayer.featureCount.toLocaleString(locale),
+          importedLayer.featureCount > 1 ? "s" : "", importedLayer.coordinateCount.toLocaleString(locale),
+          importedLayer.coordinateCount > 1 ? "s" : ""),
       );
     } catch (error) {
       console.error(error);
       if (error instanceof GeoJsonFileImportError && error.code === "cancelled") {
-        setDownloadStatus("Import GeoJSON annulé.");
+        setDownloadStatus(t("Import GeoJSON annulé."));
       } else {
       setDownloadStatus(
         error instanceof Error
-          ? error.message
-          : "Import GeoJSON impossible : le fichier est invalide ou vide.",
+          ? t(error.message)
+          : t("Import GeoJSON impossible : le fichier est invalide ou vide."),
       );
       }
     } finally {
@@ -1568,7 +1561,7 @@ export function ExportSetupPanel() {
       importedLayer.featureCount >= GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD
     ) {
       setDownloadStatus(
-        "Conversion bloquée pour protéger les performances : conserve ce fichier comme calque GeoJSON.",
+        t("Conversion bloquée pour protéger les performances : conserve ce fichier comme calque GeoJSON."),
       );
       return;
     }
@@ -1580,11 +1573,9 @@ export function ExportSetupPanel() {
       addGeoJsonLayer(importedLayer);
 
       setDownloadStatus(
-        `GeoJSON ajouté comme calque léger (${GEOJSON_PRECISION_IMPORT_OPTIONS.find(
-          (option) => option.value === importedLayer.precisionMode,
-        )?.label ?? "Originale"}) : ${importedLayer.featureCount.toLocaleString(
-          "fr-FR",
-        )} entité${importedLayer.featureCount > 1 ? "s" : ""}.`,
+        t("GeoJSON ajouté comme calque léger ({0}) : {1} entité{2}.",
+          t(GEOJSON_PRECISION_IMPORT_OPTIONS.find((option) => option.value === importedLayer.precisionMode)?.label ?? "Originale"),
+          importedLayer.featureCount.toLocaleString(locale), importedLayer.featureCount > 1 ? "s" : ""),
       );
       setPendingGeoJsonImport(null);
       setPendingGeoJsonImportSummary(null);
@@ -1632,11 +1623,8 @@ export function ExportSetupPanel() {
       addFeaturesWithHistory(convertedFeatures);
 
       setDownloadStatus(
-        `${convertedFeatures.length.toLocaleString(
-          "fr-FR",
-        )} objet${convertedFeatures.length > 1 ? "s" : ""} DroMap créé${
-          convertedFeatures.length > 1 ? "s" : ""
-        } à partir du GeoJSON.`,
+        t("{0} objet{1} DroMap créé{1} à partir du GeoJSON.",
+          convertedFeatures.length.toLocaleString(locale), convertedFeatures.length > 1 ? "s" : ""),
       );
       setPendingGeoJsonImport(null);
       setPendingGeoJsonImportSummary(null);
@@ -1644,8 +1632,8 @@ export function ExportSetupPanel() {
       deleteLayer(layerId);
       setDownloadStatus(
         error instanceof Error
-          ? error.message
-          : "La transformation en objets DroMap a échoué.",
+          ? t(error.message)
+          : t("La transformation en objets DroMap a échoué."),
       );
     }
   }
@@ -1660,7 +1648,7 @@ export function ExportSetupPanel() {
     try {
       clearSelectedFeatureId();
       setIsGeneratingPreview(true);
-      setDownloadStatus("Préparation de l’aperçu PNG...");
+      setDownloadStatus(t("Préparation de l’aperçu PNG..."));
 
       const dataUrl = await createCanvasExportPreviewDataUrl(
         exportInput,
@@ -1671,11 +1659,11 @@ export function ExportSetupPanel() {
       );
 
       setRenderPreviewUrl(dataUrl);
-      setDownloadStatus("Aperçu PNG généré.");
+      setDownloadStatus(t("Aperçu PNG généré."));
     } catch (error) {
       console.error(error);
       setDownloadStatus(
-        "Aperçu impossible pour l’instant. Le rendu canvas n’a pas pu générer l’image.",
+        t("Aperçu impossible pour l’instant. Le rendu canvas n’a pas pu générer l’image."),
       );
     } finally {
       setIsGeneratingPreview(false);
@@ -1754,7 +1742,7 @@ export function ExportSetupPanel() {
                       {number}
                     </div>
                     <div className="mt-1 text-[11px] font-bold text-slate-700">
-                      {label}
+                      {t(label)}
                     </div>
                   </div>
                 ))}
@@ -1776,7 +1764,7 @@ export function ExportSetupPanel() {
                     onClick={handleImportProjectClick}
                     disabled={isImportingProject}
                     className="shrink-0 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                    title="Importer un fichier JSON généré par DroMap"
+                    title={t("Importer un fichier JSON généré par DroMap")}
                   >
                     {isImportingProject ? t("Analyse…") : t("Choisir un Projet DroMap")}
                   </button>
@@ -1794,7 +1782,7 @@ export function ExportSetupPanel() {
                     </p>
 
                     <label className="mt-3 block text-xs font-semibold text-sky-900">
-                      {t("Précision à l’import")}
+                      {t("Précision d’affichage")}
                       <select
                         value={geoJsonImportPrecision}
                         onChange={(event) =>
@@ -1813,11 +1801,11 @@ export function ExportSetupPanel() {
                     </label>
 
                     <div className="mt-1 text-[11px] leading-relaxed text-sky-700">
-                      {
+                      {t(
                         GEOJSON_PRECISION_IMPORT_OPTIONS.find(
                           (option) => option.value === geoJsonImportPrecision,
-                        )?.description
-                      }
+                        )?.description ?? "",
+                      )}
                     </div>
                   </div>
 
@@ -1910,9 +1898,9 @@ export function ExportSetupPanel() {
               <div className="p-5">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Fichier")}</div><div className="mt-1 text-lg font-black text-slate-950">{formatImportFileSize(pendingProjectImport.fileSizeBytes)}</div></div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Objets")}</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.features.length.toLocaleString("fr-FR")}</div></div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Calques DroMap")}</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.layers.length.toLocaleString("fr-FR")}</div></div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Calques GeoJSON")}</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.geoJsonLayers.length.toLocaleString("fr-FR")}</div></div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Objets")}</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.features.length.toLocaleString(locale)}</div></div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Calques DroMap")}</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.layers.length.toLocaleString(locale)}</div></div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Calques GeoJSON")}</div><div className="mt-1 text-lg font-black text-slate-950">{pendingProjectImport.project.geoJsonLayers.length.toLocaleString(locale)}</div></div>
                 </div>
                 {pendingProjectImport.warnings.length > 0 ? (
                   <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -1976,26 +1964,30 @@ export function ExportSetupPanel() {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Entités")}</div>
-                    <div className="mt-1 text-lg font-black text-slate-950">{pendingGeoJsonImport.featureCount.toLocaleString("fr-FR")}</div>
+                    <div className="mt-1 text-lg font-black text-slate-950">{pendingGeoJsonImport.featureCount.toLocaleString(locale)}</div>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Coordonnées")}</div>
-                    <div className="mt-1 text-lg font-black text-slate-950">{pendingGeoJsonImport.coordinateCount.toLocaleString("fr-FR")}</div>
+                    <div className="mt-1 text-lg font-black text-slate-950">{pendingGeoJsonImport.coordinateCount.toLocaleString(locale)}</div>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Précision")}</div>
-                    <div className="mt-1 text-sm font-black text-slate-950">{GEOJSON_PRECISION_IMPORT_OPTIONS.find((option) => option.value === pendingGeoJsonImport.precisionMode)?.label ?? t("Originale")}</div>
+                    <div className="mt-1 text-sm font-black text-slate-950">{t(GEOJSON_PRECISION_IMPORT_OPTIONS.find((option) => option.value === pendingGeoJsonImport.precisionMode)?.label ?? "Originale")}</div>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">{t("Ignorées")}</div>
-                    <div className="mt-1 text-lg font-black text-slate-950">{pendingGeoJsonImport.skippedGeometries.toLocaleString("fr-FR")}</div>
+                    <div className="mt-1 text-lg font-black text-slate-950">{pendingGeoJsonImport.skippedGeometries.toLocaleString(locale)}</div>
                   </div>
                 </div>
 
                 {pendingGeoJsonImportSummary?.progressive ? (
                   <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs leading-5 text-emerald-900">
                     <strong>{t("Mode lourd automatique activé.")}</strong>{" "}
-                    {pendingGeoJsonImportSummary.parsedFeatures.toLocaleString("fr-FR")} {t("entité")}{pendingGeoJsonImportSummary.parsedFeatures > 1 ? t("s ont") : " a"} {t("été lue")}{pendingGeoJsonImportSummary.parsedFeatures > 1 ? "s" : ""} {t("hors du fil principal ;")} {pendingGeoJsonImportSummary.outsideWorkspaceFeatures.toLocaleString("fr-FR")} {t("située")}{pendingGeoJsonImportSummary.outsideWorkspaceFeatures > 1 ? "s" : ""} {t("hors de la zone n’ont pas été conservée")}{pendingGeoJsonImportSummary.outsideWorkspaceFeatures > 1 ? "s" : ""}.
+                    {t("{0} entité{1} lue{1} hors du fil principal. {2} entité{3} hors de la zone ignorée{3}.",
+                      pendingGeoJsonImportSummary.parsedFeatures.toLocaleString(locale),
+                      pendingGeoJsonImportSummary.parsedFeatures > 1 ? "s" : "",
+                      pendingGeoJsonImportSummary.outsideWorkspaceFeatures.toLocaleString(locale),
+                      pendingGeoJsonImportSummary.outsideWorkspaceFeatures > 1 ? "s" : "")}
                     {pendingGeoJsonImportSummary.automaticallyOptimized
                       ? t("La précision légère a été sélectionnée automatiquement.")
                       : ""}
@@ -2080,7 +2072,7 @@ export function ExportSetupPanel() {
       <section inert={isVisualExportBusy} className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-white">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 shadow-sm sm:min-h-16 sm:px-5">
           <h2 className="text-lg font-semibold text-slate-950">
-            Légende &amp; Rendu final
+            {t("Légende & Rendu final")}
           </h2>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -2474,7 +2466,7 @@ export function ExportSetupPanel() {
                         <ColorPicker
                           value={legendBackgroundColor}
                           onChange={setLegendBackgroundColor}
-                          ariaLabel="Couleur de fond de la légende"
+                          ariaLabel={t("Couleur de fond de la légende")}
                           className="h-9 w-12"
                         />
 

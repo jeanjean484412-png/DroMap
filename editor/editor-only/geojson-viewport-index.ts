@@ -7,7 +7,6 @@
  */
 
 import {
-  getGeoJsonLayerDisplayData,
   isIgnBdTopoBuildingsLayer,
   type DromapGeoJsonFeature,
   type DromapGeoJsonGeometry,
@@ -15,6 +14,7 @@ import {
   type DromapGeoJsonPrecisionMode,
 } from "@/stores/editor-geojson-layers";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
+import { supportsBoundaryDetail } from "./geojson-detail";
 import {
   getWorkspaceObjectLoadingBounds,
   loadingBoundsIntersect,
@@ -35,6 +35,7 @@ export type GeoJsonViewportFeatureEntry = {
 export type GeoJsonViewportIndex = {
   layerId: string;
   effectivePrecision: DromapGeoJsonPrecisionMode;
+  hasLines: boolean;
   sourceData: DromapGeoJsonLayer["data"];
   sourceFeatureIds: string[];
   sourceGeometries: DromapGeoJsonGeometry[];
@@ -140,7 +141,13 @@ export function isGeoJsonViewportCanvasCandidate(layer: DromapGeoJsonLayer) {
 
   return (
     isIgnBdTopoBuildingsLayer(layer) ||
-    layer.data.features.length >= GENERIC_LARGE_GEOJSON_MIN_FEATURES
+    layer.data.features.length >= GENERIC_LARGE_GEOJSON_MIN_FEATURES ||
+    (layer.precisionMode !== "original" && (
+      supportsBoundaryDetail(layer.catalogDatasetId) ||
+      layer.data.features.some(({ geometry }) =>
+        geometry.type === "LineString" || geometry.type === "MultiLineString",
+      )
+    ))
   );
 }
 
@@ -190,11 +197,6 @@ export function createGeoJsonViewportIndex(
     return null;
   }
 
-  const displayData = getGeoJsonLayerDisplayData(layer);
-  if (displayData.features.length !== layer.data.features.length) {
-    return null;
-  }
-
   const sourceFeatureIds: string[] = [];
   const sourceGeometries: DromapGeoJsonGeometry[] = [];
   const features: GeoJsonViewportFeatureEntry[] = [];
@@ -204,20 +206,17 @@ export function createGeoJsonViewportIndex(
 
   for (let featureIndex = 0; featureIndex < layer.data.features.length; featureIndex += 1) {
     const sourceFeature = layer.data.features[featureIndex];
-    const displayFeature = displayData.features[featureIndex];
     const sourceFeatureId = getFeatureId(sourceFeature);
-    const displayFeatureId = getFeatureId(displayFeature);
 
     if (
       !sourceFeatureId ||
-      sourceFeatureId !== displayFeatureId ||
       featuresById.has(sourceFeatureId) ||
-      !isCanvasPathGeometry(displayFeature.geometry)
+      !isCanvasPathGeometry(sourceFeature.geometry)
     ) {
       return null;
     }
 
-    const bounds = getGeometryBounds(displayFeature.geometry);
+    const bounds = getGeometryBounds(sourceFeature.geometry);
     if (!bounds) {
       return null;
     }
@@ -226,7 +225,7 @@ export function createGeoJsonViewportIndex(
       id: sourceFeatureId,
       sourceIndex: featureIndex,
       sourceGeometry: sourceFeature.geometry,
-      displayGeometry: displayFeature.geometry,
+      displayGeometry: sourceFeature.geometry,
       bounds,
     };
 
@@ -276,6 +275,7 @@ export function createGeoJsonViewportIndex(
   return {
     layerId: layer.id,
     effectivePrecision: getGeoJsonEffectivePrecision(layer),
+    hasLines: sourceGeometries.some(({ type }) => type === "LineString" || type === "MultiLineString"),
     sourceData: layer.data,
     sourceFeatureIds,
     sourceGeometries,

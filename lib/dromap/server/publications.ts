@@ -182,6 +182,18 @@ export function dromapPublicationsConfigured() {
 
 export const DROMAP_PUBLICATION_LIST_CACHE_TAG = "dromap-publication-list";
 
+export async function readPublicLibrary(): Promise<DromapPublicPublication[] | null> {
+  const response = await publicationsAdminFetch(
+    "/dromap_publications?select=slug,title,description,author_name,tags,access_mode,allow_creator_credit_removal,creator_credit_name,published_at,updated_at&order=published_at.desc&limit=120",
+    { method: "GET", next: { revalidate: 30, tags: [DROMAP_PUBLICATION_LIST_CACHE_TAG] } },
+  );
+  const rows = response.ok ? await parseJsonResponse<DromapPublicationRow[]>(response) : null;
+  if (!Array.isArray(rows)) return null;
+  return rows
+    .map((row) => publicationRowToPublicWithImageRoutes(row))
+    .filter((item): item is DromapPublicPublication => item !== null);
+}
+
 export async function publicationsAdminFetch(
   path: string,
   init: RequestInit & { next?: { revalidate: number; tags: string[] } } = {},

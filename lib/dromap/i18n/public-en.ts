@@ -79,7 +79,7 @@ export const publicEn = {
     cities: "Cities and connections",
     places: "Land and buildings",
     general: "General",
-    render: "Legend & preview",
+    render: "Legend & final preview",
     sources: "IGN in France, Overture Maps elsewhere.",
     importBuildings: "Import buildings in this area",
     legendLabels: ["Capital","Other cities","Flows to Paris","Toulouse – Marseille","Coastline","Study area","Sea area","Marked buildings"],

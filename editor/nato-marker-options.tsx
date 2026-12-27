@@ -25,7 +25,7 @@ export function NatoBoundaryEchelon({ value, onChange }: { value: NatoEchelon; o
       <select className="min-w-0 rounded-md border border-slate-200 bg-white px-2 py-1.5"
         value={getNatoEchelon(value).value} onChange={(event) => onChange(getNatoEchelon(event.currentTarget.value).value)}>
         {NATO_ECHELONS.filter(({ mark }) => mark).map(({ value, mark, label }) => (
-          <option key={value} value={value}>{mark} — {label}</option>
+          <option key={value} value={value}>{mark} — {t(label)}</option>
         ))}
       </select>
     </label>
@@ -38,7 +38,7 @@ export function NatoMissionAffiliation({ color, onChange }: { color?: string; on
   const affiliation = NATO_MISSION_AFFILIATIONS.find((option) => option.color === currentColor);
   return (
     <label className="col-span-2 flex items-center justify-between gap-2 rounded-md bg-white px-2 py-2">
-      <span>Affiliation OTAN</span>
+      <span>{t("Affiliation OTAN")}</span>
       <select
         className="rounded-md border border-slate-200 bg-white px-2 py-1.5"
         value={affiliation?.color ?? ""}
@@ -46,7 +46,7 @@ export function NatoMissionAffiliation({ color, onChange }: { color?: string; on
       >
         {!affiliation && <option value="" disabled>{t("Couleur personnalisée")}</option>}
         {NATO_MISSION_AFFILIATIONS.map((option) => (
-          <option key={option.color} value={option.color}>{option.label}</option>
+          <option key={option.color} value={option.color}>{t(option.label)}</option>
         ))}
       </select>
     </label>
@@ -62,9 +62,9 @@ export function NatoMarkerOptions({ style, onChange }: { style?: NatoUnitStyle; 
   return (
     <div className="col-span-2 space-y-2 rounded-lg border border-teal-200 bg-teal-50/60 p-2 text-xs">
       <label className="block font-semibold">
-        Échelon OTAN
+        {t("Échelon OTAN")}
         <select
-          aria-label="Échelon OTAN"
+          aria-label={t("Échelon OTAN")}
           className="mt-1 block w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 font-normal"
           value={preset}
           onChange={(event) => {
@@ -77,11 +77,11 @@ export function NatoMarkerOptions({ style, onChange }: { style?: NatoUnitStyle; 
           }}
         >
           {NATO_ECHELONS.map(({ value, mark, label }) => (
-            <option key={value} value={value}>{mark ? `${mark} — ` : ""}{label}</option>
+            <option key={value} value={value}>{mark ? `${mark} — ` : ""}{t(label)}</option>
           ))}
           <optgroup label={t("Groupements tactiques")}>
-            <option value="sgtia">| + crochet — SGTIA</option>
-            <option value="gtia">|| + crochet — GTIA</option>
+            <option value="sgtia">{t("| + crochet — SGTIA")}</option>
+            <option value="gtia">{t("|| + crochet — GTIA")}</option>
           </optgroup>
         </select>
       </label>
@@ -95,7 +95,7 @@ export function NatoMarkerOptions({ style, onChange }: { style?: NatoUnitStyle; 
           ["natoHigherFormation", "M · Formation supérieure"],
         ] as const).map(([field, label]) => (
           <label key={field} className="block font-semibold">
-            {label}
+            {t(label)}
             <input
               type="text"
               maxLength={MAX_NATO_LABEL_LENGTH}

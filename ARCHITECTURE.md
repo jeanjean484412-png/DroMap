@@ -1,6 +1,6 @@
 # Architecture de DroMap
 
-Dernière mise à jour · 26 décembre 2026 · Anglais dans l’éditeur, l’aide, les écrans produit, la connexion et les modèles d’e-mails. Accueil, inscription et formules sous /fr et /en avec redirection selon la langue. Catalogues français et anglais, choix local de la langue et formats régionaux des écrans produit. Défilement libre de l’accueil et parcours unique de la bibliothèque de marqueurs. Squelettes animés des vignettes dans Mes projets. Reformulation des consignes de pose des marqueurs et de personnalisation des tracés sur l’accueil. Crédits cartographiques de l’accueil deux fois plus petits et sans soulignement. Reformulation de la sélection des bâtiments sur la page d'accueil. Suivi continu du défilement dans le sommaire de l’accueil. Rétablissement de la galerie défilante des quatre cartes DroMap. Tracé cartographique animé à gauche de l’accueil, flèche vers le cadrage et soulignement réservé à la création de compte. Défilement au bord de la carte pendant la sélection ou le redimensionnement de la zone, annulation du brouillon et commandes après validation. Fond de survol animé de Mes projets à Paramètres dans la navigation latérale. Refonte des formules avec Pricing Tiers, tarifs mensuels et annuels et achat d’Export Max par carte. Refonte de l’accueil. Suppression du lien Explorer les cartes. Relance des aperçus d’encarts, marqueurs des encarts dans la légende, opacité du fond de légende, crédits sur la carte et marge extérieure réglable jusqu’à zéro. Balayage lumineux des squelettes de chargement. Ajout du modèle d’e-mail de réinitialisation du mot de passe DroMap. Ajout de l’œil pour afficher ou masquer chaque mot de passe.
+Dernière mise à jour · 26 décembre 2026 · Traductions de la légende, du rendu final et des symboles. Consigne bilingue pour les nouveaux textes. Langue du HTML initial, rendu serveur des offres, crédits et cartes publiques, retrait de Host du robots.txt. Anglais dans l’éditeur, l’aide, les écrans produit, la connexion et les modèles d’e-mails. Accueil, inscription et formules sous /fr et /en avec redirection selon la langue. Catalogues français et anglais, choix local de la langue et formats régionaux des écrans produit. Défilement libre de l’accueil et parcours unique de la bibliothèque de marqueurs. Squelettes animés des vignettes dans Mes projets. Reformulation des consignes de pose des marqueurs et de personnalisation des tracés sur l’accueil. Crédits cartographiques de l’accueil deux fois plus petits et sans soulignement. Reformulation de la sélection des bâtiments sur la page d'accueil. Suivi continu du défilement dans le sommaire de l’accueil. Rétablissement de la galerie défilante des quatre cartes DroMap. Tracé cartographique animé à gauche de l’accueil, flèche vers le cadrage et soulignement réservé à la création de compte. Défilement au bord de la carte pendant la sélection ou le redimensionnement de la zone, annulation du brouillon et commandes après validation. Fond de survol animé de Mes projets à Paramètres dans la navigation latérale. Refonte des formules avec Pricing Tiers, tarifs mensuels et annuels et achat d’Export Max par carte. Refonte de l’accueil. Suppression du lien Explorer les cartes. Relance des aperçus d’encarts, marqueurs des encarts dans la légende, opacité du fond de légende, crédits sur la carte et marge extérieure réglable jusqu’à zéro. Balayage lumineux des squelettes de chargement. Ajout du modèle d’e-mail de réinitialisation du mot de passe DroMap. Ajout de l’œil pour afficher ou masquer chaque mot de passe. Simplification au zoom des calques GeoJSON verrouillés et frontières partagées préparées avec Mapshaper.
 
 Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier fichier indiqué. Consulter ensuite les entrées utiles dans [ARCH_Precis.md](ARCH_Precis.md) pour identifier les dépendances et les tests. L’index exhaustif des chemins figure en bas de ce document.
 
@@ -23,18 +23,18 @@ Pour une correction, repérer le symptôme dans le tableau et ouvrir le premier 
 | Géométrie, ordre, style, étiquettes ou calques | `lib/dromap/feature.ts` et `stores/editor-features.ts` → `editor/features-store-renderer.tsx` et `editor/feature-style.ts`. Calques dans `editor/layers-panel.tsx` et `stores/editor-layers.ts`, étiquettes dans `editor/feature-map-labels.ts`. |
 | Annuler, rétablir ou grouper des mutations | `stores/editor-history-coordinator.ts` → stores des objets et calques concernés → `editor/editor-keyboard-shortcuts.tsx` ou `editor/render-keyboard-history.tsx`. |
 components/dromap-product/password-field.tsx
-| GeoJSON, import fichier, geoBoundaries ou bibliothèque personnelle | `editor/geojson-library-browser.tsx` ou `editor/saved-layers-library-modal.tsx` → `editor/geojson-file-import.ts` et `stores/editor-geojson-layers.ts`. Conversion dans `editor/geojson-layer-conversion.ts`, rendu interactif dans `editor/editor-only/`, synchronisation dans `components/dromap-product/personal-library-sync.tsx` et `lib/dromap/remote-library.ts`. |
-| Recherche de lieu, bâtiments ou import de routes | Lancement dans `editor/place-search-control.tsx`, `editor/building-selection-modal.tsx` ou `editor/road-import-controller.tsx` → route correspondante dans `app/api/dromap/` → adaptateur sous `lib/dromap/server/`. Overture côté navigateur dans `editor/overture-buildings-runtime.ts` et son worker. |
-| Marqueur, symbole OTAN ou créateur vectoriel | La barre d’outils, le panneau des objets, la légende avancée et le créateur vectoriel recherchent les pictogrammes de `editor/marker-symbol-catalog.ts` via `editor/marker-symbol-search.ts`, puis paginent les résultats. Le catalogue principal enrichit ses métadonnées avec `editor/marker-symbol-aliases.ts` et intègre les tracés CC0 de `editor/pinhead-marker-symbols.ts`. Les drapeaux ISO et du Kosovo sont assemblés à partir des métadonnées et SVG locaux de flag-icons. Le catalogue OTAN à déplier passe par `editor/nato-catalogue-picker.tsx`. La création personnelle est gérée par `editor/custom-marker-designer-modal.tsx`, `editor/custom-marker-fabric-canvas.tsx` et `stores/editor-custom-markers.ts`. Styles OTAN dans `lib/dromap/nato-marker-style.ts`, SVG dans `lib/dromap/safe-marker-svg.ts`. |
+| GeoJSON, import fichier, geoBoundaries ou bibliothèque personnelle | `editor/geojson-library-browser.tsx` ou `editor/saved-layers-library-modal.tsx` → `editor/geojson-file-import.ts` et `stores/editor-geojson-layers.ts`. Conversion dans `editor/geojson-layer-conversion.ts`, rendu interactif dans `editor/editor-only/` avec `geojson-detail.worker.ts` pour les lignes au zoom et les frontières préparées par `scripts/prepare-geojson-boundaries.mjs`. Les exports lisent les coordonnées sources, synchronisation dans `components/dromap-product/personal-library-sync.tsx` et `lib/dromap/remote-library.ts`. |
+| Recherche de lieu, bâtiments ou import de routes | Lancement dans `editor/place-search-control.tsx`, `editor/building-selection-modal.tsx` ou `editor/road-import-controller.tsx` → route correspondante dans `app/api/dromap/` → adaptateur sous `lib/dromap/server/`. Overture côté navigateur dans `editor/overture-buildings-runtime.ts` et son worker. `editor/road-import-runtime.ts` crée les calques de routes en précision automatique et conserve le réglage lors d’une mise à jour. |
+| Marqueur, symbole OTAN ou créateur vectoriel | La barre d’outils, le panneau des objets, la légende avancée et le créateur vectoriel recherchent les pictogrammes de `editor/marker-symbol-catalog.ts` via `editor/marker-symbol-search.ts`, puis paginent les résultats. Le catalogue principal enrichit ses métadonnées avec `editor/marker-symbol-aliases.ts` et intègre les tracés CC0 de `editor/pinhead-marker-symbols.ts`. Les drapeaux ISO et du Kosovo sont assemblés à partir des métadonnées et SVG locaux de flag-icons. Le catalogue OTAN à déplier passe par `editor/nato-catalogue-picker.tsx`. La création personnelle est gérée par `editor/custom-marker-designer-modal.tsx`, `editor/custom-marker-fabric-canvas.tsx` et `stores/editor-custom-markers.ts`. Styles OTAN dans `lib/dromap/nato-marker-style.ts`, SVG dans `lib/dromap/safe-marker-svg.ts`. Les noms traduits de `lib/dromap/i18n/ui-en.ts` servent à l’affichage et à la recherche. |
 | Sauvegarde automatique, restauration, format projet ou conflit cloud | `components/dromap-product/project-autosave.tsx` → `lib/dromap/editor-project-persistence.ts` → `stores/dromap-product.ts` → `lib/dromap/remote-projects.ts` → `app/api/dromap/projects/[projectId]/route.ts`. Voir aussi `project-sync-conflict-dialog.tsx`, `lib/dromap/scoped-project-cache.ts`, le codec/worker et les routes `chunks/`. Pour l’import de fichier projet, voir `editor/project-file-import.ts`. |
-| Légende, mise en page, aperçu ou export | `app/projects/[projectId]/render/page.tsx` → `editor/export-setup-panel.tsx` → `editor/export-preview-scene.tsx` ou `editor/export-controls.tsx`. État dans `stores/editor-export.ts`, sortie dans `editor/export-download.ts`, légende dans `editor/legend-entry.ts`, `editor/export-legend-layout.ts` et `editor/advanced-legend-editor.tsx`. Les marqueurs des encarts visibles rejoignent les entrées de légende. La marge de page est calculée dans `editor/export-layout.ts`. Les crédits sont sur la carte par défaut, selon la préférence appliquée dans `editor/export-attribution.ts`. |
+| Légende, mise en page, aperçu ou export | `app/projects/[projectId]/render/page.tsx` → `editor/export-setup-panel.tsx` → `editor/export-preview-scene.tsx` ou `editor/export-controls.tsx`. État dans `stores/editor-export.ts`, sortie dans `editor/export-download.ts`, légende dans `editor/legend-entry.ts`, `editor/export-legend-layout.ts` et `editor/advanced-legend-editor.tsx`. Les marqueurs des encarts visibles rejoignent les entrées de légende. La marge de page est calculée dans `editor/export-layout.ts`. Les crédits sont sur la carte par défaut, selon la préférence appliquée dans `editor/export-attribution.ts`. L’aperçu et les exports graphiques utilisent le même traducteur pour les libellés automatiques, avec des clés de groupe stables. |
 | Assistant IA, plan, validation, source ou application à la carte | `editor/dromap-ai-panel.tsx` → `app/api/dromap/ai/route.ts` → `editor/dromap-ai-router.ts`, registre `dromap-ai-capabilities.ts`, schéma et validateur. Application dans `editor/dromap-ai-executor.ts`, fournisseur dans `lib/dromap/server/openai-provider.ts`, accès dans `lib/dromap/server/ai-access.ts`. |
 | Publication, copie, image de partage ou bibliothèque publique | `components/dromap-product/dashboard-project-publication-dialog.tsx`, `public-library-client.tsx` ou `public-map-client.tsx` → `app/api/dromap/publications/` → `lib/dromap/server/publications.ts` et `publication-content.ts`. Images dans `app/library/[slug]/*-image/route.ts`. |
 | Offres, droits, bêta, paiement ou téléchargement acheté | `lib/dromap/product.ts`, `lib/dromap/plans.ts` et `lib/dromap/release-mode.ts` → `components/dromap-product/product-runtime.tsx` ou `pricing-client.tsx` → `app/api/dromap/billing/` et `lib/dromap/server/billing.ts`. Le retour de paiement passe par `app/confirmation/page.tsx`. Pour Stripe, voir `lib/dromap/server/stripe.ts` et la route `webhook/`. |
 | Comparer les formules | `app/pricing/page.tsx` affiche l’annonce en bêta ou charge `components/dromap-product/pricing-client.tsx`. Les cartes Gratuit, Plus et Pro et la rangée Export Max utilisent les prix de `lib/dromap/plans.ts`. Le sélecteur de période actualise les prix, les économies et la période transmise à Stripe pour Plus et Pro. |
 | Sécurité des requêtes, accès aux données ou schéma PostgreSQL | Route concernée → `lib/dromap/server/request-security.ts`, `supabase-rest.ts` ou `security-rpc.ts` → `supabase/migrations/` → `tests/security/`. Pour conservation et purge, voir [le guide d’exploitation](docs/data-retention-operations.md). |
 | Aide, réglages, contact, confidentialité ou suivi d’audience | `components/dromap-product/help-client.tsx` pour la palette et le classement des articles, `settings-client.tsx`, `contact-dialog.tsx` ou `web-analytics.tsx`. Selon le problème, voir `app/api/dromap/contact/route.ts`, `lib/dromap/privacy-settings.ts` et les pages juridiques sous `app/`. |
-| SEO, identité, icônes ou ressources statiques | `app/layout.tsx` → `lib/dromap/seo.ts`, `app/robots.ts`, `app/sitemap.ts` ou `app/manifest.ts`. Ressources dans `public/` et générateurs dans `scripts/`. |
+| SEO, identité, icônes ou ressources statiques | `proxy.ts` transmet la langue de `/fr` et `/en` à `app/layout.tsx` pour l’attribut `lang` du HTML. Les métadonnées viennent de `lib/dromap/seo.ts`. `app/robots.ts` indique `app/sitemap.ts`. Les pages de tarifs, de crédits et de bibliothèque rendent leur contenu avant l’hydratation. `app/library/page.tsx` et `app/api/dromap/publications/route.ts` partagent `readPublicLibrary` et son cache. Ressources dans `public/` et générateurs dans `scripts/`. |
 | Atlas pédagogique local | `atelier-local/index.html` → `atelier-local/course.js`, `curriculum.js` ou `atlas.js`. Données dans `atelier-local/maps/`, génération dans `atelier-local/build-atlas.mjs`, serveur dans `atelier-local/serve.mjs`. |
 
 ## Flux et frontières
@@ -73,6 +73,7 @@ PERFORMANCE_PHASE2B_RESULTS.md
 pnpm-lock.yaml
 pnpm-workspace.yaml
 postcss.config.mjs
+proxy.ts
 README_PATCH.txt
 README.md
 s.env
@@ -279,7 +280,7 @@ components/dromap-ui/status-badge.tsx
 </details>
 
 <details>
-<summary>Éditeur cartographique · 168 fichiers</summary>
+<summary>Éditeur cartographique · 170 fichiers</summary>
 
 ```text
 editor/active-tool-outside-workspace-click-guard.tsx
@@ -337,6 +338,8 @@ editor/editor-keyboard-shortcuts.tsx
 editor/editor-map.tsx
 editor/editor-only/editor-geojson-layers-renderer.tsx
 editor/editor-only/geojson-viewport-index.ts
+editor/editor-only/geojson-detail.ts
+editor/editor-only/geojson-detail.worker.ts
 editor/editor-surface.tsx
 editor/export-attribution.ts
 editor/export-controls.tsx
@@ -631,7 +634,7 @@ supabase/templates/README.md
 </details>
 
 <details>
-<summary>Tests, fixtures et recettes · 39 fichiers</summary>
+<summary>Tests, fixtures et recettes · 40 fichiers</summary>
 
 ```text
 tests/ai-bulk-geodata.test.mjs
@@ -649,6 +652,7 @@ tests/editable-marker-placement.test.mjs
 tests/editor-history-performance.test.mjs
 tests/editor-multi-selection.test.mjs
 tests/export-legend-interactions.test.mjs
+tests/geojson-detail.test.mjs
 tests/export-page-title.test.mjs
 tests/export-preview-disposal.test.mjs
 tests/feature-map-labels.test.mjs
@@ -679,13 +683,14 @@ tests/workspace-draft.test.mjs
 </details>
 
 <details>
-<summary>Scripts de génération · 4 fichiers</summary>
+<summary>Scripts de génération · 5 fichiers</summary>
 
 ```text
 scripts/generate-brand-assets.mjs
 scripts/generate-france-basemap-preview.mjs
 scripts/generate-nato-catalogue.mjs
 scripts/generate-white-basemap-thumbnails.mjs
+scripts/prepare-geojson-boundaries.mjs
 ```
 
 </details>
@@ -728,7 +733,7 @@ Explications_Historique_Consignes/DROMAP_STRUCTURE_ET_EXPLICATIONS.md
 </details>
 
 <details>
-<summary>Ressources publiques · 20 fichiers</summary>
+<summary>Ressources publiques · 25 fichiers</summary>
 
 ```text
 public/basemap-france-regions-preview.svg
@@ -749,6 +754,11 @@ public/examples/accueil/batiments-styles.webp
 public/examples/accueil/densite-regions.webp
 public/examples/accueil/encart-limoges.webp
 public/examples/accueil/marqueur-perso-france.webp
+public/geojson-detail/france-departments-detailed.json
+public/geojson-detail/france-regions-detailed.json
+public/geojson-detail/natural-earth-countries-10m.json
+public/geojson-detail/natural-earth-countries-50m.json
+public/geojson-detail/natural-earth-countries-110m.json
 public/examples/accueil/TraitsAjout.webp
 public/examples/accueil/ZonesAjout.webp
 public/examples/accueil/trait-fleche-courbe.webp

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
+import { getCatalogBoundaryLevel, supportsBoundaryDetail, type DetailRequest, type DetailResult } from "./geojson-detail";
 
 import {
   applyGeoJsonFeatureSettings,
@@ -34,6 +35,7 @@ import {
   canReuseGeoJsonViewportIndex,
   createGeoJsonViewportIndex,
   createIndexedGeoJsonFeature,
+  getGeoJsonEffectivePrecision,
   isGeoJsonViewportCanvasCandidate,
   queryGeoJsonViewportIndex,
   reuseGeoJsonViewportIndex,
@@ -63,6 +65,7 @@ type OptimizedRenderedEntry = {
   layerReference: LayerReference;
   index: GeoJsonViewportIndex;
   mountedLayers: Map<string, L.Layer>;
+  detailRequest?: { id: number; zoom: number; boundaryLevel: number; index: GeoJsonViewportIndex };
 };
 
 type EditorRenderedEntry = FullRenderedEntry | OptimizedRenderedEntry;
@@ -108,6 +111,29 @@ function removeMountedFeature(entry: OptimizedRenderedEntry, featureId: string) 
 
   entry.leafletLayer.removeLayer(featureLayer);
   entry.mountedLayers.delete(featureId);
+}
+
+function applyDetail(entry: OptimizedRenderedEntry, geometries: DetailResult) {
+  const simplified = new Map(geometries);
+  for (const feature of entry.index.features) {
+    const geometry = simplified.get(feature.sourceIndex) ?? feature.sourceGeometry;
+    if (feature.displayGeometry !== geometry) {
+      feature.displayGeometry = geometry;
+      removeMountedFeature(entry, feature.id);
+    }
+  }
+}
+
+function getDetailFeatures(index: GeoJsonViewportIndex, useBoundaries: boolean): DetailRequest["features"] {
+  const features: DetailRequest["features"] = [];
+  for (const item of index.features) {
+    const geometry = item.sourceGeometry;
+    if (geometry.type === "LineString" || geometry.type === "MultiLineString" ||
+      (useBoundaries && (geometry.type === "Polygon" || geometry.type === "MultiPolygon"))) {
+      features.push([item.sourceIndex, geometry]);
+    }
+  }
+  return features;
 }
 
 function clearMountedFeatures(entry: OptimizedRenderedEntry) {
@@ -375,6 +401,13 @@ export function EditorGeoJsonLayersRenderer() {
   const layersByIdRef = useRef<Map<string, DromapGeoJsonLayer>>(new Map());
   const workspaceBoundsRef = useRef(workspaceBounds);
   const frameIdRef = useRef<number | null>(null);
+  const detailWorkerRef = useRef<Worker | null>(null);
+  const nextDetailRequest = useRef(0);
+  const needsDetailWorker = layers.some((layer) =>
+    layer.locked && getGeoJsonEffectivePrecision(layer) !== "original" &&
+    (supportsBoundaryDetail(layer.catalogDatasetId) ||
+      layer.data.features.some(({ geometry }) => geometry.type === "LineString" || geometry.type === "MultiLineString")),
+  );
   const previousSettingsPreviewRef = useRef<GeoJsonSettingsPreview | null>(null);
 
   const runViewportUpdate = useCallback(() => {
@@ -400,6 +433,27 @@ export function EditorGeoJsonLayersRenderer() {
         viewportBounds,
         workspaceBoundsRef.current,
       );
+      const mode = entry.index.effectivePrecision;
+      // Les contours prétraités ne changent qu'au franchissement d'un seuil.
+      // Éviter de recopier le fichier complet à chaque palier de zoom.
+      const zoom = entry.index.hasLines ? Math.ceil(map.getZoom() / 2) * 2 : 0;
+      const requestZoom = entry.index.hasLines ? zoom : map.getZoom();
+      const boundaryLevel = getCatalogBoundaryLevel(layer.catalogDatasetId, mode, requestZoom);
+      const previous = entry.detailRequest;
+      if (mode !== "original" && (previous?.index !== entry.index ||
+        previous.zoom !== zoom || previous.boundaryLevel !== boundaryLevel)) {
+        const id = ++nextDetailRequest.current;
+        entry.detailRequest = { id, zoom, boundaryLevel, index: entry.index };
+        const features = getDetailFeatures(entry.index, boundaryLevel >= 0);
+        if (features.length && detailWorkerRef.current) {
+          const request: DetailRequest = {
+            id, zoom: requestZoom, features, mode, dataset: layer.catalogDatasetId,
+          };
+          detailWorkerRef.current.postMessage(request);
+        } else {
+          applyDetail(entry, []);
+        }
+      }
       reconcileOptimizedEntry(entry, layer, wantedIds);
     }
     const preview = useEditorFeatureSettingsPreview.getState().geoJson;
@@ -416,6 +470,34 @@ export function EditorGeoJsonLayersRenderer() {
       runViewportUpdate();
     });
   }, [runViewportUpdate]);
+
+  useEffect(() => {
+    if (!needsDetailWorker || typeof Worker === "undefined") return;
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./geojson-detail.worker.ts", import.meta.url), {
+        type: "module",
+        name: "dromap-geojson-detail",
+      });
+    } catch {
+      // L'éditeur peut toujours dessiner les géométries originales sans worker.
+      return;
+    }
+    detailWorkerRef.current = worker;
+    worker.onmessage = ({ data }: MessageEvent<{ id: number; geometries: DetailResult }>) => {
+      for (const entry of renderedEntriesRef.current.values()) {
+        if (entry.mode !== "viewport-canvas" || entry.detailRequest?.id !== data.id ||
+          entry.detailRequest.index !== entry.index) continue;
+        applyDetail(entry, data.geometries);
+        scheduleViewportUpdate();
+        break;
+      }
+    };
+    return () => {
+      worker.terminate();
+      detailWorkerRef.current = null;
+    };
+  }, [needsDetailWorker, scheduleViewportUpdate]);
 
   useEffect(() => {
     const handleViewportChange = () => scheduleViewportUpdate();
