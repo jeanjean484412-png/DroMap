@@ -18,6 +18,7 @@ type ColorPickerProps = {
   onPreviewChange?: (value: string | null) => void;
   disabled?: boolean;
   ariaLabel?: string;
+  label?: string;
   className?: string;
   onInteractionStart?: () => void;
   onInteractionEnd?: () => void;
@@ -176,6 +177,7 @@ export function ColorPicker({
   onPreviewChange,
   disabled = false,
   ariaLabel = "Choisir une couleur",
+  label,
   className = "",
   onInteractionStart,
   onInteractionEnd,
@@ -331,16 +333,20 @@ export function ColorPicker({
         aria-expanded={open}
         title={`${t(ariaLabel)} : ${normalizedValue.toUpperCase()}`}
         className={[
-          "group relative inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white p-1 shadow-sm transition hover:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-200 disabled:cursor-not-allowed disabled:opacity-50",
+          "group relative inline-flex shrink-0 items-center justify-center rounded-xl border bg-white p-1 transition hover:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-200 disabled:cursor-not-allowed disabled:opacity-50",
+          label ? "h-11 gap-2 border-emerald-200 px-2 shadow-lg" : "h-9 w-11 border-slate-300 shadow-sm",
           className,
         ].join(" ")}
       >
-        <span
-          className="h-full w-full rounded-lg border border-black/10 shadow-inner"
-          style={{ backgroundColor: normalizedValue }}
-        />
-        <span className="absolute bottom-0.5 right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-slate-200 bg-white text-[8px] text-slate-500 shadow-sm">
-          ▾
+        {label && <span className="max-w-28 text-left text-xs font-bold leading-tight text-emerald-800">{label}</span>}
+        <span className={label ? "relative size-7 shrink-0" : "h-full w-full"}>
+          <span
+            className="block h-full w-full rounded-lg border border-black/10 shadow-inner"
+            style={{ backgroundColor: normalizedValue }}
+          />
+          <span className="absolute bottom-0.5 right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-slate-200 bg-white text-[8px] text-slate-500 shadow-sm">
+            ▾
+          </span>
         </span>
       </button>
 
@@ -351,7 +357,7 @@ export function ColorPicker({
               data-dromap-tool-settings-panel="true"
               className="dromap-window fixed z-[10000] w-[300px] overflow-auto overscroll-contain border border-slate-200 bg-white p-3 text-slate-800"
               role="dialog"
-              aria-label={ariaLabel}
+              aria-label={t(ariaLabel)}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
             >

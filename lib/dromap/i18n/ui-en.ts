@@ -1989,6 +1989,7 @@ export const uiEn: Record<string, string> = {
   "Couleur fond": "Color background",
   "Couleur hachures": "color hashish",
   "Couleur par défaut des zones": "Default color of areas",
+  "Couleur par défaut des zones du fond blanc": "Default area color for the white basemap",
   "Couleur personnalisée": "Custom color",
   "Couleur points": "Color dots",
   "Couleurs différentes — choisir une couleur l’applique à toute la sélection.": "Different colors — choose a color I will apply to the whole selection.",

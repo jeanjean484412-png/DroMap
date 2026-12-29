@@ -1,6 +1,6 @@
 # Référence détaillée des fichiers DroMap
 
-Dernière mise à jour · 29 décembre 2026 · Accueil bilingue, correction du titre de l’encart de Limoges, espacement de la carte animée et suivi du défilement par le repère rouge.
+Dernière mise à jour · 29 décembre 2026 · Raccourci automatique de remplissage et couleur des zones visible à côté du fond de carte.
 
 [Revenir aux points d’entrée par type de correction](ARCHITECTURE.md#points-dentrée-par-type-de-correction). Utiliser la recherche dans ce document avec le chemin du fichier. Les repères de code permettent de trouver ses interfaces ou fonctions principales.
 
@@ -252,13 +252,13 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`editor/basemap-attribution-control.tsx`](editor/basemap-attribution-control.tsx) · Affiche les attributions du fond actif. Repères `BasemapAttributionControl`.
 - [`editor/basemap-boundaries-layer.tsx`](editor/basemap-boundaries-layer.tsx) · Rend les limites et surcharges administratives d’un fond. Repères `BasemapBoundariesLayer`.
 - [`editor/basemap-bounds-mask-layer.tsx`](editor/basemap-bounds-mask-layer.tsx) · Masque le fond en dehors de son emprise. Repères `BasemapBoundsMaskLayer`.
-- [`editor/basemap-controls.tsx`](editor/basemap-controls.tsx) · Choix du fond et réglages d’affichage dans l’éditeur. Repères `BasemapThumbnailCredits`, `BasemapPreviewThumbnail`, `BasemapControls`. Les libellés et descriptions s’adaptent à l’interface sans modifier les fonds enregistrés.
+- [`editor/basemap-controls.tsx`](editor/basemap-controls.tsx) · Choix du fond et réglages d’affichage dans l’éditeur. Repères `BasemapThumbnailCredits`, `BasemapPreviewThumbnail`, `BasemapControls`. Le sélecteur des zones des fonds blancs vectoriels est aussi accessible quand le menu est fermé.
 - [`editor/basemap-labels-button.tsx`](editor/basemap-labels-button.tsx) · Commande d’affichage des libellés du fond. Repères `BasemapLabelsButton`, `BASEMAP_RENDER_RESTRICTION`. Libellés localisés via `useLanguage`.
 - [`editor/basemap-symbol-panes.ts`](editor/basemap-symbol-panes.ts) · Configure les panes cartographiques dédiés aux symboles du fond. Repères `getBasemapSymbolsPane`, `getDataBelowBasemapSymbolsPane`, `placeFeaturePane`, `BASEMAP_SYMBOLS_PANE`.
 - [`editor/basemap-viewport-bounds.ts`](editor/basemap-viewport-bounds.ts) · Calcule la portion de fond pertinente pour la vue. Repères `leafletBoundsToDromapBasemapBounds`, `dromapBasemapBoundsToLeafletBounds`, `getBasemapWorkspaceBounds`, `getBasemapViewportBounds`.
 - [`editor/building-selection-modal.tsx`](editor/building-selection-modal.tsx) · Prévisualise et confirme les bâtiments à importer. Repères `getBuildingSelectionFeatureId`, `BuildingSelectionModal`, `BuildingSelectionFeature`, `BuildingSelectionBounds`. Libellés localisés via `useLanguage`.
 - [`editor/cached-satellite-tile-layer.tsx`](editor/cached-satellite-tile-layer.tsx) · Couche de tuiles satellite avec mise en cache. Repères `CachedSatelliteTileLayer`.
-- [`editor/color-picker.tsx`](editor/color-picker.tsx) · Sélecteur de couleur réutilisé par les outils. Repères `ColorPicker`. Libellés localisés via `useLanguage`. Traduit le libellé accessible et l’infobulle du sélecteur.
+- [`editor/color-picker.tsx`](editor/color-picker.tsx) · Sélecteur de couleur réutilisé par les outils, avec libellé visible facultatif. Repère `ColorPicker`. Libellés accessibles et infobulles localisés via `useLanguage`.
 - [`editor/credits-panel.tsx`](editor/credits-panel.tsx) · Affiche les sources et attributions de la carte. Repères `CreditsPanel`. Libellés localisés via `useLanguage`.
 - [`editor/curved-line-tool-layer.tsx`](editor/curved-line-tool-layer.tsx) · Crée et manipule les courbes et leurs poignées. Repères `CurvedLineToolLayer`, `SelectedCurvedLineHandles`.
 - [`editor/country-flag-artwork.generated.ts`](editor/country-flag-artwork.generated.ts) · SVG 4:3 d’origine de flag-icons 7.5.0 intégrés au repère des marqueurs. Les références use locales sont développées pour le rendu des compositions.
@@ -443,7 +443,7 @@ Périmètre identique à celui d’[ARCHITECTURE.md](ARCHITECTURE.md#index-compl
 - [`stores/editor-mode.ts`](stores/editor-mode.ts) · Mode courant de travail dans l’éditeur. Repères `useEditorModeStore`.
 - [`stores/editor-selection.ts`](stores/editor-selection.ts) · Sélection simple ou multiple et changements du jeu d’objets sélectionnés. Repères `useEditorSelectionStore`.
 - [`stores/editor-text-edit.ts`](stores/editor-text-edit.ts) · État transitoire de l’édition d’un texte. Repères `useEditorTextEditStore`.
-- [`stores/editor-tool-shortcuts.ts`](stores/editor-tool-shortcuts.ts) · Raccourcis personnalisés des outils du projet. Repères `EditorToolShortcut`, `useEditorToolShortcutsStore`.
+- [`stores/editor-tool-shortcuts.ts`](stores/editor-tool-shortcuts.ts) · Raccourcis personnalisés des outils du projet. `getToolbarShortcuts` ajoute le remplissage selon le fond et les calques. `rememberToolShortcut` garde ses réglages et quatre outils récents. Repères `EditorToolShortcut`, `useEditorToolShortcutsStore`.
 - [`stores/editor-tool.ts`](stores/editor-tool.ts) · Outil actif et état des actions liées aux outils. Repères `EditorActiveTool`, `useEditorToolStore`.
 - [`stores/editor-workspace.ts`](stores/editor-workspace.ts) · Zone en brouillon ou validée et actions sur le cadre de travail. Repères `getValidatedWorkspace`, `useEditorWorkspaceStore`.
 - [`stores/editor-world-snapshot.ts`](stores/editor-world-snapshot.ts) · État de l’instantané utilisé pour le fond mondial. Repères `EditorWorldSnapshotStatus`, `useEditorWorldSnapshotStore`.

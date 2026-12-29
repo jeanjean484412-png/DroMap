@@ -220,7 +220,7 @@
     right: 0.5rem;
   }
 
-  .editor :global([data-dromap-basemap-control="true"]) > button,
+  .editor :global([data-dromap-basemap-control="true"]) > button:last-child,
   .editor :global([data-dromap-layers-trigger="true"]) {
     min-width: 108px;
     justify-content: flex-start;
@@ -233,16 +233,25 @@
     right: 0.5rem;
   }
 
-  .editor :global([data-dromap-basemap-control="true"]) > button > span:first-child > span,
+  .editor :global([data-dromap-basemap-control="true"]) > button:last-child > span:first-child > span,
   .editor :global([data-dromap-layers-trigger="true"]) > span:first-child > span {
     width: 1.5rem;
     height: 1.5rem;
   }
 
-  .editor :global([data-dromap-basemap-control="true"]) > button > span:nth-child(2),
+  .editor :global([data-dromap-basemap-control="true"]) > button:last-child > span:nth-child(2),
   .editor :global([data-dromap-layers-trigger="true"]) > span:nth-child(2) {
     margin-left: 0.25rem;
     font-size: 11px;
+  }
+
+  .editor :global([data-dromap-basemap-control="true"]) > button:not(:last-child) > span:first-child {
+    max-width: 5.5rem;
+    font-size: 11px;
+  }
+
+  .editor :global([data-dromap-basemap-control="true"]) > button + button > span:last-child {
+    display: none;
   }
 
   .editor :global([data-dromap-basemap-control="true"]) > div,

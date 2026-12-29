@@ -710,7 +710,7 @@ export function BasemapControls() {
   return (
     <section
       data-dromap-basemap-control="true"
-      className="absolute right-4 top-4 text-sm"
+      className="absolute right-4 top-4 flex items-center gap-2 text-sm"
       style={{ zIndex: panelZIndex }}
       onMouseDown={(event) => {
         event.stopPropagation();
@@ -724,6 +724,15 @@ export function BasemapControls() {
       onWheel={(event) => event.stopPropagation()}
     >
       {!isOpen ? (
+        <>
+          {supportsDromapBasemapZoneColor(selectedBasemap) && (
+            <ColorPicker
+              value={basemapZoneColor}
+              onChange={setBasemapZoneColor}
+              label={t("Couleur par défaut des zones")}
+              ariaLabel="Couleur par défaut des zones du fond blanc"
+            />
+          )}
         <MapDockButton
           onClick={openBasemapMenu}
           aria-expanded={isOpen}
@@ -753,6 +762,7 @@ export function BasemapControls() {
         >
           {activeBasemapLabel}
         </MapDockButton>
+        </>
       ) : (
         <div
           ref={menuScrollRef}

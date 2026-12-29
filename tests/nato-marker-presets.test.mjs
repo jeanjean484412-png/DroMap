@@ -6,6 +6,25 @@ const first = "nato-mission-test-a";
 const second = "nato-mission-test-b";
 const third = "nato-mission-test-c";
 
+test("le raccourci de remplissage automatique conserve les quatre autres et ses réglages", () => {
+  const { getToolbarShortcuts, rememberToolShortcut, useEditorToolShortcutsStore: store } =
+    loadSource("stores/editor-tool-shortcuts.ts");
+  const recent = ["line", "zone", "shape", "freehand"].map((tool, lastUsed) => ({
+    key: tool, tool, label: tool, lastUsed,
+  }));
+  const [fill, ...others] = getToolbarShortcuts(recent, true);
+  assert.equal(fill.tool, "fill-zone");
+  assert.deepEqual(others, recent);
+  const saved = rememberToolShortcut(recent, { ...fill, zoneStyle: { color: "#abcdef" } });
+  store.getState().restoreShortcuts(saved);
+  const restored = store.getState().shortcuts;
+  assert.deepEqual(getToolbarShortcuts(restored, false), recent);
+  assert.equal(getToolbarShortcuts(restored, true)[0].zoneStyle.color, "#abcdef");
+  assert.equal(getToolbarShortcuts(restored, true).length, 5);
+  const next = rememberToolShortcut(restored, { key: "marker", tool: "marker", label: "Marqueur", lastUsed: 5 });
+  assert.deepEqual(next.map(({ key }) => key), ["marker", "zone", "shape", "freehand", "fill-zone"]);
+});
+
 test("les réglages OTAN du compte, du projet et du pictogramme se superposent", () => {
   const { normalizeNatoMarkerDefaults, resolveNatoPlacementStyle } = loadSource("lib/dromap/nato-marker-style.ts");
   const { useEditorToolShortcutsStore: store } = loadSource("stores/editor-tool-shortcuts.ts");

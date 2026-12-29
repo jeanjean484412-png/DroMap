@@ -7,6 +7,7 @@ import { JSDOM } from "jsdom";
 import { act, createElement, Fragment } from "react";
 import ts from "typescript";
 import { create } from "zustand";
+import { loadSource } from "./security/load-source.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -45,7 +46,10 @@ test("les variantes sans écritures et les deux commandes partagent le même ré
     capabilities: { canCustomizeBasemapRender: true },
     requestRestriction: t.mock.fn(),
   };
+  const { getLocalization } = loadSource("lib/dromap/i18n/locale.ts");
+  let language = "fr";
   const mocks = {
+    "@/components/dromap-product/language-provider": { useLanguage: () => getLocalization(language) },
     "@/stores/editor-export": { useEditorExportStore: exportStore },
     "@/stores/editor-workspace": { useEditorWorkspaceStore: create(() => ({ workspaceBounds: null })) },
     "@/components/dromap-product/product-runtime": { useDromapProductRuntime: () => runtime },
@@ -108,6 +112,16 @@ test("les variantes sans écritures et les deux commandes partagent le même ré
   assert.match(zoneColorButton().title, /#FFFFFF/);
   act(() => basemapStore.getState().setBasemapZoneColor("#A1C2D3"));
   assert.match(zoneColorButton().title, /#A1C2D3/);
+  act(() => menuButton("Fermer").click());
+  assert.equal(zoneColorButton().textContent.includes("Couleur par défaut des zones"), true);
+  assert.match(zoneColorButton().title, /#A1C2D3/);
+  language = "en";
+  render();
+  const englishPicker = menu().querySelector('[aria-label="Default area color for the white basemap"]');
+  assert.ok(englishPicker.textContent.includes("Default color of areas"));
+  language = "fr";
+  render();
+  openMenu();
   act(() => basemapStore.getState().setBasemapId("blank-white"));
   assert.equal(zoneColorButton(), null);
   act(() => basemapStore.getState().setBasemapId("ign-plan"));

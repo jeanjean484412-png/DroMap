@@ -4,7 +4,7 @@ import { useLanguage } from "@/components/dromap-product/language-provider";
 import { type ReactNode, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
-import { getDromapBasemapConfig } from "@/lib/dromap/basemap";
+import { getDromapBasemapConfig, isDromapFillableBoundaryLayer } from "@/lib/dromap/basemap";
 import { DROMAP_SUGGEST_ZONE_FILL_EVENT } from "./zone-fill";
 import { DromapContactDialog } from "@/components/dromap-product/contact-dialog";
 import { EDITOR_MODE_LABELS } from "@/lib/dromap/editor-mode";
@@ -23,7 +23,7 @@ import {
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorDrawingOptionsStore } from "@/stores/editor-drawing-options";
-import { useEditorToolShortcutsStore, type EditorToolShortcut as ToolShortcut } from "@/stores/editor-tool-shortcuts";
+import { getToolbarShortcuts, rememberToolShortcut, useEditorToolShortcutsStore, type EditorToolShortcut as ToolShortcut } from "@/stores/editor-tool-shortcuts";
 import { type DroMapCustomMarkerDefinition, useEditorCustomMarkersStore } from "@/stores/editor-custom-markers";
 import {
   getGeoJsonLayerLoadedDisplayData,
@@ -811,7 +811,7 @@ export default function ModeToolbar({
   const [zoneToolChoice, setZoneToolChoice] = useState<ZoneToolChoice>("zone");
   const [pickerCategory, setPickerCategory] = useState<PickerCategory | null>(null);
   const [highlightFillTool, setHighlightFillTool] = useState(false);
-  const shortcuts = useEditorToolShortcutsStore((state) => state.shortcuts);
+  const savedShortcuts = useEditorToolShortcutsStore((state) => state.shortcuts);
   const setShortcuts = useEditorToolShortcutsStore((state) => state.setShortcuts);
   const natoMarkerPresets = useEditorToolShortcutsStore((state) => state.natoMarkerPresets);
   const accountNatoPreferences = useDromapProductStore((state) => state.accountPreferences.natoMarkerDefaults);
@@ -872,7 +872,12 @@ export default function ModeToolbar({
     [geoJsonLayers, workspaceBounds],
   );
   const canUseFillToolOnCurrentBasemap =
-    hasUsableBasemapBoundaries || geoJsonToolCapabilities.canFill;
+    Boolean(activeBasemap.boundaryOverlay?.layers.some(isDromapFillableBoundaryLayer)) || geoJsonToolCapabilities.canFill;
+  const showFillShortcut = activeBasemap.kind === "solid" || geoJsonLayers.length > 0;
+  const shortcuts = useMemo(() => getToolbarShortcuts(savedShortcuts, showFillShortcut), [savedShortcuts, showFillShortcut]);
+  const fillUnavailableReason = !canUseFillToolOnCurrentBasemap
+    ? t("Affiche un fond blanc vectoriel avec des frontières ou un calque GeoJSON visible contenant des polygones.")
+    : undefined;
   const canUseTraceToolOnCurrentBasemap =
     hasUsableBasemapBoundaries || geoJsonToolCapabilities.canTrace;
   const textStyle = useEditorDrawingOptionsStore(
@@ -1257,18 +1262,7 @@ export default function ModeToolbar({
       lineStyle: ["line", "curved-line", "freehand", "trace-line"].includes(tool) ? options.lineStyle : undefined,
       zoneStyle: ["zone", "freehand-zone", "fill-zone", "shape"].includes(tool) ? options.zoneStyle : undefined,
     };
-    setShortcuts((current) => {
-      const existingIndex = current.findIndex((item) => item.key === key);
-      if (existingIndex >= 0) {
-        return current.map((item, index) => index === existingIndex ? { ...item, lastUsed: shortcut.lastUsed } : item);
-      }
-      if (current.length < 4) return [...current, shortcut];
-      const oldestIndex = current.reduce(
-        (oldest, item, index) => item.lastUsed < current[oldest].lastUsed ? index : oldest,
-        0,
-      );
-      return current.map((item, index) => index === oldestIndex ? shortcut : item);
-    });
+    setShortcuts((current) => rememberToolShortcut(current, shortcut));
     setActiveShortcutKey(key);
     setSettingsShortcutKey(key);
     setPickerCategory(null);
@@ -1331,16 +1325,16 @@ export default function ModeToolbar({
     } else if (["zone", "freehand-zone", "fill-zone", "shape"].includes(shortcut.tool)) {
       setZoneToolChoice(shortcut.tool as ZoneToolChoice);
       if (shortcut.zoneStyle) updateZoneStyle(shortcut.zoneStyle);
+      else if (shortcut.tool === "fill-zone") updateZoneStyle({ zoneFillEnabled: true, zoneStrokeEnabled: false });
       if (shortcut.shapeKind) updateZoneStyle({ zoneShapeKind: shortcut.shapeKind });
     }
     setActiveTool(shortcut.tool);
     setActiveShortcutKey(shortcut.key);
     setSettingsShortcutKey(shortcut.key);
-    setShortcuts((current) => current.map((item) =>
-      item.key === shortcut.key
-        ? { ...item, lastUsed: Math.max(0, ...current.map((entry) => entry.lastUsed)) + 1 }
-        : item,
-    ));
+    setShortcuts((current) => rememberToolShortcut(current, {
+      ...shortcut,
+      lastUsed: Math.max(0, ...current.map((entry) => entry.lastUsed)) + 1,
+    }));
     setPickerCategory(null);
     bringSettingsPanelToFront();
     setOpenSettingsTool(shortcut.tool);
@@ -1352,6 +1346,12 @@ export default function ModeToolbar({
     if (isOpen) {
       setOpenSettingsTool(null);
       return;
+    }
+    if (shortcut.tool === "fill-zone" && !savedShortcuts.some((item) => item.key === shortcut.key)) {
+      setShortcuts((current) => rememberToolShortcut(current, {
+        ...shortcut,
+        zoneStyle: { ...drawingZoneStyle, zoneFillEnabled: true, zoneStrokeEnabled: false },
+      }));
     }
     if (shortcut.tool === "marker") setMarkerSettingsStep("style");
     setSettingsShortcutKey(shortcut.key);
@@ -1525,7 +1525,7 @@ export default function ModeToolbar({
             className="flex flex-col gap-1 border-b border-neutral-200 pb-2"
           >
             <span className="text-center text-[9px] font-bold uppercase tracking-wide text-neutral-500">{t("Raccourcis")}</span>
-            {Array.from({ length: 4 }, (_, index) => {
+            {Array.from({ length: Math.max(4, shortcuts.length) }, (_, index) => {
               const shortcut = shortcuts[index];
               if (!shortcut) {
                 return <span key={index} aria-hidden="true" className="mx-auto h-12 w-16 rounded-xl border border-dashed border-neutral-200 bg-neutral-50" />;
@@ -1559,6 +1559,7 @@ export default function ModeToolbar({
               const shortcutLabelText = shortcut.symbol && shortcut.symbol.type !== "builtin"
                 ? shortcut.label
                 : t(shortcut.label);
+              const unavailableReason = shortcut.tool === "fill-zone" ? fillUnavailableReason : undefined;
               return (
                 <div key={shortcut.key} className="flex w-full items-center justify-center gap-1">
                   <button
@@ -1567,9 +1568,10 @@ export default function ModeToolbar({
                     data-dromap-tool-shortcut={shortcut.key}
                     aria-label={t("Raccourci {0}", shortcutLabelText)}
                     aria-pressed={active}
-                    title={shortcutLabelText}
+                    title={unavailableReason ?? shortcutLabelText}
+                    disabled={Boolean(unavailableReason)}
                     onClick={() => activateShortcut(shortcut)}
-                    className={`flex h-12 w-11 flex-col items-center justify-center rounded-xl border px-1 shadow-sm transition ${active ? "border-blue-700 bg-blue-600 text-white" : "border-neutral-200 bg-white text-neutral-800 hover:border-blue-300 hover:bg-blue-50"}`}
+                    className={`flex h-12 w-11 flex-col items-center justify-center rounded-xl border px-1 shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${active ? "border-blue-700 bg-blue-600 text-white" : "border-neutral-200 bg-white text-neutral-800 hover:border-blue-300 hover:bg-blue-50"}`}
                   >
                     <span className="flex h-7 items-center justify-center">{icon}</span>
                     <span className="max-w-full truncate text-[8px] font-bold leading-none">{shortcutLabelText}</span>
@@ -1579,9 +1581,11 @@ export default function ModeToolbar({
                     data-dromap-tool-control="true"
                     data-dromap-tool-shortcut-settings={shortcut.key}
                     aria-label={t("Paramètres de {0}", shortcutLabelText)}
+                    disabled={Boolean(unavailableReason)}
+                    title={unavailableReason}
                     aria-expanded={settingsOpen}
                     onClick={() => openShortcutSettings(shortcut)}
-                    className={`flex h-12 w-5 items-center justify-center rounded-xl border shadow-sm transition ${settingsOpen ? "border-blue-700 bg-blue-700 text-white" : "border-neutral-200 bg-white text-neutral-600 hover:border-blue-300 hover:bg-blue-50"}`}
+                    className={`flex h-12 w-5 items-center justify-center rounded-xl border shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${settingsOpen ? "border-blue-700 bg-blue-700 text-white" : "border-neutral-200 bg-white text-neutral-600 hover:border-blue-300 hover:bg-blue-50"}`}
                   >
                     <SettingsGlyph />
                   </button>
@@ -2343,11 +2347,7 @@ export default function ModeToolbar({
                     icon={choice.icon}
                     description={t(choice.description)}
                     highlighted={highlightFillTool && choice.value === "fill-zone"}
-                    unavailableReason={
-                      choice.value === "fill-zone" && !canUseFillToolOnCurrentBasemap
-                        ? t("Affiche un fond blanc vectoriel avec des frontières ou un calque GeoJSON visible contenant des polygones.")
-                        : undefined
-                    }
+                    unavailableReason={choice.value === "fill-zone" ? fillUnavailableReason : undefined}
                     onClick={() => chooseZoneTool(choice.value)}
                   />
                 ))}
