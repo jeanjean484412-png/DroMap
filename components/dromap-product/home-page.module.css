@@ -403,6 +403,7 @@
 .scene[data-layout="framed"] { margin-block: 0; border-radius: 0 0 10px 10px; }
 .sceneDemo .stage { max-height: 66svh; border-top: 0; }
 .scene[data-layout="wide"] .stage { max-height: 62svh; }
+.scene[data-scene="encart"] { row-gap: clamp(32px, 5vw, 56px); }
 .scene[data-scene="encart"] .sceneDemo { width: min(100%, 64svh); }
 .scene[data-scene="encart"] .stage { aspect-ratio: 6032 / 5824; }
 

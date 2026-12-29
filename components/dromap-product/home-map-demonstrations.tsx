@@ -290,6 +290,9 @@ function MapInset({ playback, fade }: Playback) {
           <g transform={`translate(${-crop.width / 2} ${-crop.height / 2})`}>
             <svg width={crop.width} height={crop.height} viewBox={`${crop.x} 0 ${crop.width} ${crop.height}`} overflow="hidden">
               <image href={`${HOME_ASSETS}/encart-limoges.webp`} width={mapWidth} height={mapHeight} />
+              <rect x={crop.x + 22} y="22" width={crop.width - 44} height="142" fill="white" />
+              <text x={crop.x + crop.width / 2} y="130" textAnchor="middle"
+                fontSize="118" fontWeight="800" fill="#0f172a">{home.insetLocation}</text>
             </svg>
             <motion.rect x="10" y="10" width={crop.width - 20} height={crop.height - 20} fill="none"
               stroke="#fff" strokeWidth="14" style={{ pathLength: frame, opacity: corners }} />

@@ -36,7 +36,7 @@ function StepRoute({ progress }: { progress: MotionValue<number> }) {
   const reduced = useHomeReducedMotion();
   const smooth = useSpring(progress, { stiffness: 260, damping: 32 });
   const distance = reduced ? progress : smooth;
-  const offset = useTransform(distance, [0, 1], ["0%", "undefined"]);
+  const offset = useTransform(distance, [0, 1], ["0%", "100%"]);
 
   return (
     <span className={styles.stepRoute} aria-hidden="true">

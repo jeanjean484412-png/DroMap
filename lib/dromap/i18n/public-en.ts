@@ -66,6 +66,7 @@ export const publicEn = {
     geojsonIntro: "Drop a file onto the map to display its outlines, then style the layer.",
     regions: "regions.geojson",
     insetsTitle: "Add an inset",
+    insetLocation: "Central Limoges",
     insetsIntro: "Show a close-up or another region in an inset on your map.",
     insetAlt: "Inset of central Limoges linked to its position on the map",
     buildingsTitle: "Highlight buildings",

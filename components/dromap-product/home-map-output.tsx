@@ -32,6 +32,7 @@ function Legend({ time }: SceneTime) {
 }
 
 function Composition({ time }: SceneTime) {
+  const { messages: { home } } = useLanguage();
   const x = useTransform(time, positions, [194, 18, 18, 302, 302, 157, 157, 342], ease);
   const y = useTransform(time, positions, [92, 40, 40, 12, 12, 19, 19, 40], ease);
   const scale = useTransform(time, positions, [0.955, 1, 1, 0.62, 0.62, 1.07, 1.07, 1], ease);
@@ -49,7 +50,7 @@ function Composition({ time }: SceneTime) {
           <image href={`${HOME_ASSETS}/batiments-styles.webp`} width="266" height="166" />
           <rect width="266" height="166" fill="none" stroke="#0f172a" strokeWidth="2.5" />
           <text x="133" y="22" fontWeight="800" textAnchor="middle" fontSize="20" fill="#0f172a"
-            stroke="white" strokeWidth="4" paintOrder="stroke">Limoges Centre</text>
+            stroke="white" strokeWidth="4" paintOrder="stroke">{home.insetLocation}</text>
         </motion.g>
       </motion.g>
       <Legend time={time} />

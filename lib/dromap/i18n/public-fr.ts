@@ -64,6 +64,7 @@ export const publicFr = {
     geojsonIntro: "Déposez un fichier pour faire apparaître ses contours sur la carte, puis choisissez le style du calque.",
     regions: "régions.geojson",
     insetsTitle: "Ajoutez un encart",
+    insetLocation: "Limoges Centre",
     insetsIntro: "Représentez un zoom ou un autre territoire sur votre carte en ajoutant un encart.",
     insetAlt: "Encart du centre de Limoges relié à sa position sur la carte",
     buildingsTitle: "Faites ressortir des bâtiments",
