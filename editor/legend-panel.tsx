@@ -53,6 +53,7 @@ import {
 import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
 import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
 import { NatoCataloguePicker } from "./nato-catalogue-picker";
+import { MarkerThemeList } from "./marker-symbol-library";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
 import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getLibraryMarkerColor, getNatoPlacementStyle, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, supportsNatoEchelon } from "@/lib/dromap/nato-marker-style";
 import { NatoBoundaryEchelon, NatoFillOpacity, NatoMarkerOptions, NatoMissionAffiliation } from "./nato-marker-options";
@@ -3682,28 +3683,14 @@ export function LegendPanel({
                                 </svg>
                               </span>
                             </summary>
-                            <div className="flex flex-wrap gap-1.5 border-t border-slate-100 p-2">
-                              {DROMAP_MARKER_SYMBOL_CATEGORIES.map((category) => (
-                                <button
-                                  key={category.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setMarkerLibraryCategoryId(category.id);
-                                    setMarkerLibrarySearch("");
-                                    setVisibleMarkerLibraryCount(MARKER_LIBRARY_PAGE_SIZE);
-                                  }}
-                                  className={[
-                                    "rounded-full border px-2 py-1 text-[10px] font-semibold transition",
-                                    markerLibraryCategoryId === category.id &&
-                                    !normalizedMarkerLibrarySearch
-                                      ? "border-blue-500 bg-blue-600 text-white"
-                                      : "border-slate-200 bg-white text-slate-600",
-                                  ].join(" ")}
-                                >
-                                  {t(category.label)}
-                                </button>
-                              ))}
-                            </div>
+                            <MarkerThemeList
+                              selectedId={normalizedMarkerLibrarySearch ? undefined : markerLibraryCategoryId}
+                              onSelect={(id) => {
+                                setMarkerLibraryCategoryId(id);
+                                setMarkerLibrarySearch("");
+                                setVisibleMarkerLibraryCount(MARKER_LIBRARY_PAGE_SIZE);
+                              }}
+                            />
                           </details>
 
                           <div className="flex items-center justify-between text-[10px] text-slate-500">

@@ -181,6 +181,7 @@ export const uiEn: Record<string, string> = {
   "Patrimoine": "Heritage",
   "Colonisation": "Colonization",
   "Cavalerie": "Cavalry",
+  "Cavalerie / reconnaissance": "Cavalry / reconnaissance",
   "Chronologie": "Timeline",
   "Photographie": "Photography",
   "Arc / vestige": "Arch / ruins",

@@ -94,6 +94,42 @@ export function getMarkerCategoryElementId(categoryId: string) {
   return `dromap-marker-category-${categoryId}`;
 }
 
+export function MarkerThemeList({
+  onSelect,
+  selectedId,
+}: {
+  onSelect: (id: DroMapMarkerSymbolCategory["id"]) => void;
+  selectedId?: string;
+}) {
+  const { t, locale } = useLanguage();
+  const categories = [...DROMAP_MARKER_SYMBOL_CATEGORIES].sort((a, b) =>
+    t(a.label).localeCompare(t(b.label), locale),
+  );
+  return (
+    <ul className="max-h-[40vh] divide-y divide-slate-100 overflow-y-auto overscroll-contain border-t border-slate-100">
+      {categories.map(({ id, label }) => (
+        <li key={id}>
+          <button
+            type="button"
+            aria-pressed={selectedId === id}
+            className="block w-full px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-blue-50 focus-visible:bg-blue-50 aria-pressed:bg-blue-50 aria-pressed:text-blue-800"
+            onClick={(event) => {
+              const details = event.currentTarget.closest("details");
+              if (details) {
+                details.open = false;
+                details.querySelector("summary")?.focus({ preventScroll: true });
+              }
+              onSelect(id);
+            }}
+          >
+            {t(label)}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function MarkerSymbolLibraryGrid({
   groups, selectedId, onSelect, defaultStrokeWidth,
 }: {

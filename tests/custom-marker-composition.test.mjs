@@ -327,12 +327,19 @@ test("the APP-6E catalogue includes each sourced point icon with native artwork"
 
 test("les quatre affiliations du catalogue OTAN conservent leur cadre et leur couleur", () => {
   const { NATO_CATALOGUE_INDEX } = loadSource("editor/nato-catalogue-index.generated.ts");
-  const { NATO_CATALOGUE_SYMBOLS, BUILTIN_MARKER_NODES } = loadSource("editor/marker-symbol-catalog.ts");
+  const { NATO_CATALOGUE_SYMBOLS, BUILTIN_MARKER_NODES, MAIN_MARKER_LIBRARY_SYMBOLS } = loadSource("editor/marker-symbol-catalog.ts");
   const { NATO_AFFILIATIONS, resolveNatoPlacementStyle } = loadSource("lib/dromap/nato-marker-style.ts");
   const { getLocalization } = loadSource("lib/dromap/i18n/locale.ts");
   const { getFeatureMarkerSymbol } = loadSource("editor/marker-symbol.ts");
   const symbols = new Map(NATO_CATALOGUE_SYMBOLS.map((symbol) => [symbol.sourceIcon, symbol]));
   assert.equal(symbols.size, NATO_CATALOGUE_SYMBOLS.length);
+  const priority = ["121100", "121102", "121300", "130300", "120500"];
+  const firstUnits = (options) => options.slice(0, priority.length).map(({ sourceIcon }) => sourceIcon.slice(10, 16));
+  assert.deepEqual(firstUnits(NATO_CATALOGUE_SYMBOLS), priority);
+  for (const { code } of NATO_AFFILIATIONS) {
+    assert.deepEqual(firstUnits(NATO_CATALOGUE_SYMBOLS.filter(({ affiliation }) => affiliation === code)), priority);
+  }
+  assert.deepEqual(firstUnits(MAIN_MARKER_LIBRARY_SYMBOLS.filter(({ categoryId }) => categoryId === "nato")), priority);
   for (const [sidc, , family, , framed] of NATO_CATALOGUE_INDEX) {
     if (!framed) {
       assert.equal(symbols.get(sidc).affiliation, "");

@@ -49,7 +49,7 @@ import {
 } from "./marker-symbol";
 import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
 import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
-import { getMarkerCategoryElementId, groupMarkerSymbols, MarkerSymbolLibraryGrid, MarkerSymbolPreview } from "./marker-symbol-library";
+import { getMarkerCategoryElementId, groupMarkerSymbols, MarkerSymbolLibraryGrid, MarkerSymbolPreview, MarkerThemeList } from "./marker-symbol-library";
 import { MAX_TEXT_BORDER_WIDTH, MIN_TEXT_BORDER_WIDTH } from "./text-rendering";
 import { DEFAULT_NATO_BOUNDARY_ECHELON, DEFAULT_NATO_SYMBOL_STROKE_WIDTH, DEFAULT_NATO_UNIT_STYLE, getLibraryMarkerColor, getNatoPlacementStyle, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, normalizeNatoMarkerDefaults, resolveNatoPlacementStyle, supportsNatoEchelon, type NatoMarkerDefaults } from "@/lib/dromap/nato-marker-style";
 import { useDromapProductStore } from "@/stores/dromap-product";
@@ -803,7 +803,6 @@ export default function ModeToolbar({
     useState<MarkerSettingsStep>("symbols");
   const [markerSymbolSearch, setMarkerSymbolSearch] = useState("");
   const [visibleMarkerSymbolCount, setVisibleMarkerSymbolCount] = useState(MARKER_LIBRARY_PAGE_SIZE);
-  const [markerThemesOpen, setMarkerThemesOpen] = useState(false);
   const [settingsPanelZIndex, setSettingsPanelZIndex] = useState(
     getInitialFloatingPanelZIndex(),
   );
@@ -1371,12 +1370,13 @@ export default function ModeToolbar({
 
   function scrollToMarkerCategory(categoryId: string) {
     setMarkerSymbolSearch("");
+    setVisibleMarkerSymbolCount(MARKER_LIBRARY_PAGE_SIZE);
 
-    window.setTimeout(() => {
+    window.requestAnimationFrame(() => {
       document
         .getElementById(getMarkerCategoryElementId(categoryId))
-        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }, 0);
+        ?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
   }
 
   function chooseLineTool(tool: LineToolChoice, natoBoundary = false) {
@@ -1891,8 +1891,6 @@ export default function ModeToolbar({
                 </label>
                 <details
                   className="group rounded-xl border border-neutral-200 bg-white"
-                  open={markerThemesOpen}
-                  onToggle={(event) => setMarkerThemesOpen(event.currentTarget.open)}
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-600 marker:content-none">
                     <span>{t("Rechercher par thème")}</span>
@@ -1905,18 +1903,7 @@ export default function ModeToolbar({
                       </svg>
                     </span>
                   </summary>
-                  <div className="flex flex-wrap gap-1.5 border-t border-neutral-100 p-2">
-                    {DROMAP_MARKER_SYMBOL_CATEGORIES.map((category) => (
-                      <button
-                        key={category.id}
-                        type="button"
-                        onClick={() => scrollToMarkerCategory(category.id)}
-                        className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-1 text-[10px] font-medium text-neutral-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-                      >
-                        {t(category.label)}
-                      </button>
-                    ))}
-                  </div>
+                  <MarkerThemeList onSelect={scrollToMarkerCategory} />
                 </details>
 
                 {!markerCatalog ? (
