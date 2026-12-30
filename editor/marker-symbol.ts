@@ -8,7 +8,7 @@ import type {
 } from "@/lib/dromap/feature";
 import { getFeatureMarkerSize, isGeoJsonPointMarker, MAX_GEOJSON_STROKE_WEIGHT } from "./feature-style";
 import { getCustomMarkerById } from "@/stores/editor-custom-markers";
-import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getNatoAmplifier, getNatoFillOpacity, getNatoMarkerDefaultColor, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, supportsNatoEchelon, type NatoMissionStyle, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
+import { DEFAULT_NATO_SYMBOL_STROKE_WIDTH, getNatoAmplifier, getNatoFillOpacity, getNatoMarkerDefaultColor, isNatoLibrarySymbol, isNatoMissionSymbol, MIN_NATO_SYMBOL_STROKE_WIDTH, NATO_AFFILIATIONS, supportsNatoEchelon, type NatoMissionStyle, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
 import { getNatoMissionGeometry } from "./nato-marker-symbols";
 import { getCustomMarkerCanvasImage } from "./custom-marker-rendering";
 import { getCachedMarkerHitArea, loadMarkerHitArea, MARKER_HIT_AREA_SIZE } from "./custom-marker-hit-area";
@@ -106,6 +106,17 @@ export function loadMarkerSymbolCatalog() {
 export function getBuiltinMarkerCategoryId(id: string) {
   return BUILTIN_MARKER_METADATA.get(id)?.[1];
 }
+
+export function getNatoUnitVariants(id: string) {
+  if (!supportsNatoEchelon(id) || !BUILTIN_MARKER_METADATA.has(id)) return [];
+  return NATO_AFFILIATIONS.flatMap(({ code, label, color }) => {
+    // Seul le quatrième chiffre du SIDC change. Le reste identifie l’unité et ses modificateurs.
+    const variantId = id.slice(0, 8) + code + id.slice(9);
+    return BUILTIN_MARKER_METADATA.has(variantId) ? [{ id: variantId, label, color }] : [];
+  });
+}
+
+export type NatoUnitVariant = ReturnType<typeof getNatoUnitVariants>[number];
 
 export function markerSymbolNeedsCatalog(symbol: DroMapMarkerSymbol) {
   return symbol.type === "builtin" && BUILTIN_MARKER_METADATA.has(symbol.id) && !COMMON_MARKER_NODES.has(symbol.id);

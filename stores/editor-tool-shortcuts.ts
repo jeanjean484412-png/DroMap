@@ -32,6 +32,7 @@ type EditorToolShortcutsState = {
   setShortcuts: (update: (shortcuts: EditorToolShortcut[]) => EditorToolShortcut[]) => void;
   restoreShortcuts: (shortcuts: unknown, natoMarkerPresets?: unknown) => void;
   updateNatoMarkerPreset: (id: string, patch: NatoMarkerDefaults) => void;
+  switchNatoUnitShortcut: (previousKey: string | undefined, next: Pick<EditorToolShortcut, "key" | "label" | "symbol">, style: NatoMarkerDefaults) => void;
   resetNatoMarkerOverride: (id: string) => void;
   restoreNatoMarkerPresets: (value: unknown) => void;
 };
@@ -121,6 +122,21 @@ export const useEditorToolShortcutsStore = create<EditorToolShortcutsState>((set
     set({ shortcuts, natoMarkerPresets: restoreNatoMarkerPresets(natoMarkerPresets, shortcuts) });
   },
   restoreNatoMarkerPresets: (value) => set({ natoMarkerPresets: normalizeNatoMarkerPresets(value) }),
+  switchNatoUnitShortcut: (previousKey, next, style) => set(({ shortcuts, natoMarkerPresets }) => {
+    if (next.symbol?.type !== "builtin") return {};
+    const id = next.symbol.id;
+    const current = shortcuts.find(({ key }) => key === previousKey);
+    const updated = current && current.key !== next.key
+      ? shortcuts.filter(({ key }) => key !== next.key).map((item) => item === current ? { ...item, ...next } : item)
+      : shortcuts;
+    return {
+      shortcuts: updated,
+      natoMarkerPresets: {
+        ...natoMarkerPresets,
+        overrides: { ...natoMarkerPresets.overrides, [id]: normalizeNatoMarkerDefaults(style) },
+      },
+    };
+  }),
   updateNatoMarkerPreset: (id, patch) => set(({ natoMarkerPresets }) => {
     const changes = normalizeNatoMarkerDefaults(patch);
     const defaultSymbolId = natoMarkerPresets.defaultSymbolId ?? id;

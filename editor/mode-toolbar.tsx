@@ -46,6 +46,7 @@ import {
   markerSymbolSupportsFill,
   markerSymbolSupportsStrokeWeight,
   markerSymbolSupportsColor,
+  type NatoUnitVariant,
 } from "./marker-symbol";
 import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
 import { normalizeMarkerSearchText, searchMarkerSymbols } from "./marker-symbol-search";
@@ -1192,6 +1193,24 @@ export default function ModeToolbar({
     scrollMarkerSettingsToTop();
   }
 
+  function changeUnitAffiliation({ id, color }: NatoUnitVariant) {
+    const symbol = { type: "builtin", id } as const;
+    const key = shortcutKey("marker", symbol);
+    const style = { ...markerStyle, color };
+    useEditorToolShortcutsStore.getState().switchNatoUnitShortcut(
+      settingsShortcut?.key ?? activeShortcutKey ?? undefined,
+      { key, symbol, label: shortcutLabel("marker", symbol) },
+      style,
+    );
+    if (settingsShortcut) setSettingsShortcutKey(key);
+    if (!inactiveSettingsShortcut) {
+      useEditorDrawingOptionsStore.setState({ markerSymbol: symbol, markerStyle: style });
+      if (activeShortcutKey) setActiveShortcutKey(key);
+    } else if (activeShortcutKey === key) {
+      updateMarkerStyle(style);
+    }
+  }
+
   function updateShortcutStyle<K extends "markerStyle" | "lineStyle" | "zoneStyle">(
     key: K,
     patch: Partial<NonNullable<ToolShortcut[K]>>,
@@ -1998,7 +2017,12 @@ export default function ModeToolbar({
                 </div>
 
                 {markerSymbol.type === "builtin" && supportsNatoEchelon(markerSymbol.id) && (
-                  <NatoMarkerOptions style={markerStyle} onChange={(patch) => updateShortcutStyle("markerStyle", patch)} />
+                  <NatoMarkerOptions
+                    symbolId={markerSymbol.id}
+                    style={markerStyle}
+                    onAffiliationChange={changeUnitAffiliation}
+                    onChange={(patch) => updateShortcutStyle("markerStyle", patch)}
+                  />
                 )}
 
                 {selectedMarkerIsBuiltin && isNatoMissionSymbol(markerSymbol.id) && (

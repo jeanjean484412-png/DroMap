@@ -2124,10 +2124,22 @@ export function LegendPanel({
                       }))} />
                   )}
                   {isMarker(feature) && supportsNatoEchelon(getFeatureMarkerSymbol(feature).id) && (
-                    <NatoMarkerOptions style={feature.properties.style} onChange={(patch) => updateScopedStyle(feature, (currentFeature) => ({
-                      ...currentFeature,
-                      properties: { ...currentFeature.properties, style: { ...currentFeature.properties.style, ...patch } },
-                    }))} />
+                    <NatoMarkerOptions
+                      symbolId={getFeatureMarkerSymbol(feature).id}
+                      style={feature.properties.style}
+                      onAffiliationChange={({ id, color }) => updateScopedStyle(feature, (currentFeature) => ({
+                        ...currentFeature,
+                        properties: {
+                          ...currentFeature.properties,
+                          symbol: { type: "builtin", id },
+                          style: { ...currentFeature.properties.style, color },
+                        },
+                      }))}
+                      onChange={(patch) => updateScopedStyle(feature, (currentFeature) => ({
+                        ...currentFeature,
+                        properties: { ...currentFeature.properties, style: { ...currentFeature.properties.style, ...patch } },
+                      }))}
+                    />
                   )}
 
                   {isMarker(feature) && isNatoMissionSymbol(getFeatureMarkerSymbol(feature).id) && (

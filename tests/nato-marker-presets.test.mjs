@@ -6,6 +6,41 @@ const first = "nato-mission-test-a";
 const second = "nato-mission-test-b";
 const third = "nato-mission-test-c";
 
+test("changer d’affiliation garde l’unité, ses réglages et un seul raccourci", async () => {
+  const { getNatoUnitVariants, loadMarkerSymbolCatalog } = loadSource("editor/marker-symbol.ts");
+  const { NATO_CATALOGUE_SYMBOLS } = await loadMarkerSymbolCatalog();
+  const { resolveNatoPlacementStyle } = loadSource("lib/dromap/nato-marker-style.ts");
+  const { useEditorToolShortcutsStore: store } = loadSource("stores/editor-tool-shortcuts.ts");
+  for (const { id, affiliation } of NATO_CATALOGUE_SYMBOLS) {
+    const variants = getNatoUnitVariants(id);
+    assert.equal(variants.length, affiliation ? 4 : 0, id);
+    for (const variant of variants) {
+      assert.equal(variant.id.slice(0, 8) + variant.id.slice(9), id.slice(0, 8) + id.slice(9));
+    }
+  }
+  assert.deepEqual(getNatoUnitVariants("circle"), []);
+  const ami = "nato-130310000012110200000000000000";
+  const hostile = getNatoUnitVariants(ami).find(({ id }) => id[8] === "6");
+  const shortcut = (id) => ({
+    key: "marker:builtin:" + id, tool: "marker", label: "Infanterie mécanisée",
+    symbol: { type: "builtin", id }, lastUsed: 1,
+  });
+  const source = shortcut(ami);
+  const target = shortcut(hostile.id);
+  store.getState().restoreShortcuts([source, target]);
+  const style = {
+    markerSize: 85, opacity: 0.6, markerFilled: false, weight: 4, fillOpacity: 0.3,
+    natoEchelon: "company", natoTaskForce: true, natoDesignation: "A", natoHigherFormation: "B",
+    color: hostile.color,
+  };
+  store.getState().switchNatoUnitShortcut(source.key, target, style);
+  const { shortcuts, natoMarkerPresets } = store.getState();
+  assert.deepEqual(shortcuts, [target]);
+  store.getState().restoreShortcuts(JSON.parse(JSON.stringify(shortcuts)), JSON.parse(JSON.stringify(natoMarkerPresets)));
+  assert.deepEqual(resolveNatoPlacementStyle(hostile.id, {}, store.getState().natoMarkerPresets), style);
+  assert.equal(hostile.color, "#dc2626");
+});
+
 test("le raccourci de remplissage automatique conserve les quatre autres et ses réglages", () => {
   const { getToolbarShortcuts, rememberToolShortcut, useEditorToolShortcutsStore: store } =
     loadSource("stores/editor-tool-shortcuts.ts");

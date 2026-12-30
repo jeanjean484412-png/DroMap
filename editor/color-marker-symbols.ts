@@ -1,6 +1,7 @@
 import type { MarkerDefinition } from "./marker-symbol-data";
 
 // Dessins originaux de DroMap, dédiés au domaine public (CC0 1.0).
+// https://creativecommons.org/publicdomain/zero/1.0/
 // Chaque calque est un tracé plein dans le repère 24 × 24 de la bibliothèque.
 function pictogram(
   name: string,
@@ -519,5 +520,149 @@ export const COLOR_MARKER_SYMBOLS = [
     [red, "M4 6H20V10H4Z"],
     [white, "M4 10H20V20H4Z"],
     [green, "M6 15L8 13L11 16L17 11L19 13L11 19Z"],
+  ]),
+  pictogram("accessible", "society", "Accès en fauteuil roulant", ["pmr", "handicap", "accessibilité", "wheelchair access", "accessible"], [
+    [ink, "M4 1H20Q23 1 23 4V20Q23 23 20 23H4Q1 23 1 20V4Q1 1 4 1Z"],
+    [blue, "M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3Z"],
+    [white, "M10 4A2 2 0 1 0 10 8A2 2 0 1 0 10 4ZM9 9H11V12H15L18 17H20V19H17L14 14H9ZM8 10V12Q4 14 7 17Q10 20 13 15L15 16Q12 22 7 19Q1 15 8 10Z"],
+  ]),
+  pictogram("lift", "settlement", "Ascenseur public", ["élévateur", "étage", "mobilité réduite", "public elevator", "lift"], [
+    [ink, "M2 1H22V23H2Z"],
+    ["#bceaff", "M4 3H20V21H4Z"],
+    [blue, "M5 10H11V20H5ZM13 10H19V20H13Z"],
+    [ink, "M5 8L8 4L11 8ZM13 4H19L16 8Z"],
+    [white, "M9 14H10V17H9ZM14 14H15V17H14Z"],
+  ]),
+  pictogram("bench", "settlement", "Banc public", ["repos", "mobilier urbain", "assise", "park bench", "seat"], [
+    [ink, "M3 4H21V13H23V17H20V22H17V17H7V22H4V17H1V13H3Z"],
+    ["#b97339", "M5 6H19V8H5ZM5 9H19V11H5ZM3 14H21V16H3Z"],
+    [green, "M1 22H23V23H1Z"],
+  ]),
+  pictogram("shower", "settlement", "Douche publique", ["sanitaires", "plage", "douche de camping", "public shower", "wash"], [
+    [ink, "M2 22V6Q2 1 7 1H13Q18 1 18 6V7Q22 8 22 13H9Q9 8 15 7V6Q15 4 13 4H7Q5 4 5 6V22Z"],
+    ["#91c7d7", "M11 11Q12 8 16 8T20 11Z"],
+    [blue, "M10 14H12V17H10ZM15 14H17V17H15ZM20 14H22V17H20ZM12 19H14V22H12ZM18 19H20V22H18Z"],
+  ]),
+  pictogram("trail", "transport", "Départ de randonnée", ["sentier", "balade", "marche", "trailhead", "hiking"], [
+    [ink, "M10 1H14V4H20L23 8L20 12H14V14H20V19H14V23H10V19H4L1 16L4 13H10V12H3V4H10Z"],
+    [green, "M5 6H19L21 8L19 10H5Z"],
+    [yellow, "M5 14H18V17H5L3 16Z"],
+    [white, "M8 7H14V9H8Z"],
+  ]),
+  pictogram("crossing", "transport", "Passage piéton", ["traversée", "zébra", "sécurité routière", "pedestrian crossing", "crosswalk"], [
+    [ink, "M2 2H22V22H2Z"],
+    [blue, "M4 4H20V20H4Z"],
+    [white, "M12 5A1.5 1.5 0 1 0 12 8A1.5 1.5 0 1 0 12 5ZM11 9H13L16 12L15 13L13 11L12 14L15 17H13L11 15L9 17H7L10 13V11L8 13L7 12Z"],
+    [yellow, "M5 18H8V20H5ZM10 18H14V20H10ZM16 18H19V20H16Z"],
+  ]),
+  pictogram("bridge", "transport", "Pont suspendu", ["franchissement", "fleuve", "viaduc", "suspension bridge", "crossing"], [
+    [ink, "M1 12Q4 12 5 5V2H8V5Q12 15 16 5V2H19V5Q20 12 23 12V17H19V21H16V17H8V21H5V17H1Z"],
+    [red, "M6 4H7V20H6ZM17 4H18V20H17ZM2 14H22V16H2Z"],
+    [blue, "M1 21Q4 19 7 21T13 21T19 21L23 20V23H1Z"],
+  ]),
+  pictogram("rail-crossing", "transport", "Passage à niveau", ["voie ferrée", "barrière", "train", "railway crossing", "level crossing"], [
+    [ink, "M10 6H14V23H10ZM1 5L4 1L12 7L20 1L23 5L16 10L23 15L20 19L12 13L4 19L1 15L8 10Z"],
+    [white, "M3 5L4 3L21 15L20 17ZM3 15L4 17L21 5L20 3Z"],
+    [red, "M3 5L4 3L8 6L7 8ZM16 14L17 12L21 15L20 17ZM3 15L4 17L8 14L7 12ZM16 6L17 8L21 5L20 3Z"],
+    [yellow, "M10 20H14V22H10Z"],
+  ]),
+  pictogram("truck", "transport", "Aire pour poids lourds", ["camion", "fret", "stationnement", "truck stop", "lorry park"], [
+    [ink, "M1 4H15V8H20L23 13V19H1ZM6 15A4 4 0 1 0 6 23A4 4 0 1 0 6 15ZM18 15A4 4 0 1 0 18 23A4 4 0 1 0 18 15Z"],
+    [blue, "M3 6H13V14H3Z"],
+    [yellow, "M15 10H19L21 14H15Z"],
+    [white, "M5 18H7V20H5ZM17 18H19V20H17Z"],
+  ]),
+  pictogram("dam", "energy", "Barrage hydroélectrique", ["retenue", "centrale", "énergie hydraulique", "hydroelectric dam", "hydropower"], [
+    [ink, "M1 3H23V7H21L18 21H6L3 7H1Z"],
+    ["#a9b7c5", "M3 5H21V6H3ZM6 8H18L16 19H8Z"],
+    [blue, "M1 17Q4 15 7 17T13 17T19 17L23 16V23H1Z"],
+    [yellow, "M12 8L8 14H11L10 17L16 11H13L14 8Z"],
+  ]),
+  pictogram("pump", "energy", "Puits de pétrole", ["pompe", "extraction", "hydrocarbures", "oil well", "pumpjack"], [
+    [ink, "M2 22V20H7L10 8L2 6V3L18 6L21 3L23 6L20 11L18 10V18H16V10L13 9L16 20H22V22Z"],
+    ["#7d92ac", "M9 20L11 11L14 20Z"],
+    [red, "M3 4L18 7L17 9L3 6Z"],
+    [yellow, "M10 6H13V9H10Z"],
+  ]),
+  pictogram("well", "settlement", "Puits d’eau", ["captage", "nappe", "seau", "water well", "groundwater"], [
+    [ink, "M1 9L12 1L23 9V11H19V14H21V22H3V14H5V11H1Z"],
+    [red, "M5 9L12 4L19 9Z"],
+    ["#ae774a", "M7 11H9V14H7ZM15 11H17V14H15ZM5 16H19V20H5Z"],
+    [blue, "M10 11H14V14H10ZM6 17H18V19H6Z"],
+  ]),
+  pictogram("library", "society", "Médiathèque", ["livres", "bibliothèque", "lecture", "public library", "media library"], [
+    [ink, "M1 4Q7 1 12 5Q17 1 23 4V21Q17 18 12 22Q7 18 1 21Z"],
+    [white, "M3 6Q7 4 11 7V18Q7 16 3 18ZM13 7Q17 4 21 6V18Q17 16 13 18Z"],
+    [blue, "M4 8H10V10H4ZM4 12H9V14H4ZM14 8H20V10H14ZM14 12H19V14H14Z"],
+    [red, "M16 5H19V15L17.5 13L16 15Z"],
+  ]),
+  pictogram("nursery", "society", "Crèche", ["bébé", "garderie", "enfants", "daycare", "nursery"], [
+    [ink, "M2 3H12V13H22Q22 20 15 20H9Q2 20 2 13ZM7 18A3 3 0 1 0 7 24A3 3 0 1 0 7 18ZM17 18A3 3 0 1 0 17 24A3 3 0 1 0 17 18Z"],
+    ["#f88bad", "M4 5H10V11H4Z"],
+    [blue, "M4 14H20Q19 18 14 18H10Q5 18 4 14Z"],
+    [yellow, "M6 20H8V22H6ZM16 20H18V22H16Z"],
+  ]),
+  pictogram("hospital", "society", "Centre hospitalier", ["hôpital", "clinique", "urgences", "hospital", "medical centre"], [
+    [ink, "M2 7H6V1H18V7H22V23H2Z"],
+    [white, "M4 9H20V21H4ZM8 3H16V9H8Z"],
+    [red, "M11 3H13V5H15V7H13V9H11V7H9V5H11Z"],
+    [blue, "M5 11H8V14H5ZM16 11H19V14H16ZM10 15H14V21H10ZM5 16H8V19H5ZM16 16H19V19H16Z"],
+  ]),
+  pictogram("radio", "communication", "Émetteur radio", ["antenne", "relais", "diffusion", "radio transmitter", "broadcast"], [
+    [ink, "M10 10H14L18 22H6ZM12 5A3 3 0 1 0 12 11A3 3 0 1 0 12 5Z"],
+    [yellow, "M12 6A2 2 0 1 0 12 10A2 2 0 1 0 12 6Z"],
+    [blue, "M7 3Q2 8 7 13L9 11Q6 8 9 5ZM17 3Q22 8 17 13L15 11Q18 8 15 5Z"],
+    [green, "M3 1Q-2 8 3 15L5 14Q1 8 5 2ZM21 1Q26 8 21 15L19 14Q23 8 19 2Z"],
+    [white, "M12 12L10 20H14Z"],
+  ]),
+  pictogram("satellite", "technology", "Station satellite", ["parabole", "antenne", "télécommunications", "satellite dish", "ground station"], [
+    [ink, "M2 5L17 20Q7 23 2 16Q-1 10 2 5ZM9 17H13L16 23H6ZM9 10L16 3L18 5L11 12Z"],
+    ["#86dafa", "M3 8L14 19Q5 19 3 12Z"],
+    [blue, "M15 1Q22 1 23 9H21Q20 4 15 3ZM16 5Q19 5 19 9H17Q17 7 16 7Z"],
+    [yellow, "M16 3A2 2 0 1 0 16 7A2 2 0 1 0 16 3Z"],
+  ]),
+  pictogram("powerline", "energy", "Pylône électrique", ["ligne haute tension", "réseau électrique", "power line", "transmission tower"], [
+    [ink, "M10 1H14L15 6H22V9H16L17 13H23V16H18L20 23H16L15 19H9L8 23H4L6 16H1V13H7L8 9H2V6H9Z"],
+    ["#91a7ba", "M11 4H13L14 8H10ZM10 10H14L15 14H9ZM9 16H15V17H9Z"],
+    [yellow, "M2 9H5V11H2ZM19 9H22V11H19ZM1 16H4V18H1ZM20 16H23V18H20Z"],
+  ]),
+  pictogram("telescope", "technology", "Observatoire astronomique", ["télescope", "étoiles", "astronomie", "observatory", "telescope"], [
+    [ink, "M1 13Q1 2 12 2T23 13V22H1Z"],
+    ["#8cc6f7", "M3 12Q4 4 12 4Q19 4 21 12Z"],
+    [white, "M3 14H21V20H3Z"],
+    [ink, "M9 4H15V12H9ZM10 16H14V22H10Z"],
+    [yellow, "M10 6H14V10H10Z"],
+  ]),
+  pictogram("bird", "environment", "Observatoire des oiseaux", ["ornithologie", "faune", "avifaune", "birdwatching", "bird hide"], [
+    [ink, "M1 13L6 12Q8 5 14 6Q19 6 20 10L23 12L20 14Q17 21 9 18L4 21L5 16Z"],
+    ["#46a7ca", "M7 13Q9 7 14 8Q18 8 18 12Q16 18 9 16Z"],
+    [blue, "M4 14Q9 10 15 11Q11 16 4 14Z"],
+    [yellow, "M19 11L22 12L19 13Z"],
+    [white, "M15 9H17V11H15Z"],
+  ]),
+  pictogram("wetland", "environment", "Zone humide", ["marais", "roseaux", "étang", "wetland", "marsh"], [
+    [ink, "M6 2H10V11H9V18H7V11H6ZM15 5H19V13H18V18H16V13H15Z"],
+    ["#bc7539", "M7 3H9V10H7ZM16 6H18V12H16Z"],
+    [green, "M7 18Q1 14 1 7Q7 10 7 18ZM9 18Q10 10 14 9Q14 15 9 18ZM18 18Q19 11 23 10Q23 16 18 18Z"],
+    [blue, "M1 18Q4 16 7 18T13 18T19 18L23 17V22H1Z"],
+  ]),
+  pictogram("cave", "environment", "Entrée de grotte", ["caverne", "spéléologie", "souterrain", "cave entrance", "cavern"], [
+    [ink, "M1 22L2 11L8 3L15 1L22 9L23 22Z"],
+    ["#a8866a", "M3 20L4 12L9 5L14 3L20 10L21 20Z"],
+    [ink, "M7 20V13Q7 7 12 7Q17 7 17 13V20Z"],
+    [yellow, "M9 10L12 8L11 14Z"],
+    [green, "M1 21H23V23H1Z"],
+  ]),
+  pictogram("avalanche", "risk", "Risque d’avalanche", ["neige", "montagne", "danger", "avalanche hazard", "snow slide"], [
+    [ink, "M1 22L12 1L23 22Z"],
+    [red, "M4 20L12 5L20 20Z"],
+    [white, "M7 18L11 10L14 13L12 15L15 18Z"],
+    ["#8edfff", "M13 11L15 10L16 12L14 13ZM16 14L18 13L19 15L17 16ZM16 17H19V19H16Z"],
+  ]),
+  pictogram("landslide", "risk", "Éboulement", ["chute de pierres", "glissement de terrain", "rockfall", "landslide"], [
+    [ink, "M1 1H7L10 7L9 10L13 12L11 15L15 21H1ZM14 4L18 3L20 7L17 10L13 8ZM17 13L22 12L23 16L20 19L16 17Z"],
+    ["#b29179", "M3 3H6L8 7L6 11L10 13L9 16L12 19H3Z"],
+    [red, "M15 5H17L18 7L16 8L15 7ZM18 14H21V16L20 17L18 16Z"],
+    [yellow, "M1 21H23V23H1Z"],
   ]),
 ];

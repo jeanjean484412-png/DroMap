@@ -1,4 +1,5 @@
 import { useLanguage } from "@/components/dromap-product/language-provider";
+import { getNatoUnitVariants, type NatoUnitVariant } from "./marker-symbol";
 import { DEFAULT_LIBRARY_MARKER_COLOR, DEFAULT_NATO_LABEL, getNatoEchelon, getNatoFillOpacity, MAX_NATO_LABEL_LENGTH, NATO_ECHELONS, NATO_MISSION_AFFILIATIONS, type NatoEchelon, type NatoUnitStyle } from "@/lib/dromap/nato-marker-style";
 
 export function NatoFillOpacity({ value, onChange }: { value?: number; onChange: (opacity: number) => void }) {
@@ -53,14 +54,35 @@ export function NatoMissionAffiliation({ color, onChange }: { color?: string; on
   );
 }
 
-export function NatoMarkerOptions({ style, onChange }: { style?: NatoUnitStyle; onChange: (patch: NatoUnitStyle) => void }) {
+export function NatoMarkerOptions({ symbolId, style, onAffiliationChange, onChange }: {
+  symbolId?: string;
+  style?: NatoUnitStyle;
+  onAffiliationChange?: (variant: NatoUnitVariant) => void;
+  onChange: (patch: NatoUnitStyle) => void;
+}) {
   const { t } = useLanguage();
+  const variants = symbolId ? getNatoUnitVariants(symbolId) : [];
   const echelon = getNatoEchelon(style?.natoEchelon).value;
   const preset = style?.natoTaskForce && (echelon === "company" || echelon === "battalion")
     ? echelon === "company" ? "sgtia" : "gtia"
     : echelon;
   return (
     <div className="col-span-2 space-y-2 rounded-lg border border-teal-200 bg-teal-50/60 p-2 text-xs">
+      {onAffiliationChange && variants.length > 1 && (
+        <label className="block font-semibold">
+          {t("Affiliation OTAN")}
+          <select
+            className="mt-1 block w-full rounded-md border border-slate-200 bg-white px-2 py-1.5 font-normal"
+            value={symbolId}
+            onChange={(event) => {
+              const next = variants.find(({ id }) => id === event.currentTarget.value);
+              if (next) onAffiliationChange(next);
+            }}
+          >
+            {variants.map(({ id, label }) => <option key={id} value={id}>{t(label)}</option>)}
+          </select>
+        </label>
+      )}
       <label className="block font-semibold">
         {t("Échelon OTAN")}
         <select
