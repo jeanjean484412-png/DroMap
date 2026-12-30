@@ -1,10 +1,11 @@
 import type { MarkerDefinition } from "./marker-symbol-data";
 import { LEGACY_NATO_MISSION_SYMBOLS, NATO_MARKER_SYMBOLS, NATO_MISSION_SYMBOLS } from "./nato-marker-symbols";
-import { NATO_CATALOGUE_INDEX } from "./nato-catalogue-index.generated";
+import { NATO_CATALOGUE_ENTRIES } from "./marker-symbol-data";
 import { NATO_CATALOGUE_ARTWORK } from "./nato-catalogue-artwork.generated";
 import { MILITARY_MARKER_SYMBOLS } from "./military-marker-symbols";
 import { PINHEAD_MARKER_SYMBOLS } from "./pinhead-marker-symbols";
 import { COUNTRY_FLAGS } from "./country-flag-data";
+import { COLOR_MARKER_SYMBOLS } from "./color-marker-symbols";
 export { COUNTRY_FLAG_ARTWORK } from "./country-flag-artwork.generated";
 import { withMarkerSearchAliases } from "./marker-symbol-aliases";
 
@@ -45,6 +46,8 @@ const countryFlags = COUNTRY_FLAGS.map(([code, name, aliases]): MarkerDefinition
 }));
 
 const DEFINITIONS: MarkerDefinition[] = [
+  ...PINHEAD_MARKER_SYMBOLS,
+  ...COLOR_MARKER_SYMBOLS,
   {"id":"circle","label":"Cercle","categoryId":"basic","sourceIcon":"circle","nodes":[{"tag":"path","d":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"}],"keywords":[]},
   {"id":"square","label":"Carré","categoryId":"basic","sourceIcon":"square","nodes":[{"tag":"path","d":"M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14"}],"keywords":[]},
   {"id":"diamond","label":"Losange","categoryId":"basic","sourceIcon":"diamond","nodes":[{"tag":"path","d":"M12 3l9 9l-9 9l-9 -9l9 -9"}],"keywords":[]},
@@ -1717,7 +1720,6 @@ const DEFINITIONS: MarkerDefinition[] = [
   {"id":"tabler-axis-x","label":"Axe X","categoryId":"data","sourceIcon":"axis-x","nodes":[{"tag":"path","d":"M4 13v.01"},{"tag":"path","d":"M4 9v.01"},{"tag":"path","d":"M4 5v.01"},{"tag":"path","d":"M17 20l3 -3l-3 -3"},{"tag":"path","d":"M4 17h16"}],"keywords":["axis-x","axis","x","axe","données","graphique","statistiques","mathématiques","analyse"]},
   {"id":"tabler-axis-y","label":"Axe Y","categoryId":"data","sourceIcon":"axis-y","nodes":[{"tag":"path","d":"M11 20h-.01"},{"tag":"path","d":"M15 20h-.01"},{"tag":"path","d":"M19 20h-.01"},{"tag":"path","d":"M4 7l3 -3l3 3"},{"tag":"path","d":"M7 20v-16"}],"keywords":["axis-y","axis","y","axe","données","graphique","statistiques","mathématiques","analyse"]},
   {"id":"tabler-baby-bottle","label":"Biberon","categoryId":"society","sourceIcon":"baby-bottle","nodes":[{"tag":"path","d":"M5 10h14"},{"tag":"path","d":"M12 2v2"},{"tag":"path","d":"M12 4a5 5 0 0 1 5 5v11a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2v-11a5 5 0 0 1 5 -5"}],"keywords":["baby-bottle","baby","bottle","biberon","société","personne","santé","éducation","vie quotidienne"]},
-  ...PINHEAD_MARKER_SYMBOLS,
   ...countryFlags,
   ...NATO_MARKER_SYMBOLS,
   ...NATO_MISSION_SYMBOLS,
@@ -1725,19 +1727,38 @@ const DEFINITIONS: MarkerDefinition[] = [
 ];
 
 const existingIds = new Set([...DEFINITIONS, ...LEGACY_NATO_MISSION_SYMBOLS].map(({ id }) => id));
-const generatedNatoSymbols: (MarkerDefinition & { family: string })[] = NATO_CATALOGUE_INDEX
-  .filter(([sidc]) => !existingIds.has(`nato-${sidc}`))
-  .map(([sidc, label, family, hierarchy]) => ({
+const generatedNatoSymbols = NATO_CATALOGUE_ENTRIES
+  .filter(({ sidc }) => !existingIds.has(`nato-${sidc}`))
+  .map(({ sidc, label, family, hierarchy, affiliation }) => ({
     id: `nato-${sidc}`,
     sourceIcon: sidc,
-    categoryId: "nato",
+    categoryId: "nato" as const,
     family,
+    affiliation,
     label,
     keywords: ["otan", "nato", "app-6e", sidc, sidc.slice(10, 16), family, ...hierarchy],
     nodes: NATO_CATALOGUE_ARTWORK[sidc],
   }));
 export const MAIN_MARKER_LIBRARY_SYMBOLS = DEFINITIONS.map(({ nodes: _nodes, ...option }) => withMarkerSearchAliases(option));
 export const EXTENDED_NATO_SYMBOLS = generatedNatoSymbols.map(({ nodes: _nodes, ...option }) => option);
+const natoOptions = new Map([...MAIN_MARKER_LIBRARY_SYMBOLS, ...EXTENDED_NATO_SYMBOLS]
+  .filter(({ categoryId }) => categoryId === "nato" || categoryId === "nato-missions")
+  .map((option) => [option.id, option]));
+const catalogueSymbols = NATO_CATALOGUE_ENTRIES.flatMap(({ sidc, family, affiliation }) => {
+  const option = natoOptions.get(`nato-${sidc}`);
+  return option ? [{ ...option, family, affiliation }] : [];
+});
+const catalogueIds = new Set(catalogueSymbols.map(({ id }) => id));
+const familiesBySet = new Map(NATO_CATALOGUE_ENTRIES.map(({ sidc, family }) => [sidc.slice(4, 6), family]));
+export const NATO_CATALOGUE_SYMBOLS = [
+  ...catalogueSymbols,
+  ...NATO_MARKER_SYMBOLS.flatMap(({ id, sourceIcon }) => {
+    const family = familiesBySet.get(sourceIcon.slice(4, 6));
+    const option = natoOptions.get(id);
+    if (!family || !option || catalogueIds.has(id)) return [];
+    return [{ ...option, family, affiliation: sourceIcon[3] }];
+  }),
+];
 export const DROMAP_BUILTIN_MARKER_SYMBOLS = [...MAIN_MARKER_LIBRARY_SYMBOLS, ...EXTENDED_NATO_SYMBOLS];
 
 export const BUILTIN_MARKER_NODES = new Map([...DEFINITIONS, ...generatedNatoSymbols].map(({ id, nodes }) => [id, nodes]));

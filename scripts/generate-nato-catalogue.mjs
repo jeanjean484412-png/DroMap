@@ -74,6 +74,31 @@ function normalizeNode({ instruction, transform }, frame) {
   };
 }
 
+function renderNodes(symbol, sidc, family) {
+  const svg = symbol.asSVG();
+  const [, viewBox] = svg.match(/\bviewBox="([^"]+)"/);
+  const [left, top, width, height] = viewBox.split(/\s+/).map(Number);
+  const scale = 23 / Math.max(width, height);
+  const instructions = [];
+  flatten(symbol.drawInstructions, {
+    x: 12 - (left + width / 2) * scale,
+    y: 12 - (top + height / 2) * scale,
+    scale,
+  }, instructions);
+  const framed = family !== "25" && family !== "36" && instructions[0]?.instruction.fillopacity !== undefined;
+  const nodes = instructions.map((item, index) => normalizeNode(item, framed && index === 0));
+  if (!nodes.length) throw new Error(`Empty symbol: ${sidc}`);
+  if (framed) {
+    const bounds = new Path(nodes[0].d, { strokeWidth: 0 }).getBoundingRect();
+    const artworkTop = instructions[0].transform.y + top * scale;
+    Object.assign(nodes[0], {
+      frame: true, frameTop: round(bounds.top), frameBottom: round(bounds.top + bounds.height),
+      labelInset: round(bounds.left), amplifierTop: round(Math.min(bounds.top, artworkTop)),
+    });
+  }
+  return { nodes, framed };
+}
+
 const entries = [];
 const artwork = new Map();
 const omittedControls = { notPoint: 0, unsupportedPoint: 0 };
@@ -94,31 +119,19 @@ for (const [family, familyLabel] of Object.entries(families)) {
       omittedControls.unsupportedPoint++;
       continue;
     }
-    const svg = symbol.asSVG();
-    const [, viewBox] = svg.match(/\bviewBox="([^"]+)"/);
-    const [left, top, width, height] = viewBox.split(/\s+/).map(Number);
-    const scale = 23 / Math.max(width, height);
-    const instructions = [];
-    flatten(symbol.drawInstructions, {
-      x: 12 - (left + width / 2) * scale,
-      y: 12 - (top + height / 2) * scale,
-      scale,
-    }, instructions);
-    const framed = family !== "25" && family !== "36" && instructions[0]?.instruction.fillopacity !== undefined;
-    const nodes = instructions.map((item, index) => normalizeNode(item, framed && index === 0));
-    if (!nodes.length) throw new Error(`Empty symbol: ${sidc}`);
+    const { nodes, framed } = renderNodes(symbol, sidc, family);
+    artwork.set(sidc, nodes);
     if (framed) {
-      const bounds = new Path(nodes[0].d, { strokeWidth: 0 }).getBoundingRect();
-      const artworkTop = instructions[0].transform.y + top * scale;
-      Object.assign(nodes[0], {
-        frame: true, frameTop: round(bounds.top), frameBottom: round(bounds.top + bounds.height),
-        labelInset: round(bounds.left), amplifierTop: round(Math.min(bounds.top, artworkTop)),
-      });
+      for (const affiliation of ["6", "4", "1"]) {
+        const variant = sidc.slice(0, 3) + affiliation + sidc.slice(4);
+        const icon = new milsymbol.Symbol(variant, { size: 24 });
+        if (!icon.isValid()) throw new Error(`Unsupported variant: ${variant}`);
+        artwork.set(variant, renderNodes(icon, variant, family).nodes);
+      }
     }
     const label = hierarchy.at(-1);
     if (!label) throw new Error(`Missing label: ${sidc}`);
     entries.push([sidc, label, familyLabel, hierarchy.slice(0, -1), framed]);
-    artwork.set(sidc, nodes);
   }
 }
 

@@ -1,10 +1,11 @@
 import type { DroMapMarkerBuiltinSymbol } from "@/lib/dromap/feature";
-import type { NatoFrameGeometry } from "@/lib/dromap/nato-marker-style";
+import { NATO_AFFILIATIONS, type NatoFrameGeometry } from "@/lib/dromap/nato-marker-style";
 import { LEGACY_NATO_MISSION_SYMBOLS, NATO_MARKER_SYMBOLS, NATO_MISSION_SYMBOLS } from "./nato-marker-symbols";
 import { NATO_CATALOGUE_INDEX } from "./nato-catalogue-index.generated";
 import { MILITARY_MARKER_SYMBOLS } from "./military-marker-symbols";
 import { PINHEAD_MARKER_SYMBOLS } from "./pinhead-marker-symbols";
 import { COUNTRY_FLAGS } from "./country-flag-data";
+import { COLOR_MARKER_SYMBOLS } from "./color-marker-symbols";
 
 /*
  * DroMap marker pictograms are based on Tabler Icons.
@@ -69,7 +70,7 @@ export type DroMapMarkerSymbolOption = {
 export const MARKER_LIBRARY_PAGE_SIZE = 64;
 
 export type TablerNode =
-  | ({ tag: "path"; d: string; solid?: boolean; frame?: boolean; dash?: [number, number] } & NatoFrameGeometry)
+  | ({ tag: "path"; d: string; solid?: boolean; fixedColor?: string; frame?: boolean; dash?: [number, number] } & NatoFrameGeometry)
   | { tag: "text"; x: number; y: number; size: number; value: string; align?: "left" | "right" }
   | { tag: "line"; x1: number; y1: number; x2: number; y2: number }
   | { tag: "polyline" | "polygon"; points: string }
@@ -110,10 +111,23 @@ export const DROMAP_MARKER_SYMBOL_CATEGORIES: DroMapMarkerSymbolCategory[] = [
   { id: "time", label: "Temps et calendrier" },
 ];
 
+export const FIXED_COLOR_MARKER_IDS = new Set(COLOR_MARKER_SYMBOLS.map(({ id }) => id));
+
+export const NATO_CATALOGUE_ENTRIES = NATO_CATALOGUE_INDEX.flatMap(([sidc, label, family, hierarchy, framed]) => {
+  const entry = { sidc, label, family, hierarchy, affiliation: "" };
+  if (!framed) return [entry];
+  return NATO_AFFILIATIONS.map(({ code }) => ({
+    ...entry,
+    sidc: sidc.slice(0, 3) + code + sidc.slice(4),
+    affiliation: code,
+  }));
+});
+
 export const BUILTIN_MARKER_METADATA = new Map<string, [label: string, category: DroMapMarkerSymbolCategoryId]>([
-  ...NATO_CATALOGUE_INDEX.map(([sidc, label]): [string, [string, DroMapMarkerSymbolCategoryId]] => [`nato-${sidc}`, [label, "nato"]]),
+  ...NATO_CATALOGUE_ENTRIES.map(({ sidc, label }): [string, [string, DroMapMarkerSymbolCategoryId]] => [`nato-${sidc}`, [label, "nato"]]),
   ...[...NATO_MARKER_SYMBOLS, ...NATO_MISSION_SYMBOLS, ...LEGACY_NATO_MISSION_SYMBOLS, ...MILITARY_MARKER_SYMBOLS].map(({ id, label, categoryId }): [string, [string, DroMapMarkerSymbolCategoryId]] => [id, [label, categoryId]]),
   ...PINHEAD_MARKER_SYMBOLS.map(({ id, label, categoryId }): [string, [string, DroMapMarkerSymbolCategoryId]] => [id, [label, categoryId]]),
+  ...COLOR_MARKER_SYMBOLS.map(({ id, label, categoryId }): [string, [string, DroMapMarkerSymbolCategoryId]] => [id, [label, categoryId]]),
   ...COUNTRY_FLAGS.map(([code, name]): [string, [string, DroMapMarkerSymbolCategoryId]] => [`country-flag-${code}`, [`Drapeau — ${name}`, "country-flags"]]),
   ["circle",["Cercle","basic"]],
   ["square",["Carré","basic"]],

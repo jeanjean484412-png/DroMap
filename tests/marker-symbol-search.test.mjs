@@ -10,6 +10,39 @@ function search(query) {
   return searchMarkerSymbols(MAIN_MARKER_LIBRARY_SYMBOLS, normalizeMarkerSearchText(query));
 }
 
+test("les pictogrammes en couleur sont recherchables dans les deux langues et gardent leur palette", async () => {
+  const { getLocalization } = loadSource("lib/dromap/i18n/locale.ts");
+  const markers = loadSource("editor/marker-symbol.ts");
+  await markers.loadMarkerSymbolCatalog();
+  const { COLOR_MARKER_SYMBOLS: options } = loadSource("editor/color-marker-symbols.ts");
+  const { DROMAP_MARKER_SYMBOL_CATEGORIES } = loadSource("editor/marker-symbol-data.ts");
+  assert.ok(!DROMAP_MARKER_SYMBOL_CATEGORIES.some(({ id }) => id === "color-markers"));
+  for (const { id, label, categoryId } of options) {
+    assert.ok(DROMAP_MARKER_SYMBOL_CATEGORIES.some(({ id }) => id === categoryId), id);
+    assert.equal(markers.getBuiltinMarkerCategoryId(id), categoryId);
+    assert.equal(MAIN_MARKER_LIBRARY_SYMBOLS.find((option) => option.id === id)?.categoryId, categoryId);
+    const symbol = { type: "builtin", id };
+    const feature = { properties: { type: "marker", symbol, style: { color: "#123456" } } };
+    assert.deepEqual(markers.getFeatureMarkerSymbol(feature), symbol);
+    assert.equal(markers.getMarkerSymbolLabel(feature), label);
+    assert.equal(markers.markerSymbolSupportsColor(id), false);
+    assert.equal(markers.markerSymbolSupportsStrokeWeight(id), false);
+    assert.equal(markers.markerSymbolSupportsFill(id), false);
+    const colors = [...markers.getMarkerSymbolHtml(feature).matchAll(/<path[^>]+fill="(#[\da-f]{6})"/gi)]
+      .map((match) => match[1]);
+    assert.ok(new Set(colors).size >= 3, id);
+    assert.ok(!colors.includes(feature.properties.style.color), id);
+    for (const language of ["fr", "en"]) {
+      const { t } = getLocalization(language);
+      assert.equal(t(label) === label, language === "fr", label);
+      const results = searchMarkerSymbols(MAIN_MARKER_LIBRARY_SYMBOLS, normalizeMarkerSearchText(t(label)), t);
+      assert.ok(results.some((option) => option.id === id), label);
+    }
+  }
+  assert.equal(markers.markerSymbolSupportsColor("circle"), true);
+  assert.equal(markers.markerSymbolSupportsColor("pinhead-cocktail"), true);
+});
+
 test("les noms affichés en anglais sont trouvables et la recherche française reste disponible", () => {
   const { getLocalization } = loadSource("lib/dromap/i18n/locale.ts");
   const { t } = getLocalization("en");

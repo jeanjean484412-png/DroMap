@@ -2,7 +2,7 @@
 
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useId, useMemo, useRef, useState } from "react";
-import { getLibraryMarkerColor } from "@/lib/dromap/nato-marker-style";
+import { getLibraryMarkerColor, NATO_AFFILIATIONS } from "@/lib/dromap/nato-marker-style";
 import { getMarkerSymbolHtml, markerSymbolSupportsFill } from "./marker-symbol";
 import { MARKER_LIBRARY_PAGE_SIZE } from "./marker-symbol-data";
 import { useMarkerSymbolCatalog } from "./use-marker-symbol-catalog";
@@ -24,9 +24,10 @@ export function NatoCataloguePicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [family, setFamily] = useState("");
+  const [affiliation, setAffiliation] = useState("");
   const [visibleCount, setVisibleCount] = useState(MARKER_LIBRARY_PAGE_SIZE);
   const catalog = useMarkerSymbolCatalog(open);
-  const symbols = catalog?.EXTENDED_NATO_SYMBOLS;
+  const symbols = catalog?.NATO_CATALOGUE_SYMBOLS;
   const families = useMemo(
     () => [...new Set(symbols?.map((symbol) => symbol.family))].sort((a, b) => a.localeCompare(b, "fr")),
     [symbols],
@@ -36,11 +37,12 @@ export function NatoCataloguePicker({
     const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
     return symbols.filter((symbol) => {
       if (family && symbol.family !== family) return false;
+      if (affiliation && symbol.affiliation !== affiliation) return false;
       if (!words.length) return true;
-      const text = normalizeSearch(`${symbol.label} ${t(symbol.family)} ${symbol.keywords.join(" ")}`);
+      const text = normalizeSearch(`${t(symbol.label)} ${symbol.label} ${t(symbol.family)} ${symbol.keywords.join(" ")}`);
       return words.every((word) => text.includes(word));
     });
-  }, [family, open, query, symbols, t]);
+  }, [affiliation, family, open, query, symbols, t]);
   const grouped = new Map<string, typeof filtered>();
   for (const symbol of filtered.slice(0, visibleCount)) {
     const options = grouped.get(symbol.family);
@@ -63,6 +65,7 @@ export function NatoCataloguePicker({
           event.stopPropagation();
           setQuery("");
           setFamily("");
+          setAffiliation(symbols?.find(({ id }) => id === selectedId)?.affiliation ?? "");
           setVisibleCount(MARKER_LIBRARY_PAGE_SIZE);
           dialogRef.current?.showModal();
           setOpen(true);
@@ -89,7 +92,7 @@ export function NatoCataloguePicker({
                 {t("Fermer")}
               </button>
             </header>
-            <div className="grid gap-3 border-b border-slate-200 px-4 py-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <div className="grid gap-3 border-b border-slate-200 px-4 py-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
               <label className="grid min-w-0 gap-1 text-xs font-semibold">
                 {t("Rechercher un symbole OTAN")}
                 <input
@@ -118,8 +121,24 @@ export function NatoCataloguePicker({
                   {families.map((name) => <option key={name} value={name}>{t(name)}</option>)}
                 </select>
               </label>
+              <label className="grid min-w-0 gap-1 text-xs font-semibold">
+                {t("Affiliation OTAN")}
+                <select
+                  value={affiliation}
+                  onChange={(event) => {
+                    setAffiliation(event.currentTarget.value);
+                    setVisibleCount(MARKER_LIBRARY_PAGE_SIZE);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal"
+                >
+                  <option value="">{t("Toutes les affiliations")}</option>
+                  {NATO_AFFILIATIONS.map(({ code, label }) => (
+                    <option key={code} value={code}>{t(label)}</option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
+            <div key={JSON.stringify([query, family, affiliation])} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
               <p role="status" className="text-xs text-slate-600">
                 {!symbols ? t("Chargement des symboles…") : !filtered.length ? t("Aucun symbole correspondant.") : t("{0} symbole{1}", filtered.length, filtered.length === 1 ? "" : "s")}
               </p>
@@ -132,7 +151,7 @@ export function NatoCataloguePicker({
                         key={symbol.id}
                         type="button"
                         aria-pressed={symbol.id === selectedId}
-                        title={`${symbol.label} · ${symbol.sourceIcon}`}
+                        title={`${t(symbol.label)} · ${symbol.sourceIcon}`}
                         onClick={() => {
                           close();
                           onSelect(symbol.id);
@@ -145,7 +164,12 @@ export function NatoCataloguePicker({
                             style: { color: getLibraryMarkerColor(symbol.id), markerFilled: markerSymbolSupportsFill(symbol.id) },
                           },
                         }, { size: 32, legendArtwork: true }) }} />
-                        <span className="line-clamp-2">{symbol.label}</span>
+                        <span className="line-clamp-2">{t(symbol.label)}</span>
+                        {!affiliation && symbol.affiliation && (
+                          <span className="text-slate-600">
+                            {t(NATO_AFFILIATIONS.find(({ code }) => code === symbol.affiliation)?.label ?? "")}
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>

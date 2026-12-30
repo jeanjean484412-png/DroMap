@@ -14,7 +14,7 @@ import { getCustomMarkerCanvasImage } from "./custom-marker-rendering";
 import { getCachedMarkerHitArea, loadMarkerHitArea, MARKER_HIT_AREA_SIZE } from "./custom-marker-hit-area";
 import { sanitizeMarkerSvg } from "@/lib/dromap/safe-marker-svg";
 
-import { BUILTIN_MARKER_METADATA, COMMON_MARKER_NODES, DROMAP_MARKER_SYMBOL_CATEGORIES, type DroMapMarkerSymbolOption, type TablerNode } from "./marker-symbol-data";
+import { BUILTIN_MARKER_METADATA, COMMON_MARKER_NODES, DROMAP_MARKER_SYMBOL_CATEGORIES, FIXED_COLOR_MARKER_IDS, type DroMapMarkerSymbolOption, type TablerNode } from "./marker-symbol-data";
 export { DROMAP_MARKER_SYMBOL_CATEGORIES } from "./marker-symbol-data";
 export type { DroMapMarkerSymbolCategoryId, DroMapMarkerSymbolOption } from "./marker-symbol-data";
 
@@ -138,15 +138,15 @@ const FILLABLE_MARKER_SYMBOL_IDS = new Set<DroMapMarkerBuiltinSymbol>([
 export function markerSymbolSupportsStrokeWeight(
   symbolId: DroMapMarkerBuiltinSymbol,
 ) {
-  return !symbolId.startsWith("pinhead-") && !symbolId.startsWith("country-flag-") && BUILTIN_MARKER_METADATA.has(symbolId);
+  return !symbolId.startsWith("pinhead-") && markerSymbolSupportsColor(symbolId) && BUILTIN_MARKER_METADATA.has(symbolId);
 }
 
 export function markerSymbolSupportsColor(id: string) {
-  return !id.startsWith("country-flag-");
+  return !id.startsWith("country-flag-") && !FIXED_COLOR_MARKER_IDS.has(id);
 }
 
 function getCountryFlagArtwork(id: string) {
-  return markerSymbolSupportsColor(id) ? undefined : catalog?.COUNTRY_FLAG_ARTWORK[id.slice("country-flag-".length)];
+  return id.startsWith("country-flag-") ? catalog?.COUNTRY_FLAG_ARTWORK[id.slice("country-flag-".length)] : undefined;
 }
 
 const countryFlagImages = new Map<string, HTMLImageElement>();
@@ -155,9 +155,9 @@ export async function preloadCountryFlagImages(features: readonly DroMapFeature[
   const ids = new Set<string>();
   for (const feature of features) {
     const symbol = getFeatureMarkerSymbol(feature);
-    if (symbol.type === "builtin" && !markerSymbolSupportsColor(symbol.id)) ids.add(symbol.id);
+    if (symbol.type === "builtin" && symbol.id.startsWith("country-flag-")) ids.add(symbol.id);
     for (const { decoration } of feature.properties.lineAttachments ?? []) {
-      if (decoration?.type === "marker" && decoration.symbolId && !markerSymbolSupportsColor(decoration.symbolId)) ids.add(decoration.symbolId);
+      if (decoration?.type === "marker" && decoration.symbolId?.startsWith("country-flag-")) ids.add(decoration.symbolId);
     }
   }
   if (!ids.size) return;
@@ -392,7 +392,7 @@ function escapeSvgAttribute(value: string) {
 function nodeToSvg(node: TablerNode, color: string) {
   if (node.tag === "path") {
     const dash = node.dash ? ` stroke-dasharray="${node.dash.join(" ")}" stroke-linecap="butt"` : "";
-    return `<path d="${escapeSvgAttribute(node.d)}"${node.solid ? ` fill="${escapeSvgAttribute(color)}" stroke="none"` : dash} />`;
+    return `<path d="${escapeSvgAttribute(node.d)}"${node.solid ? ` fill="${escapeSvgAttribute(node.fixedColor ?? color)}" stroke="none"` : dash} />`;
   }
 
   if (node.tag === "text") {
@@ -742,6 +742,7 @@ function drawNode(ctx: CanvasRenderingContext2D, node: TablerNode) {
   if (node.tag === "path") {
     const path = new Path2D(node.d);
     if (node.solid) {
+      if (node.fixedColor) ctx.fillStyle = node.fixedColor;
       ctx.fill(path);
     } else if (node.dash) {
       ctx.save();

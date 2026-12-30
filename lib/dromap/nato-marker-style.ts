@@ -9,11 +9,15 @@ const NATO_COLORS: Readonly<Record<string, string>> = {
   "6": "#dc2626",
 };
 
+export const NATO_AFFILIATIONS = [
+  { code: "3", label: "Ami", color: NATO_COLORS["3"] },
+  { code: "6", label: "Ennemi (ENI)", color: NATO_COLORS["6"] },
+  { code: "4", label: "Neutre", color: NATO_COLORS["4"] },
+  { code: "1", label: "Inconnu", color: NATO_COLORS["1"] },
+] as const;
+
 export const NATO_MISSION_AFFILIATIONS = [
-  { label: "Ami", color: NATO_COLORS["3"] },
-  { label: "Ennemi (ENI)", color: NATO_COLORS["6"] },
-  { label: "Neutre", color: NATO_COLORS["4"] },
-  { label: "Inconnu", color: NATO_COLORS["1"] },
+  ...NATO_AFFILIATIONS,
   { label: "Non renseignée", color: DEFAULT_LIBRARY_MARKER_COLOR },
 ] as const;
 
@@ -179,6 +183,8 @@ export function resolveNatoPlacementStyle(
     ...nativeStyle,
     ...account,
     ...project.defaults,
+    // Une couleur de compte ou de projet ne doit pas masquer l’affiliation choisie.
+    ...(supportsNatoEchelon(id) && { color: nativeStyle.color }),
     ...project.overrides[id],
   };
 }

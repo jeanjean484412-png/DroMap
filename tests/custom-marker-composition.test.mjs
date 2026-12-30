@@ -325,6 +325,40 @@ test("the APP-6E catalogue includes each sourced point icon with native artwork"
   }
 });
 
+test("les quatre affiliations du catalogue OTAN conservent leur cadre et leur couleur", () => {
+  const { NATO_CATALOGUE_INDEX } = loadSource("editor/nato-catalogue-index.generated.ts");
+  const { NATO_CATALOGUE_SYMBOLS, BUILTIN_MARKER_NODES } = loadSource("editor/marker-symbol-catalog.ts");
+  const { NATO_AFFILIATIONS, resolveNatoPlacementStyle } = loadSource("lib/dromap/nato-marker-style.ts");
+  const { getLocalization } = loadSource("lib/dromap/i18n/locale.ts");
+  const { getFeatureMarkerSymbol } = loadSource("editor/marker-symbol.ts");
+  const symbols = new Map(NATO_CATALOGUE_SYMBOLS.map((symbol) => [symbol.sourceIcon, symbol]));
+  assert.equal(symbols.size, NATO_CATALOGUE_SYMBOLS.length);
+  for (const [sidc, , family, , framed] of NATO_CATALOGUE_INDEX) {
+    if (!framed) {
+      assert.equal(symbols.get(sidc).affiliation, "");
+      continue;
+    }
+    const frames = new Set();
+    for (const { code, color } of NATO_AFFILIATIONS) {
+      const variant = sidc.slice(0, 3) + code + sidc.slice(4);
+      const symbol = symbols.get(variant);
+      assert.equal(symbol.affiliation, code);
+      assert.equal(symbol.family, family);
+      const frame = BUILTIN_MARKER_NODES.get(symbol.id).find((node) => node.frame);
+      assert.ok(frame, variant);
+      frames.add(frame.d);
+      const style = resolveNatoPlacementStyle(symbol.id, { color: "#000000" }, { defaults: {}, overrides: {} });
+      assert.equal(style.color, color);
+      assert.equal(getFeatureMarkerSymbol({ properties: { symbol: { type: "builtin", id: symbol.id } } }).id, symbol.id);
+    }
+    assert.equal(frames.size, 4, sidc);
+  }
+  const labels = ["Toutes les affiliations", ...NATO_AFFILIATIONS.map(({ label }) => label)];
+  assert.deepEqual(labels.map((label) => getLocalization("fr").t(label)), labels);
+  assert.deepEqual(labels.map((label) => getLocalization("en").t(label)),
+    ["All affiliations", "Friendly", "Hostile (ENI)", "Neutral", "Unknown"]);
+});
+
 test("OTAN boundaries preserve the editable line and place the selected echelon in a gap", () => {
   const { DEFAULT_NATO_BOUNDARY_ECHELON } = loadSource("lib/dromap/nato-marker-style.ts");
   const { featureHasNatoBoundary, featureHasLineArrow, getNatoBoundaryPaths, getNatoBoundaryStrokes } = loadSource("editor/line-arrow.ts");
