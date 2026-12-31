@@ -26,7 +26,7 @@ export type DromapInitialLayerChoice =
   | { kind: "empty" }
   | { kind: "none" }
   | { kind: "saved"; savedLayer: DroMapSavedLayer }
-  | { kind: "geojson"; geoJsonLayer: DromapGeoJsonLayer };
+  | { kind: "geojson"; geoJsonLayer: DromapGeoJsonLayer; grouped?: boolean };
 
 export type DromapProjectSetup = {
   currentStep: DromapSetupStep;

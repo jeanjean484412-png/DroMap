@@ -100,3 +100,43 @@ test("la densité additionne les contributions et suit la sélection sans perdre
   assert.equal(grid.values[0], 0);
   assert.ok(grid.west < .5 && grid.east > .5 && grid.north > .5 && grid.south < .5);
 });
+
+test("GeoJSON filtré, géométries multiples, rendu mixte et restauration des calques", () => {
+  const { groupGeoJsonLayers } = loadSource("editor/geojson-clusters.ts", {
+    "@/stores/editor-layers": {},
+  });
+  const feature = (type, coordinates, category = "A") => ({
+    type: "Feature", geometry: { type, coordinates }, properties: { category },
+  });
+  const layer = {
+    id: "sites", name: "Sites", visible: true, opacity: 1, style: { strokeOpacity: 1 },
+    data: { type: "FeatureCollection", features: [
+      feature("Point", [1, 1], "B"),
+      feature("MultiPoint", [[0, 0], [1, 1], [60, 60]]),
+      feature("LineString", [[0, 0], [1, 1]]),
+      feature("Polygon", [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]]),
+    ] },
+  };
+  const bounds = { southWest: { lat: -1, lng: -1 }, northEast: { lat: 2, lng: 2 } };
+  const source = [layer, { ...layer, id: "hidden", visible: false }];
+  const original = structuredClone(source);
+  const filter = { layerId: "sites", enabled: true, attribute: "category", value: "A" };
+  const config = parseClusters({ ...settings, geoFilters: [filter, { ...filter, layerId: "hidden" }] });
+  assert.equal(config.geoFilters.length, 2);
+  assert.equal(clusterDefaults.geoFilters.length, 0);
+  const view = groupGeoJsonLayers(source, config, bounds);
+  assert.equal(view.points.length, 2);
+  assert.equal(view.layers[0].data.features[0], layer.data.features[0]);
+  assert.deepEqual(view.layers[0].data.features[1].geometry.coordinates, [[60, 60]]);
+  assert.equal(view.layers[1], source[1]);
+  const all = parseClusters({ ...config, geoFilters: [{ ...filter, includePaths: true }] });
+  const mixed = groupGeoJsonLayers(source, all, bounds);
+  assert.equal(mixed.points.length, 4);
+  const markers = [point(0)];
+  assert.equal(clusterView(markers, { ...all, manual: true, groups: 1 }, 5, mixed.points)
+    .features[0].properties.style.clusterBadge.count, 5);
+  assert.equal(clusterView(markers, { ...all, shape: "heat", ids: [] }, 5, mixed.points)
+    .features.at(-1).properties.style.clusterBadge.heat.points.length, 4);
+  assert.equal(groupGeoJsonLayers(source, { ...config, enabled: false }, bounds).layers, source);
+  assert.deepEqual(source, original);
+});

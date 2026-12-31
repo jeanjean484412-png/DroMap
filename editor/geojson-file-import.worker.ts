@@ -221,7 +221,7 @@ function flattenFeature(value: unknown) {
 }
 
 async function parseFile(request: GeoJsonWorkerParseRequest) {
-  const { file, loadingBounds, limits } = request;
+  const { file, loadingBounds } = request;
   const reader = file.stream().getReader();
   const decoder = new TextDecoder();
   const features: DromapGeoJsonFeature[] = [];
@@ -229,7 +229,6 @@ async function parseFile(request: GeoJsonWorkerParseRequest) {
   let bytesRead = 0;
   let parsedFeatures = 0;
   let retainedCoordinates = 0;
-  let retainedSourceBytes = 0;
   let outsideWorkspaceFeatures = 0;
   let skippedGeometries = 0;
   let retainedWest = Number.POSITIVE_INFINITY;
@@ -273,24 +272,12 @@ async function parseFile(request: GeoJsonWorkerParseRequest) {
 
     const flattened = flattenFeature(parsed);
     skippedGeometries += flattened.skipped;
-    let retainedFromRawFeature = false;
 
     for (const item of flattened.result) {
       const inspected = inspectGeometry(item.geometry);
       if (!intersects(inspected.bounds, loadingBounds)) {
         outsideWorkspaceFeatures += 1;
         continue;
-      }
-
-      if (
-        features.length + 1 > limits.maxRetainedFeatures ||
-        retainedCoordinates + inspected.coordinateCount > limits.maxRetainedCoordinates ||
-        retainedSourceBytes + rawFeature.length > limits.maxRetainedSourceBytes
-      ) {
-        throw new GeoJsonWorkerError(
-          "retained-limit",
-          "Le GeoJSON reste trop dense dans la zone de travail. Réduis la zone avant l’import ; le fichier complet n’a pas été chargé afin de protéger ton ordinateur.",
-        );
       }
 
       features.push({
@@ -303,10 +290,8 @@ async function parseFile(request: GeoJsonWorkerParseRequest) {
       retainedEast = Math.max(retainedEast, inspected.bounds.east);
       retainedSouth = Math.min(retainedSouth, inspected.bounds.south);
       retainedNorth = Math.max(retainedNorth, inspected.bounds.north);
-      retainedFromRawFeature = true;
     }
 
-    if (retainedFromRawFeature) retainedSourceBytes += rawFeature.length;
   };
 
   const processBuffer = () => {
@@ -382,12 +367,6 @@ async function parseFile(request: GeoJsonWorkerParseRequest) {
           buffer = buffer.slice(objectStart);
           scanIndex -= objectStart;
           objectStart = 0;
-        }
-        if (buffer.length > limits.maxSingleFeatureBytes) {
-          throw new GeoJsonWorkerError(
-            "single-feature-limit",
-            "Une seule entité GeoJSON est trop volumineuse pour être traitée en sécurité dans le navigateur.",
-          );
         }
         return;
       }

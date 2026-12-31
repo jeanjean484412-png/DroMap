@@ -1,5 +1,6 @@
 "use client";
 
+import { useGroupedGeoJsonLayers } from "./marker-cluster-controls";
 import { heatImage } from "@/lib/dromap/cluster-heat";
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import { getDromapRuntimeFontFamily } from "@/lib/dromap/font-family";
@@ -944,9 +945,10 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
     mapLibreFallbackBasemap?.kind === "tile"
       ? mapLibreFallbackBasemap.tileUrl
       : undefined;
-  const rawGeoJsonLayers = useEditorGeoJsonLayersStore(
+  const sourceLayers = useEditorGeoJsonLayersStore(
     (state) => source ? source.geoJsonLayers ?? EMPTY_GEOJSON_LAYERS : state.geoJsonLayers,
   );
+  const { layers: rawGeoJsonLayers } = useGroupedGeoJsonLayers(sourceLayers, !!source);
   const renderableGeoJsonLayers = useMemo(
     () => getRenderableGeoJsonLayers(rawGeoJsonLayers),
     [rawGeoJsonLayers],
@@ -1133,7 +1135,7 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
           <Rectangle bounds={leafletBounds} interactive={false} pathOptions={{ color: "#0f766e", weight: 2, fill: false }} />
         </> : <ExportMapController bounds={leafletBounds} />}
         <FullGeoJsonLayersRenderer graphicScale={symbolScale}
-          source={source ? { layers: rawGeoJsonLayers, workspaceBounds } : undefined} />
+          source={{ layers: rawGeoJsonLayers, workspaceBounds }} />
         <ExportFeatureLayers
           features={features}
           workspaceBounds={workspaceBounds}

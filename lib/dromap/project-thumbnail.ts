@@ -1,5 +1,6 @@
 "use client";
 
+import { groupGeoJsonLayers } from "@/editor/geojson-clusters";
 import { clusterView } from "./marker-clusters";
 import {
   createDromapEditorProjectSnapshot,
@@ -87,11 +88,12 @@ export async function createDromapProjectThumbnailDataUrl(
       getGeoJsonLayerLoadedFeatureCount(layer, workspaceBounds) > 0,
   );
 
+  const grouped = groupGeoJsonLayers(renderableGeoJsonLayers, exportSettings.markerClusters, workspaceBounds);
   const { createCanvasExportPreviewDataUrl } = await import("@/editor/export-download");
   const previewDataUrl = await createCanvasExportPreviewDataUrl({
-    features: clusterView(renderableFeatures, exportSettings.markerClusters, snapshot.mapView?.zoom ?? 5).features,
+    features: clusterView(renderableFeatures, exportSettings.markerClusters, snapshot.mapView?.zoom ?? 5, grouped.points).features,
     layers,
-    geoJsonLayers: renderableGeoJsonLayers,
+    geoJsonLayers: grouped.layers,
     workspaceBounds,
     workspaceBasemapZoom: snapshot.workspaceBasemapZoom ?? null,
     workspaceBasemapBaseZoom: snapshot.workspaceBasemapBaseZoom ?? null,

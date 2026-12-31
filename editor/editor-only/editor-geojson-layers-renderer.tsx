@@ -1,5 +1,6 @@
 "use client";
 
+import { useGroupedGeoJsonLayers } from "../marker-cluster-controls";
 import { useCallback, useEffect, useRef } from "react";
 import L from "leaflet";
 import { useMap } from "react-leaflet";
@@ -393,7 +394,8 @@ function findGeoJsonFeatureAtPoint(
  */
 export function EditorGeoJsonLayersRenderer() {
   const map = useMap();
-  const layers = useEditorGeoJsonLayersStore((state) => state.geoJsonLayers);
+  const sourceLayers = useEditorGeoJsonLayersStore((state) => state.geoJsonLayers);
+  const { layers } = useGroupedGeoJsonLayers(sourceLayers);
   const settingsPreview = useEditorFeatureSettingsPreview((state) => state.geoJson);
   const workspaceBounds = useEditorWorkspaceStore((state) => state.workspaceBounds);
   const renderedEntriesRef = useRef<Map<string, EditorRenderedEntry>>(new Map());

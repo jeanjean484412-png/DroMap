@@ -1,7 +1,8 @@
 "use client";
 
 import { useClusterView } from "./marker-cluster-controls";
-import { parseClusters } from "@/lib/dromap/marker-clusters";
+import { GeoJsonImportChoices } from "./geojson-import-choices";
+import { includeImportedGeoJson, parseClusters } from "@/lib/dromap/marker-clusters";
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import dynamic from "next/dynamic";
 import { parseDromapProjectJson, type ImportedDromapProject } from "./project-file-import";
@@ -61,7 +62,6 @@ import { disposeExportPreviewLayers } from "./export-preview-disposal";
 import { ExportProgress } from "@/components/dromap-ui/export-progress";
 import {
   convertGeoJsonLayerToDromapFeatures,
-  GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD,
 } from "./geojson-layer-conversion";
 import { ColorPicker } from "./color-picker";
 import {
@@ -96,6 +96,7 @@ import { getFeatureIdsOutsideWorkspace } from "./workspace-feature-intersection"
 import {
   GeoJsonFileImportError,
   importGeoJsonFileAutomatically,
+  shouldOfferGroupedImport,
   type GeoJsonFileImportProgress,
   type GeoJsonFileImportSummary,
 } from "./geojson-file-import";
@@ -790,7 +791,7 @@ export function ExportSetupPanel() {
       layers,
       geoJsonLayers: options.includeHiddenLayers
         ? geoJsonLayers
-        : renderableGeoJsonLayers,
+        : getRenderableGeoJsonLayers(grouped.geoJsonLayers),
       customMarkers,
       workspaceBounds,
       workspaceBasemapZoom,
@@ -1263,7 +1264,7 @@ export function ExportSetupPanel() {
       setIsDownloadingGeoJson(true);
       setDownloadStatus(t("Préparation du GeoJSON..."));
 
-      downloadFeaturesAsGeoJson({ ...exportInput, features: renderableFeatures });
+      downloadFeaturesAsGeoJson({ ...exportInput, features: renderableFeatures, geoJsonLayers: renderableGeoJsonLayers });
 
       setDownloadStatus(t("GeoJSON téléchargé."));
     } catch (error) {
@@ -1423,11 +1424,15 @@ export function ExportSetupPanel() {
     }));
     const uniqueStrings = (values: string[]) => Array.from(new Set(values));
     const importedClusters = parseClusters(importedProject.markerClusters);
+    for (const filter of importedClusters.geoFilters) {
+      const index = importedProject.geoJsonLayers.findIndex(layer => layer.id === filter.layerId);
+      if (index >= 0) filter.layerId = importedGeoJsonLayers[index].id;
+    }
     if (importedClusters.ids) {
       importedClusters.ids = importedClusters.ids.map(id => featureIdMap.get(id) ?? id);
     }
     useEditorExportStore.setState({
-      markerClusters: features.length ? exportState.markerClusters : importedClusters,
+      markerClusters: features.length || geoJsonLayers.length ? exportState.markerClusters : importedClusters,
       insetMargin: Math.max(exportState.insetMargin, importedProject.insetMargin),
       mainMapPlacement: exportState.mainMapPlacement ?? importedProject.mainMapPlacement,
       legendPlacement: exportState.legendPlacement ?? importedProject.legendPlacement,
@@ -1559,29 +1564,30 @@ export function ExportSetupPanel() {
     }
   }
 
+  function cancelPendingGeoJsonImport() {
+    setPendingGeoJsonImport(null);
+    setPendingGeoJsonImportSummary(null);
+    setDownloadStatus(t("Import GeoJSON annulé."));
+  }
+
   function confirmPendingGeoJsonImport(
-    mode: "geojson" | "dromap",
+    mode: "geojson" | "grouped" | "dromap",
   ) {
     const importedLayer = pendingGeoJsonImport;
     if (!importedLayer) return;
 
-    if (
-      mode === "dromap" &&
-      importedLayer.featureCount >= GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD
-    ) {
-      setDownloadStatus(
-        t("Conversion bloquée pour protéger les performances : conserve ce fichier comme calque GeoJSON."),
-      );
-      return;
-    }
-
     clearSelectedFeatureId();
     setRenderPreviewUrl(null);
 
-    if (mode === "geojson") {
+    if (mode !== "dromap") {
       addGeoJsonLayer(importedLayer);
+      if (mode === "grouped") {
+        useEditorExportStore.setState(state => ({
+          markerClusters: includeImportedGeoJson(importedLayer.id, state.markerClusters),
+        }));
+      }
 
-      setDownloadStatus(
+      setDownloadStatus(mode === "grouped" ? t("Calque GeoJSON ajouté et regroupement activé.") :
         t("GeoJSON ajouté comme calque léger ({0}) : {1} entité{2}.",
           t(GEOJSON_PRECISION_IMPORT_OPTIONS.find((option) => option.value === importedLayer.precisionMode)?.label ?? "Originale"),
           importedLayer.featureCount.toLocaleString(locale), importedLayer.featureCount > 1 ? "s" : ""),
@@ -1787,7 +1793,7 @@ export function ExportSetupPanel() {
                       {t("Calque GeoJSON")}
                     </h3>
                     <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                      {t("Sélectionne un fichier, vérifie son volume, puis choisis entre un calque GeoJSON léger ou des objets DroMap modifiables individuellement.")}
+                      {t("Sélectionne un fichier, puis choisis comment afficher les éléments du calque GeoJSON.")}
                     </p>
 
                     <label className="mt-3 block text-xs font-semibold text-sky-900">
@@ -1895,7 +1901,7 @@ export function ExportSetupPanel() {
 
         {pendingProjectImport ? (
           <div className="absolute inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
-            <section role="dialog" aria-modal="true" aria-labelledby="dromap-project-import-title" className="dromap-dialog-surface w-full max-w-2xl border border-slate-200 bg-white">
+            <section role="dialog" aria-modal="true" aria-labelledby="dromap-project-import-title" className="dromap-dialog-surface max-h-[90dvh] w-full max-w-2xl overflow-y-auto border border-slate-200 bg-white">
               <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4">
                 <div>
                   <div className="text-xs font-black uppercase tracking-wide text-emerald-700">{t("Projet DroMap analysé")}</div>
@@ -1953,15 +1959,12 @@ export function ExportSetupPanel() {
                     {t("Comment veux-tu l’ajouter ?")}
                   </h3>
                   <p className="mt-1 text-sm leading-6 text-slate-600">
-                    {t("Le choix pourra être modifié plus tard depuis l’onglet Calques lorsque le calque provient d’un GeoJSON.")}
+                    {t("Tu pourras modifier le regroupement depuis la barre d’outils.")}
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setPendingGeoJsonImport(null);
-                    setPendingGeoJsonImportSummary(null);
-                  }}
+                  onClick={cancelPendingGeoJsonImport}
                   className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-950"
                   aria-label={t("Annuler l’import")}
                 >
@@ -2006,55 +2009,12 @@ export function ExportSetupPanel() {
                   </div>
                 ) : null}
 
-                <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => confirmPendingGeoJsonImport("geojson")}
-                    className="rounded-2xl border-2 border-sky-300 bg-sky-50 p-4 text-left transition hover:border-sky-500 hover:bg-sky-100"
-                  >
-                    <div className="text-sm font-black text-sky-950">
-                      {t("Conserver comme calque GeoJSON")}
-                    </div>
-                    <p className="mt-2 text-xs leading-5 text-sky-800">
-                      {t("Recommandé pour les fichiers volumineux. Les données restent regroupées, rapides, stylisables et exportables.")}
-                    </p>
-                    <span className="mt-3 inline-flex rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-black text-white">
-                      {t("Ajouter le calque léger")}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => confirmPendingGeoJsonImport("dromap")}
-                    disabled={
-                      pendingGeoJsonImport.featureCount >=
-                      GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD
-                    }
-                    className={[
-                      "rounded-2xl border-2 p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-65",
-                      pendingGeoJsonImport.featureCount >=
-                      GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD
-                        ? "border-amber-300 bg-amber-50 hover:border-amber-500 hover:bg-amber-100"
-                        : "border-teal-300 bg-teal-50 hover:border-teal-500 hover:bg-teal-100",
-                    ].join(" ")}
-                  >
-                    <div className="text-sm font-black text-slate-950">
-                      {t("Transformer en objets DroMap")}
-                    </div>
-                    <p className="mt-2 text-xs leading-5 text-slate-700">
-                      {t("Chaque entité devient modifiable individuellement. Ce mode est plus puissant, mais plus lourd.")}
-                    </p>
-                    {pendingGeoJsonImport.featureCount >=
-                    GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD ? (
-                      <div className="mt-2 rounded-lg bg-amber-100 px-2 py-1.5 text-[11px] font-bold text-amber-900">
-                        {t("Conversion désactivée : créer autant d’objets séparés risquerait de bloquer le navigateur.")}
-                      </div>
-                    ) : null}
-                    <span className="mt-3 inline-flex rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-black text-white">
-                      {t("Créer les objets")}
-                    </span>
-                  </button>
-                </div>
+                <GeoJsonImportChoices
+                  onCancel={cancelPendingGeoJsonImport}
+                  onImport={grouped => confirmPendingGeoJsonImport(grouped ? "grouped" : "geojson")}
+                  onConvert={shouldOfferGroupedImport(pendingGeoJsonImport) || pendingGeoJsonImportSummary?.automaticallyOptimized
+                    ? undefined : () => confirmPendingGeoJsonImport("dromap")}
+                />
               </div>
             </section>
           </div>

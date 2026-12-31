@@ -44,9 +44,11 @@ import {
   remapSavedGeoJsonLayerToMap,
   type DromapGeoJsonPrecisionMode,
 } from "@/stores/editor-geojson-layers";
+import { GeoJsonImportChoices } from "@/editor/geojson-import-choices";
 import {
   GeoJsonFileImportError,
   importGeoJsonFileAutomatically,
+  shouldOfferGroupedImport,
   type GeoJsonFileImportProgress,
 } from "@/editor/geojson-file-import";
 import {
@@ -1103,6 +1105,11 @@ function SetupContent({ projectId }: { projectId: string }) {
       ? project.setup.layerChoice.geoJsonLayer
       : null,
   );
+  const [pendingGeoJson, setPendingGeoJson] = useState<typeof geoJsonLayer>(null);
+  const [groupedLayerId, setGroupedLayerId] = useState(
+    project?.setup.layerChoice?.kind === "geojson" && project.setup.layerChoice.grouped
+      ? project.setup.layerChoice.geoJsonLayer.id : null,
+  );
   const [geoJsonPrecision, setGeoJsonPrecision] =
     useState<DromapGeoJsonPrecisionMode>("automatic");
   const [geoJsonError, setGeoJsonError] = useState<string | null>(null);
@@ -1367,7 +1374,9 @@ function SetupContent({ projectId }: { projectId: string }) {
           }
         }
       } else if (geoJsonLayer) {
-        setProjectLayerChoice(activeProject.id, { kind: "geojson", geoJsonLayer });
+        setProjectLayerChoice(activeProject.id, {
+          kind: "geojson", geoJsonLayer, grouped: groupedLayerId === geoJsonLayer.id,
+        });
       }
     }
   }
@@ -1436,7 +1445,9 @@ function SetupContent({ projectId }: { projectId: string }) {
           });
         }
       } else if (geoJsonLayer) {
-        setProjectLayerChoice(activeProject.id, { kind: "geojson", geoJsonLayer });
+        setProjectLayerChoice(activeProject.id, {
+          kind: "geojson", geoJsonLayer, grouped: groupedLayerId === geoJsonLayer.id,
+        });
       }
       completeSetupStep(activeProject.id, 4);
       completeProjectSetup(activeProject.id);
@@ -1481,6 +1492,16 @@ function SetupContent({ projectId }: { projectId: string }) {
     router.push(`/projects/${activeProject.id}/editor`);
   }
 
+  function selectGeoJsonLayer(layer: NonNullable<typeof geoJsonLayer>, grouped: boolean) {
+    setPendingGeoJson(null);
+    setGeoJsonLayer(layer);
+    setGroupedLayerId(grouped ? layer.id : null);
+    if (layer.precisionMode === "light") setGeoJsonPrecision("light");
+    setSelectedSavedLayerId("");
+    setSelectedSavedGeoJsonLayerId("");
+    setLayerChoiceKind("geojson");
+  }
+
   async function handleGeoJsonFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0] ?? null;
     event.currentTarget.value = "";
@@ -1498,15 +1519,12 @@ function SetupContent({ projectId }: { projectId: string }) {
         signal: abortController.signal,
         onProgress: setGeoJsonImportProgress,
       });
-      setGeoJsonLayer(result.layer);
-      if (result.summary.automaticallyOptimized) {
-        setGeoJsonPrecision("light");
+      if (shouldOfferGroupedImport(result.layer) || result.summary.automaticallyOptimized) {
+        setPendingGeoJson(result.layer);
+      } else {
+        selectGeoJsonLayer(result.layer, false);
       }
-      setSelectedSavedLayerId("");
-      setSelectedSavedGeoJsonLayerId("");
-      setLayerChoiceKind("geojson");
     } catch (error) {
-      setGeoJsonLayer(null);
       setGeoJsonError(
         error instanceof GeoJsonFileImportError && error.code === "cancelled"
           ? "Import GeoJSON annulé."
@@ -1743,6 +1761,7 @@ function SetupContent({ projectId }: { projectId: string }) {
                 {geoJsonLayer ? (
                   <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
                     {geoJsonLayer.name} · {geoJsonLayer.featureCount.toLocaleString(locale)} {t("entité")}{geoJsonLayer.featureCount > 1 ? "s" : ""}
+                    {groupedLayerId === geoJsonLayer.id && <> · {t("Regroupement activé")}</>}
                   </div>
                 ) : null}
                 {geoJsonError ? <div className="mt-3 text-xs text-red-700">{geoJsonError}</div> : null}
@@ -1818,6 +1837,21 @@ function SetupContent({ projectId }: { projectId: string }) {
         </footer>
       ) : null}
 
+      {pendingGeoJson && (
+        <div className="fixed inset-0 z-[2700] flex items-center justify-center bg-slate-950/50 p-4">
+          <section role="dialog" aria-modal="true" aria-label={t("Comment veux-tu l’ajouter ?")}
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+            <h2 className="text-lg font-bold">{t("Comment veux-tu l’ajouter ?")}</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              {pendingGeoJson.name} · {pendingGeoJson.featureCount.toLocaleString(locale)} {t("entités")}
+            </p>
+            <GeoJsonImportChoices
+              onCancel={() => setPendingGeoJson(null)}
+              onImport={grouped => selectGeoJsonLayer(pendingGeoJson, grouped)}
+            />
+          </section>
+        </div>
+      )}
       <SavedLayersLibraryModal
         isOpen={savedLayersLibraryOpen}
         zIndex={2600}

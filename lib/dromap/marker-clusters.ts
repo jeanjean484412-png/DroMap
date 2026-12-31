@@ -4,7 +4,16 @@ import type { DroMapFeature } from "./feature";
 
 export const clusterShapes = ["circle", "square", "diamond", "hexagon", "triangle", "heat"] as const;
 export type ClusterShape = typeof clusterShapes[number];
+export type GeoClusterFilter = {
+  layerId: string;
+  enabled: boolean;
+  includePaths: boolean;
+  attribute: string;
+  value: string;
+};
+
 export const clusterDefaults = {
+  geoFilters: [] as GeoClusterFilter[],
   enabled: false, manual: false, radius: 55, groups: 10,
   numbers: true, proportional: true, min: 26, max: 64,
   gradient: true, low: "#99f6e4", high: "#115e59",
@@ -13,15 +22,40 @@ export const clusterDefaults = {
 };
 export type ClusterSettings = typeof clusterDefaults;
 
+export function includeImportedGeoJson(layerId: string, previous?: ClusterSettings): ClusterSettings {
+  const settings = parseClusters(previous);
+  return {
+    ...settings,
+    enabled: true,
+    ids: settings.enabled ? settings.ids : [],
+    geoFilters: [
+      ...settings.geoFilters.filter(filter => filter.layerId !== layerId),
+      { layerId, enabled: true, includePaths: true, attribute: "", value: "" },
+    ],
+  };
+}
+
 export function parseClusters(value: unknown): ClusterSettings {
-  const result = { ...clusterDefaults };
+  const result: ClusterSettings = { ...clusterDefaults, geoFilters: [] };
   if (!value || typeof value !== "object") return result;
   const source = value as Record<string, unknown>;
+  if (Array.isArray(source.geoFilters)) {
+    for (const filter of source.geoFilters) {
+      if (!filter || typeof filter.layerId !== "string") continue;
+      result.geoFilters.push({
+        layerId: filter.layerId,
+        enabled: filter.enabled === true,
+        includePaths: filter.includePaths === true,
+        attribute: typeof filter.attribute === "string" ? filter.attribute : "",
+        value: typeof filter.value === "string" ? filter.value : "",
+      });
+    }
+  }
   if (Array.isArray(source.ids)) result.ids = source.ids.filter((id): id is string => typeof id === "string");
   result.shape = clusterShapes.find(shape => shape === source.shape) ?? (source.square ? "square" : "circle");
   const limits = { radius: [10, 200], groups: [1, 200], min: [12, 150], max: [12, 150], opacity: [0, 100], width: [0, 6] };
   for (const key of Object.keys(result) as (keyof ClusterSettings)[]) {
-    if (key === "shape" || key === "ids") continue;
+    if (key === "shape" || key === "ids" || key === "geoFilters") continue;
     const v = source[key];
     if (typeof v !== typeof result[key]) continue;
     if (typeof v === "number" && Number.isFinite(v)) {
@@ -35,7 +69,8 @@ export function parseClusters(value: unknown): ClusterSettings {
   return result;
 }
 
-type Point = DroMapFeature & { geometry: { type: "Point"; coordinates: [number, number] } };
+export type ClusterPoint = DroMapFeature & { geometry: { type: "Point"; coordinates: [number, number] } };
+type Point = ClusterPoint;
 function clusterPoint(f: DroMapFeature): Point | null {
   if (f.properties.style?.opacity === 0) return null;
   const anchor = getFeatureMapLabelAnchor(f);
@@ -126,31 +161,31 @@ function proximity(points: Point[], radius: number, zoom: number) {
 }
 
 export type ClusterBadge = { count: number; numbers: boolean; shape: ClusterShape; heat?: HeatField; objects: boolean; outline: string; width: number; ink: string; bucket: number };
-const cache = new WeakMap<DroMapFeature[], { key: string; bins: Point[][] }>();
-export function clusterView(features: DroMapFeature[], settings: ClusterSettings | undefined, zoom: number) {
+const cache = new WeakMap<DroMapFeature[], { key: string; bins: Point[][]; extra?: Point[] }>();
+export function clusterView(features: DroMapFeature[], settings: ClusterSettings | undefined, zoom: number, extra?: Point[]) {
   const members = new Map<string, Point[]>();
   if (!settings?.enabled) return { features, members };
   const s = parseClusters(settings);
   const heat = s.shape === "heat";
   const key = JSON.stringify([s.ids, heat ? "heat" : s.manual ? "k" + s.groups : zoom + "/" + s.radius]);
   let cached = cache.get(features);
-  if (cached?.key !== key) {
+  if (cached?.key !== key || cached.extra !== extra) {
     const selected = s.ids && new Set(s.ids);
-    const points: Point[] = [];
+    const points: Point[] = extra ? extra.slice() : [];
     for (const f of features) {
       if (selected ? !selected.has(f.id) : f.properties.type !== "marker") continue;
       const point = clusterPoint(f);
       if (point) points.push(point);
     }
     if (!points.length) return { features, members };
-    cached = { key, bins: heat ? [points] : s.manual ? spherical(points, s.groups) : proximity(points, s.radius, zoom) };
+    cached = { key, extra, bins: heat ? [points] : s.manual ? spherical(points, s.groups) : proximity(points, s.radius, zoom) };
     cache.set(features, cached);
   }
   const bins = cached.bins;
   let min = Infinity, max = 0;
   for (const b of bins) { min = Math.min(min, b.length); max = Math.max(max, b.length); }
   const included = new Set<string>();
-  let objects = false;
+  let objects = !!extra?.length;
   for (const bin of bins) for (const point of bin) {
     included.add(point.id);
     if (point.properties.type !== "marker") objects = true;

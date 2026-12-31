@@ -1,12 +1,16 @@
 "use client";
 
+import { groupGeoJsonLayers, groupGeoJsonLayer, geoAttribute } from "./geojson-clusters";
+import { getGeoJsonLayerLoadedDisplayData, getRenderableGeoJsonLayers, useEditorGeoJsonLayersStore, type DromapGeoJsonLayer } from "@/stores/editor-geojson-layers";
+import type { GeoClusterFilter } from "@/lib/dromap/marker-clusters";
 import { ColorPicker } from "./color-picker";
 import { getFeatureMapLabelAnchor } from "./feature-map-labels";
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import { clusterDefaults, clusterView, clusterShapes, type ClusterSettings } from "@/lib/dromap/marker-clusters";
 import type { DroMapFeature } from "@/lib/dromap/feature";
+import { useDromapProductStore } from "@/stores/dromap-product";
 import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import { isDromapFeatureLoadedInWorkspace } from "@/lib/dromap/workspace-object-loading";
@@ -16,16 +20,95 @@ import { useEditorMapViewStore } from "@/stores/editor-map-view";
 import { useEditorMapScopeStore } from "@/stores/editor-map-scope";
 import { useEditorSelectionStore } from "@/stores/editor-selection";
 
+export function useGroupedGeoJsonLayers(layers: DromapGeoJsonLayer[], ignore = false) {
+  const inset = useEditorMapScopeStore(s => s.activeId);
+  const settings = useEditorExportStore(s => ignore || inset || !s.markerClusters?.enabled ? undefined : s.markerClusters);
+  const bounds = useEditorWorkspaceStore(s => s.workspaceBounds);
+  return useMemo(() => groupGeoJsonLayers(layers, settings, bounds), [layers, settings, bounds]);
+}
+
 export function useClusterView(features: DroMapFeature[]) {
+  const layers = useEditorGeoJsonLayersStore(s => s.geoJsonLayers);
+  const geo = useGroupedGeoJsonLayers(layers);
   const inset = useEditorMapScopeStore(s => s.activeId);
   const settings = useEditorExportStore(s => inset ? undefined : s.markerClusters);
   const zoom = useEditorMapViewStore(s => settings?.enabled ? s.currentView?.zoom : undefined);
-  return useMemo(() => clusterView(features, settings, zoom ?? 5), [features, settings, zoom]);
+  return useMemo(() => ({
+    ...clusterView(features, settings, zoom ?? 5, geo.points),
+    geoJsonLayers: geo.layers,
+  }), [features, settings, zoom, geo]);
+}
+
+function GeoLayerChoice({ layer, filter, onChange }: {
+  layer: DromapGeoJsonLayer;
+  filter: GeoClusterFilter;
+  onChange: (filter: GeoClusterFilter) => void;
+}) {
+  const { t } = useLanguage();
+  const bounds = useEditorWorkspaceStore(state => state.workspaceBounds);
+  const valuesId = useId();
+  const features = getGeoJsonLayerLoadedDisplayData(layer, bounds).features;
+  const attributes = useMemo(() => {
+    if (!filter.enabled) return [];
+    const keys = new Set<string>();
+    for (const feature of features) {
+      for (const [key, value] of Object.entries(feature.properties)) {
+        if (geoAttribute(value) !== undefined) keys.add(key);
+      }
+    }
+    return [...keys].sort();
+  }, [features, filter.enabled]);
+  const values = useMemo(() => {
+    const suggestions = new Set<string>();
+    if (filter.attribute) for (const feature of features) {
+      const value = geoAttribute(feature.properties[filter.attribute]);
+      if (value !== undefined) suggestions.add(value);
+      if (suggestions.size === 200) break;
+    }
+    return [...suggestions].sort();
+  }, [features, filter.attribute]);
+  const total = filter.enabled ? groupGeoJsonLayer(layer, filter, bounds).points.length : 0;
+  const count = total === 1 ? t("1 retenu") : t("{0} retenus", total);
+  const hasPaths = useMemo(() => features.some(f =>
+    f.geometry.type !== "Point" && f.geometry.type !== "MultiPoint"), [features]);
+  return <div className="space-y-2 py-2">
+    <label className="flex items-center gap-2 font-semibold">
+      <input type="checkbox" checked={filter.enabled}
+        onChange={event => onChange({ ...filter, enabled: event.target.checked })} />
+      <span className="min-w-0 flex-1 truncate" title={layer.name}>{layer.name}</span>
+      <span>{filter.enabled ? count : features.length}</span>
+    </label>
+    {filter.enabled && <>
+      {hasPaths && <label className="flex items-center gap-2">
+        <input type="checkbox" checked={filter.includePaths}
+          onChange={event => onChange({ ...filter, includePaths: event.target.checked })} />
+        {t("Inclure les lignes et les zones à leur point d’étiquette")}
+      </label>}
+      {attributes.length > 0 && <div className="grid grid-cols-2 gap-2">
+        <select className="min-w-0 rounded-lg border p-2" aria-label={t("Attribut")}
+          value={filter.attribute} onChange={event => onChange({
+            ...filter, attribute: event.target.value, value: "",
+          })}>
+          <option value="">{t("Tous les éléments")}</option>
+          {attributes.map(key => <option key={key} value={key}>{key}</option>)}
+        </select>
+        {filter.attribute && <>
+          <input className="min-w-0 rounded-lg border p-2" list={valuesId}
+            aria-label={t("Valeur exacte")} placeholder={t("Valeur exacte")} value={filter.value}
+            onChange={event => onChange({ ...filter, value: event.target.value })} />
+          <datalist id={valuesId}>{values.map(value => <option key={value} value={value} />)}</datalist>
+        </>}
+      </div>}
+    </>}
+  </div>;
 }
 
 export function MarkerClusterControls({ onOpen }: { onOpen: () => void }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
+  const projectId = useDromapProductStore(state => state.activeProjectId);
+  const suggestionKey = "dromap:grouping-suggestion:" + (projectId ?? "local");
+  const [suggestion, setSuggestion] = useState(false);
   const inset = useEditorMapScopeStore(s => s.activeId);
   const features = useEditorFeaturesStore(s => s.features);
   const layers = useEditorLayersStore(s => s.layers);
@@ -44,8 +127,42 @@ export function MarkerClusterControls({ onOpen }: { onOpen: () => void }) {
     return list;
   }, [features, layers, workspaceBounds, inset, open]);
   const s = useEditorExportStore(state => state.markerClusters ?? clusterDefaults);
-  if (inset || (visible.length < 50 && selection.length < 2 && !s.enabled && !open)) return null;
-  const title = visible.some(f => f.properties.type !== "marker") ? t("Regrouper les objets") : t("Regrouper les marqueurs");
+  const sourceLayers = useEditorGeoJsonLayersStore(state => state.geoJsonLayers);
+  const geoLayers = useMemo(() => getRenderableGeoJsonLayers(sourceLayers)
+    .filter(layer => getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds).features.length > 0),
+    [sourceLayers, workspaceBounds]);
+  const count = visible.length + geoLayers.reduce((sum, layer) =>
+    sum + getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds).features.length, 0);
+  const eligible = count >= 50 && !open && !s.enabled && !inset;
+  useEffect(() => {
+    if (!eligible) return;
+    try {
+      if (sessionStorage.getItem(suggestionKey)) return;
+    } catch {
+      // Storage may be unavailable in private browsing.
+    }
+    const timer = window.setTimeout(() => setSuggestion(true), 600);
+    return () => window.clearTimeout(timer);
+  }, [eligible, suggestionKey]);
+
+  function dismissSuggestion() {
+    setSuggestion(false);
+    try {
+      sessionStorage.setItem(suggestionKey, "seen");
+    } catch {
+      // The local state still dismisses the prompt.
+    }
+  }
+
+  function openSettings() {
+    dismissSuggestion();
+    if (!s.enabled && selection.length >= 2 && s.ids === null) change({ ids: [...selection] });
+    onOpen();
+    setOpen(true);
+  }
+
+  if (inset || (count < 50 && !geoLayers.length && selection.length < 2 && !s.enabled && !open)) return null;
+  const title = geoLayers.length || visible.some(f => f.properties.type !== "marker") ? t("Regrouper les objets") : t("Regrouper les marqueurs");
   const labels = { marker: t("Marqueurs"), line: t("Traits"), zone: t("Zones"), text: t("Textes") };
   const shapes = {
     circle: t("Cercle"), square: t("Carré"), diamond: t("Losange"), hexagon: t("Hexagone"),
@@ -89,19 +206,25 @@ export function MarkerClusterControls({ onOpen }: { onOpen: () => void }) {
     </div>;
   }
   return <>
-    <button type="button" aria-expanded={open} aria-pressed={s.enabled} className={"rounded-xl p-2 text-[10px] font-bold leading-tight " + (s.enabled ? "bg-teal-700 text-white" : "bg-slate-100 hover:bg-teal-50")} onClick={() => {
-      if (!open) {
-        if (!s.enabled && selection.length >= 2 && s.ids === null) change({ ids: [...selection] });
-        onOpen();
-      }
-      setOpen(!open);
-    }}>{title}</button>
+    <button type="button" aria-expanded={open} aria-pressed={s.enabled} className={"rounded-xl p-2 text-[10px] font-bold leading-tight " + (s.enabled ? "bg-teal-700 text-white" : "bg-slate-100 hover:bg-teal-50")} onClick={() => open ? setOpen(false) : openSettings()}>{title}</button>
+    {eligible && suggestion && createPortal(
+      <aside className="fixed left-28 top-20 z-[9400] w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-teal-200 bg-white p-4 text-sm text-slate-800 shadow-xl max-sm:left-4">
+        <p role="status">{t("Souhaitez-vous regrouper les objets proches ?")}</p>
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-xs font-semibold">
+          <button type="button" className="rounded-lg px-2 py-2 text-slate-600 hover:bg-slate-100" onClick={dismissSuggestion}>
+            {t("Plus tard")}
+          </button>
+          <button type="button" className="rounded-lg bg-teal-700 px-3 py-2 text-white hover:bg-teal-800" onClick={openSettings}>
+            {t("Configurer le regroupement")}
+          </button>
+        </div>
+      </aside>, document.body)}
     {open && createPortal(<section role="dialog" aria-label={title} className="fixed top-20 left-28 z-[9500] max-h-[calc(100dvh-6rem)] w-80 max-w-[calc(100vw-2rem)] space-y-3 overflow-auto rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-800 shadow-xl accent-teal-700 max-sm:left-4" onKeyDown={e => {
       if (e.key === "Escape" && !e.currentTarget.querySelector('button[aria-expanded="true"]') &&
         (e.target as Element).closest("[role=dialog]") === e.currentTarget) setOpen(false)
     }}>
       <div className="flex justify-between font-bold">{toggle("enabled", title)}<button type="button" aria-label={t("Fermer")} onClick={() => setOpen(false)}>✕</button></div>
-      <details className="rounded-xl border border-teal-200 bg-teal-50 p-2">
+      {visible.length > 0 && <details className="rounded-xl border border-teal-200 bg-teal-50 p-2">
         <summary className="cursor-pointer font-semibold text-teal-900">{t("Objets à regrouper")} · {visible.filter(f => chosen.has(f.id)).length}/{visible.length}</summary>
         <div className="mt-2 flex flex-wrap gap-1">
           <button type="button" className={action} onClick={() => change({ ids: null })}>{t("Tous les marqueurs")}</button>
@@ -128,7 +251,19 @@ export function MarkerClusterControls({ onOpen }: { onOpen: () => void }) {
           })}
           {filtered.length > limit && <button type="button" className={action} onClick={() => setLimit(limit + 60)}>{t("Afficher plus")}</button>}
         </div>
-      </details>
+      </details>}
+      {geoLayers.length > 0 && <details open className="rounded-xl border border-teal-200 bg-teal-50 p-2">
+        <summary className="cursor-pointer font-semibold text-teal-900">{t("Calques GeoJSON")}</summary>
+        <div className="max-h-56 divide-y divide-teal-100 overflow-auto">
+          {geoLayers.map(layer => <GeoLayerChoice key={layer.id} layer={layer}
+            filter={s.geoFilters?.find(filter => filter.layerId === layer.id) ?? {
+              layerId: layer.id, enabled: false, includePaths: false, attribute: "", value: "",
+            }}
+            onChange={filter => change({ geoFilters: [
+              ...(s.geoFilters ?? []).filter(item => item.layerId !== layer.id), filter,
+            ] })} />)}
+        </div>
+      </details>}
       <label className="block font-semibold">{t("Représentation")}
         <select className={select} value={s.shape} onChange={e => change({ shape: e.target.value as ClusterSettings["shape"] })}>
           {clusterShapes.map(shape => <option key={shape} value={shape}>{shapes[shape]}</option>)}

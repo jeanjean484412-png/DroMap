@@ -1,5 +1,6 @@
 "use client";
 
+import { GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD } from "./geojson-layer-conversion";
 import { getWorkspaceObjectLoadingBounds } from "@/lib/dromap/workspace-object-loading";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import {
@@ -17,12 +18,9 @@ export const GEOJSON_PROGRESSIVE_IMPORT_THRESHOLD_BYTES = 4 * 1024 * 1024;
 export const GEOJSON_AUTOMATIC_LIGHT_THRESHOLD_BYTES = 25 * 1024 * 1024;
 export const GEOJSON_SERVER_PROCESSING_CANDIDATE_BYTES = 100 * 1024 * 1024;
 
-const DEFAULT_WORKER_LIMITS = {
-  maxRetainedFeatures: 25_000,
-  maxRetainedCoordinates: 750_000,
-  maxRetainedSourceBytes: 48 * 1024 * 1024,
-  maxSingleFeatureBytes: 16 * 1024 * 1024,
-};
+export function shouldOfferGroupedImport(layer: DromapGeoJsonLayer) {
+  return layer.featureCount >= GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD || layer.coordinateCount >= 750_000;
+}
 
 export type GeoJsonFileImportProgress = {
   percent: number;
@@ -49,7 +47,7 @@ export type GeoJsonFileImportResult = {
 
 export class GeoJsonFileImportError extends Error {
   constructor(
-    readonly code: GeoJsonWorkerErrorCode | "workspace-required" | "cancelled",
+    readonly code: GeoJsonWorkerErrorCode | "cancelled",
     message: string,
   ) {
     super(message);
@@ -97,13 +95,6 @@ export async function importGeoJsonFileAutomatically(
   }
 
   const loadingBounds = getWorkspaceObjectLoadingBounds(options.workspaceBounds);
-  if (automaticallyOptimized && !loadingBounds) {
-    throw new GeoJsonFileImportError(
-      "workspace-required",
-      "Ce GeoJSON est très volumineux. Définis d’abord une zone de travail : DroMap pourra alors le lire progressivement sans charger toute la France en mémoire.",
-    );
-  }
-
   return new Promise<GeoJsonFileImportResult>((resolve, reject) => {
     const worker = new Worker(new URL("./geojson-file-import.worker.ts", import.meta.url), {
       type: "module",
@@ -200,7 +191,6 @@ export async function importGeoJsonFileAutomatically(
       file,
       loadingBounds,
       precisionMode: effectivePrecision,
-      limits: DEFAULT_WORKER_LIMITS,
     });
   });
 }

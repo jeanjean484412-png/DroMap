@@ -1,5 +1,6 @@
 "use client";
 
+import { groupGeoJsonLayers } from "@/editor/geojson-clusters";
 import { clusterView } from "@/lib/dromap/marker-clusters";
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useMemo, useState } from "react";
@@ -65,16 +66,18 @@ export function createDashboardExportInput(
         (layer) => getGeoJsonLayerLoadedFeatureCount(layer, workspaceBounds) > 0,
       );
 
+  const grouped = groupGeoJsonLayers(visibleGeoJsonLayers,
+    options.raw || options.includeHiddenLayers ? undefined : settings?.markerClusters, workspaceBounds);
   return {
     markerClusters: settings?.markerClusters,
     features: options.raw || options.includeHiddenLayers ? features :
-      clusterView(features, settings?.markerClusters, snapshot.mapView?.zoom ?? 5).features,
+      clusterView(features, settings?.markerClusters, snapshot.mapView?.zoom ?? 5, grouped.points).features,
     mapInsets: normalizeMapInsets(settings?.mapInsets),
     insetMargin: normalizeInsetMargin(settings?.insetMargin),
     mainMapPlacement: normalizeMainMapPlacement(settings?.mainMapPlacement),
     legendPlacement: normalizeMainMapPlacement(settings?.legendPlacement),
     layers,
-    geoJsonLayers: visibleGeoJsonLayers,
+    geoJsonLayers: grouped.layers,
     customMarkers: snapshot.customMarkers ?? [],
     workspaceBounds,
     workspaceBasemapZoom:

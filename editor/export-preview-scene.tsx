@@ -48,6 +48,7 @@ import {
   getRenderableGeoJsonLayers,
   useEditorGeoJsonLayersStore,
 } from "@/stores/editor-geojson-layers";
+import { useGroupedGeoJsonLayers } from "./marker-cluster-controls";
 import { EXPORT_CAPTURE_ELEMENT_ID } from "./export-download";
 import {
   EXPORT_LAYOUT_GAP,
@@ -3455,9 +3456,10 @@ export const ExportPreviewScene = memo(function ExportPreviewScene({
     Math.max(rawBasemapDetailZoomValue, minPreviewBasemapDetailZoom),
     maxPreviewBasemapDetailZoom,
   );
-  const rawGeoJsonLayers = useEditorGeoJsonLayersStore(
+  const sourceGeoJsonLayers = useEditorGeoJsonLayersStore(
     (state) => state.geoJsonLayers,
   );
+  const { layers: rawGeoJsonLayers } = useGroupedGeoJsonLayers(sourceGeoJsonLayers);
   const geoJsonLayers = useMemo(
     () => getRenderableGeoJsonLayers(rawGeoJsonLayers),
     [rawGeoJsonLayers],

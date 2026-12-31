@@ -5,19 +5,11 @@ import type {
   DromapGeoJsonPrecisionMode,
 } from "@/stores/editor-geojson-layers";
 
-export type GeoJsonWorkerLimits = {
-  maxRetainedFeatures: number;
-  maxRetainedCoordinates: number;
-  maxRetainedSourceBytes: number;
-  maxSingleFeatureBytes: number;
-};
-
 export type GeoJsonWorkerParseRequest = {
   type: "parse";
   file: File;
   loadingBounds: DromapLoadingBounds | null;
   precisionMode: DromapGeoJsonPrecisionMode;
-  limits: GeoJsonWorkerLimits;
 };
 
 export type GeoJsonWorkerProgressMessage = {
@@ -41,8 +33,6 @@ export type GeoJsonWorkerCompleteMessage = {
 
 export type GeoJsonWorkerErrorCode =
   | "invalid-geojson"
-  | "retained-limit"
-  | "single-feature-limit"
   | "read-error";
 
 export type GeoJsonWorkerErrorMessage = {

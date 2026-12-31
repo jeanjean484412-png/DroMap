@@ -1,5 +1,6 @@
 "use client";
 
+import { includeImportedGeoJson } from "@/lib/dromap/marker-clusters";
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -126,6 +127,9 @@ function createSnapshotFromSetup(project: DromapProject): DromapEditorProjectSna
     snapshot.layers = [];
     snapshot.activeLayerId = "";
     snapshot.geoJsonLayers = [cloneValue(choice.geoJsonLayer)];
+    if (choice.grouped && snapshot.exportSettings) {
+      snapshot.exportSettings.markerClusters = includeImportedGeoJson(choice.geoJsonLayer.id);
+    }
     return snapshot;
   }
 
