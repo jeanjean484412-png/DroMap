@@ -1,5 +1,8 @@
 "use client";
 
+import { heatImage } from "@/lib/dromap/cluster-heat";
+import { useClusterView } from "./marker-cluster-controls";
+import { useLanguage } from "@/components/dromap-product/language-provider";
 import { getDromapRuntimeFontFamily } from "@/lib/dromap/font-family";
 
 import { useEffect, useMemo, useRef } from "react";
@@ -1067,9 +1070,56 @@ export function FeaturesStoreRenderer() {
   const selectedFeatureId = useEditorSelectionStore(
     (state) => state.selectedFeatureId,
   );
+  const { t } = useLanguage();
+  const visible = useMemo(() => getRenderableFeaturesForLayers(features, layers, { workspaceBounds }),
+    [features, layers, workspaceBounds]);
+  const view = useClusterView(visible);
   const sourceFeaturesByDrawOrder = useMemo(() => getFeaturesByDrawOrder(
-    getRenderableFeaturesForLayers(features, layers, { workspaceBounds }),
-  ), [features, layers, workspaceBounds]);
+    view.members.size ? view.features.filter(f => !view.members.has(f.id)) : visible,
+  ), [view, visible]);
+
+  useEffect(() => {
+    if (!view.members.size) return;
+    const group = L.layerGroup().addTo(map);
+    const paneName = "dromap-grouped-objects";
+    const pane = placeFeaturePane(map, paneName, false);
+    pane.style.zIndex = String(DROMAP_FEATURE_PANE_MAX_Z_INDEX + 1);
+    pane.style.pointerEvents = "none";
+    for (const f of view.features) {
+      const members = view.members.get(f.id);
+      if (!members || f.geometry.type !== "Point") continue;
+      const [lng, lat] = f.geometry.coordinates;
+      const badge = f.properties.style.clusterBadge;
+      if (badge?.heat) {
+        const image = heatImage(badge.heat);
+        group.addLayer(L.imageOverlay(image.canvas.toDataURL(), [
+          [image.south, image.west], [image.north, image.east],
+        ], { pane: paneName, opacity: f.properties.style.opacity, interactive: false, pmIgnore: true }));
+        continue;
+      }
+      const title = badge?.objects
+        ? members.length === 1 ? t("1 objet") : t("{0} objets", members.length)
+        : members.length === 1 ? t("1 marqueur") : t("{0} marqueurs", members.length);
+      const marker = L.marker([lat,lng], {
+        pane: paneName, icon: createMarkerLeafletIcon(f,L), title, pmIgnore: true, bubblingMouseEvents: false,
+      }).addTo(group);
+      marker.bindPopup(() => {
+        const list = document.createElement("div");
+        list.style.cssText = "max-height:220px;overflow:auto;min-width:170px";
+        const heading = document.createElement("strong");
+        heading.textContent = title;
+        list.append(heading);
+        for (const member of members) {
+          const row = document.createElement("div");
+          const [x,y] = member.geometry.coordinates;
+          row.textContent = (member.properties.label || member.id) + " · " + y.toFixed(5) + ", " + x.toFixed(5);
+          list.append(row);
+        }
+        return list;
+      });
+    }
+    return () => { group.remove(); };
+  }, [map, view, t]);
   const sourceFeaturesById = useMemo(() => new Map(
     features.map((feature) => [feature.id, feature]),
   ), [features]);

@@ -132,6 +132,7 @@ type EditorExportState = {
   legendFeatureOrder: string[];
   legendGroupOrder: string[];
   legendSectionOrder: string[];
+  markerClusters: import("@/lib/dromap/marker-clusters").ClusterSettings | undefined;
   legendGroupLabels: Record<string, string>;
   legendGroupSections: Record<string, string>;
   advancedLegendEditorRequestId: number;
@@ -354,6 +355,7 @@ export const useEditorExportStore = create<EditorExportState>(
     legendFeatureOrder: [],
     legendGroupOrder: [],
     legendSectionOrder: [],
+    markerClusters: undefined,
     legendGroupLabels: {},
     legendGroupSections: {},
     advancedLegendEditorRequestId: 0,
@@ -934,6 +936,7 @@ export const useEditorExportStore = create<EditorExportState>(
         legendFeatureOrder: [],
         legendGroupOrder: [],
         legendSectionOrder: [],
+        markerClusters: undefined,
         legendGroupLabels: {},
         legendGroupSections: {},
       });

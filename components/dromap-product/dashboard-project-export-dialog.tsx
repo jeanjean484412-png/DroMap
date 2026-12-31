@@ -1,5 +1,6 @@
 "use client";
 
+import { clusterView } from "@/lib/dromap/marker-clusters";
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import { useEffect, useMemo, useState } from "react";
 
@@ -41,6 +42,7 @@ import { resolveDromapPreferences, type DromapCreditsPlacement, type DromapScale
 export function createDashboardExportInput(
   project: DromapProject,
   options: {
+    raw?: boolean;
     includeHiddenLayers?: boolean;
     scaleUnits?: DromapScaleUnitsPreference;
     creditsPlacement?: DromapCreditsPlacement;
@@ -64,7 +66,9 @@ export function createDashboardExportInput(
       );
 
   return {
-    features,
+    markerClusters: settings?.markerClusters,
+    features: options.raw || options.includeHiddenLayers ? features :
+      clusterView(features, settings?.markerClusters, snapshot.mapView?.zoom ?? 5).features,
     mapInsets: normalizeMapInsets(settings?.mapInsets),
     insetMargin: normalizeInsetMargin(settings?.insetMargin),
     mainMapPlacement: normalizeMainMapPlacement(settings?.mainMapPlacement),
@@ -387,6 +391,7 @@ export function DashboardProjectExportDialog({
     try {
       const project = await getLoadedProject();
       const input = createDashboardExportInput(project, {
+        raw: true,
         includeHiddenLayers: format === "project",
         scaleUnits: resolvedPreferences.scaleUnits,
         creditsPlacement: resolvedPreferences.creditsPlacement,

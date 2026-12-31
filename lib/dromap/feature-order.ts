@@ -58,6 +58,9 @@ export function getFeaturesByDrawOrder(features: DroMapFeature[]) {
   return features
     .map((feature, index) => ({ feature, index }))
     .sort((a, b) => {
+      // Clusters are overlays across all source layers, including explicitly raised zones.
+      const overlay = Number(!!a.feature.properties.style?.clusterBadge) - Number(!!b.feature.properties.style?.clusterBadge);
+      if (overlay) return overlay;
       const layerOrderDiff =
         getFeatureLayerRenderOrder(a.feature) -
         getFeatureLayerRenderOrder(b.feature);

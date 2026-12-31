@@ -188,6 +188,13 @@ function getFallbackLegendLabel(feature: DroMapFeature) {
 }
 
 export function getLegendFeatureLabel(feature: DroMapFeature, t?: LegendTranslator) {
+  const badge = feature.properties.style?.clusterBadge;
+  if (badge) {
+    if (badge.heat) return t?.("Densité relative") ?? "Densité relative";
+    const label = badge.objects ? (badge.count === 1 ? "1 objet" : "{0} objets") :
+      badge.count === 1 ? "1 marqueur" : "{0} marqueurs";
+    return t ? t(label, badge.count) : label.replace("{0}", String(badge.count));
+  }
   const legendLabel = feature.properties?.legendLabel;
 
   if (typeof legendLabel === "string" && legendLabel.trim().length > 0) {
@@ -347,6 +354,8 @@ function getStyleKey(feature: DroMapFeature) {
 }
 
 export function getLegendDedupeKey(feature: DroMapFeature) {
+  const badge = feature.properties.style?.clusterBadge;
+  if (badge) return badge.heat ? "cluster:heat" : "cluster:" + badge.bucket;
   if (feature.properties.compositionLegend) {
     return stableStringify({ compositionMarker: feature.properties.compositionLegend.markerId });
   }
@@ -1280,6 +1289,19 @@ export function getLegendEntries(
   }
 
   for (const entry of entries) {
+    const badge = entry.representativeFeature.properties.style?.clusterBadge;
+    if (badge && !Object.hasOwn(options.legendGroupLabels ?? {}, entry.dedupeKey)) {
+      let lo = badge.count, hi = badge.count;
+      for (const member of entry.features) {
+        const n = member.properties.style.clusterBadge?.count ?? badge.count;
+        lo = Math.min(lo, n);
+        hi = Math.max(hi, n);
+      }
+      if (lo !== hi) {
+        const label = badge.objects ? "{0} à {1} objets" : "{0} à {1} marqueurs";
+        entry.label = options.t?.(label, lo, hi) ?? label.replace("{0}",String(lo)).replace("{1}",String(hi));
+      }
+    }
     if (entry.representativeFeature.properties.compositionLegend) {
       entry.count = new Set(entry.features.map((feature) => feature.properties.compositionLegend?.placementId)).size;
     }

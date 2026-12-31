@@ -1,5 +1,6 @@
 "use client";
 
+import { heatImage } from "@/lib/dromap/cluster-heat";
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import { getDromapRuntimeFontFamily } from "@/lib/dromap/font-family";
 
@@ -728,6 +729,14 @@ function ExportFeatureLayers({
         featureVisualScale,
       }: (typeof preparedFeatures)[number], drawIndex: number) {
         const paneName = ensureExportFeaturePane(map, feature, drawIndex);
+        const badge = feature.properties.style.clusterBadge;
+        if (badge?.heat) {
+          const image = heatImage(badge.heat);
+          group.addLayer(L.imageOverlay(image.canvas.toDataURL(), [
+            [image.south, image.west], [image.north, image.east],
+          ], { pane: paneName, opacity: feature.properties.style.opacity, interactive: false, pmIgnore: true }));
+          return;
+        }
         const layer = createLeafletLayerFromFeature(
           previewFeature,
           map,

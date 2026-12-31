@@ -779,7 +779,7 @@ function LegendSymbol({
     return (
       <span
         className="inline-flex items-center justify-center leading-none"
-        style={{ width: displaySize, height: displaySize }}
+        style={{ width: feature.properties.style.clusterBadge?.heat ? displaySize * 4 : displaySize, height: displaySize }}
         dangerouslySetInnerHTML={{
           __html: getMarkerSymbolHtml(feature, { size: displaySize, legendArtwork: true }),
         }}

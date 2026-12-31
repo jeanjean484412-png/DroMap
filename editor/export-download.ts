@@ -1,4 +1,5 @@
 "use client";
+import { heatImage } from "@/lib/dromap/cluster-heat";
 import { cloneJsonValue, isRecord, getRecordValue, parseWorkspaceBounds, parseCoordinatePosition, parseLineCoordinates, parseDromapMarkerSymbol } from "./project-file-import";
 import { validateExportGeometry } from "./export-validation";
 
@@ -285,6 +286,7 @@ export type DownloadCanvasExportInput = {
   legendFeatureOrder: string[];
   legendGroupOrder: string[];
   legendSectionOrder: string[];
+  markerClusters?: import("@/lib/dromap/marker-clusters").ClusterSettings;
   legendGroupLabels: Record<string, string>;
   legendGroupSections: Record<string, string>;
 };
@@ -2679,6 +2681,7 @@ async function drawLegendSymbol(
   symbolBoxWidth: number,
   symbolSize: number,
   symbolStyle?: ExportLegendSymbolStyle,
+  textColor?: string,
 ) {
   const type = feature.properties?.type;
   const style = getFeatureStyle(feature);
@@ -2759,7 +2762,7 @@ async function drawLegendSymbol(
       centerX,
       centerY,
       markerSize,
-      { legendArtwork: true },
+      { legendArtwork: true, strokeColor: feature.properties.style.clusterBadge?.heat ? textColor : undefined },
     );
     return;
   }
@@ -3216,6 +3219,7 @@ async function drawLegend(
       itemSymbolBoxWidth,
       itemSymbolSize,
       entry.legendSymbolStyle,
+      colors.textColor,
     );
 
     ctx.font = `500 ${legendLayout.itemFontSize}px ${getExportCanvasFontFamily()}`;
@@ -3631,6 +3635,7 @@ function createProjectJson(input: DownloadCanvasExportInput) {
         input.workspaceBasemapBaseZoom ?? input.workspaceBasemapZoom,
     },
     export: {
+      markerClusters: input.markerClusters,
       format: input.exportFormat,
       mapInsets: input.mapInsets ?? [],
       insetMargin: input.insetMargin ?? 0,
@@ -5033,6 +5038,22 @@ async function drawMapArtwork(
   const fallbackReferenceZoom = input.workspaceBasemapBaseZoom ?? input.workspaceBasemapZoom ?? projectionVisualZoom;
 
   const drawMapFeature = (feature: DroMapFeature) => {
+    const field = feature.properties.style.clusterBadge?.heat;
+    if (field) {
+      const {canvas, north, south, west, east} = heatImage(field);
+      const rect = layout.mapRect;
+      const project = (lat: number, lng: number) => projectToCanvas({lat,lng}, rect,
+        projection.zoom, projection.projectedNorthWest, projection.scaleX, projection.scaleY);
+      const a = project(north, west), b = project(south, east);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rect.x, rect.y, rect.width, rect.height);
+      ctx.clip();
+      ctx.globalAlpha = feature.properties.style.opacity ?? 1;
+      ctx.drawImage(canvas, a.x, a.y, b.x-a.x, b.y-a.y);
+      ctx.restore();
+      return;
+    }
     const graphicScale = getFeatureVisualScaleForStaticRender(feature, projectionVisualZoom, fallbackReferenceZoom);
     drawFeature(
       ctx,

@@ -1,3 +1,4 @@
+import { parseClusters } from "@/lib/dromap/marker-clusters";
 import { readCurveHandleIndices } from "@/lib/dromap/curved-line";
 import { normalizeNatoMarkerPresets, type NatoMarkerPresets } from "@/lib/dromap/nato-marker-style";
 import { normalizeGuestWatermarkText, type GuestWatermarkText } from "@/lib/dromap/guest-watermark";
@@ -89,6 +90,7 @@ export type ImportedDromapProject = {
   legendFeatureOrder: string[];
   legendGroupOrder: string[];
   legendSectionOrder: string[];
+  markerClusters?: import("@/lib/dromap/marker-clusters").ClusterSettings;
   legendGroupLabels: Record<string, string>;
   legendGroupSections: Record<string, string>;
   customMarkers: DroMapCustomMarkerDefinition[];
@@ -494,6 +496,7 @@ function parseDromapFeature(value: unknown): DroMapFeature | null {
   const safeStyle = isRecord(rawStyle)
     ? (cloneJsonValue(rawStyle) as DroMapFeature["properties"]["style"])
     : {};
+  delete safeStyle.clusterBadge;
   const safeSymbol = parseDromapMarkerSymbol(rawSymbol);
   const safeSource = parseDromapFeatureSource(rawSource);
   const belowBasemapLabels = getRecordValue(properties, "belowBasemapLabels");
@@ -941,6 +944,7 @@ export function parseDromapProjectJson(
     legendSectionOrder: parseStringArray(
       getRecordValue(legend, "sectionOrder"),
     ),
+    markerClusters: parseClusters(getRecordValue(exportSettings, "markerClusters")),
     legendGroupLabels: parseStringRecord(getRecordValue(legend, "groupLabels")),
     legendGroupSections: parseStringRecord(
       getRecordValue(legend, "groupSections"),

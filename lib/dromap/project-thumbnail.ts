@@ -1,5 +1,6 @@
 "use client";
 
+import { clusterView } from "./marker-clusters";
 import {
   createDromapEditorProjectSnapshot,
   normalizeDromapEditorExportSettings,
@@ -88,7 +89,7 @@ export async function createDromapProjectThumbnailDataUrl(
 
   const { createCanvasExportPreviewDataUrl } = await import("@/editor/export-download");
   const previewDataUrl = await createCanvasExportPreviewDataUrl({
-    features: renderableFeatures,
+    features: clusterView(renderableFeatures, exportSettings.markerClusters, snapshot.mapView?.zoom ?? 5).features,
     layers,
     geoJsonLayers: renderableGeoJsonLayers,
     workspaceBounds,

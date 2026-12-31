@@ -92,6 +92,7 @@ export type DroMapFeatureStyle = {
   zoneShapeHeight?: number;
   zoneShapeRotation?: number;
   zoneShapeCornerRadiusRatio?: number;
+  clusterBadge?: import("./marker-clusters").ClusterBadge;
   markerSize?: number;
   markerFilled?: boolean;
   natoEchelon?: import("./nato-marker-style").NatoEchelon;

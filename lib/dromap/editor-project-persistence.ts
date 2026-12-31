@@ -1,5 +1,6 @@
 "use client";
 
+import { clusterDefaults, parseClusters, type ClusterSettings } from "@/lib/dromap/marker-clusters";
 import { DEFAULT_EXPORT_MARGIN, normalizeLegendMapBackgroundOpacity } from "@/editor/export-layout";
 import type { DroMapFeature } from "@/lib/dromap/feature";
 import { normalizeFeatureDrawOrdersForPersistence } from "@/lib/dromap/feature-order";
@@ -110,6 +111,7 @@ export type DromapEditorExportSettings = {
   legendFeatureOrder: string[];
   legendGroupOrder: string[];
   legendSectionOrder: string[];
+  markerClusters?: ClusterSettings;
   legendGroupLabels: Record<string, string>;
   legendGroupSections: Record<string, string>;
 };
@@ -364,6 +366,7 @@ export function getDefaultDromapEditorExportSettings(): DromapEditorExportSettin
     legendFeatureOrder: [],
     legendGroupOrder: [],
     legendSectionOrder: [],
+    markerClusters: clusterDefaults,
     legendGroupLabels: {},
     legendGroupSections: {},
   };
@@ -439,6 +442,7 @@ export function createDromapEditorExportSettingsSnapshot(): DromapEditorExportSe
     legendFeatureOrder: [...exportState.legendFeatureOrder],
     legendGroupOrder: [...exportState.legendGroupOrder],
     legendSectionOrder: [...exportState.legendSectionOrder],
+    markerClusters: parseClusters(exportState.markerClusters),
     legendGroupLabels: { ...exportState.legendGroupLabels },
     legendGroupSections: { ...exportState.legendGroupSections },
   };
@@ -619,6 +623,7 @@ export function normalizeDromapEditorExportSettings(
     legendFeatureOrder: parseStringArray(value.legendFeatureOrder),
     legendGroupOrder: parseStringArray(value.legendGroupOrder),
     legendSectionOrder: parseStringArray(value.legendSectionOrder),
+    markerClusters: parseClusters(value.markerClusters),
     legendGroupLabels: parseStringRecord(value.legendGroupLabels),
     legendGroupSections: parseStringRecord(value.legendGroupSections),
   };
@@ -877,6 +882,7 @@ export function createDromapEditorSnapshotFromImportedProject(
       legendFeatureOrder: cloneValue(imported.legendFeatureOrder),
       legendGroupOrder: cloneValue(imported.legendGroupOrder),
       legendSectionOrder: cloneValue(imported.legendSectionOrder),
+      markerClusters: parseClusters(imported.markerClusters),
       legendGroupLabels: cloneValue(imported.legendGroupLabels),
       legendGroupSections: cloneValue(imported.legendGroupSections),
     },

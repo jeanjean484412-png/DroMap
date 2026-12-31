@@ -23,6 +23,7 @@ type FeatureWithMarkerSymbol = {
     style?: NatoUnitStyle & NatoMissionStyle & {
       color?: string;
       opacity?: number;
+      clusterBadge?: import("@/lib/dromap/marker-clusters").ClusterBadge;
       markerSize?: number;
       weight?: number;
       markerFilled?: boolean;
@@ -595,6 +596,17 @@ function getInlineDrawnMarkerSvg(dataUrl: string, size: number) {
   }
 }
 
+const heatTicks = [0, 25, 50, 75, 100];
+
+function clusterPath(shape: string, radius: number) {
+  const edges = shape === "triangle" ? 3 : shape === "diamond" ? 4 : shape === "hexagon" ? 6 : 0;
+  if (!edges) return "";
+  return Array.from({length: edges}, (_, i) => {
+    const angle = 2 * Math.PI * i / edges;
+    return (i ? "L" : "M") + radius * Math.sin(angle) + " " + (-radius * Math.cos(angle));
+  }).join(" ") + "Z";
+}
+
 export function getMarkerSymbolHtml(
   feature: FeatureWithMarkerSymbol,
   options?: MarkerSymbolHtmlOptions,
@@ -603,6 +615,32 @@ export function getMarkerSymbolHtml(
   const color = getMarkerColor(feature);
   const opacity = getMarkerOpacity(feature);
   const size = getMarkerSymbolSize(feature, options);
+  const badge = feature.properties?.style?.clusterBadge;
+  if (badge) {
+    const count = Number(badge.count);
+    const font = Math.min(42, 128 / String(count).length);
+    const w = Number(badge.width) * 100;
+    if (badge.heat) {
+      const stops = badge.heat.colors.map((hex, i) =>
+        `<stop offset="${i * 50}%" stop-color="${escapeSvgAttribute(hex)}"/>`).join("");
+      const id = "density-" + badge.heat.colors.join("").replace(/[^a-fA-F0-9]/g, "");
+      const ticks = heatTicks.map(value => {
+        const x = 25 + value * 3.5;
+        return `<path d="M${x} 39v9" stroke="currentColor" stroke-width="2"/>
+          <text x="${x}" y="82" text-anchor="middle" font-size="26" fill="currentColor">${value}%</text>`;
+      }).join("");
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${size * 4}" height="${size}" viewBox="0 0 400 100">
+        <defs><linearGradient id="${id}">${stops}</linearGradient></defs>
+        <rect x="25" y="10" width="350" height="29" fill="url(#${id})"/>
+        ${ticks}
+      </svg>`;
+    }
+    const path = clusterPath(badge.shape, 50-w/2);
+    const shape = path ? '<path transform="translate(50 50)" d="'+path+'"/>' :
+      '<rect x="'+w/2+'" y="'+w/2+'" width="'+(100-w)+'" height="'+(100-w)+'" rx="'+(badge.shape === "square" ? 0 : 50)+'"/>';
+    const triangle = badge.shape === "triangle";
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100" opacity="${opacity}"><g fill="${escapeSvgAttribute(color)}" stroke="${escapeSvgAttribute(badge.outline)}" stroke-width="${w}" stroke-linejoin="round">${shape}</g>${badge.numbers ? `<text x="50" y="${triangle ? 58 : 50}" dominant-baseline="central" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="${triangle ? font*.7 : font}" fill="${escapeSvgAttribute(badge.ink)}">${count}</text>` : ""}</svg>`;
+  }
   if (isGeoJsonPointMarker(feature)) {
     const fill = getMarkerFilled(feature) ? escapeSvgAttribute(color) : "none";
     return `<span aria-hidden="true" style="display:block;width:${size}px;height:${size}px">
@@ -902,6 +940,54 @@ export function drawMarkerSymbolOnCanvas(
   const symbol = getFeatureMarkerSymbol(feature);
   const color = options?.strokeColor ?? getMarkerColor(feature);
   const opacity = getMarkerOpacity(feature);
+  const badge = feature.properties?.style?.clusterBadge;
+  if (badge) {
+    const radius = size * (1 - badge.width) / 2;
+    ctx.save();
+    if (badge.heat) {
+      ctx.translate(centerX - size * 2, centerY - size / 2);
+      ctx.scale(size / 100, size / 100);
+      const gradient = ctx.createLinearGradient(25, 0, 375, 0);
+      badge.heat.colors.forEach((hex, i) => gradient.addColorStop(i / 2, hex));
+      ctx.fillStyle = gradient;
+      ctx.fillRect(25, 10, 350, 29);
+      ctx.fillStyle = options?.strokeColor ?? "#1e293b";
+      ctx.font = "26px Arial,sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      for (const value of heatTicks) {
+        const x = 25 + value * 3.5;
+        ctx.fillRect(x - 1, 39, 2, 9);
+        ctx.fillText(value + "%", x, 82);
+      }
+      ctx.restore();
+      return;
+    }
+    ctx.globalAlpha = opacity;
+    ctx.translate(centerX,centerY);
+    ctx.lineJoin = "round";
+    const path = new Path2D(clusterPath(badge.shape, radius));
+    if (badge.shape === "square") path.rect(-radius,-radius,2*radius,2*radius);
+    if (badge.shape === "circle") path.arc(0,0,radius,0,Math.PI*2);
+    ctx.fillStyle = color;
+    ctx.fill(path);
+    if (badge.width) {
+      ctx.setLineDash([]);
+      ctx.lineWidth = size * badge.width;
+      ctx.strokeStyle = badge.outline;
+      ctx.stroke(path);
+    }
+    if (badge.numbers) {
+      const count = String(badge.count);
+      ctx.font = "bold " + size * (badge.shape === "triangle" ? .7 : 1) * Math.min(.42, 1.28/count.length) + "px Arial,sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = badge.ink;
+      ctx.fillText(count, 0, badge.shape === "triangle" ? size*.08 : 0);
+    }
+    ctx.restore();
+    return;
+  }
   if (isGeoJsonPointMarker(feature)) {
     const diameter = clamp(size, 0.5, 4096);
     ctx.save();

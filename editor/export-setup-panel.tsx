@@ -1,5 +1,7 @@
 "use client";
 
+import { useClusterView } from "./marker-cluster-controls";
+import { parseClusters } from "@/lib/dromap/marker-clusters";
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import dynamic from "next/dynamic";
 import { parseDromapProjectJson, type ImportedDromapProject } from "./project-file-import";
@@ -663,6 +665,7 @@ export function ExportSetupPanel() {
     () => hasPanelContent ? getExportRenderableFeatures(features, layers, workspaceBounds) : CLOSED_PANEL_ITEMS,
     [features, hasPanelContent, layers, workspaceBounds],
   );
+  const grouped = useClusterView(renderableFeatures);
   const geoJsonLayers = useEditorGeoJsonLayersStore(
     (state) => isPanelOpen ? state.geoJsonLayers : CLOSED_PANEL_ITEMS,
   );
@@ -778,7 +781,8 @@ export function ExportSetupPanel() {
 
     return {
       t,
-      features: options.includeHiddenLayers ? features : renderableFeatures,
+      markerClusters: useEditorExportStore.getState().markerClusters,
+      features: options.includeHiddenLayers ? features : grouped.features,
       mapInsets: useEditorExportStore.getState().mapInsets,
       insetMargin: useEditorExportStore.getState().insetMargin,
       mainMapPlacement: useEditorExportStore.getState().mainMapPlacement,
@@ -1259,7 +1263,7 @@ export function ExportSetupPanel() {
       setIsDownloadingGeoJson(true);
       setDownloadStatus(t("Préparation du GeoJSON..."));
 
-      downloadFeaturesAsGeoJson(exportInput);
+      downloadFeaturesAsGeoJson({ ...exportInput, features: renderableFeatures });
 
       setDownloadStatus(t("GeoJSON téléchargé."));
     } catch (error) {
@@ -1418,7 +1422,12 @@ export function ExportSetupPanel() {
       id: createImportId("legend-entry-import", entry.id, customEntryIds),
     }));
     const uniqueStrings = (values: string[]) => Array.from(new Set(values));
+    const importedClusters = parseClusters(importedProject.markerClusters);
+    if (importedClusters.ids) {
+      importedClusters.ids = importedClusters.ids.map(id => featureIdMap.get(id) ?? id);
+    }
     useEditorExportStore.setState({
+      markerClusters: features.length ? exportState.markerClusters : importedClusters,
       insetMargin: Math.max(exportState.insetMargin, importedProject.insetMargin),
       mainMapPlacement: exportState.mainMapPlacement ?? importedProject.mainMapPlacement,
       legendPlacement: exportState.legendPlacement ?? importedProject.legendPlacement,
@@ -2645,7 +2654,7 @@ export function ExportSetupPanel() {
               <ExportPreviewScene
                 key={previewVersion}
                 previewMapRef={previewMapRef}
-                features={renderableFeatures}
+                features={grouped.features}
                 showDromapGuestWatermark={showDromapGuestWatermark}
                 onGuestWatermarkClick={editGuestWatermark}
               />

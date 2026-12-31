@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkerClusterControls } from "./marker-cluster-controls";
 import { useLanguage } from "@/components/dromap-product/language-provider";
 import { type ReactNode, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -1536,6 +1537,14 @@ export default function ModeToolbar({
           {t(EDITOR_MODE_LABELS[currentMode])}
         </div>
 
+        {currentMode === "edit" && workspaceBounds && (
+          <MarkerClusterControls onOpen={() => {
+            resetActiveTool();
+            setOpenSettingsTool(null);
+            setPickerCategory(null);
+            setImportsOpen(false);
+          }} />
+        )}
         {currentMode === "edit" && workspaceBounds && shortcuts.length > 0 ? (
           <div
             data-dromap-tool-shortcuts="true"

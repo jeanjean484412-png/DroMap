@@ -414,6 +414,15 @@ export function getExportLegendEntrySymbolMetrics(
         ? featureMarkerSize
         : DEFAULT_EXPORT_LEGEND_SYMBOL_SIZE),
   );
+  if (entry?.representativeFeature.properties.style?.clusterBadge?.heat) {
+    const symbolSize = clampExportNumber(
+      (entry.legendSymbolSize ?? DEFAULT_EXPORT_LEGEND_SYMBOL_SIZE) *
+        getExportLegendGlobalSymbolScale(defaultSymbolSize),
+      32,
+      MAX_EXPORT_LEGEND_SYMBOL_SIZE,
+    );
+    return { kind: "marker" as const, symbolSize, symbolBoxWidth: symbolSize * 4 };
+  }
   const symbolSize = clampExportNumber(
     baseSymbolSize * getExportLegendGlobalSymbolScale(defaultSymbolSize),
     12,
