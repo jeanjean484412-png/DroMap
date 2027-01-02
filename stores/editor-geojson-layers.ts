@@ -1,3 +1,4 @@
+import { MAX_MARKER_SIZE } from "@/editor/feature-style";
 import { create } from "zustand";
 
 import { registerEditorHistoryParticipant } from "@/stores/editor-history-coordinator";
@@ -554,7 +555,7 @@ function getInitialLayerStyle(features: DromapGeoJsonFeature[]): DromapGeoJsonLa
     markerSize: clamp(
       getStyleNumberFromStyle(sourceStyle, ["markerSize", "marker-size", "size"], DEFAULT_GEOJSON_LAYER_STYLE.markerSize),
       2,
-      48,
+      MAX_MARKER_SIZE,
     ),
     dashStyle: dashStyle === "dotted" ? "dotted" : dashStyle === "dashed" || dashStyle !== "solid" ? "dashed" : "solid",
   };
@@ -959,7 +960,7 @@ function normalizeLayerStyle(value: unknown): DromapGeoJsonLayerStyle {
     strokeOpacity: clampOpacity(parseNumberLike(getRecordValue(value, "strokeOpacity"), DEFAULT_GEOJSON_LAYER_STYLE.strokeOpacity)),
     fillColor,
     fillOpacity: clampOpacity(parseNumberLike(getRecordValue(value, "fillOpacity"), DEFAULT_GEOJSON_LAYER_STYLE.fillOpacity)),
-    markerSize: clamp(parseNumberLike(getRecordValue(value, "markerSize"), DEFAULT_GEOJSON_LAYER_STYLE.markerSize), 2, 48),
+    markerSize: clamp(parseNumberLike(getRecordValue(value, "markerSize"), DEFAULT_GEOJSON_LAYER_STYLE.markerSize), 2, MAX_MARKER_SIZE),
     dashStyle:
       getRecordValue(value, "dashStyle") === "dotted"
         ? "dotted"
@@ -1087,9 +1088,6 @@ export function applyGeoJsonFeatureSettings(
   if (!patch.style) return edited;
 
   const nextStyle = normalizeLayerStyle({ ...layer.style, ...patch.style });
-  if (typeof patch.style.markerSize === "number" && Number.isFinite(patch.style.markerSize)) {
-    nextStyle.markerSize = clamp(patch.style.markerSize, 2, 80);
-  }
   return applyGeoJsonStylePatchToFeature(edited, patch.style, nextStyle);
 }
 

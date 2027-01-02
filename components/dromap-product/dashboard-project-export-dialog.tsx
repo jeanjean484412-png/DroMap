@@ -105,6 +105,7 @@ export function createDashboardExportInput(
     featureMapLabelScale: snapshot.featureMapLabelScale ?? 1,
     featureMapLabelOutlineWidth: snapshot.featureMapLabelOutlineWidth ?? 1.5,
     featureMapLabelRenderScale: snapshot.featureMapLabelScale ?? 1,
+    geoJsonPointEditorZoom: snapshot.mapView?.zoom,
     featureMapLabelEditorVisualZoom:
       snapshot.workspaceBasemapZoom ?? snapshot.workspaceBasemapBaseZoom ?? null,
     creatorAttribution:

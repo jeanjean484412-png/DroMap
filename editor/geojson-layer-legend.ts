@@ -180,6 +180,7 @@ function createRepresentativeFeature(
         style: {
           color: style.strokeColor,
           opacity: strokeOpacity,
+          geoJsonPoint: true,
           markerSize: style.markerSize,
           markerFilled: true,
           weight: Math.max(1, style.strokeWeight),

@@ -52,7 +52,8 @@ const commonLandUnits = [
 ];
 
 function commonUnitRank({ sourceIcon }: { sourceIcon: string }) {
-  const index = sourceIcon.slice(4, 6) === "10" ? commonLandUnits.indexOf(sourceIcon.slice(10, 16)) : -1;
+  const isBaseUnit = sourceIcon.slice(4, 6) === "10" && sourceIcon.slice(16) === "00000000000000";
+  const index = isBaseUnit ? commonLandUnits.indexOf(sourceIcon.slice(10, 16)) : -1;
   if (index < 0) return 2 * commonLandUnits.length;
   // Dans la vue complète, montrer d’abord une unité de chaque type.
   return index + (sourceIcon[3] === "3" ? 0 : commonLandUnits.length);

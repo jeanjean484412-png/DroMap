@@ -1,3 +1,4 @@
+import { MAX_MARKER_SIZE } from "./feature-style";
 import type { DroMapFeature, DroMapFeatureDashStyle } from "@/lib/dromap/feature";
 import type { DroMapLayer } from "@/stores/editor-layers";
 import type {
@@ -106,7 +107,7 @@ function deriveLayerStyle(features: DroMapFeature[]): DromapGeoJsonLayerStyle {
     strokeOpacity: clampOpacity(representative.properties.style?.opacity, 1),
     fillColor: getFeatureFillColor(firstZone ?? representative),
     fillOpacity: clampOpacity(firstZone?.properties.style?.fillOpacity, 0),
-    markerSize: normalizeNumber(firstPoint?.properties.style?.markerSize, 18, 2, 48),
+    markerSize: normalizeNumber(firstPoint?.properties.style?.markerSize, 18, 2, MAX_MARKER_SIZE),
     dashStyle: getFeatureDashStyle(representative),
   };
 }

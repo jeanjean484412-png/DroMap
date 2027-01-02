@@ -18,6 +18,7 @@ import {
   scaleFeatureForVisualZoom,
 } from "@/lib/dromap/feature-visual-scale";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
+import { useEditorMapViewStore } from "@/stores/editor-map-view";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
 import { useEditorExportStore } from "@/stores/editor-export";
@@ -906,6 +907,7 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
   const workspaceBasemapZoom = useEditorWorkspaceStore(
     (state) => source ? source.workspaceBasemapZoom ?? null : state.workspaceBasemapZoom,
   );
+  const editorZoom = useEditorMapViewStore(state => source ? null : state.currentView?.zoom);
   const workspaceReferenceZoom = useEditorWorkspaceStore(
     (state) => source
       ? source.workspaceBasemapBaseZoom ?? source.workspaceBasemapZoom ?? null
@@ -1134,7 +1136,7 @@ export const ExportLeafletPreview = memo(function ExportLeafletPreview({
           {workspaceBounds ? <WorkspaceMaskLayer fixedBounds={workspaceBounds} /> : null}
           <Rectangle bounds={leafletBounds} interactive={false} pathOptions={{ color: "#0f766e", weight: 2, fill: false }} />
         </> : <ExportMapController bounds={leafletBounds} />}
-        <FullGeoJsonLayersRenderer graphicScale={symbolScale}
+        <FullGeoJsonLayersRenderer graphicScale={symbolScale} editorZoom={editorZoom ?? workspaceReferenceZoom}
           source={{ layers: rawGeoJsonLayers, workspaceBounds }} />
         <ExportFeatureLayers
           features={features}

@@ -1,4 +1,4 @@
-import type { MarkerDefinition } from "./marker-symbol-data";
+import type { MarkerDefinition, TablerNode } from "./marker-symbol-data";
 import { getNatoMissionDimensions, type NatoMissionDimension, type NatoMissionStyle } from "@/lib/dromap/nato-marker-style";
 
 /*
@@ -83,6 +83,50 @@ export const NATO_MARKER_SYMBOLS: MarkerDefinition[] = [
   {"id":"nato-130320000012080300000000000000","label":"Base aérienne","categoryId":"nato","sourceIcon":"130320000012080300000000000000","keywords":["otan","nato","app-6","app-6e","130320000012080300000000000000","120803","Airport/Air Base","aéroport","aérodrome"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304,"frameBottom":18.962,"amplifierTop":5.038},{"tag":"path","d":"M8.709 14.911l6.582-4.557m-6.709 2.785h6.836"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
   {"id":"nato-130320000012130900000000000000","label":"Base navale","categoryId":"nato","sourceIcon":"130320000012130900000000000000","keywords":["otan","nato","app-6","app-6e","130320000012130900000000000000","121309","Sea Port/Naval Base","port","militaire"],"nodes":[{"tag":"path","d":"M2.506 6.304l18.988 0 0 12.658-18.988 0z","frame":true,"frameTop":6.304,"frameBottom":18.962,"amplifierTop":5.038},{"tag":"path","d":"M14.405 12.633A2.342 2.316 0 0 1 11.924 14.911 2.342 2.316 0 0 1 9.62 12.633 2.342 2.316 0 0 1 11.924 10.329 2.342 2.316 0 0 1 14.405 12.633ZM12 10.342V14.911M9.835 11.519L14.152 13.646M9.835 13.646L14.152 11.519"},{"tag":"path","d":"M12.38 7.063c0 0.213-0.167 0.38-0.38 0.38-0.213 0-0.38-0.167-0.38-0.38 0-0.213 0.167-0.38 0.38-0.379 0.213 0 0.38 0.167 0.38 0.379z m-1.519 0.38l2.278 0m-1.139 0l0 2.279"},{"tag":"path","d":"M13.063 8.962l-0.228-0.152 0.532-0.38-0.076 0.684-0.228-0.152c-0.608 0.911-1.413 0.911-2.126 0l-0.228 0.152-0.152-0.76 0.608 0.456-0.228 0.152c0.706 0.835 1.443 0.835 2.126 0z"},{"tag":"path","d":"M10.101 6.051L10.101 5.038 13.899 5.038 13.899 6.051 12 5.797Z"}]},
 ];
+
+// Les unités reprennent les cadres et les pictogrammes de base de chaque affiliation.
+// Le dernier chiffre distingue les variantes sur chenilles propres à DroMap.
+const tracked: TablerNode = { tag: "path", d: "M9 9.5H15A2.5 2.5 0 0 1 15 14.5H9A2.5 2.5 0 0 1 9 9.5Z" };
+const unitVariants: { base: string; modifiers: string; label: string; keywords: string[]; details: TablerNode[] }[] = [
+  {
+    base: "121100", modifiers: "00010000000000", label: "Parachutistes",
+    keywords: ["infanterie", "aéroportée", "airborne", "paratroopers"],
+    details: [{ tag: "path", d: "M9 16.5C9 14.5 12 14.5 12 16.5C12 14.5 15 14.5 15 16.5" }],
+  },
+  {
+    base: "121100", modifiers: "46000000000000", label: "Infanterie navale",
+    keywords: ["marine", "naval infantry", "marines"],
+    details: [
+      { tag: "circle", cx: 12, cy: 7.5, r: 0.7 },
+      { tag: "path", d: "M12 8.2V17M8.5 9H15.5M7 13Q12 21 17 13M7 15V13L9 14M15 14L17 13V15" },
+    ],
+  },
+  {
+    base: "130300", modifiers: "41000000000001", label: "Lance-roquettes",
+    keywords: ["artillerie", "lance-roquettes multiples", "LRM", "MLRS", "multiple rocket launcher"],
+    details: [tracked, { tag: "path", d: "M10 9L12 7L14 9M10 8L12 6L14 8" }],
+  },
+  {
+    base: "130300", modifiers: "00000000000001", label: "Artillerie automotrice",
+    keywords: ["chenilles", "self-propelled artillery", "tracked artillery"],
+    details: [tracked],
+  },
+];
+
+const additionalUnits = unitVariants.flatMap(({ base, modifiers, label, keywords, details }) =>
+  NATO_MARKER_SYMBOLS.filter(({ sourceIcon }) => sourceIcon.slice(4, 16) === `100000${base}`).map((unit) => {
+    const sourceIcon = unit.sourceIcon.slice(0, 16) + modifiers;
+    return {
+      ...unit,
+      id: `nato-${sourceIcon}`,
+      sourceIcon,
+      label: unit.label.replace(/^[^·]+/u, `${label} `).trim(),
+      keywords: ["otan", "nato", sourceIcon, base, ...keywords],
+      nodes: [...unit.nodes, ...details],
+    };
+  }),
+);
+NATO_MARKER_SYMBOLS.push(...additionalUnits);
 
 // APP-6E, table 8-A-1 and Aide-mémoire du chef de section d’infanterie,
 // pages 18–25. Geometry is expressed in the 24-unit marker grid.

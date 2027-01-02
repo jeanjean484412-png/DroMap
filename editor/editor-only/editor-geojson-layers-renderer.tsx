@@ -364,10 +364,11 @@ function findGeoJsonFeatureAtPoint(
   layer: L.Layer,
   point: L.Point,
   includeUnfilledPolygons: boolean,
+  pointsOnly = false,
 ): DromapGeoJsonFeature | undefined {
   if (layer instanceof L.LayerGroup) {
     for (const child of layer.getLayers().reverse()) {
-      const feature = findGeoJsonFeatureAtPoint(child, point, includeUnfilledPolygons);
+      const feature = findGeoJsonFeatureAtPoint(child, point, includeUnfilledPolygons, pointsOnly);
       if (feature) return feature;
     }
     return undefined;
@@ -375,6 +376,12 @@ function findGeoJsonFeatureAtPoint(
 
   if (!(layer instanceof L.Path) || (!layer.options.stroke && !layer.options.fill)) {
     return undefined;
+  }
+
+  if (pointsOnly && !(layer instanceof L.CircleMarker)) return undefined;
+  if (layer instanceof L.CircleMarker && layer.getRadius() < 6) {
+    const center = (layer as L.CircleMarker & { _point?: L.Point })._point;
+    if (center && center.distanceTo(point) <= 6) return (layer as DromapLeafletGeoJsonLayer).feature;
   }
 
   // Leaflet utilise le même test géométrique pour ses Canvas interactifs.
@@ -522,7 +529,8 @@ export function EditorGeoJsonLayersRenderer() {
 
   useEffect(() => {
     const container = map.getContainer();
-    const handleDoubleClick = (event: MouseEvent) => {
+    const handleObjectClick = (event: MouseEvent) => {
+      const singleClick = event.type === "click";
       const { activeTool } = useEditorToolStore.getState();
       if (event.defaultPrevented || event.button !== 0 ||
           useEditorModeStore.getState().currentMode !== "edit" ||
@@ -546,25 +554,31 @@ export function EditorGeoJsonLayersRenderer() {
 
       // Privilégie les traits et les surfaces visibles. Une zone représentée
       // seulement par son contour reste accessible en cliquant à l'intérieur.
-      for (const includeUnfilledPolygons of [false, true]) {
+      for (const includeUnfilledPolygons of singleClick ? [false] : [false, true]) {
         for (const layer of visibleLayers) {
           const entry = renderedEntriesRef.current.get(layer.id);
           if (!entry || !map.hasLayer(entry.leafletLayer)) continue;
-          const feature = findGeoJsonFeatureAtPoint(entry.leafletLayer, point, includeUnfilledPolygons);
+          const feature = findGeoJsonFeatureAtPoint(entry.leafletLayer, point, includeUnfilledPolygons, singleClick);
           if (!feature) continue;
+          const direct = feature.geometry.type === "Point" || feature.geometry.type === "MultiPoint";
+          if (singleClick && !direct) continue;
 
           event.preventDefault();
           event.stopImmediatePropagation();
           window.dispatchEvent(new CustomEvent<GeoJsonFeatureEditRequest>(EDIT_GEOJSON_FEATURE_EVENT, {
-            detail: { layerId: layer.id, featureId: feature.id },
+            detail: { layerId: layer.id, featureId: feature.id, direct },
           }));
           return;
         }
       }
     };
 
-    container.addEventListener("dblclick", handleDoubleClick, true);
-    return () => container.removeEventListener("dblclick", handleDoubleClick, true);
+    container.addEventListener("click", handleObjectClick, true);
+    container.addEventListener("dblclick", handleObjectClick, true);
+    return () => {
+      container.removeEventListener("click", handleObjectClick, true);
+      container.removeEventListener("dblclick", handleObjectClick, true);
+    };
   }, [map]);
 
   useEffect(() => {

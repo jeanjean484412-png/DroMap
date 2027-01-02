@@ -10,6 +10,7 @@ import type {
   DromapGeoJsonLayer,
   DromapGeoJsonLayerStyle,
 } from "@/stores/editor-geojson-layers";
+import { MAX_MARKER_SIZE } from "./feature-style";
 import { ColorPicker } from "./color-picker";
 import { getGeoJsonFeatureName } from "./geojson-layer-conversion";
 import { getEffectiveGeoJsonFeatureStyle } from "./geojson-layer-style";
@@ -22,14 +23,68 @@ type GeoJsonFeatureSettingsProps = {
   feature: DromapGeoJsonFeature;
   zIndex: number;
   onClose: () => void;
+  onResizeLayer: (size: number) => void;
   onApply: (patch: DromapGeoJsonFeatureSettingsPatch) => void;
   onOpenLayer: () => void;
   onConvertFeature: () => void;
   onConvertLayer: () => void;
 };
 
+export function GeoJsonPointSize({ size, onChange, onCommit }: {
+  size: number;
+  onChange: (size: number) => void;
+  onCommit: (size: number) => void;
+}) {
+  const { t } = useLanguage();
+  const [input, setInput] = useState<string | null>(null);
+  const pending = useRef<number | null>(null);
+  const label = t("Diamètre du point");
+  function preview(value: number) {
+    if (!Number.isFinite(value)) return;
+    pending.current = Math.max(2, Math.min(MAX_MARKER_SIZE, value));
+    onChange(pending.current);
+  }
+  function commit() {
+    setInput(null);
+    if (pending.current === null) return;
+    onCommit(pending.current);
+    pending.current = null;
+  }
+
+  return <div className="col-span-2 space-y-1 text-slate-700">
+    <div className="flex items-center justify-between gap-2">
+      <span>{label}</span>
+      <label className="flex items-center gap-1">
+        <input aria-label={label} type="number" min={2} max={MAX_MARKER_SIZE} step="any"
+          className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+          value={input ?? size}
+          onChange={event => {
+            setInput(event.target.value);
+            preview(event.target.valueAsNumber);
+          }}
+          onBlur={commit}
+          onKeyDown={event => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit();
+            }
+          }}
+        /> px
+      </label>
+    </div>
+    {/* Réserver plus de course aux petits diamètres, fréquents sur les calques denses. */}
+    <input type="range" min={0} max={1000} step={1}
+      value={Math.round(1000 * Math.sqrt((size - 2) / (MAX_MARKER_SIZE - 2)))}
+      aria-valuetext={size + " px"}
+      aria-label={t("Régler le diamètre du point")} className="w-full accent-teal-600"
+      onChange={event => preview(Math.round(2 + (MAX_MARKER_SIZE - 2) * (event.target.valueAsNumber / 1000) ** 2))}
+      onPointerUp={commit} onPointerCancel={commit} onKeyUp={commit} onBlur={commit}
+    />
+  </div>;
+}
+
 export function GeoJsonFeatureSettings({
-  layer, feature, zIndex, onClose, onApply, onOpenLayer, onConvertFeature, onConvertLayer,
+  layer, feature, zIndex, onClose, onResizeLayer, onApply, onOpenLayer, onConvertFeature, onConvertLayer,
 }: GeoJsonFeatureSettingsProps) {
   const { t } = useLanguage();
   const panelRef = useRef<HTMLElement | null>(null);
@@ -101,21 +156,29 @@ export function GeoJsonFeatureSettings({
             <div className="mb-1">{isPoint ? t("Couleur du point") : t("Couleur du trait")}</div>
             <ColorPicker value={style.strokeColor} onChange={(value) => updateStyle("strokeColor", value)} ariaLabel={isPoint ? "Couleur du point" : "Couleur du trait"} className="w-full" />
           </div>
-          <label>
-            {isPoint ? t("Taille du point") : t("Épaisseur du trait")}
-            <input
-              className={fieldClassName}
-              type="number"
-              min={isPoint ? 2 : 1}
-              max={isPoint ? 80 : 24}
-              step="any"
-              value={isPoint ? style.markerSize : style.strokeWeight}
-              onChange={(event) => {
-                const value = event.target.valueAsNumber;
-                if (Number.isFinite(value)) updateStyle(isPoint ? "markerSize" : "strokeWeight", value);
+          {isPoint ? <>
+            <GeoJsonPointSize size={style.markerSize}
+              onChange={value => updateStyle("markerSize", value)}
+              onCommit={value => {
+                if (value !== originalStyle.markerSize) onApply({ style: { markerSize: value } });
+                setDraft(current => {
+                  const rest = { ...current.style };
+                  delete rest.markerSize;
+                  return { ...current, style: Object.keys(rest).length ? rest : undefined };
+                });
               }}
             />
-          </label>
+            <button type="button" className={actionClassName + " col-span-2"}
+              onClick={() => onResizeLayer(style.markerSize)}>
+              {t("Appliquer cette taille à tous les points du calque")}
+            </button>
+          </> : <label>
+            {t("Épaisseur du trait")}
+            <input className={fieldClassName} type="number" min={1} max={24} step="any"
+              value={style.strokeWeight} onChange={event => {
+                if (Number.isFinite(event.target.valueAsNumber)) updateStyle("strokeWeight", event.target.valueAsNumber);
+              }} />
+          </label>}
           <label>
             {isPoint ? t("Opacité du point") : t("Opacité du trait")} · {Math.round(style.strokeOpacity * 100)} %
             <input className="mt-2 w-full accent-teal-600" type="range" min={0} max={100} value={Math.round(style.strokeOpacity * 100)} onChange={(event) => updateStyle("strokeOpacity", event.target.valueAsNumber / 100)} />

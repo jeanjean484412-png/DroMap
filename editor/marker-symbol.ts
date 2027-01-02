@@ -627,7 +627,7 @@ export function getMarkerSymbolHtml(
       const ticks = heatTicks.map(value => {
         const x = 25 + value * 3.5;
         return `<path d="M${x} 39v9" stroke="currentColor" stroke-width="2"/>
-          <text x="${x}" y="82" text-anchor="middle" font-size="26" fill="currentColor">${value}%</text>`;
+          <text x="${x}" y="82" text-anchor="middle" font-family="Arial,sans-serif" font-size="26" fill="currentColor">${value}%</text>`;
       }).join("");
       return `<svg xmlns="http://www.w3.org/2000/svg" width="${size * 4}" height="${size}" viewBox="0 0 400 100">
         <defs><linearGradient id="${id}">${stops}</linearGradient></defs>
@@ -642,12 +642,14 @@ export function getMarkerSymbolHtml(
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100" opacity="${opacity}"><g fill="${escapeSvgAttribute(color)}" stroke="${escapeSvgAttribute(badge.outline)}" stroke-width="${w}" stroke-linejoin="round">${shape}</g>${badge.numbers ? `<text x="50" y="${triangle ? 58 : 50}" dominant-baseline="central" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="${triangle ? font*.7 : font}" fill="${escapeSvgAttribute(badge.ink)}">${count}</text>` : ""}</svg>`;
   }
   if (isGeoJsonPointMarker(feature)) {
-    const fill = getMarkerFilled(feature) ? escapeSvgAttribute(color) : "none";
+    const filled = getMarkerFilled(feature);
+    const fill = filled ? escapeSvgAttribute(color) : "none";
+    const stroke = Math.min(size / 2, getGeoJsonPointStrokeWidth(feature, size));
     return `<span aria-hidden="true" style="display:block;width:${size}px;height:${size}px">
-      <svg width="${size}" height="${size}" style="display:block;overflow:visible">
-        <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="${fill}"
-          stroke="${escapeSvgAttribute(color)}" stroke-width="${getGeoJsonPointStrokeWidth(feature, size)}"
-          fill-opacity="${opacity}" stroke-opacity="${opacity}" />
+      <svg width="${size}" height="${size}" style="display:block;overflow:visible" opacity="${opacity}">
+        <circle cx="${size / 2}" cy="${size / 2}" r="${(size - stroke) / 2}" fill="${fill}"
+          stroke="${escapeSvgAttribute(color)}" stroke-width="${stroke}"
+        />
       </svg>
     </span>`;
   }
@@ -994,11 +996,13 @@ export function drawMarkerSymbolOnCanvas(
     ctx.globalAlpha = opacity;
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
-    ctx.lineWidth = getGeoJsonPointStrokeWidth(feature, diameter);
+    const filled = getMarkerFilled(feature);
+    const stroke = Math.min(diameter / 2, getGeoJsonPointStrokeWidth(feature, diameter));
+    ctx.lineWidth = stroke;
     ctx.setLineDash([]);
     ctx.beginPath();
-    ctx.arc(centerX, centerY, diameter / 2, 0, Math.PI * 2);
-    if (getMarkerFilled(feature)) ctx.fill();
+    ctx.arc(centerX, centerY, (diameter - stroke) / 2, 0, Math.PI * 2);
+    if (filled) ctx.fill();
     ctx.stroke();
     ctx.restore();
     return;

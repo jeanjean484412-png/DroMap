@@ -57,7 +57,7 @@ export function getMarkerSizeLimitsForSymbol(
 export function getFeatureMarkerSizeLimits(
   feature: FeatureWithStyle,
 ): MarkerSizeLimits {
-  if (isGeoJsonPointMarker(feature)) return { min: 4, max: MAX_MARKER_SIZE };
+  if (isGeoJsonPointMarker(feature)) return { min: 2, max: MAX_MARKER_SIZE };
   return getMarkerSizeLimitsForSymbol(feature.properties?.symbol);
 }
 

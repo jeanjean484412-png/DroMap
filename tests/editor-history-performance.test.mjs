@@ -159,10 +159,40 @@ test("une conversion préserve le contour affiché au zoom de conversion", () =>
   assert.equal(scaleFeatureForVisualZoom(line, conversionZoom + 1, workspaceZoom).properties.style.weight, 2.5);
 
   const point = scaleFeatureForVisualZoom(converted[0], conversionZoom, workspaceZoom);
-  assert.match(getMarkerSymbolHtml(point), /r="2"/);
+  assert.match(getMarkerSymbolHtml(point), /r="1\.375"/);
+  assert.match(getMarkerSymbolHtml(point), /width="4" height="4"/);
   assert.match(getMarkerSymbolHtml(point), /stroke-width="1\.25"/);
   const zoomedPoint = scaleFeatureForVisualZoom(converted[0], conversionZoom + 1, workspaceZoom);
   assert.match(getMarkerSymbolHtml(zoomedPoint), /stroke-width="2\.5"/);
+});
+
+test("le diamètre GeoJSON survit aux réglages individuels, au calque et à la légende", () => {
+  const geo = loadSource("stores/editor-geojson-layers.ts");
+  const { getGeoJsonLayerPointOptions } = loadSource("editor/geojson-leaflet-rendering.ts", { leaflet: {} });
+  const { getGeoJsonLayerLegendEntries } = loadSource("editor/geojson-layer-legend.ts");
+  const { getMarkerSymbolHtml } = loadSource("editor/marker-symbol.ts");
+  const layer = geo.parseGeoJsonTextToDromapGeoJsonLayer(JSON.stringify({
+    type: "FeatureCollection",
+    features: [0, 1].map(x => ({
+      type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [x, 0] },
+    })),
+  }));
+  const store = geo.useEditorGeoJsonLayersStore;
+  store.getState().setGeoJsonLayers([layer]);
+  store.getState().updateGeoJsonFeatureSettings(layer.id, layer.data.features[0].id, { style: { markerSize: 104 } });
+  const edited = store.getState().geoJsonLayers[0];
+  const options = edited.data.features.map(f => getGeoJsonLayerPointOptions(edited, f, "points", undefined, 0.5));
+  assert.deepEqual(options.map(o => o.radius), [26, layer.style.markerSize / 4]);
+  assert.equal(options[0].stroke, false);
+  store.getState().updateGeoJsonLayerStyle(layer.id, { markerSize: 800 });
+  const updated = store.getState().geoJsonLayers[0];
+  assert.equal(updated.style.markerSize, 800);
+  const [entry] = getGeoJsonLayerLegendEntries([updated]);
+  assert.equal(entry.representativeFeature.properties.style.markerSize, 800);
+  const symbol = getMarkerSymbolHtml(entry.representativeFeature, { size: 80, legendArtwork: true });
+  const radius = Number(symbol.match(/ r="([\d.]+)"/)[1]);
+  const stroke = Number(symbol.match(/stroke-width="([\d.]+)"/)[1]);
+  assert.equal(2 * radius + stroke, 80);
 });
 
 test("le retour des objets modifiés utilise le calque source et supporte sa restauration", () => {

@@ -473,7 +473,7 @@ function createMarkerFeature(input: {
           weight: style.strokeWeight,
           geoJsonPoint: true,
           opacity: style.strokeOpacity,
-          markerSize: Math.max(4, style.markerSize),
+          markerSize: style.markerSize,
           markerFilled: true,
         },
         locked: false,
@@ -713,19 +713,20 @@ export function convertGeoJsonFeatureAtIndex(
 
   // GeoJSON strokes have a fixed screen width. Anchor editable strokes to the
   // conversion zoom so their first render uses that same width.
-  const visibleWeight = typeof referenceZoom === "number" && Number.isFinite(referenceZoom)
-    ? getEffectiveGeoJsonFeatureStyle(layer, feature).strokeWeight
+  const visibleStyle = typeof referenceZoom === "number" && Number.isFinite(referenceZoom)
+    ? getEffectiveGeoJsonFeatureStyle(layer, feature)
     : undefined;
 
   return convertGeoJsonFeatureToDromapFeatures(layer, feature, layerId, featureIndex)
     .map((converted) => {
       const { properties } = converted;
       const isPath = properties.type === "line" || properties.type === "zone";
-      const style = visibleWeight !== undefined && (isPath || properties.style.geoJsonPoint)
+      const style = visibleStyle && (isPath || properties.style.geoJsonPoint)
         ? {
             ...properties.style,
             visualReferenceZoom: referenceZoom ?? undefined,
-            weight: visibleWeight,
+            weight: visibleStyle.strokeWeight,
+            ...(properties.style.geoJsonPoint ? { markerSize: visibleStyle.markerSize } : {}),
           }
         : properties.style;
       return {

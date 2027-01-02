@@ -1,3 +1,4 @@
+import { MAX_MARKER_SIZE } from "./feature-style";
 import type { DroMapFeatureStyle } from "@/lib/dromap/feature";
 import type {
   DromapGeoJsonFeature,
@@ -124,7 +125,7 @@ export function getEffectiveGeoJsonFeatureStyle(
       dromapStyle.markerSize ?? dromapStyle.fontSize,
       layerStyle.markerSize,
       2,
-      80,
+      MAX_MARKER_SIZE,
     ),
     dashStyle: normalizeDashStyle(dromapStyle.dashStyle, layerStyle.dashStyle),
     zoneStrokeEnabled,

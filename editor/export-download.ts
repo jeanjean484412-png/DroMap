@@ -12,6 +12,7 @@ import { getFeaturesByDrawOrder } from "@/lib/dromap/feature-order";
 import {
   getFeatureVisualScaleForStaticRender,
   getMarkerSizeForVisualScale,
+  getVisualZoomScale,
 } from "@/lib/dromap/feature-visual-scale";
 import type { WorkspaceBounds } from "@/lib/dromap/workspace-bounds";
 import { drawInsetDelimitations, drawInsetFrame, drawInsetTitle, getInsetRect, type DromapMapInset } from "@/lib/dromap/map-insets";
@@ -229,6 +230,7 @@ export type DownloadCanvasExportInput = {
   featureMapLabelScale?: number;
   featureMapLabelOutlineWidth?: number;
   featureMapLabelRenderScale?: number;
+  geoJsonPointEditorZoom?: number | null;
   featureMapLabelEditorVisualZoom?: number | null;
   featureMapLabelEditorOffsets?: Record<string, { x: number; y: number }>;
   /**
@@ -1783,7 +1785,7 @@ function drawGeoJsonLayerPointOnCanvas(
 
   const style = getEffectiveGeoJsonFeatureStyle(layer, feature);
   const layerOpacity = clamp(layer.opacity, 0, 1);
-  const radius = Math.max(1.5, (style.markerSize / 2) * graphicScale);
+  const radius = Math.max(0.25, (style.markerSize / 2) * graphicScale);
   const pointOpacity = Math.max(
     0,
     Math.min(1, style.strokeOpacity * layerOpacity),
@@ -1794,11 +1796,6 @@ function drawGeoJsonLayerPointOnCanvas(
   ctx.globalAlpha = pointOpacity;
   ctx.fillStyle = style.strokeColor;
   ctx.fill();
-  ctx.globalAlpha = pointOpacity;
-  ctx.strokeStyle = style.strokeColor;
-  ctx.lineWidth = Math.max(1, style.strokeWeight * graphicScale);
-  ctx.setLineDash([]);
-  ctx.stroke();
 }
 
 function drawGeoJsonLayerLineOnCanvas(
@@ -1910,6 +1907,7 @@ function drawGeoJsonLayerGeometryOnCanvas(
     scaleY: number;
   },
   graphicScale: number,
+  pointScale: number,
 ) {
   if (geometry.type === "Point") {
     drawGeoJsonLayerPointOnCanvas(
@@ -1919,7 +1917,7 @@ function drawGeoJsonLayerGeometryOnCanvas(
       geometry.coordinates,
       mapRect,
       projection,
-      graphicScale,
+      pointScale,
     );
     return;
   }
@@ -1933,7 +1931,7 @@ function drawGeoJsonLayerGeometryOnCanvas(
         position,
         mapRect,
         projection,
-        graphicScale,
+        pointScale,
       ),
     );
     return;
@@ -2005,6 +2003,7 @@ function drawGeoJsonLayersOnCanvas(
   },
   graphicScale: number,
   workspaceBounds: WorkspaceBounds,
+  pointScale: number,
 ) {
   const renderableLayers = getRenderableGeoJsonLayers(layers ?? []);
 
@@ -2031,6 +2030,7 @@ function drawGeoJsonLayersOnCanvas(
         mapRect,
         projection,
         graphicScale,
+        pointScale,
       );
     }
   }
@@ -2748,6 +2748,15 @@ async function drawLegendSymbol(
   }
 
   if (type === "marker") {
+    // La barre de densité occupe quatre fois sa hauteur. Le tampon carré
+    // des marqueurs rognerait les graduations et appliquerait l’opacité de la carte.
+    if (feature.properties.style.clusterBadge?.heat) {
+      drawMarkerSymbolOnCanvas(ctx, feature, centerX, centerY, symbolSize, {
+        legendArtwork: true,
+        strokeColor: textColor,
+      });
+      return;
+    }
     const originalMarkerSize = Math.max(1, getFeatureMarkerSize(feature));
     // Même règle que la preview DOM : le pictogramme de base est agrandi
     // autour de son centre selon la taille individuelle du figuré.
@@ -2762,7 +2771,7 @@ async function drawLegendSymbol(
       centerX,
       centerY,
       markerSize,
-      { legendArtwork: true, strokeColor: feature.properties.style.clusterBadge?.heat ? textColor : undefined },
+      { legendArtwork: true },
     );
     return;
   }
@@ -5016,6 +5025,8 @@ async function drawMapArtwork(
     layout.mapRect,
     projection,
   );
+  const projectionVisualZoom = getProjectionVisualZoom(projection);
+  const editorZoom = input.geoJsonPointEditorZoom ?? input.workspaceBasemapBaseZoom ?? input.workspaceBasemapZoom;
   drawGeoJsonLayersOnCanvas(
     ctx,
     input.geoJsonLayers,
@@ -5023,6 +5034,7 @@ async function drawMapArtwork(
     projection,
     layout.mapRenderScale,
     input.workspaceBounds,
+    editorZoom == null ? layout.mapRenderScale : getVisualZoomScale(projectionVisualZoom, editorZoom),
   );
 
   clearOutsideMapRect(
@@ -5034,7 +5046,6 @@ async function drawMapArtwork(
     layout.mapRect,
   );
 
-  const projectionVisualZoom = getProjectionVisualZoom(projection);
   const fallbackReferenceZoom = input.workspaceBasemapBaseZoom ?? input.workspaceBasemapZoom ?? projectionVisualZoom;
 
   const drawMapFeature = (feature: DroMapFeature) => {

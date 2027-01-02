@@ -124,9 +124,9 @@ export function getGeoJsonLayerPointOptions(
 
   return {
     ...getGeoJsonLayerPathOptions(layer, feature, paneName, renderer, graphicScale),
-    stroke: pointOpacity > 0,
+    stroke: false,
     fill: pointOpacity > 0,
-    radius: Math.max(2, (style.markerSize / 2) * graphicScale),
+    radius: Math.max(0.25, (style.markerSize / 2) * graphicScale),
     color: style.strokeColor,
     fillColor: style.strokeColor,
     opacity: pointOpacity,
@@ -159,6 +159,7 @@ export function applyLeafletGeoJsonFeatureStyle(
   paneName: string,
   renderer?: L.Renderer,
   graphicScale = 1,
+  pointScale = graphicScale,
 ) {
   setGeoJsonFeatureReference(featureLayer, feature);
   const isPoint =
@@ -166,13 +167,13 @@ export function applyLeafletGeoJsonFeatureStyle(
 
   if (feature.geometry.type === "MultiPoint" && featureLayer instanceof L.LayerGroup) {
     featureLayer.eachLayer((point) =>
-      applyLeafletGeoJsonFeatureStyle(point, feature, layer, paneName, renderer, graphicScale),
+      applyLeafletGeoJsonFeatureStyle(point, feature, layer, paneName, renderer, graphicScale, pointScale),
     );
     return;
   }
 
   if (featureLayer instanceof L.CircleMarker && isPoint) {
-    const options = getGeoJsonLayerPointOptions(layer, feature, paneName, renderer, graphicScale);
+    const options = getGeoJsonLayerPointOptions(layer, feature, paneName, renderer, pointScale);
     featureLayer.setRadius(options.radius ?? 4);
     featureLayer.setStyle(options);
     return;
@@ -192,11 +193,12 @@ export function applyLeafletGeoJsonLayerStyle(
   paneName: string,
   graphicScale = 1,
   renderer?: L.Renderer,
+  pointScale = graphicScale,
 ) {
   leafletLayer.eachLayer((childLayer) => {
     const feature = (childLayer as DromapLeafletGeoJsonLayer).feature;
     if (feature) {
-      applyLeafletGeoJsonFeatureStyle(childLayer, feature, layer, paneName, renderer, graphicScale);
+      applyLeafletGeoJsonFeatureStyle(childLayer, feature, layer, paneName, renderer, graphicScale, pointScale);
     }
   });
 }
@@ -206,9 +208,9 @@ export function createFullLeafletGeoJsonLayer(
   paneName: string,
   workspaceBounds: WorkspaceBounds | null | undefined,
   graphicScale = 1,
-  options: { renderer?: L.Renderer; deferData?: boolean } = {},
+  options: { renderer?: L.Renderer; deferData?: boolean; pointScale?: number } = {},
 ): L.GeoJSON {
-  const { renderer, deferData } = options;
+  const { renderer, deferData, pointScale = graphicScale } = options;
   const displayData = deferData ? null : getGeoJsonLayerLoadedDisplayData(layer, workspaceBounds);
   const geoJsonLayer = L.geoJSON(displayData as GeoJSON.GeoJsonObject | null, {
     pane: paneName,
@@ -218,12 +220,12 @@ export function createFullLeafletGeoJsonLayer(
     pointToLayer: (feature, latLng) =>
       L.circleMarker(
         latLng,
-        getGeoJsonLayerPointOptions(layer, feature as DromapGeoJsonFeature, paneName, renderer, graphicScale),
+        getGeoJsonLayerPointOptions(layer, feature as DromapGeoJsonFeature, paneName, renderer, pointScale),
       ),
   });
 
   if (!deferData) {
-    applyLeafletGeoJsonLayerStyle(geoJsonLayer, layer, paneName, graphicScale, renderer);
+    applyLeafletGeoJsonLayerStyle(geoJsonLayer, layer, paneName, graphicScale, renderer, pointScale);
     markGeoJsonLayer(geoJsonLayer, layer.id);
   }
 

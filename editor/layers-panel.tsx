@@ -15,7 +15,7 @@ import {
   GEOJSON_TO_DROMAP_HEAVY_FEATURE_THRESHOLD,
 } from "./geojson-layer-conversion";
 import { getCurrentEditorMapZoom } from "@/lib/dromap/feature-visual-scale";
-import { GeoJsonFeatureSettings } from "./geojson-feature-settings";
+import { GeoJsonFeatureSettings, GeoJsonPointSize } from "./geojson-feature-settings";
 import { convertDromapLayerToGeoJsonLayer, convertFeaturesToGeoJsonFeatures } from "./dromap-layer-to-geojson-conversion";
 import { useEditorExportStore } from "@/stores/editor-export";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
@@ -322,7 +322,15 @@ export function LayersPanel({
 
   useEffect(() => {
     const handleObjectEdit = (event: Event) => {
-      setGeoJsonEditRequest({ ...(event as CustomEvent<GeoJsonFeatureEditRequest>).detail, step: "confirm" });
+      const request = (event as CustomEvent<GeoJsonFeatureEditRequest>).detail;
+      if (request.direct) {
+        setGeoJsonEditRequest(null);
+        setGeoJsonFeatureSelection(request);
+        setIsOpen(false);
+        setPanelZIndex(bringFloatingPanelToFront());
+        return;
+      }
+      setGeoJsonEditRequest({ ...request, step: "confirm" });
     };
     window.addEventListener(EDIT_GEOJSON_FEATURE_EVENT, handleObjectEdit);
     return () => window.removeEventListener(EDIT_GEOJSON_FEATURE_EVENT, handleObjectEdit);
@@ -1297,6 +1305,10 @@ export function LayersPanel({
       zIndex={panelZIndex}
       onClose={() => setGeoJsonFeatureSelection(null)}
       onApply={(patch) => applyGeoJsonFeatureSettings(editedLayer.id, editedFeatureId, patch)}
+      onResizeLayer={size => {
+        useEditorFeaturesStore.getState().commitFeaturesHistory({ includeParticipants: true });
+        updateGeoJsonLayerStyle(editedLayer.id, { markerSize: size });
+      }}
       onOpenLayer={() => openGeoJsonLayerSettings(editedLayer.id)}
       onConvertFeature={() => {
         setGeoJsonFeatureSelection(null);
@@ -1784,21 +1796,19 @@ export function LayersPanel({
                           className="w-full rounded border border-slate-300 bg-white px-2 py-1.5"
                         />
                       </label>
-                      <label className="space-y-1 text-slate-700">
-                        <span>{t("Taille points")}</span>
-                        <input
-                          type="number"
-                          min={2}
-                          max={48}
-                          value={layer.style.markerSize}
-                          onChange={(event) =>
-                            updateGeoJsonLayerStyle(layer.id, {
-                              markerSize: Math.max(2, Math.min(48, Number(event.target.value) || 2)),
-                            })
-                          }
-                          className="w-full rounded border border-slate-300 bg-white px-2 py-1.5"
-                        />
-                      </label>
+                      <GeoJsonPointSize
+                        size={getSliderDraftValue(`geojson-size:${layer.id}`, layer.style.markerSize)}
+                        onChange={size => setSliderDrafts(current => ({ ...current, [`geojson-size:${layer.id}`]: size }))}
+                        onCommit={size => {
+                          setSliderDrafts(current => {
+                            const next = { ...current };
+                            delete next[`geojson-size:${layer.id}`];
+                            return next;
+                          });
+                          useEditorFeaturesStore.getState().commitFeaturesHistory({ includeParticipants: true });
+                          updateGeoJsonLayerStyle(layer.id, { markerSize: size });
+                        }}
+                      />
                       <label className="space-y-1 text-slate-700">
                         <span>{t("Opacité trait :")} {Math.round(getSliderDraftValue(`geojson-stroke-opacity:${layer.id}`, layer.style.strokeOpacity) * 100)}%</span>
                         <input

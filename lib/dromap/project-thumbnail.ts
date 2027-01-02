@@ -122,6 +122,7 @@ export async function createDromapProjectThumbnailDataUrl(
       mapLabelsState.editorFeatureMapLabelRenderScale ??
       snapshot.featureMapLabelScale ??
       1,
+    geoJsonPointEditorZoom: snapshot.mapView?.zoom,
     featureMapLabelEditorVisualZoom:
       mapLabelsState.editorFeatureMapLabelVisualZoom,
     featureMapLabelEditorOffsets:

@@ -3,6 +3,7 @@ import { create } from "zustand";
 export const EDIT_GEOJSON_FEATURE_EVENT = "dromap:edit-geojson-feature";
 
 export type GeoJsonFeatureEditRequest = {
+  direct?: boolean;
   layerId: string;
   featureId: string | number | undefined;
 };

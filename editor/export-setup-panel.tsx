@@ -36,6 +36,7 @@ import {
   useEditorGeoJsonLayersStore,
 } from "@/stores/editor-geojson-layers";
 import { useEditorSelectionStore } from "@/stores/editor-selection";
+import { useEditorMapViewStore } from "@/stores/editor-map-view";
 import { useEditorWorkspaceStore } from "@/stores/editor-workspace";
 import { useEditorToolShortcutsStore } from "@/stores/editor-tool-shortcuts";
 import { useEditorBasemapStore } from "@/stores/editor-basemap";
@@ -816,6 +817,7 @@ export function ExportSetupPanel() {
       featureMapLabelOutlineWidth,
       featureMapLabelRenderScale:
         editorFeatureMapLabelRenderScale ?? featureMapLabelScale,
+      geoJsonPointEditorZoom: useEditorMapViewStore.getState().currentView?.zoom,
       featureMapLabelEditorVisualZoom: editorFeatureMapLabelVisualZoom,
       featureMapLabelEditorOffsets: editorFeatureMapLabelOffsets,
       creatorAttribution:

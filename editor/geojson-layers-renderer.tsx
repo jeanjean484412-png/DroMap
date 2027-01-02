@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { isExportPreviewRetiring } from "./export-preview-disposal";
+import { getVisualZoomScale } from "@/lib/dromap/feature-visual-scale";
 import { useMap } from "react-leaflet";
 
 import {
@@ -33,6 +34,7 @@ type RenderedGeoJsonLayerEntry = {
   paneName: string;
   loadingKey: string;
   graphicScale: number;
+  pointScale: number;
   frame: number | null;
 };
 
@@ -45,11 +47,20 @@ function removeRenderedLayer(map: L.Map, entry: RenderedGeoJsonLayerEntry) {
  * Dessine toutes les entités chargées dans la zone de travail, à l'échelle
  * de l'aperçu. Les fichiers exportés sont générés séparément.
  */
-export function FullGeoJsonLayersRenderer({ graphicScale = 1, source }: {
+export function FullGeoJsonLayersRenderer({ graphicScale = 1, source, editorZoom }: {
   graphicScale?: number;
+  editorZoom?: number | null;
   source?: { layers: DromapGeoJsonLayer[]; workspaceBounds: WorkspaceBounds | null };
 }) {
   const map = useMap();
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  useEffect(() => {
+    const updateZoom = () => setZoom(map.getZoom());
+    map.on("zoomend", updateZoom);
+    updateZoom();
+    return () => { map.off("zoomend", updateZoom); };
+  }, [map]);
+  const pointScale = editorZoom == null ? graphicScale : getVisualZoomScale(zoom, editorZoom);
   const layers = useEditorGeoJsonLayersStore((state) => source?.layers ?? state.geoJsonLayers);
   const workspaceBounds = useEditorWorkspaceStore((state) => source ? source.workspaceBounds : state.workspaceBounds);
   const renderedLayersRef = useRef<Map<string, RenderedGeoJsonLayerEntry>>(new Map());
@@ -85,11 +96,12 @@ export function FullGeoJsonLayersRenderer({ graphicScale = 1, source }: {
         previousEntry.sourceLayer.precisionMode === layer.precisionMode &&
         previousEntry.loadingKey === loadingKey &&
         previousEntry.graphicScale === graphicScale &&
+        previousEntry.pointScale === pointScale &&
         Boolean(previousEntry.renderer) === useCanvas;
 
       if (canReuseLayer && previousEntry.sourceLayer === layer) return;
       if (canReuseLayer && previousEntry.frame === null) {
-        applyLeafletGeoJsonLayerStyle(previousEntry.leafletLayer, readOnlyLayer, paneName, graphicScale, previousEntry.renderer);
+        applyLeafletGeoJsonLayerStyle(previousEntry.leafletLayer, readOnlyLayer, paneName, graphicScale, previousEntry.renderer, pointScale);
         previousEntry.sourceLayer = layer;
         return;
       }
@@ -106,7 +118,7 @@ export function FullGeoJsonLayersRenderer({ graphicScale = 1, source }: {
         paneName,
         workspaceBounds,
         graphicScale,
-        { renderer, deferData: Boolean(renderer) },
+        { renderer, deferData: Boolean(renderer), pointScale },
       );
       leafletLayer.addTo(map);
       const entry: RenderedGeoJsonLayerEntry = {
@@ -116,6 +128,7 @@ export function FullGeoJsonLayersRenderer({ graphicScale = 1, source }: {
         paneName,
         loadingKey,
         graphicScale,
+        pointScale,
         frame: null,
       };
       renderedLayers.set(layer.id, entry);
@@ -144,7 +157,7 @@ export function FullGeoJsonLayersRenderer({ graphicScale = 1, source }: {
         entry.frame = window.requestAnimationFrame(appendFeatures);
       }
     });
-  }, [graphicScale, layers, map, workspaceBounds]);
+  }, [graphicScale, layers, map, pointScale, workspaceBounds]);
 
   useLayoutEffect(() => {
     const renderedLayers = renderedLayersRef.current;
