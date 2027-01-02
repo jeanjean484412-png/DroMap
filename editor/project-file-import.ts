@@ -1,3 +1,4 @@
+import { restoreLegacyFeatureSizes } from "@/lib/dromap/feature-visual-scale";
 import { parseClusters } from "@/lib/dromap/marker-clusters";
 import { readCurveHandleIndices } from "@/lib/dromap/curved-line";
 import { normalizeNatoMarkerPresets, type NatoMarkerPresets } from "@/lib/dromap/nato-marker-style";
@@ -962,6 +963,10 @@ export function parseDromapProjectJson(
     geoJsonLayers: normalizeDromapGeoJsonLayers(
       getRecordValue(parsed, "geoJsonLayers"),
     ),
-    features: parseProjectFeatures(getRecordValue(parsed, "features")),
+    features: restoreLegacyFeatureSizes(
+      parseProjectFeatures(getRecordValue(parsed, "features")),
+      parseNullableZoom(getRecordValue(workspace, "basemapBaseZoom")) ??
+        parseNullableZoom(getRecordValue(workspace, "basemapZoom")),
+    ),
   };
 }

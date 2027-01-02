@@ -5,7 +5,7 @@ import { isCurvedLineFeature, getCurvedLegendPath } from "@/lib/dromap/curved-li
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SegmentedRadioGroup } from "./segmented-radio-group";
-import { FeatureGroupActions } from "./feature-group-actions";
+import { FeatureGroupActions, isSingleFeatureGroup } from "./feature-group-actions";
 import controlStyles from "./settings-controls.module.css";
 
 import {
@@ -882,7 +882,7 @@ export function LegendPanel({
   const modifiableSelectedFeatures = selectedFeatures.filter(
     (feature) => !isFeatureEffectivelyLocked(feature, layers),
   );
-  const selectedMarkers = modifiableSelectedFeatures.filter((feature) => isMarker(feature) && !isImportedMarker(feature));
+  const selectedMarkers = modifiableSelectedFeatures.filter(isMarker);
   const markerSizeReference = selectedMarkers[0] ? getFeatureMarkerSize(selectedMarkers[0]) : 0;
   const selectedMarkerSizeLimits = getSharedSizeRange(
     markerSizeReference,
@@ -1747,7 +1747,7 @@ export function LegendPanel({
                     </label>
                   ) : null}
 
-                  {selectedMarkers.length > 0 ? (
+                  {selectedMarkers.length > 0 && !isSingleFeatureGroup(selectedFeatures) ? (
                     <label className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="font-semibold text-slate-700">{t("Taille des marqueurs (variation commune)")}</span>
@@ -1780,7 +1780,7 @@ export function LegendPanel({
                     </label>
                   ) : null}
 
-                  {selectedTexts.length > 0 ? (
+                  {selectedTexts.length > 0 && !isSingleFeatureGroup(selectedFeatures) ? (
                     <div className="col-span-2 rounded-lg border border-teal-200 bg-white px-2 py-2">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="font-semibold text-slate-700">{t("Police des textes (variation commune)")}</span>
@@ -2787,7 +2787,7 @@ export function LegendPanel({
                     </>
                   )}
 
-                  {isMarker(feature) && !isImportedMarker(feature) && (
+                  {isMarker(feature) && (
                     <label className="col-span-2 rounded-md bg-white px-2 py-2">
                       <div className="mb-1 flex items-center justify-between gap-2">
                         <span className="text-slate-600">

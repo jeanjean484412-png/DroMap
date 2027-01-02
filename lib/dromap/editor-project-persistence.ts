@@ -1,5 +1,6 @@
 "use client";
 
+import { restoreLegacyFeatureSizes } from "@/lib/dromap/feature-visual-scale";
 import { clusterDefaults, parseClusters, type ClusterSettings } from "@/lib/dromap/marker-clusters";
 import { DEFAULT_EXPORT_MARGIN, normalizeLegendMapBackgroundOpacity } from "@/editor/export-layout";
 import type { DroMapFeature } from "@/lib/dromap/feature";
@@ -923,7 +924,10 @@ export function restoreDromapEditorProjectSnapshot(
     );
   }
   useEditorFeaturesStore.getState().replaceFeatures(
-    normalizeFeatureDrawOrdersForPersistence(cloneValue(snapshot.features)),
+    normalizeFeatureDrawOrdersForPersistence(restoreLegacyFeatureSizes(
+      cloneValue(snapshot.features),
+      snapshot.workspaceBasemapBaseZoom ?? snapshot.workspaceBasemapZoom ?? snapshot.mapView?.zoom,
+    )),
   );
   useEditorBasemapStore
     .getState()

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent } fr
 import { useMap } from "react-leaflet";
 import L, { type Map as LeafletMap } from "leaflet";
 import { isBoundaryFillZoneFeature, isFeatureGeometryLocked, type DroMapFeature } from "@/lib/dromap/feature";
-import { DROMAP_GROUP_MOVE_PREVIEW_EVENT, type GroupMovePreviewDetail } from "@/lib/dromap/drag-preview";
+import { DROMAP_GROUP_RESIZE_EVENT, type GroupResizeDetail, DROMAP_GROUP_MOVE_PREVIEW_EVENT, type GroupMovePreviewDetail } from "@/lib/dromap/drag-preview";
 import { useEditorFeaturesStore } from "@/stores/editor-features";
 import { useEditorFeatureSettingsPreview } from "@/stores/editor-feature-settings-preview";
 import { isFeatureEffectivelyLocked, useEditorLayersStore } from "@/stores/editor-layers";
@@ -55,8 +55,8 @@ function getGroupFrame(map: LeafletMap, features: DroMapFeature[], animatedZoom 
 }
 
 function getScaleLimits(features: DroMapFeature[]) {
-  let min = 0.1;
-  let max = 8;
+  let min = 0;
+  let max = Infinity;
   for (const feature of features) {
     if (feature.properties.type === "marker") {
       const size = getFeatureMarkerSize(feature);
@@ -69,7 +69,7 @@ function getScaleLimits(features: DroMapFeature[]) {
       max = Math.min(max, MAX_TEXT_FONT_SIZE / size);
     }
   }
-  return { min, max };
+  return { min: min || 0.1, max: Number.isFinite(max) ? max : 8 };
 }
 
 export function resizeGroupedFeature(feature: DroMapFeature, map: LeafletMap, anchor: Point, scale: number): DroMapFeature {
@@ -122,6 +122,10 @@ export function SelectedFeatureGroupFrame({ features }: { features: DroMapFeatur
     element.style.height = `${next.bottom - next.top + 2 * FRAME_PADDING}px`;
   }, []);
 
+  const movable = features.every((feature) => !isFeatureEffectivelyLocked(feature, layers) &&
+    !isFeatureGeometryLocked(feature) && !isBoundaryFillZoneFeature(feature));
+  const limits = getScaleLimits(features);
+
   useLayoutEffect(() => {
     if (!visible) return;
     let raf: number | null = null;
@@ -145,6 +149,20 @@ export function SelectedFeatureGroupFrame({ features }: { features: DroMapFeatur
     function onMove() {
       if (!isZoomAnimating()) syncFrame();
     }
+    function resizeFromPanel(event: Event) {
+      const { groupId, scale } = (event as CustomEvent<GroupResizeDetail>).detail;
+      if (!movable || gesture.current || groupId !== features[0]?.properties.featureGroupId ||
+          !Number.isFinite(scale) || scale <= 0) return;
+      const base = getGroupFrame(map, features);
+      if (!base) return;
+      const center = { x: (base.left + base.right) / 2, y: (base.top + base.bottom) / 2 };
+      const factor = Math.max(limits.min, Math.min(limits.max, scale));
+      if (factor === 1) return;
+      useEditorFeaturesStore.getState().updateFeaturesWithHistory(
+        features.map(feature => feature.id),
+        feature => resizeGroupedFeature(feature, map, center, factor),
+      );
+    }
     function startMove(event: Event) {
       const { featureId } = (event as CustomEvent<{ featureId: string }>).detail;
       if (ids.has(featureId)) startingMoveFrame.current = getGroupFrame(map, features);
@@ -163,6 +181,7 @@ export function SelectedFeatureGroupFrame({ features }: { features: DroMapFeatur
     refresh();
     map.on("move", onMove);
     map.on("zoomanim zoomend resize layeradd layerremove", refresh);
+    window.addEventListener(DROMAP_GROUP_RESIZE_EVENT, resizeFromPanel);
     window.addEventListener("dromap:feature-drag-start", startMove);
     window.addEventListener(DROMAP_GROUP_MOVE_PREVIEW_EVENT, previewMove);
     window.addEventListener("dromap:feature-drag-end", endMove);
@@ -170,11 +189,12 @@ export function SelectedFeatureGroupFrame({ features }: { features: DroMapFeatur
       if (raf !== null) window.cancelAnimationFrame(raf);
       map.off("move", onMove);
       map.off("zoomanim zoomend resize layeradd layerremove", refresh);
+      window.removeEventListener(DROMAP_GROUP_RESIZE_EVENT, resizeFromPanel);
       window.removeEventListener("dromap:feature-drag-start", startMove);
       window.removeEventListener(DROMAP_GROUP_MOVE_PREVIEW_EVENT, previewMove);
       window.removeEventListener("dromap:feature-drag-end", endMove);
     };
-  }, [features, map, showFrame, visible]);
+  }, [features, limits.max, limits.min, map, movable, showFrame, visible]);
 
   useEffect(() => () => {
     if (gesture.current) {
@@ -184,9 +204,6 @@ export function SelectedFeatureGroupFrame({ features }: { features: DroMapFeatur
   }, []);
 
   if (!visible) return null;
-  const movable = features.every((feature) => !isFeatureEffectivelyLocked(feature, layers) &&
-    !isFeatureGeometryLocked(feature) && !isBoundaryFillZoneFeature(feature));
-  const limits = getScaleLimits(features);
 
   function getAnchor(base: Frame, corner: typeof corners[number]) {
     return { x: corner.right ? base.left : base.right, y: corner.bottom ? base.top : base.bottom };

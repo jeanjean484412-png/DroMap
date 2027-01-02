@@ -1,5 +1,6 @@
 "use client";
 
+import { restoreLegacyFeatureSizes } from "@/lib/dromap/feature-visual-scale";
 import { groupGeoJsonLayers } from "@/editor/geojson-clusters";
 import { clusterView } from "@/lib/dromap/marker-clusters";
 import { useLanguage } from "@/components/dromap-product/language-provider";
@@ -57,9 +58,11 @@ export function createDashboardExportInput(
   const settings = snapshot.exportSettings;
   const layers = snapshot.layers ?? [];
   const geoJsonLayers = snapshot.geoJsonLayers ?? [];
+  const restored = restoreLegacyFeatureSizes(snapshot.features,
+    snapshot.workspaceBasemapBaseZoom ?? snapshot.workspaceBasemapZoom ?? snapshot.mapView?.zoom);
   const features = options.includeHiddenLayers
-    ? snapshot.features
-    : getRenderableFeaturesForLayers(snapshot.features, layers, { workspaceBounds });
+    ? restored
+    : getRenderableFeaturesForLayers(restored, layers, { workspaceBounds });
   const visibleGeoJsonLayers = options.includeHiddenLayers
     ? geoJsonLayers
     : getRenderableGeoJsonLayers(geoJsonLayers).filter(

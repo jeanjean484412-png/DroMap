@@ -2091,7 +2091,7 @@ export default function ModeToolbar({
                   />
                 </label>
 
-                {markerSymbol.type !== "custom-image" ? <label className="block">
+                <label className="block">
                   <div className="mb-1 flex justify-between">
                     <span>{t("Taille")}</span>
                     <span>{displayedMarkerSize}px</span>
@@ -2131,7 +2131,7 @@ export default function ModeToolbar({
                       aria-label={t("Taille exacte du marqueur")}
                     />
                   </div>
-                </label> : null}
+                </label>
 
                 {selectedMarkerHasStroke ? (
                   <label className="block">

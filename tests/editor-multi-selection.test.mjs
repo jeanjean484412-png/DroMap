@@ -9,6 +9,32 @@ test("un marqueur enregistré au-dessus de 800 px est plafonné avant la mise à
   assert.equal(scaleFeatureForVisualZoom(feature, 10, 10).properties.style.markerSize, 800);
 });
 
+test("les anciens marqueurs et textes fusionnés retrouvent une taille modifiable au zoom de la carte", () => {
+  const { restoreLegacyFeatureSizes, getFeatureVisualScaleForStaticRender } = loadSource("lib/dromap/feature-visual-scale.ts");
+  const { getFeatureMarkerSize } = loadSource("editor/feature-style.ts");
+  const make = (type, style) => ({
+    type: "Feature", id: type, geometry: { type: "Point", coordinates: [0, 0] },
+    properties: { type, style, featureGroupId: "group", label: type },
+  });
+  const source = [
+    make("marker", { markerSize: 2098, visualReferenceZoom: 40, renderScale: 1 }),
+    make("text", { fontSize: 704, textReferenceZoom: 40 }),
+    make("marker", { markerSize: 800, visualReferenceZoom: 5.75 }),
+  ];
+  source[0].properties.symbol = { type: "custom-image", id: "image" };
+  const restored = restoreLegacyFeatureSizes(source, 5.75);
+  assert.equal(getFeatureMarkerSize(restored[0]), 2098 / 64);
+  assert.equal(restored[1].properties.style.fontSize, 11);
+  assert.equal(restored[0].properties.style.renderScale, undefined);
+  assert.equal(restored[2], source[2]);
+  assert.equal(source[0].properties.style.markerSize, 2098);
+  for (const feature of restored) {
+    assert.equal(getFeatureVisualScaleForStaticRender(feature, 6.75, 5.75), 2);
+    assert.equal(feature.properties.featureGroupId, "group");
+  }
+  assert.deepEqual(restoreLegacyFeatureSizes(restored, 5.75), restored);
+});
+
 test("les limites de taille préservent l’écart entre les objets", () => {
   const { getSharedSizeRange } = loadSource("editor/feature-style.ts");
   assert.deepEqual(getSharedSizeRange(20, [

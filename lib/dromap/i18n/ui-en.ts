@@ -1,5 +1,6 @@
 // Libellés de l’interface uniquement. Les noms et les contenus des projets restent dans leur langue d’origine.
 export const uiEn: Record<string, string> = {
+  "Taille du groupe": "Group size",
   "Importer en GeoJSON": "Import as GeoJSON",
   "Afficher les éléments du calque individuellement.": "Show each feature in the layer individually.",
   "Importer et regrouper les objets": "Import and group objects",

@@ -1,5 +1,6 @@
 import type { DroMapFeature, DroMapFeatureStyle } from "@/lib/dromap/feature";
-import { getFeatureMarkerSize } from "@/editor/feature-style";
+import { getFeatureMarkerSize, getFeatureMarkerSizeLimits } from "@/editor/feature-style";
+import { MAX_TEXT_FONT_SIZE, MIN_TEXT_FONT_SIZE } from "@/editor/text-rendering";
 
 const MIN_VISUAL_SCALE = 1 / 64;
 const MAX_VISUAL_SCALE = 64;
@@ -42,6 +43,30 @@ export function setEditorFeatureVisualScalingEnabled(enabled: boolean) {
 
 export function getEditorFeatureVisualScalingEnabled() {
   return editorFeatureVisualScalingEnabled;
+}
+
+// Older projects can contain screen sizes saved at the saturated zoom of 40.
+// Recover the on-map size once, at the saved workspace zoom, before editing.
+export function restoreLegacyFeatureSizes(
+  features: DroMapFeature[],
+  referenceZoom: number | null | undefined,
+) {
+  if (!isFiniteNumber(referenceZoom) || referenceZoom >= 40) return features;
+  return features.map(feature => {
+    const { type, style } = feature.properties;
+    if (type !== "marker" && type !== "text") return feature;
+    const zoomKey = type === "marker" ? "visualReferenceZoom" : "textReferenceZoom";
+    const sizeKey = type === "marker" ? "markerSize" : "fontSize";
+    if (style?.[zoomKey] !== 40 || !isFiniteNumber(style[sizeKey])) return feature;
+    const scale = getVisualZoomScale(referenceZoom, 40);
+    const limits = type === "marker"
+      ? getFeatureMarkerSizeLimits(feature)
+      : { min: MIN_TEXT_FONT_SIZE, max: MAX_TEXT_FONT_SIZE };
+    const size = clamp(style[sizeKey] * scale, limits.min, limits.max);
+    const next = { ...style, [zoomKey]: referenceZoom, [sizeKey]: size };
+    delete next.renderScale;
+    return { ...feature, properties: { ...feature.properties, style: next } };
+  });
 }
 
 export function getFeatureVisualReferenceZoom(

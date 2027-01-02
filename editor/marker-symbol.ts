@@ -1030,7 +1030,10 @@ export function drawMarkerSymbolOnCanvas(
         ctx.shadowBlur = Math.max(2, safeSize * 0.08);
         ctx.shadowOffsetY = Math.max(1, safeSize * 0.035);
       }
-      ctx.drawImage(image, -safeSize / 2, -safeSize / 2, safeSize, safeSize);
+      const fit = safeSize / Math.max(image.naturalWidth, image.naturalHeight);
+      const width = image.naturalWidth * fit;
+      const height = image.naturalHeight * fit;
+      ctx.drawImage(image, -width / 2, -height / 2, width, height);
       ctx.restore();
       return;
     }

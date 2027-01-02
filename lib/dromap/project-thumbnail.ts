@@ -1,5 +1,6 @@
 "use client";
 
+import { restoreLegacyFeatureSizes } from "@/lib/dromap/feature-visual-scale";
 import { groupGeoJsonLayers } from "@/editor/geojson-clusters";
 import { clusterView } from "./marker-clusters";
 import {
@@ -77,7 +78,8 @@ export async function createDromapProjectThumbnailDataUrl(
   const mapLabelsState = useEditorMapLabelsStore.getState();
 
   const renderableFeatures = getRenderableFeaturesForLayers(
-    snapshot.features,
+    restoreLegacyFeatureSizes(snapshot.features,
+      snapshot.workspaceBasemapBaseZoom ?? snapshot.workspaceBasemapZoom ?? snapshot.mapView?.zoom),
     layers,
     { workspaceBounds },
   );
